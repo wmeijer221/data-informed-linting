@@ -18,7 +18,7 @@ _logger = logging.getLogger(__name__)
 class ConfigKeys(Enum):
     DataBackend = "data_backend"
     SampleSize = "sample_size"
-    DaskSample = "dask_sample"
+    PValue = "p_value"
 
 
 _CONFIG_PATH_ENV_KEY = "DILLE_CONFIG"
@@ -28,6 +28,7 @@ _DEFAULT_CONFIG_PATH = "./.dille_config"
 _DEFAULT_CONFIG = {
     ConfigKeys.DataBackend.value: "rapid_csv",
     ConfigKeys.SampleSize.value: 385,
+    ConfigKeys.PValue.value: 0.05,
 }
 _config: ReadOnlyDict[str, Any] | None = None
 

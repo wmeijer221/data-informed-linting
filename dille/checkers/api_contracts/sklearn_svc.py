@@ -5,10 +5,12 @@ Implements the supported contracts for the sklearn.svc library.
 import astroid
 
 from dille.checkers.data_context import DatasetTracker
-from dille.checkers.api_contracts.simple_rules import scale_is_equal, range_is_equal
-from dille.checkers.api_contracts.util import evaluate_preconditions
+from dille.checkers.api_contracts.simple_rules import scale_is_equal, range_is_equal, has_class_imbalance
+from dille.checkers.api_contracts.util import evaluate_preconditions, extend_contract_results
 from dille.util.astroid_utils import build_kwargs
 from dille.checkers.api_contracts.types import ContractResult
+
+# TODO: A lot of these rules can be directly translated to: SVC, NuSVC, SVR, NuSVR, LinearSVC, LinearSVR and OneClassSVM
 
 
 def sklearn_svm_SVC_fit(call_node: astroid.Call, context: DatasetTracker) -> ContractResult:
@@ -17,5 +19,13 @@ def sklearn_svm_SVC_fit(call_node: astroid.Call, context: DatasetTracker) -> Con
     kwargs = build_kwargs(call_node, keys)
     dataset_name = kwargs["X"]
     preconditions = [range_is_equal, scale_is_equal]
-    res = evaluate_preconditions(preconditions, dataset_name, context)
-    return res
+    contract_results = evaluate_preconditions(preconditions, dataset_name, context)
+
+    # TODO: you can provide class weights in the constructor as well; if you do so, this check is not necessary.
+    target_df = kwargs["y"]
+    uses_sample_weight = "sample_weight" in kwargs
+    balance_status = has_class_imbalance(context.get_properties_of(target_df))
+    incorrect_balance_consideration = uses_sample_weight != balance_status
+    contract_results = extend_contract_results(contract_results, incorrect_balance_consideration, has_class_imbalance)
+
+    return contract_results

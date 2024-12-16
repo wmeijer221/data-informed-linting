@@ -1,2 +1,3 @@
 data_backend = "rapid_csv"
 sample_size = 385
+p_value = 0.05

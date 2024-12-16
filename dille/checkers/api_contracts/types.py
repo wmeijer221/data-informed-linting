@@ -12,6 +12,6 @@ class ContractStatus(Enum):
     Failed = 1
 
 
-ContractResult = Tuple[ContractStatus, Sequence]
+ContractResult = Tuple[ContractStatus, Sequence[Callable]]
 Contract = Callable[[astroid.Call, DatasetTracker], ContractResult]
 ContractRule = Callable[[DatasetProperties], bool]

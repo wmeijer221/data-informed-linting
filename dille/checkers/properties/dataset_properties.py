@@ -1,21 +1,19 @@
 import pandas as pd
 from collections.abc import Mapping, Iterable
 
-from dille.checkers.properties.supported import SUPPORTED
+from dille.checkers.properties.supported import PropertyKey, get_property
 
 
 class DatasetProperties:
     def __init__(self, dataset: pd.DataFrame, name: "str | None" = None):
         self._dataset = dataset
         self._name = name
-        self._dataset_properties: Mapping[str, pd.Series] = dict()
+        self._dataset_properties: Mapping[PropertyKey, pd.Series] = dict()
 
-    def __getitem__(self, key: str) -> pd.Series:
+    def __getitem__(self, key: PropertyKey) -> pd.Series:
         if key in self._dataset_properties:
             return self._dataset_properties[key]
-        if not key in SUPPORTED:
-            raise KeyError("Requested unsupported property %s".format(key))
-        calculate_property = SUPPORTED[key]
+        calculate_property = get_property(key)
         prop = calculate_property(self._dataset)
         self._dataset_properties[key] = prop
         return prop
@@ -29,20 +27,20 @@ class DatasetProperties:
     def __str__(self):
         return "<DatasetProperties.{}: [{}]>".format(self._name, ", ".join(self._dataset_properties.keys()))
 
-    def inherit_from(self, inherited_columns: Iterable[str], other: "DatasetProperties") -> None:
+    def inherit_from(self, inherited_columns: Iterable[PropertyKey], other: "DatasetProperties") -> None:
         """
         Inherits specified properties from another dataset.
-        This method updates the current dataset's properties by inheriting selected column attributes from 
+        This method updates the current dataset's properties by inheriting selected column attributes from
         another `DatasetProperties` instance.
 
         Args:
-            inherited_columns (Iterable[str]): 
+            inherited_columns (Iterable[str]):
                 A collection of column names to inherit properties for. Only these columns will be updated.
-            other (DatasetProperties): 
+            other (DatasetProperties):
                 Another instance of `DatasetProperties` from which the column properties will be inherited.
 
         Returns:
-            None: 
+            None:
                 This method modifies the current instance in place.
 
         Raises:
@@ -58,15 +56,15 @@ class DatasetProperties:
         """
         Sets the name of the dataset.
 
-        This method assigns a new name to the dataset, updating its internal metadata. The name is 
+        This method assigns a new name to the dataset, updating its internal metadata. The name is
         typically used for identification and display purposes.
 
         Args:
-            name (str): 
+            name (str):
                 The new name to assign to the dataset.
 
         Returns:
-            None: 
+            None:
                 This method modifies the current instance in place.
 
         Raises:
