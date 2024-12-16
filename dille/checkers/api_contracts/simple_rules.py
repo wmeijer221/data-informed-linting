@@ -39,4 +39,5 @@ def has_class_imbalance(properties: DatasetProperties) -> bool:
     _, p_value = chisquare(observed, f_exp=expected)
     max_p_value = get_setting(ConfigKeys.PValue)
     is_significant = p_value < max_p_value
-    return is_significant
+    is_imbalanced = not is_significant
+    return is_imbalanced
