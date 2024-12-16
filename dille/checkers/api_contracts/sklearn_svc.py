@@ -11,6 +11,7 @@ from dille.util.astroid_utils import build_kwargs
 from dille.checkers.api_contracts.types import ContractResult
 
 # TODO: A lot of these rules can be directly translated to: SVC, NuSVC, SVR, NuSVR, LinearSVC, LinearSVR and OneClassSVM
+# TODO: There is a complexity consideration for SVC: https://scikit-learn.org/1.5/modules/svm.html#complexity
 
 
 def sklearn_svm_SVC_fit(call_node: astroid.Call, context: DatasetTracker) -> ContractResult:

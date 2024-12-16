@@ -7,7 +7,7 @@ from scipy.stats import chisquare
 
 from dille.checkers.properties.dataset_properties import DatasetProperties
 from dille.checkers.properties.supported import PropertyKey
-from dille.config import get_config, ConfigKeys
+from dille.config import get_setting, ConfigKeys
 
 
 # TODO: Make the threshold configurable.
@@ -37,6 +37,6 @@ def has_class_imbalance(properties: DatasetProperties) -> bool:
     observed = value_counts.values
     expected = [sum(observed) / len(observed)] * len(observed)
     _, p_value = chisquare(observed, f_exp=expected)
-    max_p_value = get_config(ConfigKeys.PValue)
+    max_p_value = get_setting(ConfigKeys.PValue)
     is_significant = p_value < max_p_value
     return is_significant

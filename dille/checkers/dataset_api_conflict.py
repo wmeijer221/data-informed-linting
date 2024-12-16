@@ -9,6 +9,7 @@ from dille.util.astroid_utils import get_function_id_from_call
 from dille.checkers.api_contracts.supported import get_supported_contracts
 from dille.checkers.api_contracts.types import ContractStatus
 
+# TODO: We could actively consider sklearn's pipelines somehow: https://scikit-learn.org/1.5/modules/generated/sklearn.pipeline.Pipeline.html#pipeline it does not seem to be very actively used, however.
 
 logger = logging.getLogger(__name__)
 
@@ -67,5 +68,6 @@ class DatasetApiConflict(BaseChecker):
                 specific_message,
             )
             self.add_message(self.name, node=call_node)
+            logger.info(specific_message)
 
         return True
