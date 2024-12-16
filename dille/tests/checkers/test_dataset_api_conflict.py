@@ -24,7 +24,7 @@ class TestTestDatasetRead(pylint.testutils.CheckerTestCase):
         df_labels = pandas.read_csv(r'{label_path}')
         y = df_labels[['y']]
         svc = sklearn.svm.SVC(kernel='linear')
-        svc.fit(X, y, sample_weights=None)
+        svc.fit(X, y)
         """
 
         assert paths_exist(data_path, label_path)
