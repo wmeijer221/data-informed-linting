@@ -16,7 +16,9 @@
 			"extensions": [
 				"ms-python.black-formatter",
 				"tamasfe.even-better-toml",
-				"mechatroner.rainbow-csv"
+				"mechatroner.rainbow-csv",
+				"ms-toolsai.datawrangler",
+				"ms-toolsai.jupyter"
 			],
 			"settings": {
 				"python.defaultInterpreterPath": "/home/vscode/.cache/pypoetry/virtualenvs/dille-AFxQFWBa-py3.10"
