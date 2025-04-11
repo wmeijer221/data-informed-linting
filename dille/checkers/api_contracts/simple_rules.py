@@ -33,6 +33,10 @@ def range_is_equal(properties: DatasetProperties) -> bool:
 
 
 def has_class_imbalance(properties: DatasetProperties) -> bool:
+    """
+    Checks if the classes in the dataset are uniformly distributed using
+    chi-square based on the total number of samples (i.e., not a ratio).
+    """
     value_counts = properties[PropertyKey.ValueCounts]
     observed = value_counts.values
     expected = [sum(observed) / len(observed)] * len(observed)

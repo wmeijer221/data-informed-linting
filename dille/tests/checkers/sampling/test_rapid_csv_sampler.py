@@ -12,7 +12,7 @@ class TestTestDatasetRead:
     """Class which test hainIndexingPandasChecker."""
 
     def test_sampler(self):
-        path = Path(r"./data/my_data.csv").absolute()
+        path = Path(r"./dille/tests/resources/data/my_data.csv").absolute()
         sampler = RapidCsvSampler(path, True)
         sample_size = 385
         sample = sampler.sample_csv(sample_size=sample_size)
@@ -23,7 +23,7 @@ class TestTestDatasetRead:
         assert all(t == object for t in df.dtypes)
 
     def test_pandas_read_csv(self):
-        pycode = """pandas.read_csv(r"./data/my_data.csv")"""
+        pycode = """pandas.read_csv(r"./dille/tests/resources/data/my_data.csv")"""
         tree = astroid.parse(pycode)
         call = tree.body[0].value
         df = pandas_read_csv(call)

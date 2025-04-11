@@ -24,6 +24,12 @@ SPECIFIC_MESSAGE = "The input data of {func} violates {n} of the method's precon
 
 
 class DatasetApiConflict(BaseChecker):
+    """
+    Base class for checking the Dataset API contract violations.
+    Loads contacts associated with calling functions and checks if the data
+    and parameters passed to the function satisfies the contract.
+    """
+
     name = "data-api-conflict"
     priority = -1
     msgs = {MSG_KEY: DEFAULT_MESSAGE}
@@ -35,6 +41,7 @@ class DatasetApiConflict(BaseChecker):
         self.__supported_contracts = get_supported_contracts()
 
     def visit_assign(self, assign_node: astroid.Assign) -> None:
+        # TODO: This does not support anything beyond a regular assignment.
         _ = self._data_context.add_dataset_from_assign(assign_node)
 
     def visit_call(self, call_node: astroid.Call) -> None:
@@ -51,24 +58,23 @@ class DatasetApiConflict(BaseChecker):
             return ContractStatus.UndefinedContract
 
         logger.info(f"Evaluating contract for '{func_id}'")
-
         func = self.__supported_contracts[func_id]
         contract_result, failed_preconditions = func(call_node, self._data_context)
 
-        print(call_node)
-        print(contract_result)
-
         if contract_result == ContractStatus.Failed:
-            failed_precon_str = ", ".join([func.__name__ for func in failed_preconditions])
-            specific_message = SPECIFIC_MESSAGE.format(
-                func=func_id, n=len(failed_preconditions), precons=failed_precon_str
-            )
-            self.msgs[MSG_KEY] = (
-                DEFAULT_MESSAGE[0],
-                DEFAULT_MESSAGE[1],
-                specific_message,
-            )
-            self.add_message(self.name, node=call_node, confidence=UNDEFINED)
-            logger.info(specific_message)
+            self._report_failed_contract(call_node, func_id, failed_preconditions)
 
         return contract_result
+
+    def _report_failed_contract(self, call_node: astroid.Call, func_id: str, failed_preconditions: list) -> None:
+        # Handles failed cases.
+        failed_precon_str = ", ".join([func.__name__ for func in failed_preconditions])
+        specific_message = SPECIFIC_MESSAGE.format(func=func_id, n=len(failed_preconditions), precons=failed_precon_str)
+        self.msgs[MSG_KEY] = (
+            DEFAULT_MESSAGE[0],
+            DEFAULT_MESSAGE[1],
+            specific_message,
+        )
+        # TODO: specify confidence level somehow. This is likely rule-dependent, so likely should be propagated to the specific functions.
+        self.add_message(self.name, node=call_node, confidence=UNDEFINED)
+        logger.info(specific_message)

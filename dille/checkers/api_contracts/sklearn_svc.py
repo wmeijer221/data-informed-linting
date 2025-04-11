@@ -23,9 +23,10 @@ def sklearn_svm_SVC_fit(call_node: astroid.Call, context: DatasetTracker) -> Con
     contract_results = evaluate_preconditions(preconditions, dataset_name, context)
 
     # TODO: you can provide class weights in the constructor as well; if you do so, this check is not necessary.
-    target_df = kwargs["y"]
     uses_sample_weight = "sample_weight" in call_node.kwargs
-    is_imbalanced = has_class_imbalance(context.get_properties_of(target_df))
+    target_df = kwargs["y"]
+    df_props = context.get_properties_of(target_df)
+    is_imbalanced = has_class_imbalance(df_props)
     correct_balance_consideration = uses_sample_weight == is_imbalanced
     contract_results = extend_contract_results(contract_results, correct_balance_consideration, has_class_imbalance)
 
