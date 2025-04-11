@@ -2,7 +2,6 @@ import astroid
 import logging
 
 from pylint.checkers import BaseChecker
-from pylint.interfaces import IAstroidChecker
 
 from dille.checkers.data_context import DatasetTracker
 from dille.util.astroid_utils import get_function_id_from_call
@@ -24,8 +23,6 @@ SPECIFIC_MESSAGE = "The input data of {func} violates {n} of the method's precon
 
 
 class DatasetApiConflict(BaseChecker):
-    __implements__ = IAstroidChecker
-
     name = "data-api-conflict"
     priority = -1
     msgs = {MSG_KEY: DEFAULT_MESSAGE}

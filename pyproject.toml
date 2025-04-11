@@ -39,13 +39,12 @@ keywords = ["machine learning", "software engineering"]
 [tool.poetry.dependencies]
 python = "^3.10"                                         # Compatible python versions must be declared here
 toml = "^0.10"
-pylint = { version = "~2.12.2" }
-astroid = { version = "~2.9.3" }
+pylint = { version = "~3.3.1" }
+astroid = { version = "~3.3.5" }
 mypy = { version = "~0.931" }
 data-science-types = { version = "~0.2.23" }
 pyspark-stubs = { version = "~3.0.0.post3" }
 pandas = "^2.2.3"
-dask = { extras = ["complete"], version = "^2024.12.0" }
 regex = "^2024.11.6"
 
 [tool.poetry.dev-dependencies]
