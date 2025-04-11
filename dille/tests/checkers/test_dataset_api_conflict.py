@@ -34,5 +34,13 @@ class TestTestDatasetRead(pylint.testutils.CheckerTestCase):
             self.checker.visit_assign(node)
 
         svc_call_node = body[7].value
-        with self.assertAddsMessages(pylint.testutils.MessageTest(msg_id="data-api-conflict", node=svc_call_node)):
+        expected_msg = pylint.testutils.MessageTest(
+            msg_id="data-api-conflict",
+            node=svc_call_node,
+            line=svc_call_node.lineno,
+            end_line=svc_call_node.end_lineno,
+            col_offset=svc_call_node.col_offset,
+            end_col_offset=svc_call_node.end_col_offset,
+        )
+        with self.assertAddsMessages(expected_msg):
             self.checker.visit_call(svc_call_node)

@@ -2,6 +2,7 @@ import astroid
 import logging
 
 from pylint.checkers import BaseChecker
+from pylint.interfaces import UNDEFINED
 
 from dille.checkers.data_context import DatasetTracker
 from dille.util.astroid_utils import get_function_id_from_call
@@ -42,17 +43,20 @@ class DatasetApiConflict(BaseChecker):
     def visit_return(self, return_node: astroid.Return) -> None:
         self.add_message(self.name, node=return_node)
 
-    def _handle_function_call(self, call_node: astroid.Call) -> bool:
+    def _handle_function_call(self, call_node: astroid.Call) -> ContractStatus:
         func_id = get_function_id_from_call(call_node)
 
         if func_id not in self.__supported_contracts:
             logger.warning(f"Unsupported function id for contracts '{func_id}'")
-            return False
+            return ContractStatus.UndefinedContract
 
         logger.info(f"Evaluating contract for '{func_id}'")
 
         func = self.__supported_contracts[func_id]
         contract_result, failed_preconditions = func(call_node, self._data_context)
+
+        print(call_node)
+        print(contract_result)
 
         if contract_result == ContractStatus.Failed:
             failed_precon_str = ", ".join([func.__name__ for func in failed_preconditions])
@@ -64,7 +68,7 @@ class DatasetApiConflict(BaseChecker):
                 DEFAULT_MESSAGE[1],
                 specific_message,
             )
-            self.add_message(self.name, node=call_node)
+            self.add_message(self.name, node=call_node, confidence=UNDEFINED)
             logger.info(specific_message)
 
-        return True
+        return contract_result

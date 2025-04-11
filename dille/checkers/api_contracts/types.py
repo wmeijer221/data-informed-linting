@@ -10,6 +10,7 @@ from dille.checkers.properties.dataset_properties import DatasetProperties
 class ContractStatus(Enum):
     Passed = 0
     Failed = 1
+    UndefinedContract = 2
 
 
 ContractResult = Tuple[ContractStatus, Sequence[Callable]]
