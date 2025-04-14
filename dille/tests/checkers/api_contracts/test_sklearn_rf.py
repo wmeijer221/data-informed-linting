@@ -25,7 +25,7 @@ class TestTestDatasetRead(pylint.testutils.CheckerTestCase):
         svc_call_node = body[7].value
         self.checker.visit_call(svc_call_node)
 
-        violated_contract = "has_class_imbalance"
+        violated_contract = "target-classes-must-be-balanced"
         assert all(
             violated_contract not in message.description for message in self.checker.messages)
 

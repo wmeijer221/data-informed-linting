@@ -34,6 +34,8 @@ def __load_supported_contracts():
     if not root.is_dir():
         raise NotADirectoryError(f"Expected a directory but found: {root}")
 
+    _id_to_rule_mapping = dict()
+    _inheriting_rules = list()
     new_supported = SafeDict(default_value=list)
     for file in root.iterdir():
         if not (file.is_file() and file.suffix == ".json"):
@@ -52,8 +54,23 @@ def __load_supported_contracts():
                     raise ValueError(
                         f"Expected a dictionary but found: {type(rule)}")
                 # TODO: consider version etc. as well (i.e., drop the rules that don't fit the current version).
+                if "inherits" in rule:
+                    _inheriting_rules.append(rule)
+                    continue
                 parsed_rule = Rule.from_dict(rule)
                 new_supported[parsed_rule.api].append(parsed_rule)
+                _id_to_rule_mapping[parsed_rule.id] = rule
+
+    # Resolves inheriting rules.
+    for rule in _inheriting_rules:
+        if rule.get("inherits") not in _id_to_rule_mapping:
+            raise ValueError(
+                f"Rule '{rule['id']}' inherits from non-existing rule '{rule['inherits']}'")
+        parent_rule = _id_to_rule_mapping[rule["inherits"]]
+        my_rule = parent_rule.copy()
+        my_rule.update(rule)
+        parsed_rule = Rule.from_dict(my_rule)
+        new_supported[parsed_rule.api].append(parsed_rule)
 
     rule_count = sum(len(v) for v in new_supported.values())
     logger.info(f"Loaded {rule_count} rules from {len(new_supported)} APIs")

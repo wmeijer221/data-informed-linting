@@ -28,5 +28,11 @@
         "threshold": null,
         "description": "The predicted variable must have balanced classes.",
         "id": "A002"
+    },
+    {
+        "api": "sklearn.ensemble.RandomForestClassifier.fit",
+        "version": "1.6.1",
+        "inherits": "A002",
+        "id": "000G"
     }
 ]
