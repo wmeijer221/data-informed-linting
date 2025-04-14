@@ -57,8 +57,9 @@ def __load_supported_contracts():
                         f"Expected a dictionary but found: {type(rule)}")
                 # TODO: consider version etc. as well (i.e., drop the rules that don't fit the current version).
                 parsed_rule = Rule.from_dict(rule)
-
-                new_supported[parsed_rule.api].append(parsed_rule)
+                # TODO: Remove this in the future as evaluator rules should never be None
+                if not parsed_rule.evaluator_function_instance is None:
+                    new_supported[parsed_rule.api].append(parsed_rule)
 
     rule_count = sum(len(v) for v in new_supported.values())
     logger.info(f"Loaded {rule_count} rules from {len(new_supported)} APIs")

@@ -1,5 +1,9 @@
+import importlib
 from dataclasses import dataclass
-from typing import Optional, Dict, Any
+from typing import Optional, Dict, Any, Callable
+
+import logging
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -18,6 +22,7 @@ class Rule:
     rule_name: str
     function: str
     evaluator_function: str
+    evaluator_function_instance: Optional[Callable]
     description: str
     threshold: Optional[Threshold] = None
 
@@ -30,6 +35,18 @@ class Rule:
             note=threshold_data.get('note') if threshold_data else None
         ) if threshold_data else None
 
+        # TODO: This is too hacky. In the future, we should just crash when we can't load the method.
+        if data['evaluator_function'] is None:
+            evaluator_function_instance = None
+        else:
+            try:
+                evaluator_function_instance = _get_function(
+                    data['evaluator_function'])
+            except ImportError as e:
+                logger.error(
+                    f"Failed to load rule evaluator function {data['evaluator_function']}: {e}")
+                evaluator_function_instance = None
+
         return cls(
             api=data['api'],
             version=data['version'],
@@ -37,6 +54,7 @@ class Rule:
             rule_name=data['rule_name'],
             function=data['function'],
             evaluator_function=data['evaluator_function'],
+            evaluator_function_instance=evaluator_function_instance,
             description=data['description'],
             threshold=threshold
         )
@@ -56,3 +74,9 @@ class Rule:
                 'note': self.threshold.note
             } if self.threshold else None
         }
+
+
+def _get_function(func_spec: str):
+    module_path, func_name = func_spec.rsplit('.', 1)
+    module = importlib.import_module(module_path)
+    return getattr(module, func_name)
