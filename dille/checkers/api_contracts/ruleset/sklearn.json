@@ -1,0 +1,93 @@
+[
+    {
+        "api": "sklearn.neighbors.NearestNeighbors",
+        "version": "1.4.0",
+        "importance": "Critical",
+        "rule_name": "Valid number of neighbors",
+        "function": "fit",
+        "evaluator_function": "sklearn.utils.validation.check_X_y",
+        "threshold": {
+            "default": 1,
+            "note": "Must be a positive integer. Can be changed via the 'n_neighbors' parameter."
+        },
+        "description": "The number of neighbors (n_neighbors) must be a positive integer. The fit method will fail if this is not satisfied."
+    },
+    {
+        "api": "sklearn.neighbors.NearestNeighbors",
+        "version": "1.4.0",
+        "importance": "High",
+        "rule_name": "Sparse data requires 'brute' algorithm",
+        "function": "fit",
+        "evaluator_function": "scipy.sparse.issparse",
+        "threshold": {
+            "default": null,
+            "note": "If input is sparse, algorithm must be set to 'brute' manually."
+        },
+        "description": "If the input data is sparse (e.g., CSR matrix), the algorithm parameter must be set to 'brute', as KDTree and BallTree do not support sparse data."
+    },
+    {
+        "api": "sklearn.neighbors.NearestNeighbors",
+        "version": "1.4.0",
+        "importance": "High",
+        "rule_name": "Metric compatibility with data type",
+        "function": "__init__",
+        "evaluator_function": "sklearn.neighbors.NearestNeighbors._validate_metric",
+        "threshold": {
+            "default": null,
+            "note": "The metric must be compatible with the data type (e.g., 'hamming' for categorical data)."
+        },
+        "description": "The chosen distance metric must be appropriate for the input data type (e.g., 'euclidean' for continuous data, 'hamming' for categorical)."
+    },
+    {
+        "api": "sklearn.neighbors.NearestNeighbors",
+        "version": "1.4.0",
+        "importance": "High",
+        "rule_name": "Feature scaling recommended",
+        "function": "fit",
+        "evaluator_function": "sklearn.preprocessing.StandardScaler.fit_transform",
+        "threshold": {
+            "default": null,
+            "note": "No strict threshold, but features should be scaled to similar ranges for best performance."
+        },
+        "description": "Features should be scaled (e.g., using StandardScaler) before fitting, as distance-based algorithms are sensitive to feature scales."
+    },
+    {
+        "api": "sklearn.neighbors.NearestNeighbors",
+        "version": "1.4.0",
+        "importance": "Medium",
+        "rule_name": "Tune leaf_size for performance",
+        "function": "__init__",
+        "evaluator_function": null,
+        "threshold": {
+            "default": 30,
+            "note": "Can be adjusted via the 'leaf_size' parameter to balance query speed and tree construction time."
+        },
+        "description": "The leaf_size parameter affects the trade-off between query speed and tree construction time. Smaller values can improve query time but increase tree construction time."
+    },
+    {
+        "api": "sklearn.neighbors.NearestNeighbors",
+        "version": "1.4.0",
+        "importance": "High",
+        "rule_name": "Set power parameter for Minkowski metric",
+        "function": "__init__",
+        "evaluator_function": null,
+        "threshold": {
+            "default": 2,
+            "note": "Can be adjusted via the 'p' parameter when metric='minkowski'."
+        },
+        "description": "When using the 'minkowski' metric, the 'p' parameter determines the power (e.g., p=2 for Euclidean, p=1 for Manhattan)."
+    },
+    {
+        "api": "sklearn.neighbors.NearestNeighbors",
+        "version": "1.4.0",
+        "importance": "Medium",
+        "rule_name": "Avoid KDTree/BallTree for high-dimensional data",
+        "function": "__init__",
+        "evaluator_function": "numpy.ndarray.shape",
+        "threshold": {
+            "default": 20,
+            "note": "For dimensions > 20, 'brute' is often more efficient. Adjust via the 'algorithm' parameter."
+        },
+        "description": "For high-dimensional data (n_features > 20), the 'brute' algorithm is typically more efficient than KDTree or BallTree due to the curse of dimensionality."
+    }
+]

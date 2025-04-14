@@ -14,5 +14,6 @@ class ContractStatus(Enum):
 
 
 ContractResult = Tuple[ContractStatus, Sequence[Callable]]
+# TODO: We currently have two definitions of this; one here, and one in the `rule` file
 Contract = Callable[[astroid.Call, DatasetTracker], ContractResult]
 ContractRule = Callable[[DatasetProperties], bool]

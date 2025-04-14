@@ -42,7 +42,7 @@ homepage = "https://github.com/wmeijer221/data-informed-linting"
 keywords = ["machine learning", "software engineering"]
 
 [tool.poetry.dependencies]
-python = "^3.10"                                         # Compatible python versions must be declared here
+python = "^3.10"                             # Compatible python versions must be declared here
 toml = "^0.10"
 pylint = { version = "~3.3.1" }
 astroid = { version = "~3.3.5" }
@@ -79,3 +79,8 @@ push = true
 "dille/__init__.py" = ['__version__ = "{version}"']
 ".devcontainer/install.sh" = ['pip install ./dist/dille-{version}.tar.gz']
 "Makefile" = ['pip install ./dist/dille-{version}.tar.gz']
+
+
+[tool.pytest.ini_options]
+log_cli = true
+log_cli_level = "INFO"
