@@ -7,7 +7,8 @@ from pylint.interfaces import UNDEFINED
 from dille.checkers.data_context import DatasetTracker
 from dille.util.astroid_utils import get_function_id_from_call
 from dille.checkers.api_contracts.supported import get_supported_contracts
-from dille.checkers.api_contracts.types import ContractStatus
+# from dille.checkers.api_contracts.types import ContractStatus
+from dille.checkers.api_contracts.rule import evaluate, RuleResult, RuleStatus
 
 # TODO: We could actively consider sklearn's pipelines somehow: https://scikit-learn.org/1.5/modules/generated/sklearn.pipeline.Pipeline.html#pipeline it does not seem to be very actively used, however.
 
@@ -32,7 +33,7 @@ class DatasetApiConflict(BaseChecker):
 
     name = "data-api-conflict"
     priority = -1
-    msgs = {MSG_KEY: DEFAULT_MESSAGE}
+    msgs = {}
     options = ()
 
     def __init__(self, linter):
@@ -50,31 +51,41 @@ class DatasetApiConflict(BaseChecker):
     def visit_return(self, return_node: astroid.Return) -> None:
         self.add_message(self.name, node=return_node)
 
-    def _handle_function_call(self, call_node: astroid.Call) -> ContractStatus:
+    def _handle_function_call(self, call_node: astroid.Call) -> bool:
         func_id = get_function_id_from_call(call_node)
 
         if func_id not in self.__supported_contracts:
-            logger.warning(f"Unsupported function id for contracts '{func_id}'")
-            return ContractStatus.UndefinedContract
+            logger.warning(
+                f"Unsupported function id for contracts '{func_id}'")
+            return False
 
         logger.info(f"Evaluating contract for '{func_id}'")
-        func = self.__supported_contracts[func_id]
-        contract_result, failed_preconditions = func(call_node, self._data_context)
+        rules = self.__supported_contracts[func_id]
 
-        if contract_result == ContractStatus.Failed:
-            self._report_failed_contract(call_node, func_id, failed_preconditions)
+        rule_results = [evaluate(rule, call_node, self._data_context)
+                        for rule in rules]
+        failed_results = [result for result in rule_results
+                          if result.status == RuleStatus.Failed]
 
-        return contract_result
+        logger.info(
+            f"Violation of {len(failed_results)} rule(s) in '{func_id}'.")
 
-    def _report_failed_contract(self, call_node: astroid.Call, func_id: str, failed_preconditions: list) -> None:
+        for failed_result in failed_results:
+            self._report_failed_contract(call_node, failed_result)
+
+        return True
+
+    def _report_failed_contract(self, call_node: astroid.Call, failed_rule: RuleResult) -> None:
         # Handles failed cases.
-        failed_precon_str = ", ".join([func.__name__ for func in failed_preconditions])
-        specific_message = SPECIFIC_MESSAGE.format(func=func_id, n=len(failed_preconditions), precons=failed_precon_str)
-        self.msgs[MSG_KEY] = (
-            DEFAULT_MESSAGE[0],
-            DEFAULT_MESSAGE[1],
-            specific_message,
+
+        encoded_name = failed_rule.rule.rule_name.lower().replace(" ", "-")
+        message = f"Violation in input data of '{failed_rule.rule.api}': {encoded_name} ({failed_rule.rule.id}) - {failed_rule.rule.description}."
+        # TODO: Not sure if this violates any standard.
+        specific_message = (
+            failed_rule.rule.rule_name,
+            encoded_name,
+            message,
         )
+        self.msgs[MSG_KEY] = specific_message
         # TODO: specify confidence level somehow. This is likely rule-dependent, so likely should be propagated to the specific functions.
-        self.add_message(self.name, node=call_node, confidence=UNDEFINED)
-        logger.info(specific_message)
+        self.add_message(encoded_name, node=call_node, confidence=UNDEFINED)

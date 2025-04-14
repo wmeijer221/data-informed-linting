@@ -14,12 +14,13 @@ class TestTestDatasetRead(pylint.testutils.CheckerTestCase):
     def test_violate_svc_range_is_equal(self):
         """Message should be added if there is a chain indexing on pandas dataframe."""
 
-        body = load_data_based_script_as_ast_body("simple_svm.py", ["my_data.csv", "my_data_labels.csv"])
+        body = load_data_based_script_as_ast_body(
+            "simple_svm.py", ["my_data.csv", "my_data_labels.csv"])
         run_all_assignments(self.checker, body)
 
         svc_call_node = body[7].value
         expected_msg = pylint.testutils.MessageTest(
-            msg_id="data-api-conflict",
+            msg_id="data-has-equal-ranges",
             node=svc_call_node,
             line=svc_call_node.lineno,
             end_line=svc_call_node.end_lineno,
@@ -28,19 +29,17 @@ class TestTestDatasetRead(pylint.testutils.CheckerTestCase):
         )
         with self.assertAddsMessages(expected_msg):
             self.checker.visit_call(svc_call_node)
-
-        violated_contract = "range_is_equal"
-        assert any(violated_contract in message.description for message in self.checker.messages)
 
     def test_violate_svc_class_imbalance(self):
         """Message should be added if there is a chain indexing on pandas dataframe."""
 
-        body = load_data_based_script_as_ast_body("simple_svm.py", ["my_data.csv", "my_imbalanced_labels.csv"])
+        body = load_data_based_script_as_ast_body(
+            "simple_svm.py", ["my_equal_data.csv", "my_imbalanced_labels.csv"])
         run_all_assignments(self.checker, body)
 
         svc_call_node = body[7].value
         expected_msg = pylint.testutils.MessageTest(
-            msg_id="data-api-conflict",
+            msg_id="target-classes-must-be-balanced",
             node=svc_call_node,
             line=svc_call_node.lineno,
             end_line=svc_call_node.end_lineno,
@@ -49,6 +48,3 @@ class TestTestDatasetRead(pylint.testutils.CheckerTestCase):
         )
         with self.assertAddsMessages(expected_msg):
             self.checker.visit_call(svc_call_node)
-
-        violated_contract = "has_class_imbalance"
-        assert any(violated_contract in message.description for message in self.checker.messages)
