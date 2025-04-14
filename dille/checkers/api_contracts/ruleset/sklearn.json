@@ -7,7 +7,7 @@
         "evaluator_function": "dille.checkers.api_contracts.sklearn_svc.sklearn_svm_SVC_fit_range",
         "threshold": null,
         "description": "The data must have equal ranges for all features. The fit method will fail if this is not satisfied.",
-        "id": "A000"
+        "id": "000F"
     },
     {
         "api": "sklearn.svm.SVC.fit",
