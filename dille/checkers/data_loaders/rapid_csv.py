@@ -10,7 +10,7 @@ from dille.checkers.sampling.rapid_csv_sampler import RapidCsvSampler
 from dille.config import ConfigKeys, get_setting
 
 
-logger = logging.Logger(__name__)
+logger = logging.getLogger(__name__)
 
 
 def pandas_read_csv(call_node: astroid.Call) -> pd.DataFrame:

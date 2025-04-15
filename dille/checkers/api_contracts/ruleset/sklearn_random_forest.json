@@ -1,0 +1,46 @@
+[
+    {
+        "inherits": "TMPLF000",
+        "api": "sklearn.ensemble.RandomForestClassifier.fit",
+        "parameter_keys": [
+            "X",
+            "y",
+            "sample_weight"
+        ],
+        "version": "1.6.1",
+        "description": "Multiclass classification is not supported when using monotonic constraints (monotonic_cst). These require binary, single-output classification tasks and complete data.",
+        "id": "SKRFF000"
+    },
+    {
+        "inherits": "TMPLF001",
+        "api": "sklearn.ensemble.RandomForestClassifier.fit",
+        "parameter_keys": [
+            "X",
+            "y",
+            "sample_weight"
+        ],
+        "version": "1.6.1",
+        "description": "Multi-output classification is not supported when using monotonic constraints (monotonic_cst). These require binary, single-output classification tasks and complete data.",
+        "id": "SKRFF001"
+    },
+    {
+        "inherits": "TMPLF002",
+        "api": "sklearn.ensemble.RandomForestClassifier.fit",
+        "parameter_keys": [
+            "X",
+            "y",
+            "sample_weight"
+        ],
+        "version": "1.6.1",
+        "description": "Using data with missing values is not supported when using monotonic constraints (monotonic_cst).",
+        "id": "SKRFF002"
+    },
+    {
+        "api": "sklearn.ensemble.RandomForestClassifier.feature_importances_",
+        "version": "1.6.1",
+        "rule_name": "High Cardinality Sensitivity of Gini Impurity",
+        "description": "Impurity-based feature importance (feature_importances_) may be biased toward high-cardinality features. Use permutation importance for more reliable metrics.",
+        "inherits": "TMPLF003",
+        "id": "SKRFF003"
+    }
+]

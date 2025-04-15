@@ -1,0 +1,136 @@
+[
+    {
+        "api": "sklearn.svm.SVC",
+        "version": "1.6.1",
+        "importance": "Critical",
+        "rule_name": "kernel_compatibility_for_precomputed",
+        "function": "fit",
+        "evaluator_function": "numpy.array.shape",
+        "threshold": {
+            "default": null,
+            "note": "Input must be (n_samples, n_samples) when kernel='precomputed'"
+        },
+        "description": "For kernel='precomputed', input X must be a square matrix matching (n_samples, n_samples). Other kernels require (n_samples, n_features).",
+        "id": "SVC001"
+    },
+    {
+        "api": "sklearn.svm.SVC",
+        "version": "1.6.1",
+        "importance": "High",
+        "rule_name": "gamma_parameter_handling",
+        "function": "__init__",
+        "evaluator_function": "sklearn.utils.validation.check_is_fitted",
+        "threshold": {
+            "default": "'scale'",
+            "note": "If gamma='scale', uses 1/(n_features * X.var()); 'auto' uses 1/n_features"
+        },
+        "description": "Gamma parameter must be configured appropriately: 'scale' for normalized variance, 'auto' for feature count, or a non-negative float:cite[1]:cite[6].",
+        "id": "SVC002"
+    },
+    {
+        "api": "sklearn.svm.SVC",
+        "version": "1.6.1",
+        "importance": "Critical",
+        "rule_name": "probability_estimation_requirement",
+        "function": "fit",
+        "evaluator_function": null,
+        "threshold": {
+            "default": false,
+            "note": "Must set probability=True before calling fit()"
+        },
+        "description": "Probability estimates require enabling probability=True prior to fitting, which adds computational overhead via 5-fold cross-validation:cite[1]:cite[6].",
+        "id": "SVC003"
+    },
+    {
+        "api": "sklearn.svm.SVC",
+        "version": "1.6.1",
+        "importance": "High",
+        "rule_name": "class_weight_imbalance_handling",
+        "function": "__init__",
+        "evaluator_function": "sklearn.utils.class_weight.compute_class_weight",
+        "threshold": {
+            "default": null,
+            "note": "Use class_weight='balanced' for automatic adjustment based on class frequencies"
+        },
+        "description": "For imbalanced classes, use class_weight='balanced' to adjust C values inversely proportional to class frequencies:cite[1]:cite[4].",
+        "id": "SVC004"
+    },
+    {
+        "api": "sklearn.svm.SVC",
+        "version": "1.6.1",
+        "importance": "Medium",
+        "rule_name": "max_iterations_limit",
+        "function": "__init__",
+        "evaluator_function": null,
+        "threshold": {
+            "default": -1,
+            "note": "Set max_iter to a finite value (e.g., 10,000) for large datasets to avoid infinite loops"
+        },
+        "description": "The solver may not converge with default max_iter=-1 (no limit). Adjust for complex problems to prevent excessive training times:cite[1]:cite[6].",
+        "id": "SVC005"
+    },
+    {
+        "api": "sklearn.svm.SVC",
+        "version": "1.6.1",
+        "importance": "High",
+        "rule_name": "feature_scaling_requirement",
+        "function": "fit",
+        "evaluator_function": "sklearn.preprocessing.StandardScaler",
+        "threshold": null,
+        "description": "Features should be scaled (e.g., via StandardScaler) as SVC is sensitive to feature magnitudes, especially with RBF/poly kernels:cite[7]:cite[4].",
+        "id": "SVC006"
+    },
+    {
+        "api": "sklearn.svm.SVC",
+        "version": "1.6.1",
+        "importance": "Medium",
+        "rule_name": "decision_function_shape_configuration",
+        "function": "predict",
+        "evaluator_function": null,
+        "threshold": {
+            "default": "'ovr'",
+            "note": "Use break_ties=True with decision_function_shape='ovr' for consistent class selection in multiclass"
+        },
+        "description": "For multiclass, decision_function_shape='ovr' converts OVO to OVR decision values. Tie-breaking adds computational cost:cite[1]:cite[4].",
+        "id": "SVC007"
+    },
+    {
+        "api": "sklearn.svm.SVC",
+        "version": "1.6.1",
+        "importance": "Critical",
+        "rule_name": "sparse_data_compatibility",
+        "function": "fit",
+        "evaluator_function": "scipy.sparse.issparse",
+        "threshold": null,
+        "description": "Sparse input data must retain the same format (e.g., CSR matrix) during training and prediction. Dense arrays may incur conversions:cite[4]:cite[6].",
+        "id": "SVC008"
+    },
+    {
+        "api": "sklearn.svm.SVC",
+        "version": "1.6.1",
+        "importance": "High",
+        "rule_name": "kernel_parameter_selection",
+        "function": "__init__",
+        "evaluator_function": null,
+        "threshold": {
+            "default": "'rbf'",
+            "note": "Linear kernel preferred for high-dimensional data; RBF for non-linear separable data"
+        },
+        "description": "Kernel choice significantly impacts performance: 'linear' for speed, 'rbf' for complex boundaries, 'poly' for polynomial relationships:cite[4]:cite[7].",
+        "id": "SVC009"
+    },
+    {
+        "api": "sklearn.svm.SVC",
+        "version": "1.6.1",
+        "importance": "Medium",
+        "rule_name": "cache_size_optimization",
+        "function": "__init__",
+        "evaluator_function": null,
+        "threshold": {
+            "default": 200,
+            "note": "Increase cache_size (in MB) for large datasets to reduce kernel recomputation"
+        },
+        "description": "Larger cache_size improves performance by storing kernel computations, but requires sufficient memory:cite[1]:cite[6].",
+        "id": "SVC010"
+    }
+]

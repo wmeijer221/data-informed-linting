@@ -16,8 +16,14 @@ class PropertyKey(Enum):
     StDev = "stdev"
     L2Norms = "l2_norms"
     ValueCounts = "value_counts"
+    Unique = "unique",
+    HasNa = "hasna"
 
 
+# TODO: We need a more indirect link for these properties.
+# This will not be maintainable in the long run and quite
+# restrictive in general; rules should be able to calculate
+# arbitrary properties and cache those somehow.
 _SUPPORTED: Mapping[PropertyKey, Callable[[pd.DataFrame], pd.Series]] = {
     PropertyKey.Min: lambda ds: ds.min(),
     PropertyKey.Max: lambda ds: ds.max(),
@@ -26,6 +32,8 @@ _SUPPORTED: Mapping[PropertyKey, Callable[[pd.DataFrame], pd.Series]] = {
     PropertyKey.StDev: lambda ds: ds.std(),
     PropertyKey.L2Norms: lambda ds: np.linalg.norm(ds, axis=0),
     PropertyKey.ValueCounts: lambda ds: ds.value_counts(),
+    PropertyKey.Unique: lambda ds: ds.nunique(),
+    PropertyKey.HasNa: lambda ds: ds.isna().any().any(),
 }
 
 

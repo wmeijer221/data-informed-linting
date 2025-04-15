@@ -7,8 +7,7 @@ from pylint.interfaces import UNDEFINED
 from dille.checkers.data_context import DatasetTracker
 from dille.util.astroid_utils import get_function_id_from_call
 from dille.checkers.api_contracts.supported import get_supported_contracts
-# from dille.checkers.api_contracts.types import ContractStatus
-from dille.checkers.api_contracts.rule import evaluate, RuleResult, RuleStatus
+from dille.checkers.api_contracts.rule import evaluate, EvaluationContext, RuleResult, RuleStatus
 
 # TODO: We could actively consider sklearn's pipelines somehow: https://scikit-learn.org/1.5/modules/generated/sklearn.pipeline.Pipeline.html#pipeline it does not seem to be very actively used, however.
 
@@ -16,12 +15,6 @@ logger = logging.getLogger(__name__)
 
 
 MSG_KEY = "W5200"
-DEFAULT_MESSAGE = (
-    "Dataset API conflict",
-    "data-api-conflict",
-    "There is a conflict between the used API and the distribution of the inserted data.",
-)
-SPECIFIC_MESSAGE = "The input data of {func} violates {n} of the method's preconditions: {precons}."
 
 
 class DatasetApiConflict(BaseChecker):
@@ -62,8 +55,9 @@ class DatasetApiConflict(BaseChecker):
         logger.info(f"Evaluating contract for '{func_id}'")
         rules = self.__supported_contracts[func_id]
 
-        rule_results = [evaluate(rule, call_node, self._data_context)
-                        for rule in rules]
+        eval_contexts = (EvaluationContext(rule, call_node, self._data_context)
+                         for rule in rules)
+        rule_results = (evaluate(context) for context in eval_contexts)
         failed_results = [result for result in rule_results
                           if result.status == RuleStatus.Failed]
 

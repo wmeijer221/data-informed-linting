@@ -57,11 +57,15 @@ def __load_supported_contracts():
                 if "inherits" in rule:
                     _inheriting_rules.append(rule)
                     continue
+                if rule["id"] in _id_to_rule_mapping:
+                    raise ValueError(f"Duplicate rule ID found: {rule['id']}")
+                _id_to_rule_mapping[rule["id"]] = rule
                 parsed_rule = Rule.from_dict(rule)
-                new_supported[parsed_rule.api].append(parsed_rule)
-                _id_to_rule_mapping[parsed_rule.id] = rule
+                if not parsed_rule is None:
+                    new_supported[parsed_rule.api].append(parsed_rule)
 
     # Resolves inheriting rules.
+    logger.info(f"Loading {len(_inheriting_rules)} inheriting rules")
     for rule in _inheriting_rules:
         if rule.get("inherits") not in _id_to_rule_mapping:
             raise ValueError(
