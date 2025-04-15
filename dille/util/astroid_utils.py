@@ -23,15 +23,8 @@ def get_function_id_from_call(call_node: astroid.Call,
         raise ValueError(
             "Provided astroid.Call.func object is not astroid.Attribute or astroid.Name")
 
-    parts = []
-
-    # Resolves attributes untili name is found.
-    current = func
-    while isinstance(current, astroid.Attribute):
-        parts.insert(0, current.attrname)
-        current = current.expr
-    if isinstance(current, astroid.Name):
-        parts.insert(0, current.name)
+    # Resolves attributes until name is found.
+    parts = get_function_id_from_func(func)
 
     # Loads globals if necessary/wanted
     if _globals is None and search_globals:
@@ -57,6 +50,17 @@ def get_function_id_from_call(call_node: astroid.Call,
         setattr(call_node, "full_name", full_name)
 
     return full_name
+
+
+def get_function_id_from_func(func: astroid.NodeNG) -> Sequence[str]:
+    parts = []
+    current = func
+    while isinstance(current, astroid.Attribute):
+        parts.insert(0, current.attrname)
+        current = current.expr
+    if isinstance(current, astroid.Name):
+        parts.insert(0, current.name)
+    return parts
 
 
 def get_expr_module(expr: astroid.Expr) -> astroid.Module:

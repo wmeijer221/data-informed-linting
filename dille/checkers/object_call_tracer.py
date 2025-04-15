@@ -1,0 +1,47 @@
+
+import astroid
+
+from dille.util.astroid_utils import get_function_id_from_func
+
+
+class ObjectCallTracer:
+    """Simple memento object that stores the trace of function calls on any particular object."""
+
+    def __init__(self):
+        self._call_trace = dict()
+
+    def add_new_object(self, assign_node: astroid.Assign) -> bool:
+        """Adds a new object to the trace."""
+
+        # This somewhat verifies whether it's a constructor call. Not really, though.
+        source_node = assign_node.value
+        if not isinstance(source_node, astroid.Call):
+            return False
+
+        # NOTE: I assume the target is one element of type AssignName.
+        object_name = assign_node.targets[0].name
+
+        self._call_trace[object_name] = list()
+        added_call = self._add_call(object_name, source_node)
+
+        if not added_call:
+            del self._call_trace[object_name]
+
+        return added_call
+
+    def add_new_call(self, call_node: astroid.Call) -> bool:
+        """Adds a function call to the trace."""
+
+        source_node = get_function_id_from_func(source_node.func)
+        obj_name = source_node[0]
+
+        if obj_name not in self._call_trace:
+            return False
+
+        added_call = self._add_call(obj_name, call_node)
+
+        return added_call
+
+    def _add_call(self, object_name, call_node: astroid.Call) -> bool:
+        self._call_trace[object_name].append(call_node)
+        return True
