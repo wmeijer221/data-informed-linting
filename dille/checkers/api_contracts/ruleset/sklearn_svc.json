@@ -1,6 +1,11 @@
 [
     {
         "api": "sklearn.svm.SVC.fit",
+        "parameter_keys": [
+            "X",
+            "y",
+            "sample_weight"
+        ],
         "version": "1.6.1",
         "importance": "Critical",
         "rule_name": "kernel_compatibility_for_precomputed",
@@ -10,8 +15,12 @@
         "id": "SKSVF000"
     },
     {
-        "__TODO": "This method should consider scaling considerations in the .fit() call but also those passed to the __init__() method.",
         "api": "sklearn.svm.SVC.fit",
+        "parameter_keys": [
+            "X",
+            "y",
+            "sample_weight"
+        ],
         "version": "1.6.1",
         "importance": "Critical",
         "id": "SKSVF001",
@@ -19,13 +28,33 @@
     },
     {
         "api": "sklearn.svm.SVC.fit",
+        "parameter_keys": [
+            "X",
+            "y",
+            "sample_weight"
+        ],
         "version": "1.6.1",
         "importance": "Critical",
         "id": "SKSVF002",
         "inherits": "TMPLF005"
     },
     {
+        "api": "sklearn.svm.SVC.fit",
+        "parameter_keys": [
+            "X",
+            "y",
+            "sample_weight"
+        ],
+        "version": "1.6.1",
+        "importance": "Critical",
+        "id": "SKSVF007",
+        "inherits": "TMPLF007"
+    },
+    {
         "api": "sklearn.svm.SVC.fit.predict",
+        "parameter_keys": [
+            "X"
+        ],
         "version": "1.6.1",
         "importance": "Medium",
         "rule_name": "decision_function_shape_configuration",
@@ -36,12 +65,22 @@
     },
     {
         "api": "sklearn.svm.SVC.fit",
+        "parameter_keys": [
+            "X",
+            "y",
+            "sample_weight"
+        ],
         "version": "1.6.1",
         "id": "SKSVF004",
         "inherits": "TMPLF006"
     },
     {
         "api": "sklearn.svm.SVC.fit",
+        "parameter_keys": [
+            "X",
+            "y",
+            "sample_weight"
+        ],
         "version": "1.6.1",
         "importance": "High",
         "rule_name": "Performance Risk With High Dimensionality",
@@ -55,6 +94,11 @@
     },
     {
         "api": "sklearn.svm.SVC.fit",
+        "parameter_keys": [
+            "X",
+            "y",
+            "sample_weight"
+        ],
         "version": "1.6.1",
         "importance": "Medium",
         "rule_name": "Cache Size Optimization",

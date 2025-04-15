@@ -42,5 +42,17 @@
         "description": "Impurity-based feature importance (feature_importances_) may be biased toward high-cardinality features. Use permutation importance for more reliable metrics.",
         "inherits": "TMPLF003",
         "id": "SKRFF003"
+    },
+    {
+        "api": "sklearn.ensemble.RandomForestClassifier.fit",
+        "parameter_keys": [
+            "X",
+            "y",
+            "sample_weight"
+        ],
+        "version": "1.6.1",
+        "importance": "Critical",
+        "id": "SKRFF004",
+        "inherits": "TMPLF004"
     }
 ]

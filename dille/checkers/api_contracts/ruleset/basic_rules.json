@@ -59,13 +59,28 @@
     },
     {
         "importance": "Critical",
-        "rule_name": "Data has equal scales",
+        "rule_name": "Data Has Equal Scales",
         "evaluator_function": "dille.checkers.api_contracts.basics.no_unequal_scales",
         "description": "The data must have equal scales for all features. The fit method will fail if this is not satisfied.",
         "variables": {
             "dataset": "X"
         },
+        "threshold": {
+            "default": 10,
+            "note": "The maximum ratio between the minimum and maximum L2 norms of the features in the dataset. The ratio must be smaller than this number."
+        },
         "id": "TMPLF005"
+    },
+    {
+        "importance": "Critical",
+        "rule_name": "Data Has Equal Ranges",
+        "evaluator_function": "dille.checkers.api_contracts.basics.no_unequal_ranges",
+        "description": "The data must have equal ranges for all features. The fit method will fail if this is not satisfied.",
+        "variables": {
+            "dataset": "X"
+        },
+        "threshold": null,
+        "id": "TMPLF007"
     },
     {
         "rule_name": "Unsupported Sparse Predict Data",

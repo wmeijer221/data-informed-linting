@@ -1,6 +1,9 @@
+from scipy.stats import chisquare
+
 from dille.checkers.api_contracts.rule import EvaluationContext
 from dille.checkers.properties.supported import PropertyKey
 from dille.checkers.properties.dataset_properties import DatasetProperties
+from dille.config import get_setting, ConfigKeys
 from dille.util.astroid_utils import build_kwargs
 
 # TODO: There's lots of boilerplate in these methods (loading properties from data etc.)
@@ -33,21 +36,82 @@ def no_missing_data(context: EvaluationContext) -> bool:
     label_key = context.rule.variables['dataset']
     properties = get_my_properties(context, label_key)
     # NOTE: This is only a limited means to test missing data.
-    # What about poorly imputed data (e.g., when it's 0 or "")
+    # What about poorly imputed data (e.g., when it's 0 or "")?
     has_missing_data = properties[PropertyKey.HasNa]
     return not has_missing_data
 
 
 def no_high_cardinality(context: EvaluationContext) -> bool:
+    # TODO: the only rule that uses this is `SKRFF003` which is a rule on a property. We don't support properties yet.
     return True
 
 
 def no_class_imbalance(context: EvaluationContext) -> bool:
-    return True
+    """Fails when the dataset is statistically significantly imbalanced and the `sample_weight`
+    is not used, or when it is while there is no statistically significant imbalance."""
+    # TODO: This method should consider sample_weights in the .fit() call but also those passed to the __init__() method.
+
+    # Collects label dataset properties
+    label_key = context.rule.variables['labels']
+    kwargs = build_kwargs(context.evaluated_ast_node,
+                          context.rule.parameter_keys)
+    labels_name = kwargs[label_key]
+    properties = context.dataset_tracker.get_properties_of(labels_name)
+
+    # Determines whether there is an imbalance using Chi2.
+    value_counts = properties[PropertyKey.ValueCounts]
+    observed = value_counts.values
+    expected = [sum(observed) / len(observed)] * len(observed)
+    _, p_value = chisquare(observed, f_exp=expected)
+    max_p_value = get_setting(ConfigKeys.PValue)
+    is_imbalanced = p_value < max_p_value
+
+    # Evaluates whether the imbalance is properly accounted for.
+    # Is true when there is an imbalance and the sample_weight is used.
+    uses_sample_weight = "sample_weight" in kwargs
+    correct_balance_consideration = uses_sample_weight == is_imbalanced
+    return correct_balance_consideration
 
 
 def no_unequal_scales(context: EvaluationContext) -> bool:
-    return True
+    # Loads properties
+    label_key = context.rule.variables['dataset']
+    kwargs = build_kwargs(context.evaluated_ast_node,
+                          context.rule.parameter_keys)
+    labels_name = kwargs[label_key]
+    properties = context.dataset_tracker.get_properties_of(labels_name)
+
+    # Calculates the difference in scale by taking the ratio between the
+    # largest and smallest L2 norm in the dataset.
+    l2_norms = properties[PropertyKey.L2Norms]
+    mn = min(l2_norms)
+    mx = max(l2_norms)
+    ratio = mx / mn
+
+    # Checks if the ratio is within the threshold.
+    l2_scale_threshold = context.rule.threshold.default if context.rule.threshold else 10
+    scale_inequality_is_low_enough = ratio < l2_scale_threshold
+
+    return scale_inequality_is_low_enough
+
+
+def no_unequal_ranges(context: EvaluationContext) -> bool:
+    """Fails if the numeric features in the dataset are not exactly the same range."""
+    # Loads properties
+    label_key = context.rule.variables['dataset']
+    kwargs = build_kwargs(context.evaluated_ast_node,
+                          context.rule.parameter_keys)
+    labels_name = kwargs[label_key]
+    properties = context.dataset_tracker.get_properties_of(labels_name)
+
+    # Calculates the difference in scale by taking the ratio between the
+    # largest and smallest L2 norm in the dataset.
+    minima = properties[PropertyKey.Min]
+    same_minimum = all(mn == minima.iloc[0] for mn in minima.iloc[1:])
+    maxima = properties[PropertyKey.Max]
+    same_maximum = all(mx == maxima.iloc[0] for mx in maxima.iloc[1:])
+    same_range = same_minimum and same_maximum
+    return same_range
 
 
 def predict_data_cannot_be_sparse_when_fit_data_is_dense(context: EvaluationContext) -> bool:
