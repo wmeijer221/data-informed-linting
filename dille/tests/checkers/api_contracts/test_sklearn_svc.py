@@ -60,3 +60,22 @@ class TestTestDatasetRead(pylint.testutils.CheckerTestCase):
         )
         with self.assertAddsMessages(expected_msg):
             self.checker.visit_call(svc_call_node)
+
+    def test_violate_svc_precompute_square_matrix(self):
+        """Message should be added if there is a chain indexing on pandas dataframe."""
+
+        body = load_data_based_script_as_ast_body(
+            "simple_svm_precomputed.py", ["my_equal_data.csv", "my_data_labels.csv"])
+        run_all_assignments(self.checker, body)
+
+        svc_call_node = body[7].value
+        expected_msg = pylint.testutils.MessageTest(
+            msg_id="kernel-compatibility-for-precomputed",
+            node=svc_call_node,
+            line=svc_call_node.lineno,
+            end_line=svc_call_node.end_lineno,
+            col_offset=svc_call_node.col_offset,
+            end_col_offset=svc_call_node.end_col_offset,
+        )
+        with self.assertAddsMessages(expected_msg):
+            self.checker.visit_call(svc_call_node)

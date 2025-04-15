@@ -35,7 +35,7 @@ _SUPPORTED: Mapping[PropertyKey, Callable[[pd.DataFrame], pd.Series]] = {
     PropertyKey.ValueCounts: lambda ds: ds.value_counts(),
     PropertyKey.Unique: lambda ds: ds.nunique(),
     PropertyKey.HasNa: lambda ds: ds.isna().any().any(),
-    PropertyKey.Dimensionality: lambda ds: ds.shape[1],
+    PropertyKey.Dimensionality: lambda ds: ds.shape,
 }
 
 

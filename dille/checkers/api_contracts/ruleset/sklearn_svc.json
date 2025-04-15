@@ -8,8 +8,8 @@
         ],
         "version": "1.6.1",
         "importance": "Critical",
-        "rule_name": "kernel_compatibility_for_precomputed",
-        "evaluator_function": "dille.checkers.api_contracts.basics.require_square_matrix",
+        "rule_name": "Kernel Compatibility For Precomputed",
+        "evaluator_function": "dille.checkers.api_contracts.sklearn_svc.require_square_matrix",
         "threshold": null,
         "description": "For kernel='precomputed', input X must be a square matrix matching (n_samples, n_samples). Other kernels require (n_samples, n_features).",
         "id": "SKSVF000"
@@ -102,7 +102,7 @@
         "version": "1.6.1",
         "importance": "Medium",
         "rule_name": "Cache Size Optimization",
-        "evaluator_function": "dille.checkers.api_contracts.sklearn_svc.high_dimensionality_requires_linear_kernel",
+        "evaluator_function": "dille.checkers.api_contracts.sklearn_svc.increase_cache_size",
         "threshold": {
             "default": 10000,
             "note": "Increase cache_size (in MB) for large datasets to reduce kernel recomputation"
