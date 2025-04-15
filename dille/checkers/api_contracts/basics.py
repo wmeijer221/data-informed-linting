@@ -116,4 +116,5 @@ def no_unequal_ranges(context: EvaluationContext) -> bool:
 
 
 def predict_data_cannot_be_sparse_when_fit_data_is_dense(context: EvaluationContext) -> bool:
+    # TODO: implement this once we have support for evaluating previous function calls.
     return True
