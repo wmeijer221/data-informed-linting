@@ -5,6 +5,7 @@ from typing import Optional, Dict, Any, Callable, Sequence
 from enum import Enum
 
 from dille.checkers.data_context import DatasetTracker
+from dille.checkers.object_call_tracer import ObjectCallTracer
 
 import logging
 logger = logging.getLogger(__name__)
@@ -93,13 +94,17 @@ class EvaluationContext:
     rule: Rule
     evaluated_ast_node: astroid.NodeNG
     dataset_tracker: DatasetTracker
+    call_tracer: ObjectCallTracer
     args: tuple
     kwargs: Dict[str, Any]
 
-    def __init__(self, rule: Rule, evaluated_ast_node: astroid.NodeNG, dataset_tracker: DatasetTracker, *args, **kwargs):
+    def __init__(self, rule: Rule, evaluated_ast_node: astroid.NodeNG,
+                 dataset_tracker: DatasetTracker, call_tracer: ObjectCallTracer,
+                 *args, **kwargs):
         self.rule = rule
         self.evaluated_ast_node = evaluated_ast_node
         self.dataset_tracker = dataset_tracker
+        self.call_tracer = call_tracer
         self.args = args
         self.kwargs = kwargs
 

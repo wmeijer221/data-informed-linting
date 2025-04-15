@@ -1,5 +1,6 @@
 
 import astroid
+from collections.abc import Sequence
 
 from dille.util.astroid_utils import get_function_id_from_func
 
@@ -45,3 +46,15 @@ class ObjectCallTracer:
     def _add_call(self, object_name, call_node: astroid.Call) -> bool:
         self._call_trace[object_name].append(call_node)
         return True
+
+    def get_trace_from_call(self, call_node: astroid.Call) -> Sequence[astroid.Call] | None:
+        """Retrieves the trace of function calls for a specific object."""
+        func_id = get_function_id_from_func(call_node.func)
+        obj_name = func_id[0]
+
+        if obj_name not in self._call_trace:
+            return None
+
+        trace = self._call_trace[obj_name]
+
+        return trace

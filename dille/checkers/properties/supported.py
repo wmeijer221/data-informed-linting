@@ -18,6 +18,7 @@ class PropertyKey(Enum):
     ValueCounts = "value_counts"
     Unique = "unique",
     HasNa = "hasna"
+    Dimensionality = "dimensionality"
 
 
 # TODO: We need a more indirect link for these properties.
@@ -34,6 +35,7 @@ _SUPPORTED: Mapping[PropertyKey, Callable[[pd.DataFrame], pd.Series]] = {
     PropertyKey.ValueCounts: lambda ds: ds.value_counts(),
     PropertyKey.Unique: lambda ds: ds.nunique(),
     PropertyKey.HasNa: lambda ds: ds.isna().any().any(),
+    PropertyKey.Dimensionality: lambda ds: ds.shape[1],
 }
 
 

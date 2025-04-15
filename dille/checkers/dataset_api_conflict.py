@@ -64,7 +64,7 @@ class DatasetApiConflict(BaseChecker):
         logger.info(f"Evaluating contract for '{func_id}'")
         rules = self.__supported_contracts[func_id]
 
-        eval_contexts = (EvaluationContext(rule, call_node, self._data_context)
+        eval_contexts = (EvaluationContext(rule, call_node, self._data_context, self._call_tracer)
                          for rule in rules)
         rule_results = (evaluate(context) for context in eval_contexts)
         failed_results = [result for result in rule_results
