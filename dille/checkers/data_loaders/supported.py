@@ -18,6 +18,8 @@ def get_supported_loaders() -> Mapping[str, Callable[[astroid.Call], Any]]:
 
             return SUPPORTED_PANDAS
         case "rapid_csv":
+            # TODO: We need to extract a dataset size estimation from the sampler.
+            # the number of data points is quite commonly used as a prerequisite.
             from dille.checkers.data_loaders.rapid_csv import SUPPORTED_RAPID_CSV
 
             return SUPPORTED_RAPID_CSV
