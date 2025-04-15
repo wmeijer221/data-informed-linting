@@ -18,7 +18,8 @@
 				"tamasfe.even-better-toml",
 				"mechatroner.rainbow-csv",
 				"ms-toolsai.datawrangler",
-				"ms-toolsai.jupyter"
+				"ms-toolsai.jupyter",
+				"Gruntfuggly.todo-tree"
 			],
 			"settings": {
 				"python.defaultInterpreterPath": "/home/vscode/.cache/pypoetry/virtualenvs/dille-AFxQFWBa-py3.10"
