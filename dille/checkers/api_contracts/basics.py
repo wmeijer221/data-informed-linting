@@ -74,6 +74,7 @@ def no_class_imbalance(context: EvaluationContext) -> bool:
 
 
 def no_unequal_scales(context: EvaluationContext) -> bool:
+    """Failes if the numeric features in the dataset do not have a similar scale according to L2 norms."""
     # Loads properties
     label_key = context.rule.variables['dataset']
     kwargs = build_kwargs(context.evaluated_ast_node,

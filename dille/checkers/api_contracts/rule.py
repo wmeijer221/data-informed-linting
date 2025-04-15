@@ -1,7 +1,7 @@
 import astroid
 import importlib
 from dataclasses import dataclass
-from typing import Optional, Dict, Any, Callable, Sequence, Mapping
+from typing import Optional, Dict, Any, Callable, Sequence
 from enum import Enum
 
 from dille.checkers.data_context import DatasetTracker
@@ -88,10 +88,6 @@ class RuleStatus(Enum):
     UndefinedContract = 2
 
 
-EvaluatorFunction = Callable[[Rule, astroid.NodeNG,
-                              DatasetTracker, Sequence, Mapping], bool]
-
-
 @dataclass()
 class EvaluationContext:
     rule: Rule
@@ -149,7 +145,8 @@ def evaluate(context: EvaluationContext) -> RuleResult:
     return result
 
 
-def _get_function(func_spec: str) -> EvaluatorFunction:
+def _get_function(func_spec: str) -> Callable[[EvaluationContext], bool]:
+    """Load a function from a string specification (module.function_name)"""
     module_path, func_name = func_spec.rsplit('.', 1)
     module = importlib.import_module(module_path)
     function = getattr(module, func_name)
