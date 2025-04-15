@@ -33,7 +33,7 @@ class ObjectCallTracer:
     def add_new_call(self, call_node: astroid.Call) -> bool:
         """Adds a function call to the trace."""
 
-        source_node = get_function_id_from_func(source_node.func)
+        source_node = get_function_id_from_func(call_node.func)
         obj_name = source_node[0]
 
         if obj_name not in self._call_trace:

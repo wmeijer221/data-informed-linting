@@ -49,6 +49,11 @@ class DatasetApiConflict(BaseChecker):
 
     def visit_call(self, call_node: astroid.Call) -> None:
         _ = self._handle_function_call(call_node)
+        self._call_tracer.add_new_call(call_node)
+
+    def visit_expr(self, expr_node: astroid.Expr) -> None:
+        if isinstance(expr_node.value, astroid.Call):
+            self.visit_call(expr_node.value)
 
     def visit_return(self, return_node: astroid.Return) -> None:
         self.add_message(self.name, node=return_node)

@@ -21,8 +21,10 @@ def load_data_based_script(script_path: Path, data_paths: Sequence[Path] | Mappi
     assert script_path.exists(), f"Script path '{script_path}' does not exist."
 
     if isinstance(data_paths, Sequence):
-        data_paths = {f"data_path_{i}": path for i, path in enumerate(data_paths)}
-    data_paths = {key: DATA_BASE_PATH.joinpath(path) for key, path in data_paths.items()}
+        data_paths = {f"data_path_{i}": path for i,
+                      path in enumerate(data_paths)}
+    data_paths = {key: DATA_BASE_PATH.joinpath(
+        path) for key, path in data_paths.items()}
 
     for path in data_paths.values():
         assert path.exists(), f"Data path '{path}' does not exist."
@@ -48,3 +50,18 @@ def run_all_assignments(checker, nodes: Sequence[astroid.NodeNG]):
     for node in nodes:
         if isinstance(node, astroid.Assign):
             checker.visit_assign(node)
+
+
+def visit_nodes(checker, nodes: Sequence[astroid.NodeNG], max_idx: int = -1):
+    """Visits all nodes in the given sequence."""
+    for idx, node in enumerate(nodes):
+        if max_idx >= 0 and idx > max_idx:
+            break
+        if isinstance(node, astroid.Call):
+            checker.visit_call(node)
+        elif isinstance(node, astroid.Return):
+            checker.visit_return(node)
+        elif isinstance(node, astroid.Assign):
+            checker.visit_assign(node)
+        elif isinstance(node, astroid.Expr):
+            checker.visit_expr(node)

@@ -51,13 +51,13 @@
         "inherits": "TMPLF007"
     },
     {
-        "api": "sklearn.svm.SVC.fit.predict",
+        "api": "sklearn.svm.SVC.predict",
         "parameter_keys": [
             "X"
         ],
         "version": "1.6.1",
         "importance": "Medium",
-        "rule_name": "decision_function_shape_configuration",
+        "rule_name": "Decision Function Shape Configuration",
         "evaluator_function": "dille.checkers.api_contracts.sklearn_svc.sklearn_svm_SVC_fit_multiclass_ovr",
         "threshold": null,
         "description": "For multiclass, decision_function_shape='ovr' converts OVO to OVR decision values. Tie-breaking adds computational cost.",
