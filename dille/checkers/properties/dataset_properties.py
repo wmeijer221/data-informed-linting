@@ -70,6 +70,6 @@ class DatasetProperties:
         Raises:
             ValueError: If the dataset already has a name assigned.
         """
-        if not self._name is None:
+        if self._name is not None:
             raise ValueError("You cannot set `name` twice")
         self._name = name

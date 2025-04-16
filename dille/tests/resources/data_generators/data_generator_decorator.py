@@ -33,4 +33,5 @@ def is_data_generator(dataset_name: str, dataset_file_name: str | None = None):
         setattr(func, GENERATOR_DATASET_NAME, dataset_name)
         setattr(func, GENERATOR_DATASET_FILE_NAME, dataset_file_name)
         return func
+
     return decorator

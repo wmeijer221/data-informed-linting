@@ -9,13 +9,11 @@ import dille.tests.resources.data_generators.generator_defaults as defaults
 
 @is_data_generator("multiclass_labels")
 def generate_multiclass_data_labels(
-        output_path: Path,
-        class_count: int = defaults.MULTICLASS_COUNT,
-        write_to_file: bool = True
+    output_path: Path, class_count: int = defaults.MULTICLASS_COUNT, write_to_file: bool = True
 ):
     np.random.seed(defaults.SEED)
     opts = list(range(class_count))
-    probs = [1/class_count] * class_count
+    probs = [1 / class_count] * class_count
     data = np.random.choice(opts, size=(defaults.SAMPLE_SIZE, 1), p=probs)
     df = pd.DataFrame(data, columns=["y"])
     if write_to_file:
@@ -25,11 +23,7 @@ def generate_multiclass_data_labels(
 
 @is_data_generator("binary_labels")
 def generate_binary_data_labels(output_path: Path, write_to_file: bool = True):
-    return generate_multiclass_data_labels(
-        output_path=output_path,
-        class_count=2,
-        write_to_file=write_to_file
-    )
+    return generate_multiclass_data_labels(output_path=output_path, class_count=2, write_to_file=write_to_file)
 
 
 @is_data_generator("imbalanced_binary_labels")

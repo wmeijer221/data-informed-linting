@@ -38,24 +38,18 @@ class SafeDict(dict, Generic[_KT, _VT]):
         default value is not a ``callable`` or a ``type``.
         """
 
-        if not initial_mapping is None:
+        if initial_mapping is not None:
             super().__init__(initial_mapping)
 
         self.__default_value: Any = default_value
         self.__delete_when_default: bool = delete_when_default
 
         # Sets default constructor arguments.
-        self.__default_value_constructor_args: List[Any] = (
-            default_value_constructor_args or []
-        )
-        self.__default_value_constructor_kwargs: Dict[str, Any] = (
-            default_value_constructor_kwargs or {}
-        )
+        self.__default_value_constructor_args: List[Any] = default_value_constructor_args or []
+        self.__default_value_constructor_kwargs: Dict[str, Any] = default_value_constructor_kwargs or {}
 
         # Builds default value method.
-        self.__default_value_method: Callable = self.__build_default_value_method(
-            self.__default_value
-        )
+        self.__default_value_method: Callable = self.__build_default_value_method(self.__default_value)
 
         super().__init__(*args, **kwargs)
 
@@ -65,9 +59,7 @@ class SafeDict(dict, Generic[_KT, _VT]):
         except Exception as ex:
             raise ValueError("Default is invalid.", ex)
 
-    def __build_default_value_method(
-        self, default_value: "type | Callable | Any"
-    ) -> Callable:
+    def __build_default_value_method(self, default_value: "type | Callable | Any") -> Callable:
         """Simple factory method for supported default value types."""
         if isinstance(default_value, type):
             self.__delete_when_default = False
@@ -86,7 +78,7 @@ class SafeDict(dict, Generic[_KT, _VT]):
         )
 
     def __getitem__(self, __key: _KT) -> None:
-        if not __key in self:
+        if __key not in self:
             value = self.__get_default_value()
             super().__setitem__(__key, value)
         return super().__getitem__(__key)

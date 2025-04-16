@@ -16,7 +16,7 @@ class PropertyKey(Enum):
     StDev = "stdev"
     L2Norms = "l2_norms"
     ValueCounts = "value_counts"
-    Unique = "unique",
+    Unique = ("unique",)
     HasNa = "hasna"
     Dimensionality = "dimensionality"
 

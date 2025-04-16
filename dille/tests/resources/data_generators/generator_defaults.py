@@ -2,8 +2,7 @@ from pathlib import Path
 
 SEED = 42
 
-DATA_PATH = Path(__file__).parent.absolute()\
-    .joinpath('data')
+DATA_PATH = Path(__file__).parent.absolute().joinpath("data")
 
 SAMPLE_SIZE = 10000
 FEATURE_COUNT = 100

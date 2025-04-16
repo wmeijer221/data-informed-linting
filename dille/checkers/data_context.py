@@ -29,8 +29,8 @@ class DatasetTracker:
         """
         Analyzes an assignment node to determine if it represents a dataset and adds it to the internal dataset tracker.
 
-        This method inspects an `astroid.Assign` node to check whether it corresponds to a dataset. If the dataset is identified,
-        it updates the relevant internal structures and returns `True`. Otherwise, it returns `False`.
+        This method inspects an `astroid.Assign` node to check whether it corresponds to a dataset. If the dataset is
+        identified, it updates the relevant internal structures and returns `True`. Otherwise, it returns `False`.
 
         Args:
             assign_node (astroid.Assign):
@@ -71,7 +71,7 @@ class DatasetTracker:
     def _get_dataset_from_call(self, call_node: astroid.Call) -> DatasetAndProperties:
         func_id = get_function_id_from_call(call_node)
 
-        if not func_id in self.__supported_data_loading:
+        if func_id not in self.__supported_data_loading:
             logger.warning(f"Unsupported function id for data loading '{func_id}'")
             return None
 

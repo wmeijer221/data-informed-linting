@@ -10,4 +10,4 @@ logger = logging.getLogger(__name__)
 
 def register(linter):
     linter.register_checker(DatasetApiConflict(linter))
-    logger.info(f"Successfully registered dille to pylint.")
+    logger.info("Successfully registered dille to pylint.")

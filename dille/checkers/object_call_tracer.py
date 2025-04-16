@@ -1,4 +1,3 @@
-
 import astroid
 from collections.abc import Sequence
 

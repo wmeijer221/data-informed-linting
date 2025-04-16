@@ -19,8 +19,7 @@ class TestTestDatasetRead(pylint.testutils.CheckerTestCase):
     def test_violate_svc_range_is_equal(self):
         """Message should be added if there is a chain indexing on pandas dataframe."""
 
-        body = load_data_based_script_as_ast_body(
-            "simple_svm", ["numeric_unequally_scaled_dataset", "binary_labels"])
+        body = load_data_based_script_as_ast_body("simple_svm", ["numeric_unequally_scaled_dataset", "binary_labels"])
         visit_nodes(self.checker, body, max_idx=6)
 
         svc_call_node = body[7].value
@@ -46,8 +45,7 @@ class TestTestDatasetRead(pylint.testutils.CheckerTestCase):
     def test_violate_svc_class_imbalance(self):
         """Message should be added if there is a chain indexing on pandas dataframe."""
 
-        body = load_data_based_script_as_ast_body(
-            "simple_svm", ["numeric_uniform_dataset", "imbalanced_binary_labels"])
+        body = load_data_based_script_as_ast_body("simple_svm", ["numeric_uniform_dataset", "imbalanced_binary_labels"])
         visit_nodes(self.checker, body, max_idx=6)
 
         svc_call_node = body[7].value
@@ -110,7 +108,8 @@ class TestTestDatasetRead(pylint.testutils.CheckerTestCase):
 
     def test_svm_predict(self):
         body = load_data_based_script_as_ast_body(
-            "simple_svm_predict", ["numeric_uniform_dataset", "multiclass_labels"])
+            "simple_svm_predict", ["numeric_uniform_dataset", "multiclass_labels"]
+        )
         visit_nodes(self.checker, body, max_idx=7)
 
         svc_call_node = body[8].value

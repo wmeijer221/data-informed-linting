@@ -1,5 +1,3 @@
-
-
 import numpy as np
 import pandas as pd
 from pathlib import Path
@@ -12,8 +10,7 @@ import dille.tests.resources.data_generators.generator_defaults as defaults
 def generate_dataframe(output_path: Path, write_to_file: bool = True) -> pd.DataFrame:
     np.random.seed(defaults.SEED)
     df_shape = (defaults.SAMPLE_SIZE, defaults.FEATURE_COUNT)
-    data = np.random.uniform(defaults.NUMERIC_MIN,
-                             defaults.NUMERIC_MAX, size=df_shape)
+    data = np.random.uniform(defaults.NUMERIC_MIN, defaults.NUMERIC_MAX, size=df_shape)
     data = np.round(data, 0)
     columns = [f"x{i}" for i in range(defaults.FEATURE_COUNT)]
     df = pd.DataFrame(data, columns=columns)
@@ -26,8 +23,7 @@ def generate_dataframe(output_path: Path, write_to_file: bool = True) -> pd.Data
 def generate_uniqually_scaled_dataframe(output_path: Path, write_to_file: bool = True) -> pd.DataFrame:
     np.random.seed(defaults.SEED)
     df_shape = (defaults.SAMPLE_SIZE, defaults.FEATURE_COUNT // 2)
-    data_small = np.random.uniform(defaults.NUMERIC_MIN,
-                                   defaults.NUMERIC_MAX, size=df_shape)
+    data_small = np.random.uniform(defaults.NUMERIC_MIN, defaults.NUMERIC_MAX, size=df_shape)
     data_small = np.round(data_small, 0)
     data_big_min = defaults.NUMERIC_MIN * defaults.SCALAR + defaults.OFFSET
     data_big_max = defaults.NUMERIC_MAX * defaults.SCALAR + defaults.OFFSET

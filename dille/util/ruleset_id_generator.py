@@ -1,5 +1,5 @@
 """
-This is a utility script to give the rules in the rulesets 
+This is a utility script to give the rules in the rulesets
 unique but somewhat consistent IDs.
 """
 
@@ -29,8 +29,7 @@ def create_id_generator():
     return generator
 
 
-root = Path("./dille/checkers/api_contracts/ruleset").\
-    parent.absolute().joinpath("ruleset")
+root = Path("./dille/checkers/api_contracts/ruleset").parent.absolute().joinpath("ruleset")
 print(str(root))
 
 
@@ -43,7 +42,7 @@ def reindex_rules():
         if not (file.is_file() and file.suffix == ".json"):
             continue
 
-        with open(file, 'r', encoding='utf-8') as rule_file:
+        with open(file, "r", encoding="utf-8") as rule_file:
             rules = json.load(rule_file)
             for rule in rules:
                 if "id" in rule:
@@ -55,7 +54,7 @@ def reindex_rules():
         if not (file.is_file() and file.suffix == ".json"):
             continue
         new_rules = list()
-        with open(file, 'r', encoding='utf-8') as rule_file:
+        with open(file, "r", encoding="utf-8") as rule_file:
             rules = json.load(rule_file)
             for rule in rules:
                 # Skips rules that have an ID
@@ -73,7 +72,7 @@ def reindex_rules():
                 new_rules.append(rule)
 
         # Writes the new rules.
-        with open(file, 'w+', encoding='utf-8') as rule_file:
+        with open(file, "w+", encoding="utf-8") as rule_file:
             json.dump(new_rules, rule_file, indent=4)
             rule_file.write("\n")
             rule_file.flush()
@@ -85,5 +84,6 @@ if __name__ == "__main__":
     reindex_rules()
 else:
     import logging
+
     logger = logging.getLogger(__name__)
     logger.warning("You shouldn't import this module. It's a utility script.")

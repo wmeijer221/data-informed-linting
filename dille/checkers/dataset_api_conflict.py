@@ -10,7 +10,9 @@ from dille.checkers.api_contracts.supported import get_supported_contracts
 from dille.checkers.api_contracts.rule import evaluate, EvaluationContext, RuleResult, RuleStatus
 from dille.checkers.object_call_tracer import ObjectCallTracer
 
-# TODO: We could actively consider sklearn's pipelines somehow: https://scikit-learn.org/1.5/modules/generated/sklearn.pipeline.Pipeline.html#pipeline it does not seem to be very actively used, however.
+# TODO: We could actively consider sklearn's pipelines somehow:
+# https://scikit-learn.org/1.5/modules/generated/sklearn.pipeline.Pipeline.html#pipeline
+# it does not seem to be very actively used, however.
 
 logger = logging.getLogger(__name__)
 
@@ -62,21 +64,17 @@ class DatasetApiConflict(BaseChecker):
         func_id = get_function_id_from_call(call_node)
 
         if func_id not in self.__supported_contracts:
-            logger.warning(
-                f"Unsupported function id for contracts '{func_id}'")
+            logger.warning(f"Unsupported function id for contracts '{func_id}'")
             return False
 
         logger.info(f"Evaluating contract for '{func_id}'")
         rules = self.__supported_contracts[func_id]
 
-        eval_contexts = (EvaluationContext(rule, call_node, self._data_context, self._call_tracer)
-                         for rule in rules)
+        eval_contexts = (EvaluationContext(rule, call_node, self._data_context, self._call_tracer) for rule in rules)
         rule_results = (evaluate(context) for context in eval_contexts)
-        failed_results = [result for result in rule_results
-                          if result.status == RuleStatus.Failed]
+        failed_results = [result for result in rule_results if result.status == RuleStatus.Failed]
 
-        logger.info(
-            f"Violation of {len(failed_results)} rule(s) in '{func_id}'.")
+        logger.info(f"Violation of {len(failed_results)} rule(s) in '{func_id}'.")
 
         for failed_result in failed_results:
             self._report_failed_contract(call_node, failed_result)
@@ -87,7 +85,9 @@ class DatasetApiConflict(BaseChecker):
         # Handles failed cases.
 
         encoded_name = failed_rule.rule.rule_name.lower().replace(" ", "-")
-        message = f"Violation in input data of '{failed_rule.rule.api}': {encoded_name} ({failed_rule.rule.id}) - {failed_rule.rule.description}."
+        message = "Violation in input data of '{}': {} ({}) - {}.".format(
+            failed_rule.rule.api, encoded_name, failed_rule.rule.id, failed_rule.rule.description
+        )
         # TODO: Not sure if this violates any standard.
         specific_message = (
             failed_rule.rule.rule_name,
@@ -95,5 +95,7 @@ class DatasetApiConflict(BaseChecker):
             message,
         )
         self.msgs[MSG_KEY] = specific_message
-        # TODO: specify confidence level somehow. This is likely rule-dependent, so likely should be propagated to the specific functions.
+        # TODO: specify confidence level somehow. This is likely
+        # rule-dependent, so likely should be propagated to the
+        # specific functions.
         self.add_message(encoded_name, node=call_node, confidence=UNDEFINED)

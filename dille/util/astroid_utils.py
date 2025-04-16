@@ -2,10 +2,12 @@ import astroid
 from collections.abc import Sequence, Mapping
 
 
-def get_function_id_from_call(call_node: astroid.Call,
-                              _globals: "Mapping[str, Sequence[astroid.Expr]] | None" = None,
-                              search_globals: bool = True,
-                              cache_result: bool = True) -> str:
+def get_function_id_from_call(
+    call_node: astroid.Call,
+    _globals: "Mapping[str, Sequence[astroid.Expr]] | None" = None,
+    search_globals: bool = True,
+    cache_result: bool = True,
+) -> str:
     """Retrieves the full name of a function."""
     # TODO: Do something with imports in globals to resolve aliases.
 
@@ -14,14 +16,13 @@ def get_function_id_from_call(call_node: astroid.Call,
 
     # Uses cached results if possible.
     if cache_result:
-        full_name = getattr(call_node, 'full_name', None)
+        full_name = getattr(call_node, "full_name", None)
         if full_name:
             return full_name
 
     func = call_node.func
     if not isinstance(func, (astroid.Attribute, astroid.Name)):
-        raise ValueError(
-            "Provided astroid.Call.func object is not astroid.Attribute or astroid.Name")
+        raise ValueError("Provided astroid.Call.func object is not astroid.Attribute or astroid.Name")
 
     # Resolves attributes until name is found.
     parts = get_function_id_from_func(func)
@@ -29,12 +30,13 @@ def get_function_id_from_call(call_node: astroid.Call,
     # Loads globals if necessary/wanted
     if _globals is None and search_globals:
         module = get_expr_module(call_node)
-        # TODO: This should probably not be called globals, nor should it only consider globals (think about function scope etc.)
+        # TODO: This should probably not be called globals, nor should it only consider globals
+        # (think about function scope etc.)
         _globals = module.globals
 
     # Resolves the root using globals (e.g., when its an imported call or a call on an object).
     root = parts[0]
-    if not _globals is None and root in _globals:
+    if _globals is not None and root in _globals:
         # NOTE: I assume there's only one related global; not sure in what cases there would be multiple, though.
         global_root = _globals[root][0]
         # NOTE: I assume this is an assign with a call as the value, not an import. This is completely unreasonable.

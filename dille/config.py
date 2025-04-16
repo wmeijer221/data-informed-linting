@@ -14,7 +14,8 @@ from dille.util.read_only_dict import ReadOnlyDict, to_read_only_dict
 _logger = logging.getLogger(__name__)
 
 
-# TODO: Make this whole thing compatible with pylint's 'options': https://pylint.pycqa.org/en/stable/development_guide/how_tos/custom_checkers.html#writing-an-ast-checker
+# TODO: Make this whole thing compatible with pylint's 'options':
+# https://pylint.pycqa.org/en/stable/development_guide/how_tos/custom_checkers.html#writing-an-ast-checker
 class ConfigKeys(Enum):
     DataBackend = "data_backend"
     SampleSize = "sample_size"
@@ -35,7 +36,7 @@ _config: ReadOnlyDict[str, Any] | None = None
 
 def initialize():
     global _config
-    if not _config is None:
+    if _config is not None:
         raise RuntimeError("Trying to initialize dille for a second time.")
 
     config_path = os.getenv(_CONFIG_PATH_ENV_KEY, _DEFAULT_CONFIG_PATH)

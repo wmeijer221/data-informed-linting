@@ -11,8 +11,7 @@ from dille.util.astroid_utils import build_kwargs
 
 
 def get_my_properties(context: EvaluationContext, key) -> DatasetProperties:
-    kwargs = build_kwargs(context.evaluated_ast_node,
-                          context.rule.parameter_keys)
+    kwargs = build_kwargs(context.evaluated_ast_node, context.rule.parameter_keys)
     labels_name = kwargs[key]
     properties = context.dataset_tracker.get_properties_of(labels_name)
     return properties
@@ -20,7 +19,7 @@ def get_my_properties(context: EvaluationContext, key) -> DatasetProperties:
 
 def no_multiclass_support(context: EvaluationContext) -> bool:
     """This rule fails if the the algorithms predicts a multiclass feature."""
-    label_key = context.rule.variables['labels']
+    label_key = context.rule.variables["labels"]
     properties = get_my_properties(context, label_key)
     unique_classes = properties[PropertyKey.Unique]
     is_multiclass = len(unique_classes) > 2
@@ -33,7 +32,7 @@ def no_multi_output_support(context: EvaluationContext) -> bool:
 
 def no_missing_data(context: EvaluationContext) -> bool:
     """This rule fails if the dataset has NaN in any of its columns."""
-    label_key = context.rule.variables['dataset']
+    label_key = context.rule.variables["dataset"]
     properties = get_my_properties(context, label_key)
     # NOTE: This is only a limited means to test missing data.
     # What about poorly imputed data (e.g., when it's 0 or "")?
@@ -52,9 +51,8 @@ def no_class_imbalance(context: EvaluationContext) -> bool:
     # TODO: This method should consider sample_weights in the .fit() call but also those passed to the __init__() method.
 
     # Collects label dataset properties
-    label_key = context.rule.variables['labels']
-    kwargs = build_kwargs(context.evaluated_ast_node,
-                          context.rule.parameter_keys)
+    label_key = context.rule.variables["labels"]
+    kwargs = build_kwargs(context.evaluated_ast_node, context.rule.parameter_keys)
     labels_name = kwargs[label_key]
     properties = context.dataset_tracker.get_properties_of(labels_name)
 
@@ -76,9 +74,8 @@ def no_class_imbalance(context: EvaluationContext) -> bool:
 def no_unequal_scales(context: EvaluationContext) -> bool:
     """Failes if the numeric features in the dataset do not have a similar scale according to L2 norms."""
     # Loads properties
-    label_key = context.rule.variables['dataset']
-    kwargs = build_kwargs(context.evaluated_ast_node,
-                          context.rule.parameter_keys)
+    label_key = context.rule.variables["dataset"]
+    kwargs = build_kwargs(context.evaluated_ast_node, context.rule.parameter_keys)
     labels_name = kwargs[label_key]
     properties = context.dataset_tracker.get_properties_of(labels_name)
 
@@ -99,9 +96,8 @@ def no_unequal_scales(context: EvaluationContext) -> bool:
 def no_unequal_ranges(context: EvaluationContext) -> bool:
     """Fails if the numeric features in the dataset are not exactly the same range."""
     # Loads properties
-    label_key = context.rule.variables['dataset']
-    kwargs = build_kwargs(context.evaluated_ast_node,
-                          context.rule.parameter_keys)
+    label_key = context.rule.variables["dataset"]
+    kwargs = build_kwargs(context.evaluated_ast_node, context.rule.parameter_keys)
     labels_name = kwargs[label_key]
     properties = context.dataset_tracker.get_properties_of(labels_name)
 

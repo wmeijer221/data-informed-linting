@@ -1,6 +1,5 @@
 """Class which test ChainIndexingPandasChecker."""
 
-from pathlib import Path
 import pandas as pd
 import astroid
 
@@ -24,11 +23,9 @@ class TestTestDatasetRead:
         assert all(t == object for t in df.dtypes)
 
     def test_pandas_read_csv(self):
-        pycode = load_data_based_script(
-            "pd_load_data", ["numeric_uniform_dataset"])
+        pycode = load_data_based_script("pd_load_data", ["numeric_uniform_dataset"])
         tree = astroid.parse(pycode)
         call = tree.body[1].value
         df = pandas_read_csv(call)
-        all_data_is_numeric = all(
-            pd.api.types.is_numeric_dtype(t) for t in df.dtypes)
+        all_data_is_numeric = all(pd.api.types.is_numeric_dtype(t) for t in df.dtypes)
         assert all_data_is_numeric

@@ -19,22 +19,19 @@ class TestTestDatasetRead(pylint.testutils.CheckerTestCase):
     def test_non_violate_rf_class_imbalance(self):
         """Message should be added if there is a chain indexing on pandas dataframe."""
 
-        body = load_data_based_script_as_ast_body(
-            "simple_rf", ["numeric_uniform_dataset", "binary_labels"])
+        body = load_data_based_script_as_ast_body("simple_rf", ["numeric_uniform_dataset", "binary_labels"])
         run_all_assignments(self.checker, body)
 
         svc_call_node = body[7].value
         self.checker.visit_call(svc_call_node)
 
         violated_contract = "target-classes-must-be-balanced"
-        assert all(
-            violated_contract not in message.description for message in self.checker.messages)
+        assert all(violated_contract not in message.description for message in self.checker.messages)
 
     def test_violate_rf_class_imbalance(self):
         """Message should be added if there is a chain indexing on pandas dataframe."""
 
-        body = load_data_based_script_as_ast_body(
-            "simple_rf", ["numeric_uniform_dataset", "imbalanced_binary_labels"])
+        body = load_data_based_script_as_ast_body("simple_rf", ["numeric_uniform_dataset", "imbalanced_binary_labels"])
         run_all_assignments(self.checker, body)
 
         svc_call_node = body[7].value

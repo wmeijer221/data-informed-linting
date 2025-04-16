@@ -7,10 +7,11 @@ import dille.checkers.api_contracts.supported
 from dille.checkers.api_contracts.rule import Rule
 
 import logging
+
 logger = logging.getLogger(__name__)
 
 
-class TestSupported():
+class TestSupported:
     """Class which test ChainIndexingPandasChecker."""
 
     def test_loads_ruleset(self):
@@ -18,8 +19,7 @@ class TestSupported():
 
         # This will load the ruleset and check if it is valid.
 
-        contracts = dille.checkers.api_contracts.supported.get_supported_contracts(
-            force_reload=True)
+        contracts = dille.checkers.api_contracts.supported.get_supported_contracts(force_reload=True)
         assert len(contracts) > 0
         assert isinstance(contracts, dict)
         assert all(isinstance(v, list) for v in contracts.values())

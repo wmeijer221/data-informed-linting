@@ -215,7 +215,8 @@ class RapidCsvSampler:
         """
         Reads the header row of a CSV dataset.
 
-        This method extracts and returns the header row of the CSV dataset, which typically contains column names or other metadata.
+        This method extracts and returns the header row of the CSV dataset, which typically
+        contains column names or other metadata.
 
         Returns:
             Sequence[Any]: A sequence representing the header row of the CSV dataset.

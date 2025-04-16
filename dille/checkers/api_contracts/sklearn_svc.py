@@ -9,6 +9,7 @@ from dille.util.astroid_utils import build_kwargs
 
 # TODO: A lot of these rules can be directly translated to: SVC, NuSVC, SVR, NuSVR, LinearSVC, LinearSVR and OneClassSVM
 
+
 def sklearn_svm_SVC_fit_multiclass_ovr(context: EvaluationContext) -> bool:
     """Fails when the constructor specifies break ties with decision function ovr,
     when dealing with a multiclass problem."""
@@ -20,8 +21,8 @@ def sklearn_svm_SVC_fit_multiclass_ovr(context: EvaluationContext) -> bool:
     contstructor = trace[0]
     kwargs = {kw.arg: kw.value.value for kw in contstructor.keywords}
 
-    break_ties = kwargs['break_ties'] if 'break_ties' in kwargs else False
-    func_shape = kwargs['decision_function_shape'] if 'decision_function_shape' in kwargs else "ovr"
+    break_ties = kwargs["break_ties"] if "break_ties" in kwargs else False
+    func_shape = kwargs["decision_function_shape"] if "decision_function_shape" in kwargs else "ovr"
     if not break_ties or func_shape != "ovr":
         # The rule doesn't apply.
         return True
@@ -38,8 +39,7 @@ def sklearn_svm_SVC_fit_multiclass_ovr(context: EvaluationContext) -> bool:
 
     # Identifies whether it's a multiclass problem.
     fit_kwargs = build_kwargs(last_fit_call, ["X", "y", "sample_weight"])
-    label_properties = context.dataset_tracker.get_properties_of(
-        fit_kwargs['y'])
+    label_properties = context.dataset_tracker.get_properties_of(fit_kwargs["y"])
     labels = label_properties[PropertyKey.Unique]
     is_multiclass = labels > 2
     return not is_multiclass.any()
@@ -55,14 +55,13 @@ def high_dimensionality_requires_linear_kernel(context: EvaluationContext) -> bo
     contstructor = trace[0]
     kwargs = {kw.arg: kw.value.value for kw in contstructor.keywords}
 
-    if not ('kernel' in kwargs and kwargs['kernel'] == 'linear'):
+    if not ("kernel" in kwargs and kwargs["kernel"] == "linear"):
         # The rule doesn't apply.
         return True
 
     # Figures out dimensionality
-    kwargs = build_kwargs(context.evaluated_ast_node,
-                          context.rule.parameter_keys)
-    dataset_name = kwargs['X']
+    kwargs = build_kwargs(context.evaluated_ast_node, context.rule.parameter_keys)
+    dataset_name = kwargs["X"]
     properties = context.dataset_tracker.get_properties_of(dataset_name)
     dimensions = properties[PropertyKey.Dimensionality]
     feature_count = dimensions[1]
@@ -84,23 +83,22 @@ def increase_cache_size(context: EvaluationContext) -> bool:
     contstructor = trace[0]
     kwargs = {kw.arg: kw.value.value for kw in contstructor.keywords}
 
-    set_kernel = kwargs['kernel'] if 'kernel' in kwargs else "rbf"
+    set_kernel = kwargs["kernel"] if "kernel" in kwargs else "rbf"
     if set_kernel not in {"rbf", "poly", "sigmoid"}:
         # The rule doesn't apply.
         return True
 
-    set_cache = kwargs['cache_size'] if 'cache_size' in kwargs else 200
+    set_cache = kwargs["cache_size"] if "cache_size" in kwargs else 200
 
-    kwargs = build_kwargs(context.evaluated_ast_node,
-                          context.rule.parameter_keys)
-    dataset_name = kwargs['X']
+    kwargs = build_kwargs(context.evaluated_ast_node, context.rule.parameter_keys)
+    dataset_name = kwargs["X"]
     properties = context.dataset_tracker.get_properties_of(dataset_name)
     dimensions = properties[PropertyKey.Dimensionality]
     feature_count = dimensions
 
     # TODO: feature_count[0] is not representative at all for the size of the dataset.
     # It's calculated based on a subsampled dataset, not the complete one.
-    approx_memory_needed = (feature_count[0] ** 2 * 8) / (1024 ** 2)
+    approx_memory_needed = (feature_count[0] ** 2 * 8) / (1024**2)
 
     need_more_cache = approx_memory_needed > set_cache
     return not need_more_cache
