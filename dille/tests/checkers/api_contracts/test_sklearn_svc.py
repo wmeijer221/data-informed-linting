@@ -3,7 +3,8 @@
 import pylint.testutils
 
 import dille
-from dille.tests.util import load_data_based_script_as_ast_body, visit_nodes
+from dille.tests.util import visit_nodes
+from dille.tests.resources.resource_management import load_data_based_script_as_ast_body
 
 
 class TestTestDatasetRead(pylint.testutils.CheckerTestCase):
@@ -19,7 +20,7 @@ class TestTestDatasetRead(pylint.testutils.CheckerTestCase):
         """Message should be added if there is a chain indexing on pandas dataframe."""
 
         body = load_data_based_script_as_ast_body(
-            "simple_svm.py", ["my_unscaled_data.csv", "my_data_labels.csv"])
+            "simple_svm", ["numeric_unequally_scaled_dataset", "binary_labels"])
         visit_nodes(self.checker, body, max_idx=6)
 
         svc_call_node = body[7].value
@@ -46,7 +47,7 @@ class TestTestDatasetRead(pylint.testutils.CheckerTestCase):
         """Message should be added if there is a chain indexing on pandas dataframe."""
 
         body = load_data_based_script_as_ast_body(
-            "simple_svm.py", ["my_equal_data.csv", "my_imbalanced_labels.csv"])
+            "simple_svm", ["numeric_uniform_dataset", "imbalanced_binary_labels"])
         visit_nodes(self.checker, body, max_idx=6)
 
         svc_call_node = body[7].value
@@ -109,7 +110,7 @@ class TestTestDatasetRead(pylint.testutils.CheckerTestCase):
 
     def test_svm_predict(self):
         body = load_data_based_script_as_ast_body(
-            "simple_svm_predict.py", ["my_equal_data.csv", "my_multiclass_labels.csv"])
+            "simple_svm_predict", ["numeric_uniform_dataset", "multiclass_labels"])
         visit_nodes(self.checker, body, max_idx=7)
 
         svc_call_node = body[8].value

@@ -6,13 +6,14 @@ import astroid
 
 from dille.checkers.sampling.rapid_csv_sampler import RapidCsvSampler
 from dille.checkers.data_loaders.rapid_csv import pandas_read_csv
+from dille.tests.resources.resource_management import get_dataset_path, load_data_based_script
 
 
 class TestTestDatasetRead:
     """Class which test hainIndexingPandasChecker."""
 
     def test_sampler(self):
-        path = Path(r"./dille/tests/resources/data/my_data.csv").absolute()
+        path = get_dataset_path("numeric_uniform_dataset")
         sampler = RapidCsvSampler(path, True)
         sample_size = 385
         sample = sampler.sample_csv(sample_size=sample_size)
@@ -23,8 +24,11 @@ class TestTestDatasetRead:
         assert all(t == object for t in df.dtypes)
 
     def test_pandas_read_csv(self):
-        pycode = """pandas.read_csv(r"./dille/tests/resources/data/my_data.csv")"""
+        pycode = load_data_based_script(
+            "pd_load_data", ["numeric_uniform_dataset"])
         tree = astroid.parse(pycode)
-        call = tree.body[0].value
+        call = tree.body[1].value
         df = pandas_read_csv(call)
-        assert all(pd.api.types.is_integer_dtype(t) for t in df.dtypes)
+        all_data_is_numeric = all(
+            pd.api.types.is_numeric_dtype(t) for t in df.dtypes)
+        assert all_data_is_numeric

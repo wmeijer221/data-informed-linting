@@ -3,7 +3,8 @@
 import pylint.testutils
 
 import dille
-from dille.tests.util import load_data_based_script_as_ast_body, run_all_assignments
+from dille.tests.util import run_all_assignments
+from dille.tests.resources.resource_management import load_data_based_script_as_ast_body
 
 
 class TestTestDatasetRead(pylint.testutils.CheckerTestCase):
@@ -19,7 +20,7 @@ class TestTestDatasetRead(pylint.testutils.CheckerTestCase):
         """Message should be added if there is a chain indexing on pandas dataframe."""
 
         body = load_data_based_script_as_ast_body(
-            "simple_rf.py", ["my_data.csv", "my_data_labels.csv"])
+            "simple_rf", ["numeric_uniform_dataset", "binary_labels"])
         run_all_assignments(self.checker, body)
 
         svc_call_node = body[7].value
@@ -33,7 +34,7 @@ class TestTestDatasetRead(pylint.testutils.CheckerTestCase):
         """Message should be added if there is a chain indexing on pandas dataframe."""
 
         body = load_data_based_script_as_ast_body(
-            "simple_rf.py", ["my_equal_data.csv", "my_imbalanced_labels.csv"])
+            "simple_rf", ["numeric_uniform_dataset", "imbalanced_binary_labels"])
         run_all_assignments(self.checker, body)
 
         svc_call_node = body[7].value
