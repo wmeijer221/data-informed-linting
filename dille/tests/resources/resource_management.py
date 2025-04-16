@@ -6,6 +6,8 @@ from pathlib import Path
 from collections.abc import Mapping, Sequence, Callable
 from dataclasses import dataclass
 import logging
+import os
+import shutil
 
 from dille.tests.resources.data_generators.data_generator_decorator import (
     IS_GENERATOR_FLAG, GENERATOR_DATASET_NAME, GENERATOR_DATASET_FILE_NAME
@@ -77,6 +79,11 @@ def _load_data_generators(subpackage_name: str, file_root: Path) -> dict[str, st
 def _load_singleton_generators(generator_package: str, dataset_directory: Path) -> dict[str, DataGenerator]:
     global _GENERATORS
     if _GENERATORS is None:
+        
+        # TODO: We probably don't want to purge this every time; only when the generator code changed.
+        if dataset_directory.exists() and dataset_directory.is_dir():
+            shutil.rmtree(dataset_directory)
+
         logger.info(
             f'Initializing data generators with {generator_package=}, {dataset_directory=}')
         _GENERATORS = _load_data_generators(
@@ -93,6 +100,9 @@ def _soft_generate_dataset(generator: DataGenerator):
     logger.info(f"Generating dataset {generator}")
     # TODO: These functions have a bunch of parameters that use defaults.
     # We don't account for these, but might want to in the future? idk.
+
+    os.makedirs(generator.file_path.parent, exist_ok=True)
+
     try:
         _ = generator.generator_function(
             output_path=generator.file_path)
