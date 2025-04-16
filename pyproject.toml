@@ -79,6 +79,7 @@ push = true
 "dille/__init__.py" = ['__version__ = "{version}"']
 ".devcontainer/install.sh" = ['pip install ./dist/dille-{version}.tar.gz']
 "Makefile" = ['pip install ./dist/dille-{version}.tar.gz']
+".github/workflows/python-app.yml" = ['pip install ./dist/dille-{version}.tar.gz']
 
 
 [tool.pytest.ini_options]
