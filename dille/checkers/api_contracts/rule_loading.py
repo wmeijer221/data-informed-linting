@@ -1,4 +1,5 @@
 from collections.abc import Mapping, Sequence
+from copy import deepcopy
 import io
 import json
 import logging
@@ -29,6 +30,11 @@ class RuleLoader:
         self._supported = SafeDict(default_value=list)
 
     def load(self) -> Sequence[Sequence[Rule | Mapping]]:
+        """
+        Loads concrete and template rules from directory.
+        Resolves rules that inherit templates defined in the same file.
+        """
+
         if not (self.__root.exists() and self.__root.is_dir()):
             raise NotADirectoryError(
                 f"Cannot find ruleset directory: {self.__root}")
@@ -98,6 +104,10 @@ class RuleLoader:
         raw_api_rules: Sequence[Mapping],
         template_rules: Mapping[str, Mapping] | None = None
     ):
+        """
+        Generates concrete rules, iterating through the structure:
+        APIs > API endpoints > specific rules.
+        """
         if template_rules is None:
             template_rules = dict()
 
@@ -106,21 +116,22 @@ class RuleLoader:
             api_params = {key: value for key, value in api.items()
                           if key != 'rules'}
 
+            # Each endpoint can have rules for multiple function, properties, etc.
+            # in that endpoint (e.g., rules for a constructor, and two other methods).
             for endpoint in api['rules']:
                 endpoint_params = {key: value for key,
                                    value in endpoint.items() if key != "rules"}
 
+                # Each endpoint can have multiple concrete rules.
                 for rule_params in endpoint['rules']:
 
-                    # Sets inherited properties, if any.
+                    # Sets inherited properties, if there are any.
                     if 'inherits' in rule_params:
-                        parent = rule_params['inherits']
-                        if parent not in template_rules:
-                            raise ValueError(
-                                f"Cannot resolve parent rule: {parent}")
-                        template_params = template_rules[parent]
-                        template_params.update(rule_params)
-                        rule_params = template_params
+                        parent_rule = rule_params['inherits']
+                        template_params = template_rules[parent_rule]
+                        template_copy = deepcopy(template_params)
+                        template_copy.update(rule_params)
+                        rule_params = template_copy
                         del rule_params['inherits']
 
                     rule_params.update(api_params)
@@ -133,6 +144,10 @@ class RuleLoader:
 
 
 def load_rules(force_reload: bool = False, root: Path = __DEFAULT_ROOT) -> RuleMapping:
+    """
+    Loads the rules from the specified root path.
+    Returns the singleton rules if they were loaded before.
+    """
     global __LOADED_RULES
     if __LOADED_RULES is None or force_reload:
         logger.info("Reloading rules")
