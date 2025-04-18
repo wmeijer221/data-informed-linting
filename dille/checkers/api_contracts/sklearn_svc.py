@@ -60,14 +60,14 @@ def high_dimensionality_requires_linear_kernel(context: EvaluationContext) -> bo
         return True
 
     # Figures out dimensionality
-    kwargs = build_kwargs(context.evaluated_ast_node, context.rule.parameter_keys)
+    kwargs = build_kwargs(context.evaluated_ast_node, context.rule.parameters)
     dataset_name = kwargs["X"]
     properties = context.dataset_tracker.get_properties_of(dataset_name)
     dimensions = properties[PropertyKey.Dimensionality]
     feature_count = dimensions[1]
 
     # Evaluates dimensionality
-    threshold = context.rule.threshold.default if context.rule.threshold else 50
+    threshold = context.rule.threshold if context.rule.threshold else 50
     few_enough_features = feature_count < threshold
 
     return few_enough_features
@@ -90,7 +90,7 @@ def increase_cache_size(context: EvaluationContext) -> bool:
 
     set_cache = kwargs["cache_size"] if "cache_size" in kwargs else 200
 
-    kwargs = build_kwargs(context.evaluated_ast_node, context.rule.parameter_keys)
+    kwargs = build_kwargs(context.evaluated_ast_node, context.rule.parameters)
     dataset_name = kwargs["X"]
     properties = context.dataset_tracker.get_properties_of(dataset_name)
     dimensions = properties[PropertyKey.Dimensionality]
@@ -122,7 +122,7 @@ def require_square_matrix(context: EvaluationContext) -> bool:
 
     # # Figures out dimensionality
     # kwargs = build_kwargs(context.evaluated_ast_node,
-    #                       context.rule.parameter_keys)
+    #                       context.rule.parameters)
     # dataset_name = kwargs['X']
     # properties = context.dataset_tracker.get_properties_of(dataset_name)
     # dimensions = properties[PropertyKey.Dimensionality]

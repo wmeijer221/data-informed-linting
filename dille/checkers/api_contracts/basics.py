@@ -11,7 +11,8 @@ from dille.util.astroid_utils import build_kwargs
 
 
 def get_my_properties(context: EvaluationContext, key) -> DatasetProperties:
-    kwargs = build_kwargs(context.evaluated_ast_node, context.rule.parameter_keys)
+    kwargs = build_kwargs(context.evaluated_ast_node,
+                          context.rule.parameters)
     labels_name = kwargs[key]
     properties = context.dataset_tracker.get_properties_of(labels_name)
     return properties
@@ -52,7 +53,7 @@ def no_class_imbalance(context: EvaluationContext) -> bool:
 
     # Collects label dataset properties
     label_key = context.rule.variables["labels"]
-    kwargs = build_kwargs(context.evaluated_ast_node, context.rule.parameter_keys)
+    kwargs = build_kwargs(context.evaluated_ast_node, context.rule.parameters)
     labels_name = kwargs[label_key]
     properties = context.dataset_tracker.get_properties_of(labels_name)
 
@@ -75,7 +76,7 @@ def no_unequal_scales(context: EvaluationContext) -> bool:
     """Failes if the numeric features in the dataset do not have a similar scale according to L2 norms."""
     # Loads properties
     label_key = context.rule.variables["dataset"]
-    kwargs = build_kwargs(context.evaluated_ast_node, context.rule.parameter_keys)
+    kwargs = build_kwargs(context.evaluated_ast_node, context.rule.parameters)
     labels_name = kwargs[label_key]
     properties = context.dataset_tracker.get_properties_of(labels_name)
 
@@ -87,7 +88,7 @@ def no_unequal_scales(context: EvaluationContext) -> bool:
     ratio = mx / mn
 
     # Checks if the ratio is within the threshold.
-    l2_scale_threshold = context.rule.threshold.default if context.rule.threshold else 10
+    l2_scale_threshold = context.rule.threshold if context.rule.threshold else 10
     scale_inequality_is_low_enough = ratio < l2_scale_threshold
 
     return scale_inequality_is_low_enough
@@ -97,7 +98,7 @@ def no_unequal_ranges(context: EvaluationContext) -> bool:
     """Fails if the numeric features in the dataset are not exactly the same range."""
     # Loads properties
     label_key = context.rule.variables["dataset"]
-    kwargs = build_kwargs(context.evaluated_ast_node, context.rule.parameter_keys)
+    kwargs = build_kwargs(context.evaluated_ast_node, context.rule.parameters)
     labels_name = kwargs[label_key]
     properties = context.dataset_tracker.get_properties_of(labels_name)
 
