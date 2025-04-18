@@ -14,7 +14,7 @@ RuleMapping = Mapping[str, Sequence[Rule]]
 
 
 __DEFAULT_ROOT = Path(__file__).parent.absolute().joinpath("ruleset")
-__SUPPORTED: RuleMapping | None = None
+__LOADED_RULES: RuleMapping | None = None
 
 
 class RuleLoader:
@@ -132,10 +132,10 @@ class RuleLoader:
         return parsed_api_rules
 
 
-def get_supported_contracts(force_reload: bool = False, root: Path = __DEFAULT_ROOT) -> RuleMapping:
-    global __SUPPORTED
-    if __SUPPORTED is None or force_reload:
-        logger.info("Reloading contracts")
+def load_rules(force_reload: bool = False, root: Path = __DEFAULT_ROOT) -> RuleMapping:
+    global __LOADED_RULES
+    if __LOADED_RULES is None or force_reload:
+        logger.info("Reloading rules")
         loader = RuleLoader(root)
         rules, _ = loader.load()
 
@@ -145,5 +145,5 @@ def get_supported_contracts(force_reload: bool = False, root: Path = __DEFAULT_R
             full_endpoint = f'{rule.api}.{rule.endpoint}'
             supported[full_endpoint].append(rule)
 
-        __SUPPORTED = ReadOnlyDict(supported)
-    return __SUPPORTED
+        __LOADED_RULES = ReadOnlyDict(supported)
+    return __LOADED_RULES

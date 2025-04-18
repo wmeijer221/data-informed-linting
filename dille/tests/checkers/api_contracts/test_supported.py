@@ -3,7 +3,7 @@
 import dille
 import dille.checkers
 import dille.checkers.api_contracts
-import dille.checkers.api_contracts.supported
+import dille.checkers.api_contracts.rule_loading
 from dille.checkers.api_contracts.rule import Rule
 
 import logging
@@ -19,7 +19,7 @@ class TestSupported:
 
         # This will load the ruleset and check if it is valid.
 
-        contracts = dille.checkers.api_contracts.supported.get_supported_contracts(force_reload=True)
+        contracts = dille.checkers.api_contracts.rule_loading.load_rules(force_reload=True)
         assert len(contracts) > 0
         assert isinstance(contracts, dict)
         assert all(isinstance(v, list) for v in contracts.values())
