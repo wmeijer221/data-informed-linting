@@ -1,0 +1,195 @@
+{
+    "template_rules": [
+        {
+            "variables": {
+                "labels": "y"
+            },
+            "rules": [
+                {
+                    "importance": "High",
+                    "rule_name": "No Multiclass Support",
+                    "evaluator_function": "dille.checkers.api_contracts.basics.no_multiclass_support",
+                    "description": "Multiclass classification is not supported.",
+                    "id": "TMPLF000"
+                },
+                {
+                    "importance": "High",
+                    "rule_name": "No Multi-output Support",
+                    "evaluator_function": "dille.checkers.api_contracts.basics.no_multi_output_support",
+                    "description": "Multi-output classification is not supported.",
+                    "id": "TMPLF001"
+                },
+                {
+                    "importance": "Critical",
+                    "rule_name": "Target classes must be balanced",
+                    "evaluator_function": "dille.checkers.api_contracts.basics.no_class_imbalance",
+                    "description": "The predicted variable must have balanced classes.",
+                    "id": "TMPLF004"
+                }
+            ]
+        },
+        {
+            "variables": {
+                "dataset": "X"
+            },
+            "rules": [
+                {
+                    "importance": "High",
+                    "rule_name": "Complete Data Required",
+                    "evaluator_function": "dille.checkers.api_contracts.basics.no_missing_data",
+                    "description": "The data cannot have missing values.",
+                    "id": "TMPLF002"
+                },
+                {
+                    "importance": "Medium",
+                    "rule_name": "Sensitivity To High Cardinality",
+                    "evaluator_function": "dille.checkers.api_contracts.basics.no_high_cardinality",
+                    "threshold": 15,
+                    "description": "The cardinality of the used input features is too large.",
+                    "id": "TMPLF003"
+                },
+                {
+                    "importance": "Critical",
+                    "rule_name": "Data Has Equal Scales",
+                    "evaluator_function": "dille.checkers.api_contracts.basics.no_unequal_scales",
+                    "description": "The data must have equal scales for all features. The fit method will fail if this is not satisfied.",
+                    "threshold": 10,
+                    "id": "TMPLF005"
+                },
+                {
+                    "importance": "Critical",
+                    "rule_name": "Data Has Equal Ranges",
+                    "evaluator_function": "dille.checkers.api_contracts.basics.no_unequal_ranges",
+                    "description": "The data must have equal ranges for all features. The fit method will fail if this is not satisfied.",
+                    "id": "TMPLF007"
+                },
+                {
+                    "rule_name": "Unsupported Sparse Predict Data",
+                    "importance": "Critical",
+                    "evaluator_function": "dille.checkers.api_contracts.basics.predict_data_cannot_be_sparse_when_fit_data_is_dense",
+                    "description": "Sparse input data must retain the same format during training and prediction.",
+                    "id": "TMPLF006"
+                }
+            ]
+        }
+    ],
+    "concrete_rules": [
+        {
+            "version": "1.6.1",
+            "api": "sklearn.ensemble.RandomForestClassifier",
+            "rules": [
+                {
+                    "endpoint": "fit",
+                    "parameters": [
+                        "X",
+                        "y",
+                        "sample_weight"
+                    ],
+                    "rules": [
+                        {
+                            "inherits": "TMPLF000",
+                            "description": "Multiclass classification is not supported when using monotonic constraints (monotonic_cst). These require binary, single-output classification tasks and complete data.",
+                            "id": "SKRFF000"
+                        },
+                        {
+                            "inherits": "TMPLF001",
+                            "description": "Multi-output classification is not supported when using monotonic constraints (monotonic_cst). These require binary, single-output classification tasks and complete data.",
+                            "id": "SKRFF001"
+                        },
+                        {
+                            "inherits": "TMPLF002",
+                            "description": "Using data with missing values is not supported when using monotonic constraints (monotonic_cst).",
+                            "id": "SKRFF002"
+                        },
+                        {
+                            "id": "SKRFF004",
+                            "inherits": "TMPLF004"
+                        }
+                    ]
+                },
+                {
+                    "endpoint": "feature_importances_",
+                    "rules": [
+                        {
+                            "rule_name": "High Cardinality Sensitivity of Gini Impurity",
+                            "description": "Impurity-based feature importance (feature_importances_) may be biased toward high-cardinality features. Use permutation importance for more reliable metrics.",
+                            "inherits": "TMPLF003",
+                            "id": "SKRFF003"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "version": "1.6.1",
+            "api": "sklearn.svm.SVC",
+            "rules": [
+                {
+                    "endpoint": "fit",
+                    "parameters": [
+                        "X",
+                        "y",
+                        "sample_weight"
+                    ],
+                    "rules": [
+                        {
+                            "importance": "Critical",
+                            "rule_name": "Kernel Compatibility For Precomputed",
+                            "evaluator_function": "dille.checkers.api_contracts.sklearn_svc.require_square_matrix",
+                            "description": "For kernel='precomputed', input X must be a square matrix matching (n_samples, n_samples). Other kernels require (n_samples, n_features).",
+                            "id": "SKSVF000"
+                        },
+                        {
+                            "id": "SKSVF001",
+                            "inherits": "TMPLF004"
+                        },
+                        {
+                            "id": "SKSVF002",
+                            "inherits": "TMPLF005"
+                        },
+                        {
+                            "id": "SKSVF007",
+                            "inherits": "TMPLF007"
+                        },
+                        {
+                            "id": "SKSVF004",
+                            "inherits": "TMPLF006"
+                        },
+                        {
+                            "importance": "High",
+                            "rule_name": "Performance Risk With High Dimensionality",
+                            "evaluator_function": "dille.checkers.api_contracts.sklearn_svc.high_dimensionality_requires_linear_kernel",
+                            "threshold": 30,
+                            "description": "Kernel choice significantly impacts performance: 'linear' for speed, 'rbf' for complex boundaries, 'poly' for polynomial relationships.",
+                            "id": "SKSVP005"
+                        },
+                        {
+                            "importance": "Medium",
+                            "rule_name": "Cache Size Optimization",
+                            "evaluator_function": "dille.checkers.api_contracts.sklearn_svc.increase_cache_size",
+                            "threshold": 10000,
+                            "description": "Larger cache_size improves performance by storing kernel computations, but requires sufficient memory.",
+                            "id": "SKSVP006"
+                        }
+                    ]
+                },
+                {
+                    "endpoint": "predict",
+                    "parameters": [
+                        "X"
+                    ],
+                    "rules": [
+                        {
+                            "importance": "Medium",
+                            "rule_name": "Decision Function Shape Configuration",
+                            "evaluator_function": "dille.checkers.api_contracts.sklearn_svc.sklearn_svm_SVC_fit_multiclass_ovr",
+                            "threshold": null,
+                            "description": "For multiclass, decision_function_shape='ovr' converts OVO to OVR decision values. Tie-breaking adds computational cost.",
+                            "id": "SKSVP003"
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}
