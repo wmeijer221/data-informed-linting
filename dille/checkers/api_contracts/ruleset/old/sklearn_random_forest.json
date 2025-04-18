@@ -44,7 +44,7 @@
         "id": "SKRFF003"
     },
     {
-        "api": "sklearn.ensemble.RandomForestClassifier.fit",
+        "api": "sklearn.ensemble.variables.fit",
         "parameter_keys": [
             "X",
             "y",
