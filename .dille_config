@@ -1,3 +1,4 @@
 data_backend = "rapid_csv"
-sample_size = 385
+# the samplesize should be greater than 385 to account for a margin of error
+sample_size = 400
 p_value = 0.05
