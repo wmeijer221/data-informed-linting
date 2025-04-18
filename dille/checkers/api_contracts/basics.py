@@ -11,8 +11,7 @@ from dille.util.astroid_utils import build_kwargs
 
 
 def get_my_properties(context: EvaluationContext, key) -> DatasetProperties:
-    kwargs = build_kwargs(context.evaluated_ast_node,
-                          context.rule.parameters)
+    kwargs = build_kwargs(context.evaluated_ast_node, context.rule.parameters)
     labels_name = kwargs[key]
     properties = context.dataset_tracker.get_properties_of(labels_name)
     return properties

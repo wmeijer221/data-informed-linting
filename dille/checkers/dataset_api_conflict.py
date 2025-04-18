@@ -64,21 +64,17 @@ class DatasetApiConflict(BaseChecker):
         func_id = get_function_id_from_call(call_node)
 
         if func_id not in self.__supported_contracts:
-            logger.warning(
-                f"Unsupported function id for contracts '{func_id}'")
+            logger.warning(f"Unsupported function id for contracts '{func_id}'")
             return False
 
         logger.info(f"Evaluating contract for '{func_id}'")
         rules = self.__supported_contracts[func_id]
 
-        eval_contexts = (EvaluationContext(
-            rule, call_node, self._data_context, self._call_tracer) for rule in rules)
+        eval_contexts = (EvaluationContext(rule, call_node, self._data_context, self._call_tracer) for rule in rules)
         rule_results = (evaluate(context) for context in eval_contexts)
-        failed_results = [
-            result for result in rule_results if result.status == EvaluationStatus.Failed]
+        failed_results = [result for result in rule_results if result.status == EvaluationStatus.Failed]
 
-        logger.info(
-            f"Violation of {len(failed_results)} rule(s) in '{func_id}'.")
+        logger.info(f"Violation of {len(failed_results)} rule(s) in '{func_id}'.")
 
         for failed_result in failed_results:
             self._report_failed_contract(call_node, failed_result)

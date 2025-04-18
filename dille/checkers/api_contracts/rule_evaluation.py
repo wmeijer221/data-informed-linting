@@ -69,16 +69,14 @@ def evaluate(context: EvaluationContext) -> RuleResult:
     evaluate_rule = _get_function(context.rule.evaluator_function)
 
     if evaluate_rule is None:
-        logger.warning(
-            f"Rule {context.rule.id} has no evaluator function. Skipping evaluation.")
+        logger.warning(f"Rule {context.rule.id} has no evaluator function. Skipping evaluation.")
         status = EvaluationStatus.UndefinedContract
     else:
         passed = evaluate_rule(context)
         # TODO: have the rules return the status instead of parsing it here.
         status = EvaluationStatus.Passed if passed else EvaluationStatus.Failed
 
-    result = RuleResult(
-        context.rule, status, context.evaluated_ast_node, *context.args, **context.kwargs)
+    result = RuleResult(context.rule, status, context.evaluated_ast_node, *context.args, **context.kwargs)
     return result
 
 
