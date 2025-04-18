@@ -21,6 +21,9 @@ class TestTestDatasetRead:
         data = sample[1:]
         df = pd.DataFrame(data, columns=header)
         assert all(t == object for t in df.dtypes)
+        margin_of_error = 10
+        assert df.shape[0] >= sample_size - margin_of_error
+        assert df.shape[1] == 100
 
     def test_pandas_read_csv(self):
         pycode = load_data_based_script("pd_load_data", ["numeric_uniform_dataset"])
@@ -29,3 +32,6 @@ class TestTestDatasetRead:
         df = pandas_read_csv(call)
         all_data_is_numeric = all(pd.api.types.is_numeric_dtype(t) for t in df.dtypes)
         assert all_data_is_numeric
+        margin_of_error = 10
+        assert df.shape[0] >= 385 - margin_of_error
+        assert df.shape[1] == 100

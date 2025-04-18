@@ -1,13 +1,13 @@
 import csv
 import os
-import sys
 import random
 import regex as re
-
+import logging
 from collections.abc import Sequence, Generator
 from pathlib import Path
 from typing import Any, Tuple
 
+logger = logging.getLogger(__name__)
 
 _DEFAULT_ESTIMATION_SAMPLE = 10
 _DEFAULT_WITH_HEADER = False
@@ -83,17 +83,17 @@ class RapidCsvSampler:
                 f"Adjusted sample multiplier '{adjusted_sample_multiplier}' should be greater than zero, {csv_path=}."
             )
 
-        self.__path: Path = csv_path
-        self.__with_header: bool = with_header
-        self.__estimation_sample: int = estimation_sample
-        self.__encoding: str = encoding
-        self.__adjusted_sample_multiplier: "float | int" = adjusted_sample_multiplier
-        self.__csv_reader_kwargs = csv_reader_kwargs
-        self.__sample_retry_maximum = sample_retry_maximum
+        self._path: Path = csv_path
+        self._with_header: bool = with_header
+        self._estimation_sample: int = estimation_sample
+        self._encoding: str = encoding
+        self._adjusted_sample_multiplier: "float | int" = adjusted_sample_multiplier
+        self._csv_reader_kwargs = csv_reader_kwargs
+        self._sample_retry_maximum = sample_retry_maximum
 
-        self.__header: "Sequence[Any] | None" = None
-        self.__rows: "int | None" = None
-        self.__row_size: "int | None" = None
+        self._header: "Sequence[Any] | None" = None
+        self._rows: "int | None" = None
+        self._row_size: "int | None" = None
 
     def sample_csv(
         self,
@@ -136,29 +136,29 @@ class RapidCsvSampler:
             or (sample_size > 0 and sample_fraction > 0)
         ):
             raise ValueError(
-                f"Specified sample size/fraction is incorrect: {sample_size=}, {sample_fraction=}, {self.__path=}."
+                f"Specified sample size/fraction is incorrect: {sample_size=}, {sample_fraction=}, {self._path=}."
             )
 
-        if self.__with_header and self.__header is None:
+        if self._with_header and self._header is None:
             self.read_header()
             if parse_to_csv:
-                yield self.__header
+                yield self._header
             else:
                 # TODO: This hardcodes ',' as a delimiter. That shouldn't be the case.
-                yield ",".join(self.__header)
+                yield ",".join(self._header)
 
-        if self.__rows is None:
+        if self._rows is None:
             self.estimate_rows_and_rowsize()
 
         if sample_size <= 0:
-            sample_size = sample_fraction * self.__rows
+            sample_size = sample_fraction * self._rows
 
         if sample_less_if_necessary:
-            sample_size = min(self.__rows, sample_size)
+            sample_size = min(self._rows, sample_size)
 
-        if sample_size >= self.__rows:
+        if sample_size >= self._rows:
             raise ValueError(
-                f"Specified sample size is greater than estimated row count {sample_size=}, {self.__rows=}, {self.__path=}."
+                f"Specified sample size is greater than estimated row count {sample_size=}, {self._rows=}, {self._path=}."
             )
 
         sample_indices = self.__generate_sample_indices(sample_size)
@@ -189,12 +189,12 @@ class RapidCsvSampler:
         """
 
         # TODO: This method starts to fail when the number of columns/rows is small.
-        with open(self.__path, "r", encoding=self.__encoding) as csv_file:
-            if self.__with_header:
+        with open(self._path, "rb") as csv_file:
+            if self._with_header:
                 _ = next(csv_file)
             tot_row_size = 0
             counted_rows = 0
-            for _ in range(self.__estimation_sample):
+            for _ in range(self._estimation_sample):
                 try:
                     row = next(csv_file)
                 except StopIteration:
@@ -202,14 +202,17 @@ class RapidCsvSampler:
                     # the used iterator with run out of entries.
                     break
                 counted_rows += 1
-                row_size = sys.getsizeof(row)
+                row_size = len(row)
                 tot_row_size += row_size
+        # NOTE: You could consider accounting for the offset, but this seems to increase
+        # the number of misses during the next step of the dataset generation:
+        # estimated_row_size = (tot_row_size - header_size) // counted_rows
         estimated_row_size = tot_row_size // counted_rows
-        file_size = os.path.getsize(self.__path)
+        file_size = os.path.getsize(self._path)
         estimated_rows = file_size // estimated_row_size
-        self.__row_size = estimated_row_size
-        self.__rows = estimated_rows
-        return self.__rows, self.__row_size
+        self._row_size = estimated_row_size
+        self._rows = estimated_rows
+        return self._rows, self._row_size
 
     def read_header(self) -> Sequence[Any]:
         """
@@ -228,49 +231,53 @@ class RapidCsvSampler:
             >>> print(header)
         """
 
-        with open(self.__path, "r", encoding=self.__encoding) as csv_file:
-            csv_reader = csv.reader(csv_file, **self.__csv_reader_kwargs)
+        with open(self._path, "r", encoding=self._encoding) as csv_file:
+            csv_reader = csv.reader(csv_file, **self._csv_reader_kwargs)
             header = next(csv_reader)
-            if self.__with_header:
-                self.__header = header
+            if self._with_header:
+                self._header = header
         return header
 
     def __generate_sample_indices(self, sample_size: int) -> Generator[int]:
         result = []
-        max_byte = os.path.getsize(self.__path)
+        max_byte = os.path.getsize(self._path)
         expected_sample_size = 0
-        while len(result) < sample_size and (expected_sample_size - len(result)) < self.__sample_retry_maximum:
+        while len(result) < sample_size and (expected_sample_size - len(result)) < self._sample_retry_maximum:
             expected_sample_size += 1
             start_byte = random.randint(0, max_byte)
 
             # Check if the new number is at least `min_distance` apart from all others
-            if all(abs(start_byte - existing) >= self.__row_size for existing in result):
+            if all(abs(start_byte - existing) >= self._row_size for existing in result):
                 result.append(start_byte)
                 yield start_byte
 
     def __sample(self, sample: Sequence[int]) -> Generator[Sequence[str]]:
         row_regex = re.compile(r"(?:\r?\n)(.*?)(?:\r?\n)")
-        with open(self.__path, "rb") as csv_file:
+        with open(self._path, "rb") as csv_file:
+            failed_finds = 0
             for start_byte in sample:
                 # Reads more than necessary to ensure there's a row in the read data.
-                adjusted_start_byte = max(0, start_byte - self.__row_size)
-                adjusted_length = int(self.__row_size * self.__adjusted_sample_multiplier)
+                adjusted_start_byte = max(0, start_byte - self._row_size)
+                adjusted_length = int(self._row_size * self._adjusted_sample_multiplier)
 
                 # Reads random bytes
                 csv_file.seek(adjusted_start_byte, 0)
                 csv_row = csv_file.read(adjusted_length)
-                csv_row = csv_row.decode(encoding=self.__encoding)
+                csv_row = csv_row.decode(encoding=self._encoding)
 
                 # Identifies row inside read bytes
                 # and yields them if there is any
                 my_row = row_regex.findall(csv_row)
                 if len(my_row) == 0:
+                    failed_finds += 1
                     continue
                 # We can always take the first, as the read byte string
                 # is too short for a second to be present.
                 my_row = my_row[0]
                 yield my_row
+            if failed_finds > 0:
+                logger.warning(f"Failed at finding a row {failed_finds} times.")
 
     def __parse_sample(self, sample: Sequence[str]) -> Generator[Sequence[Any]]:
-        csv_reader = csv.reader(sample, **self.__csv_reader_kwargs)
+        csv_reader = csv.reader(sample, **self._csv_reader_kwargs)
         yield from csv_reader
