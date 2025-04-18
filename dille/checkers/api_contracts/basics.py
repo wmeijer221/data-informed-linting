@@ -1,6 +1,6 @@
 from scipy.stats import chisquare
 
-from dille.checkers.api_contracts.rule import EvaluationContext
+from dille.checkers.api_contracts.rule_evaluation import EvaluationContext
 from dille.checkers.properties.supported import PropertyKey
 from dille.checkers.properties.dataset_properties import DatasetProperties
 from dille.config import get_setting, ConfigKeys
