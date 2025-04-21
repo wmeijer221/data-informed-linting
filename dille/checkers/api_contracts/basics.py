@@ -117,20 +117,34 @@ def predict_data_cannot_be_sparse_when_fit_data_is_dense(context: EvaluationCont
 
 
 def no_sparse_data(context: EvaluationContext) -> bool:
-    return True
+    """The rule fails when the evaluated dataset is sparse."""
+    # TODO: There is currently no way for the dataset to be sparse.
+    # This is not supported in the data loader.
+    label_key = context.rule.variables["dataset"]
+    kwargs = build_kwargs(context.evaluated_ast_node, context.rule.parameters)
+    labels_name = kwargs[label_key]
+    properties = context.dataset_tracker.get_properties_of(labels_name)
+    is_sparse = properties[PropertyKey.IsSparse]
+    return not is_sparse
 
 
 def is_numeric_data(context: EvaluationContext) -> bool:
-    return True
-
-
-def no_nan_data(context: EvaluationContext) -> bool:
-    return True
-
-
-def preserve_column_order_between_predict_and_transform(context: EvaluationContext) -> bool:
-    return True
+    label_key = context.rule.variables["dataset"]
+    kwargs = build_kwargs(context.evaluated_ast_node, context.rule.parameters)
+    labels_name = kwargs[label_key]
+    properties = context.dataset_tracker.get_properties_of(labels_name)
+    is_numeric = properties[PropertyKey.IsNumeric]
+    all_numeric = all(is_numeric)
+    return all_numeric
 
 
 def input_must_be_matrix(context: EvaluationContext) -> bool:
-    return True
+    label_key = context.rule.variables["dataset"]
+    kwargs = build_kwargs(context.evaluated_ast_node, context.rule.parameters)
+    labels_name = kwargs[label_key]
+    properties = context.dataset_tracker.get_properties_of(labels_name)
+    shape = properties[PropertyKey.Shape]
+    has_two_dims = len(shape) == 2
+    no_empty_dims = all(ele > 0 for ele in shape)
+    is_matrix = has_two_dims and no_empty_dims
+    return is_matrix

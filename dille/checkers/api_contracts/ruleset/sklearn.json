@@ -34,13 +34,6 @@
             },
             "rules": [
                 {
-                    "importance": "High",
-                    "rule_name": "Complete Data Required",
-                    "evaluator_function": "dille.checkers.api_contracts.basics.no_missing_data",
-                    "description": "The data cannot have missing values.",
-                    "id": "TMPLF002"
-                },
-                {
                     "importance": "Medium",
                     "rule_name": "Sensitivity To High Cardinality",
                     "evaluator_function": "dille.checkers.api_contracts.basics.no_high_cardinality",
@@ -88,13 +81,13 @@
                     "rule_name": "Cannot Handle NaN Data",
                     "importance": "Critical",
                     "description": "Input data must not contain NaN values. Missing values must be imputed prior to scaling using SimpleImputer or similar.",
-                    "evaluator_function": "dille.checkers.api_contracts.basics.no_nan_data",
+                    "evaluator_function": "dille.checkers.api_contracts.basics.no_missing_data",
                     "id": "TMPLF010"
                 },
                 {
                     "rule_name": "Preserve Column Order Between Predict and Transform",
                     "importance": "Critical",
-                    "evaluator_function": "dille.checkers.api_contracts.basics.preserve_column_order_between_predict_and_transform",
+                    "evaluator_function": "dille.checkers.api_contracts.sklearn_standard_scaler.preserve_column_order_between_predict_and_transform",
                     "description": "If input is a pandas DataFrame, feature names are preserved in output. Requires consistent column order between fit and transform calls.",
                     "id": "TMPLF011"
                 },
@@ -132,7 +125,7 @@
                             "id": "SKRFF001"
                         },
                         {
-                            "inherits": "TMPLF002",
+                            "inherits": "TMPLF010",
                             "description": "Using data with missing values is not supported when using monotonic constraints (monotonic_cst).",
                             "id": "SKRFF002"
                         },
@@ -261,7 +254,7 @@
                         },
                         {
                             "inherits": "TMPLF012",
-                            "id": "SCL010"
+                            "id": "SKSSF004"
                         }
                     ]
                 },
@@ -279,7 +272,13 @@
                         {
                             "importance": "Low",
                             "rule_name": "Dense Output Warning",
-                            "evaluator_function": "dille.checkers.api_contracts.sklearn_standard_scaler.transform_dense_output_with_sparse_input",
+                            "with_constructor_parameter": {
+                                "with_mean": {
+                                    "required": true,
+                                    "default": true
+                                }
+                            },
+                            "inherits": "TMPLF008",
                             "description": "Transforming sparse matrices with with_mean=True forces dense output. Use with_mean=False to maintain sparsity at the cost of true standardization.",
                             "id": "SKSSP005"
                         }
