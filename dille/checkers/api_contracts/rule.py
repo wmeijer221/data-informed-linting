@@ -21,8 +21,7 @@ class Rule:
     parameters: Optional[Sequence[str]] = None
     threshold: Optional[Any] = None
     variables: Optional[Dict[str, Any]] = None
-    with_constructor_parameter: Optional[Dict[str,
-                                              ParameterPrerequisite]] = None
+    with_constructor_parameter: Optional[Dict[str, ParameterPrerequisite]] = None
 
     def __init__(
         self,
@@ -37,7 +36,7 @@ class Rule:
         parameters: Optional[Sequence[str]] = None,
         threshold: Optional[Any] = None,
         variables: Optional[Dict[str, Any]] = None,
-        with_constructor_parameter: Optional[Dict[str, Dict[str, Any]]] = None
+        with_constructor_parameter: Optional[Dict[str, Dict[str, Any]]] = None,
     ):
         self.id = id
         self.api = api
@@ -52,6 +51,5 @@ class Rule:
         self.variables = variables
         if with_constructor_parameter is not None:
             self.with_constructor_parameter = {
-                key: ParameterPrerequisite(**value)
-                for key, value in with_constructor_parameter.items()
+                key: ParameterPrerequisite(**value) for key, value in with_constructor_parameter.items()
             }

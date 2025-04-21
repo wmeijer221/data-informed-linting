@@ -16,10 +16,10 @@ EvaluationRule = Callable[["EvaluationContext"], bool]
 
 
 class EvaluationStatus(Enum):
-    Passed = 0              # The rule is met.
-    Failed = 1              # The rule is not met.
-    UndefinedContract = 2   # There is no way to evaluate the rule.
-    Irrelevant = 3          # The rule is irrelevant given the context.
+    Passed = 0  # The rule is met.
+    Failed = 1  # The rule is not met.
+    UndefinedContract = 2  # There is no way to evaluate the rule.
+    Irrelevant = 3  # The rule is irrelevant given the context.
 
 
 @dataclass()
@@ -71,16 +71,14 @@ def evaluate(context: EvaluationContext) -> RuleResult:
 
     meets_prereq = meets_constructor_requirement(context)
     if meets_prereq:
-        evaluate_rule: EvaluationRule = load_function_from_name(
-            context.rule.evaluator_function)
+        evaluate_rule: EvaluationRule = load_function_from_name(context.rule.evaluator_function)
         passed = evaluate_rule(context)
         # TODO: have the rules return the status instead of parsing it here.
         status = EvaluationStatus.Passed if passed else EvaluationStatus.Failed
     else:
         status = EvaluationStatus.Irrelevant
 
-    result = RuleResult(
-        context.rule, status, context.evaluated_ast_node, *context.args, **context.kwargs)
+    result = RuleResult(context.rule, status, context.evaluated_ast_node, *context.args, **context.kwargs)
     return result
 
 

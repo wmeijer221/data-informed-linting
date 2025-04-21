@@ -1,4 +1,3 @@
-
 from dille.checkers.api_contracts.rule_evaluation import EvaluationContext
 from dille.checkers.properties.supported import PropertyKey
 from dille.util.astroid_utils import build_kwargs
