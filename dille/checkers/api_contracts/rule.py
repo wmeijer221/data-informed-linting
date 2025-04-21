@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from typing import Optional, Dict, Any, Sequence, Tuple
+from typing import Optional, Dict, Any, Sequence
 
 
 @dataclass
