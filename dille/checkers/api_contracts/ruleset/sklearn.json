@@ -69,6 +69,41 @@
                     "evaluator_function": "dille.checkers.api_contracts.basics.predict_data_cannot_be_sparse_when_fit_data_is_dense",
                     "description": "Sparse input data must retain the same format during training and prediction.",
                     "id": "TMPLF006"
+                },
+                {
+                    "rule_name": "No Sparse Data",
+                    "importance": "Critical",
+                    "evaluator_function": "dille.checkers.api_contracts.basics.no_sparse_data",
+                    "description": "Function is incompatible with sparse input data.",
+                    "id": "TMPLF008"
+                },
+                {
+                    "rule_name": "Requires Numeric Data",
+                    "importance": "Critical",
+                    "description": "Input data must be numeric.",
+                    "evaluator_function": "dille.checkers.api_contracts.basics.is_numeric_data",
+                    "id": "TMPLF009"
+                },
+                {
+                    "rule_name": "Cannot Handle NaN Data",
+                    "importance": "Critical",
+                    "description": "Input data must not contain NaN values. Missing values must be imputed prior to scaling using SimpleImputer or similar.",
+                    "evaluator_function": "dille.checkers.api_contracts.basics.no_nan_data",
+                    "id": "TMPLF010"
+                },
+                {
+                    "rule_name": "Preserve Column Order Between Predict and Transform",
+                    "importance": "Critical",
+                    "evaluator_function": "dille.checkers.api_contracts.basics.preserve_column_order_between_predict_and_transform",
+                    "description": "If input is a pandas DataFrame, feature names are preserved in output. Requires consistent column order between fit and transform calls.",
+                    "id": "TMPLF011"
+                },
+                {
+                    "importance": "Critical",
+                    "rule_name": "Input Must Be A Matrix",
+                    "evaluator_function": "dille.checkers.api_contracts.basics.input_must_be_matrix",
+                    "description": "Input must be 2D array-like of shape (n_samples, n_features). Single-feature data requires reshape to (n_samples, 1).",
+                    "id": "TMPLF012"
                 }
             ]
         }
@@ -186,6 +221,64 @@
                             "threshold": null,
                             "description": "For multiclass, decision_function_shape='ovr' converts OVO to OVR decision values. Tie-breaking adds computational cost.",
                             "id": "SKSVP003"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "version": "1.6.1",
+            "api": "sklearn.preprocessing.StandardScaler",
+            "rules": [
+                {
+                    "function": "fit",
+                    "parameters": [
+                        "X",
+                        "y",
+                        "sample_weight"
+                    ],
+                    "rules": [
+                        {
+                            "importance": "Critical",
+                            "rule_name": "Sparse Data Is Incompatible With Centering",
+                            "with_constructor_parameter": {
+                                "with_mean": true
+                            },
+                            "inherits": "TMPLF008",
+                            "description": "Centering (with_mean=True) is incompatible with sparse matrices. Sparse input will automatically set with_mean=False to prevent implicit densification.",
+                            "id": "SKSSF001"
+                        },
+                        {
+                            "inherits": "TMPLF009",
+                            "id": "SKSSF002"
+                        },
+                        {
+                            "inherits": "TMPLF010",
+                            "id": "SKSSF003"
+                        },
+                        {
+                            "inherits": "TMPLF012",
+                            "id": "SCL010"
+                        }
+                    ]
+                },
+                {
+                    "function": "transform",
+                    "parameters": [
+                        "X",
+                        "copy"
+                    ],
+                    "rules": [
+                        {
+                            "inherits": "TMPLF011",
+                            "id": "SKSSF004"
+                        },
+                        {
+                            "importance": "Low",
+                            "rule_name": "Dense Output Warning",
+                            "evaluator_function": "dille.checkers.api_contracts.sklearn_standard_scaler.transform_dense_output_with_sparse_input",
+                            "description": "Transforming sparse matrices with with_mean=True forces dense output. Use with_mean=False to maintain sparsity at the cost of true standardization.",
+                            "id": "SKSSP005"
                         }
                     ]
                 }
