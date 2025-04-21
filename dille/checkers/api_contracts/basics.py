@@ -114,3 +114,23 @@ def no_unequal_ranges(context: EvaluationContext) -> bool:
 def predict_data_cannot_be_sparse_when_fit_data_is_dense(context: EvaluationContext) -> bool:
     # TODO: implement this once we have support for evaluating previous function calls.
     return True
+
+
+def no_sparse_data(context: EvaluationContext) -> bool:
+    return True
+
+
+def is_numeric_data(context: EvaluationContext) -> bool:
+    return True
+
+
+def no_nan_data(context: EvaluationContext) -> bool:
+    return True
+
+
+def preserve_column_order_between_predict_and_transform(context: EvaluationContext) -> bool:
+    return True
+
+
+def input_must_be_matrix(context: EvaluationContext) -> bool:
+    return True
