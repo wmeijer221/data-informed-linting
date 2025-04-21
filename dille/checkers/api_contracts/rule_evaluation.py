@@ -7,16 +7,20 @@ from enum import Enum
 from dille.checkers.data_context import DatasetTracker
 from dille.checkers.object_call_tracer import ObjectCallTracer
 from dille.checkers.api_contracts.rule import Rule
+from dille.util.indirect_function_loading import load_function_from_name
 
 import logging
 
 logger = logging.getLogger(__name__)
 
+EvaluationRule = Callable[["EvaluationContext"], bool]
+
 
 class EvaluationStatus(Enum):
-    Passed = 0
-    Failed = 1
-    UndefinedContract = 2
+    Passed = 0              # The rule is met.
+    Failed = 1              # The rule is not met.
+    UndefinedContract = 2   # There is no way to evaluate the rule.
+    Irrelevant = 3          # The rule is irrelevant given the context.
 
 
 @dataclass()
@@ -66,25 +70,53 @@ class RuleResult:
 def evaluate(context: EvaluationContext) -> RuleResult:
     """Evaluates a rule using its evaluator function in the provided code/data context."""
 
-    evaluate_rule = _get_function(context.rule.evaluator_function)
-
-    if evaluate_rule is None:
-        logger.warning(f"Rule {context.rule.id} has no evaluator function. Skipping evaluation.")
-        status = EvaluationStatus.UndefinedContract
-    else:
+    meets_prereq = meets_constructor_requirement(context)
+    if meets_prereq:
+        evaluate_rule: EvaluationRule = load_function_from_name(
+            context.rule.evaluator_function)
         passed = evaluate_rule(context)
         # TODO: have the rules return the status instead of parsing it here.
         status = EvaluationStatus.Passed if passed else EvaluationStatus.Failed
+    else:
+        status = EvaluationStatus.Irrelevant
 
-    result = RuleResult(context.rule, status, context.evaluated_ast_node, *context.args, **context.kwargs)
+    result = RuleResult(
+        context.rule, status, context.evaluated_ast_node, *context.args, **context.kwargs)
     return result
 
 
-def _get_function(func_spec: str) -> Callable[[EvaluationContext], bool]:
-    """Load a function from a string specification (module.function_name)"""
-    module_path, func_name = func_spec.rsplit(".", 1)
-    module = importlib.import_module(module_path)
-    function = getattr(module, func_name)
-    if not isinstance(function, Callable):
-        raise ValueError(f"Function {func_name} is not callable")
-    return function
+def meets_constructor_requirement(context: EvaluationContext) -> bool:
+    """
+    Evaluates whether the constructor prerequisite is met.
+    For example, if some specific hyperparrameter needs to be set
+    for the rule to be relevant.
+
+    If there is no requirement, it is automatically met, but if
+    there is a requirement that cannot be verified, it automatically
+    fails to meet it.
+    """
+    # Tests if there is a prerequisite
+    if context.rule.with_constructor_parameter is None:
+        return True
+    required_keywords = context.rule.with_constructor_parameter
+
+    # Verifies the requirement.
+    trace = context.call_tracer.get_trace_from_call(context.evaluated_ast_node)
+    constructor = trace[0]
+    observed_keywords = {kw.arg: kw for kw in constructor.keywords}
+
+    for keyword, prerequisite in required_keywords.items():
+        if keyword in observed_keywords:
+            value = observed_keywords[keyword].value
+            # TODO: This only supports constants, making it a source of false negatives.
+            if isinstance(value, astroid.Const):
+                observed_value = value.value
+            else:
+                return False
+        else:
+            observed_value = prerequisite.default
+
+        if observed_value != prerequisite.required:
+            return False
+
+    return True
