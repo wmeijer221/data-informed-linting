@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from typing import Dict, Any, Callable
 from enum import Enum
 
-from dille.checkers.data_context import DatasetTracker
+from dille.checkers.data_tracer import DataTracer
 from dille.checkers.object_call_tracer import ObjectCallTracer
 from dille.checkers.api_contracts.rule import Rule
 from dille.util.indirect_function_loading import load_function_from_name
@@ -26,7 +26,7 @@ class EvaluationStatus(Enum):
 class EvaluationContext:
     rule: Rule
     evaluated_ast_node: astroid.NodeNG
-    dataset_tracker: DatasetTracker
+    dataset_tracker: DataTracer
     call_tracer: ObjectCallTracer
     args: tuple
     kwargs: Dict[str, Any]
@@ -35,7 +35,7 @@ class EvaluationContext:
         self,
         rule: Rule,
         evaluated_ast_node: astroid.NodeNG,
-        dataset_tracker: DatasetTracker,
+        dataset_tracker: DataTracer,
         call_tracer: ObjectCallTracer,
         *args,
         **kwargs,

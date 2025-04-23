@@ -23,7 +23,7 @@ class Data:
     properties: DatasetProperties
 
 
-class DatasetTracker:
+class DataTracer:
     """
     Tracks and manages datasets defined in the code during AST analysis.
     It maintains an internal registry of datasets and provides functionality to add and manage them.
