@@ -1,13 +1,14 @@
-import astroid
-import importlib
-import inspect
-import pkgutil
-from pathlib import Path
 from collections.abc import Mapping, Sequence, Callable
 from dataclasses import dataclass
+import importlib
+import inspect
 import logging
 import os
+from pathlib import Path
+import pkgutil
 import shutil
+
+import astroid
 
 from dille.tests.resources.data_generators.data_generator_decorator import (
     IS_GENERATOR_FLAG,
@@ -21,7 +22,8 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_GENERATOR_PACKAGE = "dille.tests.resources.data_generators"
 DEFAULT_RESOURCE_DIRECTORY = Path(__file__).parent.absolute()
-DEFAULT_GENERATED_DATASET_DIRECTORY = DEFAULT_RESOURCE_DIRECTORY.joinpath("data")
+DEFAULT_GENERATED_DATASET_DIRECTORY = DEFAULT_RESOURCE_DIRECTORY.joinpath(
+    "data")
 DEFAULT_TEST_SCRIPT_DIRECTORY = DEFAULT_RESOURCE_DIRECTORY.joinpath("scripts")
 
 
@@ -71,7 +73,8 @@ def _load_data_generators(subpackage_name: str, file_root: Path) -> dict[str, st
             entry = DataGenerator(name, dataset_path, func)
 
             if entry.name in generators:
-                raise ValueError(f"Duplicate data generator name: '{entry.name}'")
+                raise ValueError(
+                    f"Duplicate data generator name: '{entry.name}'")
 
             generators[entry.name] = entry
 
@@ -86,8 +89,10 @@ def _load_singleton_generators(generator_package: str, dataset_directory: Path) 
         if dataset_directory.exists() and dataset_directory.is_dir():
             shutil.rmtree(dataset_directory)
 
-        logger.info(f"Initializing data generators with {generator_package=}, {dataset_directory=}")
-        _GENERATORS = _load_data_generators(generator_package, dataset_directory)
+        logger.info(
+            f"Initializing data generators with {generator_package=}, {dataset_directory=}")
+        _GENERATORS = _load_data_generators(
+            generator_package, dataset_directory)
         logger.info(f"Loaded {len(_GENERATORS)} data generators.")
     return _GENERATORS
 
@@ -115,7 +120,8 @@ def get_dataset_path(
     generator_package: str = DEFAULT_GENERATOR_PACKAGE,
     dataset_directory: Path = DEFAULT_GENERATED_DATASET_DIRECTORY,
 ) -> Path:
-    generators = _load_singleton_generators(generator_package, dataset_directory)
+    generators = _load_singleton_generators(
+        generator_package, dataset_directory)
 
     generator = generators[dataset_key]
     _soft_generate_dataset(generator)
@@ -169,7 +175,8 @@ def load_data_based_script(
         A string containing the fully loaded and processed script with all dataset
         placeholders replaced with real file paths.
     """
-    generators = _load_singleton_generators(generator_package, dataset_directory)
+    generators = _load_singleton_generators(
+        generator_package, dataset_directory)
 
     script_path = script_directory.joinpath(script_key).with_suffix(".py")
     # Some basic validation.
@@ -177,7 +184,8 @@ def load_data_based_script(
         raise FileNotFoundError(f"Script path '{script_path}' does not exist.")
     for key in dataset_keys:
         if key not in generators:
-            raise ValueError(f"Dataset key '{key}' does not exist in the generators.")
+            raise ValueError(
+                f"Dataset key '{key}' does not exist in the generators.")
 
     dataset_generators = [generators[key] for key in dataset_keys]
 
@@ -187,7 +195,8 @@ def load_data_based_script(
 
     # Standardizes and formats dataset specifications.
     if not isinstance(dataset_keys, Mapping):
-        dataset_keys = {f"data_path_{i}": generator.file_path for i, generator in enumerate(dataset_generators)}
+        dataset_keys = {f"data_path_{i}": generator.file_path for i,
+                        generator in enumerate(dataset_generators)}
     dataset_keys = {key: str(value) for key, value in dataset_keys.items()}
 
     # Formats the script with the right data paths.

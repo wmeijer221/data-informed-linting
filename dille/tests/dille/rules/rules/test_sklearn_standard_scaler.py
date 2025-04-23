@@ -2,15 +2,16 @@
 
 import pylint.testutils
 
-import dille
-from dille.tests.util import visit_nodes
+from dille.dataset_api_conflict_checker import DatasetApiConflictChecker
+
 from dille.tests.resources.resource_management import load_data_based_script_as_ast_body
+from dille.tests.util import visit_nodes
 
 
 class TestSklearnStandardScaler(pylint.testutils.CheckerTestCase):
     """Class which test ChainIndexingPandasChecker."""
 
-    CHECKER_CLASS = dille.plugin.DatasetApiConflict
+    CHECKER_CLASS = DatasetApiConflictChecker
 
     def setup_method(self):
         super().setup_method()

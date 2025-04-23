@@ -14,7 +14,7 @@ logger = logging.getLogger(__name__)
 RuleMapping = Mapping[str, Sequence[Rule]]
 
 
-__DEFAULT_ROOT = Path(__file__).parent.absolute().joinpath("ruleset")
+__DEFAULT_ROOT = Path(__file__).parent.absolute().joinpath("definitions")
 __LOADED_RULES: RuleMapping | None = None
 
 
@@ -36,19 +36,22 @@ class RuleLoader:
         """
 
         if not (self.__root.exists() and self.__root.is_dir()):
-            raise NotADirectoryError(f"Cannot find ruleset directory: {self.__root}")
+            raise NotADirectoryError(
+                f"Cannot find ruleset directory: {self.__root}")
 
         logger.info(f"Loading ruleset from '{str(self.__root)}'")
 
         concrete_rules, template_rules = self.__load_rules_from_directory()
 
         # Basic assertions
-        duplicate_ids = len(set(rule.id for rule in concrete_rules)) != len(concrete_rules)
+        duplicate_ids = len(
+            set(rule.id for rule in concrete_rules)) != len(concrete_rules)
         assert not duplicate_ids, "The concrete rules contain duplicate IDs"
 
         # TODO: Why do we return template rules anywhere?
         # I don't think this is necessary anymore.
-        duplicate_ids = len(set(rule for rule in template_rules)) != len(template_rules)
+        duplicate_ids = len(
+            set(rule for rule in template_rules)) != len(template_rules)
         assert not duplicate_ids, "The template rules contain duplicate IDs"
 
         return concrete_rules, template_rules
@@ -76,14 +79,16 @@ class RuleLoader:
 
         template_key = "template_rules"
         if template_key in json_rules:
-            template_rules = self.__load_template_rules(json_rules[template_key])
+            template_rules = self.__load_template_rules(
+                json_rules[template_key])
             template_rules = {rule["id"]: rule for rule in template_rules}
         else:
             template_rules = dict()
 
         concrete_key = "concrete_rules"
         if concrete_key in json_rules:
-            concrete_rules = self.__load_concrete_rules(json_rules[concrete_key], template_rules)
+            concrete_rules = self.__load_concrete_rules(
+                json_rules[concrete_key], template_rules)
         else:
             concrete_rules = []
 
@@ -92,7 +97,8 @@ class RuleLoader:
     def __load_template_rules(self, template_rules: Sequence[Mapping]):
         loaded_template_rules = list()
         for template in template_rules:
-            globals = {key: value for key, value in template.items() if key != "rules"}
+            globals = {key: value for key, value in template.items()
+                       if key != "rules"}
 
             for template_rule in template["rules"]:
                 # Sets globals, if any.
@@ -113,12 +119,14 @@ class RuleLoader:
 
         parsed_api_rules = list()
         for api in raw_api_rules:
-            api_params = {key: value for key, value in api.items() if key != "rules"}
+            api_params = {key: value for key,
+                          value in api.items() if key != "rules"}
 
             # Each endpoint can have rules for multiple function, properties, etc.
             # in that endpoint (e.g., rules for a constructor, and two other methods).
             for endpoint in api["rules"]:
-                endpoint_params = {key: value for key, value in endpoint.items() if key != "rules"}
+                endpoint_params = {key: value for key,
+                                   value in endpoint.items() if key != "rules"}
 
                 # Each endpoint can have multiple concrete rules.
                 for rule_params in endpoint["rules"]:
@@ -158,7 +166,8 @@ def load_rules(force_reload: bool = False, root: Path = __DEFAULT_ROOT) -> RuleM
             full_endpoint = f"{rule.api}.{rule.endpoint}"
             supported[full_endpoint].append(rule)
 
-        logger.info(f"Loaded {len(rules)} rules from {len(supported.keys())} API endpoints")
+        logger.info(
+            f"Loaded {len(rules)} rules from {len(supported.keys())} API endpoints")
 
         __LOADED_RULES = ReadOnlyDict(supported)
 

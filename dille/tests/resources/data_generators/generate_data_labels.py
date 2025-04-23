@@ -1,7 +1,7 @@
 from pathlib import Path
+
 import pandas as pd
 import numpy as np
-
 
 from dille.tests.resources.data_generators.data_generator_decorator import is_data_generator
 import dille.tests.resources.data_generators.generator_defaults as defaults

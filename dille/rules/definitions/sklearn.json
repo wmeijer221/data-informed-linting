@@ -8,21 +8,21 @@
                 {
                     "importance": "High",
                     "rule_name": "No Multiclass Support",
-                    "evaluator_function": "dille.checkers.api_contracts.basics.no_multiclass_support",
+                    "evaluator_function": "dille.rules.evaluators.basics.no_multiclass_support",
                     "description": "Multiclass classification is not supported.",
                     "id": "TMPLF000"
                 },
                 {
                     "importance": "High",
                     "rule_name": "No Multi-output Support",
-                    "evaluator_function": "dille.checkers.api_contracts.basics.no_multi_output_support",
+                    "evaluator_function": "dille.rules.evaluators.basics.no_multi_output_support",
                     "description": "Multi-output classification is not supported.",
                     "id": "TMPLF001"
                 },
                 {
                     "importance": "Critical",
                     "rule_name": "Target classes must be balanced",
-                    "evaluator_function": "dille.checkers.api_contracts.basics.no_class_imbalance",
+                    "evaluator_function": "dille.rules.evaluators.basics.no_class_imbalance",
                     "description": "The predicted variable must have balanced classes.",
                     "id": "TMPLF004"
                 }
@@ -36,7 +36,7 @@
                 {
                     "importance": "Medium",
                     "rule_name": "Sensitivity To High Cardinality",
-                    "evaluator_function": "dille.checkers.api_contracts.basics.no_high_cardinality",
+                    "evaluator_function": "dille.rules.evaluators.basics.no_high_cardinality",
                     "threshold": 15,
                     "description": "The cardinality of the used input features is too large.",
                     "id": "TMPLF003"
@@ -44,7 +44,7 @@
                 {
                     "importance": "Critical",
                     "rule_name": "Data Has Equal Scales",
-                    "evaluator_function": "dille.checkers.api_contracts.basics.no_unequal_scales",
+                    "evaluator_function": "dille.rules.evaluators.basics.no_unequal_scales",
                     "description": "The data must have equal scales for all features. The fit method will fail if this is not satisfied.",
                     "threshold": 10,
                     "id": "TMPLF005"
@@ -52,21 +52,21 @@
                 {
                     "importance": "Critical",
                     "rule_name": "Data Has Equal Ranges",
-                    "evaluator_function": "dille.checkers.api_contracts.basics.no_unequal_ranges",
+                    "evaluator_function": "dille.rules.evaluators.basics.no_unequal_ranges",
                     "description": "The data must have equal ranges for all features. The fit method will fail if this is not satisfied.",
                     "id": "TMPLF007"
                 },
                 {
                     "rule_name": "Unsupported Sparse Predict Data",
                     "importance": "Critical",
-                    "evaluator_function": "dille.checkers.api_contracts.basics.predict_data_cannot_be_sparse_when_fit_data_is_dense",
+                    "evaluator_function": "dille.rules.evaluators.basics.predict_data_cannot_be_sparse_when_fit_data_is_dense",
                     "description": "Sparse input data must retain the same format during training and prediction.",
                     "id": "TMPLF006"
                 },
                 {
                     "rule_name": "No Sparse Data",
                     "importance": "Critical",
-                    "evaluator_function": "dille.checkers.api_contracts.basics.no_sparse_data",
+                    "evaluator_function": "dille.rules.evaluators.basics.no_sparse_data",
                     "description": "Function is incompatible with sparse input data.",
                     "id": "TMPLF008"
                 },
@@ -74,27 +74,27 @@
                     "rule_name": "Requires Numeric Data",
                     "importance": "Critical",
                     "description": "Input data must be numeric.",
-                    "evaluator_function": "dille.checkers.api_contracts.basics.is_numeric_data",
+                    "evaluator_function": "dille.rules.evaluators.basics.is_numeric_data",
                     "id": "TMPLF009"
                 },
                 {
                     "rule_name": "Cannot Handle NaN Data",
                     "importance": "Critical",
                     "description": "Input data must not contain NaN values. Missing values must be imputed prior to scaling using SimpleImputer or similar.",
-                    "evaluator_function": "dille.checkers.api_contracts.basics.no_missing_data",
+                    "evaluator_function": "dille.rules.evaluators.basics.no_missing_data",
                     "id": "TMPLF010"
                 },
                 {
                     "rule_name": "Preserve Column Order Between Predict and Transform",
                     "importance": "Critical",
-                    "evaluator_function": "dille.checkers.api_contracts.sklearn_standard_scaler.preserve_column_order_between_predict_and_transform",
+                    "evaluator_function": "dille.rules.evaluators.sklearn_standard_scaler.preserve_column_order_between_predict_and_transform",
                     "description": "If input is a pandas DataFrame, feature names are preserved in output. Requires consistent column order between fit and transform calls.",
                     "id": "TMPLF011"
                 },
                 {
                     "importance": "Critical",
                     "rule_name": "Input Must Be A Matrix",
-                    "evaluator_function": "dille.checkers.api_contracts.basics.input_must_be_matrix",
+                    "evaluator_function": "dille.rules.evaluators.basics.input_must_be_matrix",
                     "description": "Input must be 2D array-like of shape (n_samples, n_features). Single-feature data requires reshape to (n_samples, 1).",
                     "id": "TMPLF012"
                 }
@@ -163,7 +163,7 @@
                         {
                             "importance": "Critical",
                             "rule_name": "Kernel Compatibility For Precomputed",
-                            "evaluator_function": "dille.checkers.api_contracts.sklearn_svc.require_square_matrix",
+                            "evaluator_function": "dille.rules.evaluators.sklearn_svc.require_square_matrix",
                             "description": "For kernel='precomputed', input X must be a square matrix matching (n_samples, n_samples). Other kernels require (n_samples, n_features).",
                             "id": "SKSVF000"
                         },
@@ -186,7 +186,7 @@
                         {
                             "importance": "High",
                             "rule_name": "Performance Risk With High Dimensionality",
-                            "evaluator_function": "dille.checkers.api_contracts.sklearn_svc.high_dimensionality_requires_linear_kernel",
+                            "evaluator_function": "dille.rules.evaluators.sklearn_svc.high_dimensionality_requires_linear_kernel",
                             "threshold": 30,
                             "description": "Kernel choice significantly impacts performance: 'linear' for speed, 'rbf' for complex boundaries, 'poly' for polynomial relationships.",
                             "id": "SKSVP005"
@@ -194,7 +194,7 @@
                         {
                             "importance": "Medium",
                             "rule_name": "Cache Size Optimization",
-                            "evaluator_function": "dille.checkers.api_contracts.sklearn_svc.increase_cache_size",
+                            "evaluator_function": "dille.rules.evaluators.sklearn_svc.increase_cache_size",
                             "threshold": 10000,
                             "description": "Larger cache_size improves performance by storing kernel computations, but requires sufficient memory.",
                             "id": "SKSVP006"
@@ -210,7 +210,7 @@
                         {
                             "importance": "Medium",
                             "rule_name": "Decision Function Shape Configuration",
-                            "evaluator_function": "dille.checkers.api_contracts.sklearn_svc.sklearn_svm_SVC_fit_multiclass_ovr",
+                            "evaluator_function": "dille.rules.evaluators.sklearn_svc.sklearn_svm_SVC_fit_multiclass_ovr",
                             "threshold": null,
                             "description": "For multiclass, decision_function_shape='ovr' converts OVO to OVR decision values. Tie-breaking adds computational cost.",
                             "id": "SKSVP003"

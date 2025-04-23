@@ -2,15 +2,16 @@
 
 import pylint.testutils
 
-import dille
-from dille.tests.util import visit_nodes
+from dille.dataset_api_conflict_checker import DatasetApiConflictChecker
+
 from dille.tests.resources.resource_management import load_data_based_script_as_ast_body
+from dille.tests.util import visit_nodes
 
 
 class TestSklearnSVC(pylint.testutils.CheckerTestCase):
     """Class which test ChainIndexingPandasChecker."""
 
-    CHECKER_CLASS = dille.plugin.DatasetApiConflict
+    CHECKER_CLASS = DatasetApiConflictChecker
 
     def setup_method(self):
         super().setup_method()
@@ -19,7 +20,8 @@ class TestSklearnSVC(pylint.testutils.CheckerTestCase):
     def test_violate_svc_range_is_equal(self):
         """Message should be added if there is a chain indexing on pandas dataframe."""
 
-        body = load_data_based_script_as_ast_body("simple_svm", ["numeric_unequally_scaled_dataset", "binary_labels"])
+        body = load_data_based_script_as_ast_body(
+            "simple_svm", ["numeric_unequally_scaled_dataset", "binary_labels"])
         visit_nodes(self.checker, body, max_idx=6)
 
         svc_call_node = body[7].value
@@ -45,7 +47,8 @@ class TestSklearnSVC(pylint.testutils.CheckerTestCase):
     def test_violate_svc_class_imbalance(self):
         """Message should be added if there is a chain indexing on pandas dataframe."""
 
-        body = load_data_based_script_as_ast_body("simple_svm", ["numeric_uniform_dataset", "imbalanced_binary_labels"])
+        body = load_data_based_script_as_ast_body(
+            "simple_svm", ["numeric_uniform_dataset", "imbalanced_binary_labels"])
         visit_nodes(self.checker, body, max_idx=6)
 
         svc_call_node = body[7].value
@@ -108,7 +111,8 @@ class TestSklearnSVC(pylint.testutils.CheckerTestCase):
 
     def test_svm_predict(self):
         body = load_data_based_script_as_ast_body(
-            "simple_svm_predict", ["numeric_uniform_dataset", "multiclass_labels"]
+            "simple_svm_predict", [
+                "numeric_uniform_dataset", "multiclass_labels"]
         )
         visit_nodes(self.checker, body, max_idx=7)
 
