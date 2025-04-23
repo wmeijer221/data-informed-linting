@@ -4,7 +4,7 @@ import astroid
 
 import dille
 import dille.rules
-import dille.rules.object_call_tracer
+from dille.tracing.object_call_tracer import ObjectCallTracer
 
 
 class TestTestDatasetRead:
@@ -23,7 +23,7 @@ class TestTestDatasetRead:
     def test_assign_new_object(self):
         """Message should be added if there is a chain indexing on pandas dataframe."""
 
-        q = dille.rules.object_call_tracer.ObjectCallTracer()
+        q = ObjectCallTracer()
         success = q.add_new_object(self.body[1])
         assert success
         assert q.get_trace_from_call(self.body[2].value) is not None
@@ -32,7 +32,7 @@ class TestTestDatasetRead:
     def test_assign_new_call(self):
         """Message should be added if there is a chain indexing on pandas dataframe."""
 
-        q = dille.rules.object_call_tracer.ObjectCallTracer()
+        q = ObjectCallTracer()
         q.add_new_object(self.body[1])
         success = q.add_new_call(self.body[2].value)
         assert success
@@ -41,7 +41,7 @@ class TestTestDatasetRead:
     def test_assign_new_call2(self):
         """Message should be added if there is a chain indexing on pandas dataframe."""
 
-        q = dille.rules.object_call_tracer.ObjectCallTracer()
+        q = ObjectCallTracer()
         q.add_new_object(self.body[1])
         q.add_new_call(self.body[2].value)
         success = q.add_new_call(self.body[3].value)
