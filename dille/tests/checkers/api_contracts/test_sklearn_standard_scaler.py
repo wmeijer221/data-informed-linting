@@ -16,21 +16,35 @@ class TestTestDatasetRead(pylint.testutils.CheckerTestCase):
         super().setup_method()
         self.checker = self.CHECKER_CLASS(self.linter)
 
-    def test_rule_prerequisite(self):
+    def test_non_violation_column_names(self):
         """Message should be added if there is a chain indexing on pandas dataframe."""
 
-        body = load_data_based_script_as_ast_body("simple_standard_scaler", ["numeric_uniform_dataset"])
+        body = load_data_based_script_as_ast_body(
+            "simple_standard_scaler", ["numeric_uniform_dataset"])
         visit_nodes(self.checker, body, max_idx=5)
 
         svc_call_node = body[6].value
-        # expected_msg_range = pylint.testutils.MessageTest(
-        #     msg_id="data-has-equal-ranges",
-        #     node=svc_call_node,
-        #     line=svc_call_node.lineno,
-        #     end_line=svc_call_node.end_lineno,
-        #     col_offset=svc_call_node.col_offset,
-        #     end_col_offset=svc_call_node.end_col_offset,
-        # )
-        # with self.assertAddsMessages(expected_msg_range):
         self.checker.visit_call(svc_call_node)
-        # self.checker.visit_call(body[6].value)
+        assert len(self.checker.messages) == 0
+
+    def test_violation_column_names(self):
+        """Message should be added if there is a chain indexing on pandas dataframe."""
+
+        body = load_data_based_script_as_ast_body(
+            "simple_standard_scaler_different_cols", ["numeric_uniform_dataset"])
+        visit_nodes(self.checker, body, max_idx=5)
+
+        svc_call_node = body[6].value
+        expected_msg = pylint.testutils.MessageTest(
+            msg_id="preserve-column-order-between-predict-and-transform",
+            node=svc_call_node,
+            line=svc_call_node.lineno,
+            end_line=svc_call_node.end_lineno,
+            col_offset=svc_call_node.col_offset,
+            end_col_offset=svc_call_node.end_col_offset,
+        )
+        with self.assertAddsMessages(expected_msg):
+            self.checker.visit_call(svc_call_node)
+
+        self.checker.visit_call(svc_call_node)
+        assert len(self.checker.messages) == 1

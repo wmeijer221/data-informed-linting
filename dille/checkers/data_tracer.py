@@ -147,5 +147,9 @@ class DataTracer:
 
     def _get_timestamp_from_node(self, node: astroid.NodeNG) -> int:
         # TODO: This is an incorrect assumption and will not work for custom methods, and nested statements.
+        # We could replace it with the order in which pylint iterates through the AST
+        # And just count the number of instances we end up processing and assign that to time.
+        # If pylint follows execution order, our "timestamps" will always be accurate and we don't
+        # have to implement anything ourselves.
         t = node.lineno
         return t
