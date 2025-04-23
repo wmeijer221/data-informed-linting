@@ -267,7 +267,7 @@
                     "rules": [
                         {
                             "inherits": "TMPLF011",
-                            "id": "SKSSF004"
+                            "id": "SKSSF006"
                         },
                         {
                             "importance": "Low",
