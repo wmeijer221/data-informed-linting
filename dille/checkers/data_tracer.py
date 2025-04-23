@@ -72,18 +72,24 @@ class DataTracer:
 
         return True
 
-    def get_properties_from_name(self, data_name: astroid.Name) -> Data | None:
+    def get_properties(self, data_name: astroid.Name | str, node: astroid.NodeNG | None = None) -> Data | None:
         """
         Retrieve the properties associated with a given dataset name.
         """
         # TODO: This method's operands might be too restrictive for general use.
         # In any case, they're not very intuitive to use.
 
-        if not isinstance(data_name, astroid.Name):
-            raise TypeError(f"Expected astroid.Name but received {type(data_name)}")
+        if isinstance(data_name, astroid.Name):
+            node = data_name
+            data_key = data_name.name
+        elif isinstance(data_name, str):
+            node = node
+            data_key = data_name
+        else:
+            raise TypeError(
+                f"Expected astroid.Name but received {type(data_name)}")
 
-        data_key = data_name.name
-        timestamp = self._get_timestamp_from_node(data_name)
+        timestamp = self._get_timestamp_from_node(node)
         data = self._get_data_at(data_key, timestamp)
 
         return data
@@ -92,7 +98,8 @@ class DataTracer:
         func_id = get_function_id_from_call(call_node)
 
         if func_id not in self.__supported_data_loading:
-            logger.warning(f"Unsupported function id for data loading '{func_id}'")
+            logger.warning(
+                f"Unsupported function id for data loading '{func_id}'")
             return None
 
         logger.info(f"Loading dataframe using '{func_id}'")
