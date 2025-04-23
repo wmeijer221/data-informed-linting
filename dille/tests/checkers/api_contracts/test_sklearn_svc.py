@@ -7,7 +7,7 @@ from dille.tests.util import visit_nodes
 from dille.tests.resources.resource_management import load_data_based_script_as_ast_body
 
 
-class TestTestDatasetRead(pylint.testutils.CheckerTestCase):
+class TestSklearnSVC(pylint.testutils.CheckerTestCase):
     """Class which test ChainIndexingPandasChecker."""
 
     CHECKER_CLASS = dille.plugin.DatasetApiConflict

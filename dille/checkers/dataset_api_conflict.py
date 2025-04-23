@@ -27,13 +27,14 @@ class DatasetApiConflict(BaseChecker):
     and parameters passed to the function satisfies the contract.
     """
 
-    name = "data-api-conflict"
-    priority = -1
-    msgs = {}
-    options = ()
-
     def __init__(self, linter):
         super().__init__(linter)
+
+        self.name = "data-api-conflict"
+        self.priority = -1
+        self.msgs = {}
+        self.options = ()
+
         self._data_context = DataTracer()
         self._call_tracer = ObjectCallTracer()
         self.__supported_contracts = load_rules()
