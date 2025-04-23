@@ -13,7 +13,7 @@ from dille.util.astroid_utils import build_kwargs
 def get_my_properties(context: EvaluationContext, key) -> DatasetProperties:
     kwargs = build_kwargs(context.evaluated_ast_node, context.rule.parameters)
     labels_name = kwargs[key]
-    data = context.dataset_tracker.get_properties_from_name(labels_name)
+    data = context.dataset_tracker.get_properties(labels_name)
     return data.properties
 
 
@@ -54,7 +54,7 @@ def no_class_imbalance(context: EvaluationContext) -> bool:
     label_key = context.rule.variables["labels"]
     kwargs = build_kwargs(context.evaluated_ast_node, context.rule.parameters)
     labels_name = kwargs[label_key]
-    data = context.dataset_tracker.get_properties_from_name(labels_name)
+    data = context.dataset_tracker.get_properties(labels_name)
     properties = data.properties
 
     # Determines whether there is an imbalance using Chi2.
@@ -78,7 +78,7 @@ def no_unequal_scales(context: EvaluationContext) -> bool:
     label_key = context.rule.variables["dataset"]
     kwargs = build_kwargs(context.evaluated_ast_node, context.rule.parameters)
     labels_name = kwargs[label_key]
-    data = context.dataset_tracker.get_properties_from_name(labels_name)
+    data = context.dataset_tracker.get_properties(labels_name)
     properties = data.properties
 
     # Calculates the difference in scale by taking the ratio between the
@@ -101,7 +101,7 @@ def no_unequal_ranges(context: EvaluationContext) -> bool:
     label_key = context.rule.variables["dataset"]
     kwargs = build_kwargs(context.evaluated_ast_node, context.rule.parameters)
     labels_name = kwargs[label_key]
-    data = context.dataset_tracker.get_properties_from_name(labels_name)
+    data = context.dataset_tracker.get_properties(labels_name)
     properties = data.properties
 
     # Calculates the difference in scale by taking the ratio between the
@@ -126,7 +126,8 @@ def no_sparse_data(context: EvaluationContext) -> bool:
     label_key = context.rule.variables["dataset"]
     kwargs = build_kwargs(context.evaluated_ast_node, context.rule.parameters)
     labels_name = kwargs[label_key]
-    data = context.dataset_tracker.get_properties_from_name(labels_name)
+    data = context.dataset_tracker.get_properties(
+        labels_name, context.evaluated_ast_node)
     properties = data.properties
     is_sparse = properties[PropertyKey.IsSparse]
     return not is_sparse
@@ -136,7 +137,7 @@ def is_numeric_data(context: EvaluationContext) -> bool:
     label_key = context.rule.variables["dataset"]
     kwargs = build_kwargs(context.evaluated_ast_node, context.rule.parameters)
     labels_name = kwargs[label_key]
-    data = context.dataset_tracker.get_properties_from_name(labels_name)
+    data = context.dataset_tracker.get_properties(labels_name)
     properties = data.properties
     is_numeric = properties[PropertyKey.IsNumeric]
     all_numeric = all(is_numeric)
@@ -147,7 +148,7 @@ def input_must_be_matrix(context: EvaluationContext) -> bool:
     label_key = context.rule.variables["dataset"]
     kwargs = build_kwargs(context.evaluated_ast_node, context.rule.parameters)
     labels_name = kwargs[label_key]
-    data = context.dataset_tracker.get_properties_from_name(labels_name)
+    data = context.dataset_tracker.get_properties(labels_name)
     properties = data.properties
     shape = properties[PropertyKey.Shape]
     has_two_dims = len(shape) == 2
