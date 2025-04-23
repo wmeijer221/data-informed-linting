@@ -39,7 +39,8 @@ def sklearn_svm_SVC_fit_multiclass_ovr(context: EvaluationContext) -> bool:
 
     # Identifies whether it's a multiclass problem.
     fit_kwargs = build_kwargs(last_fit_call, ["X", "y", "sample_weight"])
-    label_properties = context.dataset_tracker.get_properties_of(fit_kwargs["y"])
+    label_data = context.dataset_tracker.get_properties_of(fit_kwargs["y"])
+    label_properties = label_data.properties
     labels = label_properties[PropertyKey.Unique]
     is_multiclass = labels > 2
     return not is_multiclass.any()
@@ -62,7 +63,8 @@ def high_dimensionality_requires_linear_kernel(context: EvaluationContext) -> bo
     # Figures out dimensionality
     kwargs = build_kwargs(context.evaluated_ast_node, context.rule.parameters)
     dataset_name = kwargs["X"]
-    properties = context.dataset_tracker.get_properties_of(dataset_name)
+    data = context.dataset_tracker.get_properties_of(dataset_name)
+    properties = data.properties
     dimensions = properties[PropertyKey.Dimensionality]
     feature_count = dimensions[1]
 
@@ -92,7 +94,8 @@ def increase_cache_size(context: EvaluationContext) -> bool:
 
     kwargs = build_kwargs(context.evaluated_ast_node, context.rule.parameters)
     dataset_name = kwargs["X"]
-    properties = context.dataset_tracker.get_properties_of(dataset_name)
+    data = context.dataset_tracker.get_properties_of(dataset_name)
+    properties = data.properties
     dimensions = properties[PropertyKey.Dimensionality]
     feature_count = dimensions
 

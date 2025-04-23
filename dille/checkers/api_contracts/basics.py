@@ -13,8 +13,8 @@ from dille.util.astroid_utils import build_kwargs
 def get_my_properties(context: EvaluationContext, key) -> DatasetProperties:
     kwargs = build_kwargs(context.evaluated_ast_node, context.rule.parameters)
     labels_name = kwargs[key]
-    properties = context.dataset_tracker.get_properties_of(labels_name)
-    return properties
+    data = context.dataset_tracker.get_properties_of(labels_name)
+    return data.properties
 
 
 def no_multiclass_support(context: EvaluationContext) -> bool:
@@ -54,7 +54,8 @@ def no_class_imbalance(context: EvaluationContext) -> bool:
     label_key = context.rule.variables["labels"]
     kwargs = build_kwargs(context.evaluated_ast_node, context.rule.parameters)
     labels_name = kwargs[label_key]
-    properties = context.dataset_tracker.get_properties_of(labels_name)
+    data = context.dataset_tracker.get_properties_of(labels_name)
+    properties = data.properties
 
     # Determines whether there is an imbalance using Chi2.
     value_counts = properties[PropertyKey.ValueCounts]
@@ -77,7 +78,8 @@ def no_unequal_scales(context: EvaluationContext) -> bool:
     label_key = context.rule.variables["dataset"]
     kwargs = build_kwargs(context.evaluated_ast_node, context.rule.parameters)
     labels_name = kwargs[label_key]
-    properties = context.dataset_tracker.get_properties_of(labels_name)
+    data = context.dataset_tracker.get_properties_of(labels_name)
+    properties = data.properties
 
     # Calculates the difference in scale by taking the ratio between the
     # largest and smallest L2 norm in the dataset.
@@ -99,7 +101,8 @@ def no_unequal_ranges(context: EvaluationContext) -> bool:
     label_key = context.rule.variables["dataset"]
     kwargs = build_kwargs(context.evaluated_ast_node, context.rule.parameters)
     labels_name = kwargs[label_key]
-    properties = context.dataset_tracker.get_properties_of(labels_name)
+    data = context.dataset_tracker.get_properties_of(labels_name)
+    properties = data.properties
 
     # Calculates the difference in scale by taking the ratio between the
     # largest and smallest L2 norm in the dataset.
@@ -123,7 +126,8 @@ def no_sparse_data(context: EvaluationContext) -> bool:
     label_key = context.rule.variables["dataset"]
     kwargs = build_kwargs(context.evaluated_ast_node, context.rule.parameters)
     labels_name = kwargs[label_key]
-    properties = context.dataset_tracker.get_properties_of(labels_name)
+    data = context.dataset_tracker.get_properties_of(labels_name)
+    properties = data.properties
     is_sparse = properties[PropertyKey.IsSparse]
     return not is_sparse
 
@@ -132,7 +136,8 @@ def is_numeric_data(context: EvaluationContext) -> bool:
     label_key = context.rule.variables["dataset"]
     kwargs = build_kwargs(context.evaluated_ast_node, context.rule.parameters)
     labels_name = kwargs[label_key]
-    properties = context.dataset_tracker.get_properties_of(labels_name)
+    data = context.dataset_tracker.get_properties_of(labels_name)
+    properties = data.properties
     is_numeric = properties[PropertyKey.IsNumeric]
     all_numeric = all(is_numeric)
     return all_numeric
@@ -142,7 +147,8 @@ def input_must_be_matrix(context: EvaluationContext) -> bool:
     label_key = context.rule.variables["dataset"]
     kwargs = build_kwargs(context.evaluated_ast_node, context.rule.parameters)
     labels_name = kwargs[label_key]
-    properties = context.dataset_tracker.get_properties_of(labels_name)
+    data = context.dataset_tracker.get_properties_of(labels_name)
+    properties = data.properties
     shape = properties[PropertyKey.Shape]
     has_two_dims = len(shape) == 2
     no_empty_dims = all(ele > 0 for ele in shape)
