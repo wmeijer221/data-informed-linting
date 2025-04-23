@@ -20,6 +20,7 @@ class EvaluationStatus(Enum):
     Failed = 1  # The rule is not met.
     UndefinedContract = 2  # There is no way to evaluate the rule.
     Irrelevant = 3  # The rule is irrelevant given the context.
+    Error = 4  # Couldn't evaluate the rule because it threw an error.
 
 
 @dataclass()
@@ -71,14 +72,22 @@ def evaluate(context: EvaluationContext) -> RuleResult:
 
     meets_prereq = meets_constructor_requirement(context)
     if meets_prereq:
-        evaluate_rule: EvaluationRule = load_function_from_name(context.rule.evaluator_function)
-        passed = evaluate_rule(context)
-        # TODO: have the rules return the status instead of parsing it here.
-        status = EvaluationStatus.Passed if passed else EvaluationStatus.Failed
+        evaluate_rule: EvaluationRule = load_function_from_name(
+            context.rule.evaluator_function)
+        try:
+            passed = evaluate_rule(context)
+            # TODO: have the rules return the status instead of parsing it here.
+            status = EvaluationStatus.Passed if passed else EvaluationStatus.Failed
+        except Exception as e:
+            # Default error handling behavior is to ignore the error
+            # as another rule could (should) explain why it happens.
+            logger.error(e)
+            status = EvaluationStatus.Error
     else:
         status = EvaluationStatus.Irrelevant
 
-    result = RuleResult(context.rule, status, context.evaluated_ast_node, *context.args, **context.kwargs)
+    result = RuleResult(
+        context.rule, status, context.evaluated_ast_node, *context.args, **context.kwargs)
     return result
 
 
