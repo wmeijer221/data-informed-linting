@@ -2,8 +2,6 @@
 
 import astroid
 
-import dille
-import dille.rules
 from dille.tracing.object_call_tracer import ObjectCallTracer
 
 
