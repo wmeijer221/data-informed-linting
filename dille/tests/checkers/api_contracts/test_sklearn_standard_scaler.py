@@ -19,8 +19,7 @@ class TestTestDatasetRead(pylint.testutils.CheckerTestCase):
     def test_non_violation_column_names(self):
         """Message should be added if there is a chain indexing on pandas dataframe."""
 
-        body = load_data_based_script_as_ast_body(
-            "simple_standard_scaler", ["numeric_uniform_dataset"])
+        body = load_data_based_script_as_ast_body("simple_standard_scaler", ["numeric_uniform_dataset"])
         visit_nodes(self.checker, body, max_idx=5)
 
         svc_call_node = body[6].value
@@ -30,8 +29,7 @@ class TestTestDatasetRead(pylint.testutils.CheckerTestCase):
     def test_violation_column_names(self):
         """Message should be added if there is a chain indexing on pandas dataframe."""
 
-        body = load_data_based_script_as_ast_body(
-            "simple_standard_scaler_different_cols", ["numeric_uniform_dataset"])
+        body = load_data_based_script_as_ast_body("simple_standard_scaler_different_cols", ["numeric_uniform_dataset"])
         visit_nodes(self.checker, body, max_idx=5)
 
         svc_call_node = body[6].value

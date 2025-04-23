@@ -126,8 +126,7 @@ def no_sparse_data(context: EvaluationContext) -> bool:
     label_key = context.rule.variables["dataset"]
     kwargs = build_kwargs(context.evaluated_ast_node, context.rule.parameters)
     labels_name = kwargs[label_key]
-    data = context.dataset_tracker.get_properties(
-        labels_name, context.evaluated_ast_node)
+    data = context.dataset_tracker.get_properties(labels_name, context.evaluated_ast_node)
     properties = data.properties
     is_sparse = properties[PropertyKey.IsSparse]
     return not is_sparse
