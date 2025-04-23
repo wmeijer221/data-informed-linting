@@ -3,7 +3,7 @@ from scipy.stats import chisquare
 from dille.config import get_setting, ConfigKeys
 from dille.rules.properties.dataset_properties import DatasetProperties
 from dille.rules.properties.supported import PropertyKey
-from dille.rules.rule_evaluation import EvaluationContext
+from dille.rules.evaluation import EvaluationContext
 from dille.util.astroid_utils import build_kwargs
 
 # TODO: There's lots of boilerplate in these methods (loading properties from data etc.)
@@ -126,7 +126,8 @@ def no_sparse_data(context: EvaluationContext) -> bool:
     label_key = context.rule.variables["dataset"]
     kwargs = build_kwargs(context.evaluated_ast_node, context.rule.parameters)
     labels_name = kwargs[label_key]
-    data = context.dataset_tracker.get_properties(labels_name, context.evaluated_ast_node)
+    data = context.dataset_tracker.get_properties(
+        labels_name, context.evaluated_ast_node)
     properties = data.properties
     is_sparse = properties[PropertyKey.IsSparse]
     return not is_sparse

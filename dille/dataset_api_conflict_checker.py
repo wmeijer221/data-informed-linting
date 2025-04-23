@@ -4,8 +4,8 @@ import astroid
 from pylint.checkers import BaseChecker
 from pylint.interfaces import UNDEFINED
 
-from dille.rules.rule_evaluation import evaluate, EvaluationContext, RuleResult, EvaluationStatus
-from dille.rules.rule_loading import load_rules
+from dille.rules.evaluation import evaluate, EvaluationContext, RuleResult, EvaluationStatus
+from dille.rules.loading import load_rules
 from dille.tracing.data_tracer import DataTracer
 from dille.tracing.object_call_tracer import ObjectCallTracer
 from dille.util.astroid_utils import get_function_id_from_call
