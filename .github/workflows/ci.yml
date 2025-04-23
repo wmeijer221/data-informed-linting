@@ -22,17 +22,14 @@ jobs:
       run: |
         black --check .
         flake8 . --count --show-source --statistics --max-line-length=127 --max-complexity=10
-    - name: Install Pytest
-      run: |
-        pip install pytest
-    - name: Test with Pytest
-      run: |
-        python -m pytest .
     - name: Install Poetry
       run: |
         pip install poetry
         poetry lock
         poetry install
+    - name: Test with Pytest
+      run: |
+        python -m pytest .
     - name: Build package
       run: |
         poetry build
