@@ -5,7 +5,7 @@ import json
 import logging
 from pathlib import Path
 
-from dille.checkers.api_contracts.rule import Rule
+from dille.rules.rule import Rule
 from dille.util.read_only_dict import ReadOnlyDict
 from dille.util.safe_dict import SafeDict
 

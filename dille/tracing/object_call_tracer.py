@@ -1,5 +1,6 @@
-import astroid
 from collections.abc import Sequence
+
+import astroid
 
 from dille.util.astroid_utils import get_function_id_from_func
 

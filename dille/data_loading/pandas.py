@@ -2,10 +2,11 @@
 Implements the supported data loading methods for the pandas library.
 """
 
+from collections.abc import Mapping, Callable
+
 import astroid
 import pandas as pd
 
-from collections.abc import Mapping, Callable
 from dille.config import ConfigKeys, get_setting
 
 

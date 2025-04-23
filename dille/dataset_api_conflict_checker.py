@@ -1,14 +1,14 @@
-import astroid
 import logging
 
+import astroid
 from pylint.checkers import BaseChecker
 from pylint.interfaces import UNDEFINED
 
-from dille.checkers.data_tracer import DataTracer
+from dille.rules.rule_evaluation import evaluate, EvaluationContext, RuleResult, EvaluationStatus
+from dille.rules.rule_loading import load_rules
+from dille.tracing.data_tracer import DataTracer
+from dille.tracing.object_call_tracer import ObjectCallTracer
 from dille.util.astroid_utils import get_function_id_from_call
-from dille.checkers.api_contracts.rule_loading import load_rules
-from dille.checkers.api_contracts.rule_evaluation import evaluate, EvaluationContext, RuleResult, EvaluationStatus
-from dille.checkers.object_call_tracer import ObjectCallTracer
 
 # TODO: We could actively consider sklearn's pipelines somehow:
 # https://scikit-learn.org/1.5/modules/generated/sklearn.pipeline.Pipeline.html#pipeline
@@ -20,7 +20,7 @@ logger = logging.getLogger(__name__)
 MSG_KEY = "W5200"
 
 
-class DatasetApiConflict(BaseChecker):
+class DatasetApiConflictChecker(BaseChecker):
     """
     Base class for checking the Dataset API contract violations.
     Loads contacts associated with calling functions and checks if the data

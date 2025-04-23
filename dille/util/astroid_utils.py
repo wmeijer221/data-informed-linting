@@ -1,5 +1,6 @@
-import astroid
 from collections.abc import Sequence, Mapping
+
+import astroid
 
 
 def get_function_id_from_call(

@@ -1,13 +1,14 @@
-from dille.util.safe_dict import SafeDict
-import astroid
-import logging
-import pandas as pd
 from collections.abc import Mapping
 from dataclasses import dataclass
+import logging
 
-from dille.checkers.data_loaders.supported import get_supported_loaders
+import astroid
+import pandas as pd
+
+from dille.data_loading.supported import get_supported_loaders
+from dille.rules.properties.dataset_properties import DatasetProperties
 from dille.util.astroid_utils import get_function_id_from_call
-from dille.checkers.properties.dataset_properties import DatasetProperties
+from dille.util.safe_dict import SafeDict
 
 
 logger = logging.getLogger(__name__)

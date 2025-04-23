@@ -1,6 +1,6 @@
-from dille.checkers.api_contracts.rule_evaluation import EvaluationContext
+from dille.rules.properties.supported import PropertyKey
+from dille.rules.rule_evaluation import EvaluationContext
 from dille.util.astroid_utils import build_kwargs
-from dille.checkers.properties.supported import PropertyKey
 
 
 def preserve_column_order_between_predict_and_transform(context: EvaluationContext) -> bool:

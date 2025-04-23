@@ -1,7 +1,7 @@
 import pandas as pd
 from collections.abc import Mapping, Iterable
 
-from dille.checkers.properties.supported import PropertyKey, get_property
+from dille.rules.properties.supported import PropertyKey, get_property
 
 
 class DatasetProperties:

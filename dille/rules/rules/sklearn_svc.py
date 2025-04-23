@@ -2,8 +2,8 @@
 Implements the supported contracts for the sklearn.svc library.
 """
 
-from dille.checkers.api_contracts.rule_evaluation import EvaluationContext
-from dille.checkers.properties.supported import PropertyKey
+from dille.rules.properties.supported import PropertyKey
+from dille.rules.rule_evaluation import EvaluationContext
 from dille.util.astroid_utils import build_kwargs
 
 

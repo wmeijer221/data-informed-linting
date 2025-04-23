@@ -1,9 +1,8 @@
 """Plugin for the pylint package which allows static code analysis on data science code."""
 
 from __future__ import absolute_import
-
-import sys
 import logging
+import sys
 
 from dille import plugin, config
 

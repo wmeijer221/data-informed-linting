@@ -3,8 +3,8 @@
 import pandas as pd
 import astroid
 
-from dille.checkers.sampling.rapid_csv_sampler import RapidCsvSampler
-from dille.checkers.data_loaders.rapid_csv import pandas_read_csv
+from dille.rules.sampling.rapid_csv_sampler import RapidCsvSampler
+from dille.rules.data_loaders.rapid_csv import pandas_read_csv
 from dille.tests.resources.resource_management import get_dataset_path, load_data_based_script
 
 

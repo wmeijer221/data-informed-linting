@@ -1,10 +1,10 @@
 """Class which test ChainIndexingPandasChecker."""
 
 import dille
-import dille.checkers
-import dille.checkers.api_contracts
-import dille.checkers.api_contracts.rule_loading
-from dille.checkers.api_contracts.rule import Rule
+import dille.rules
+import dille.rules.evaluators
+import dille.rules.evaluators.rule_loading
+from dille.rules.evaluators.rule import Rule
 
 import logging
 
@@ -19,7 +19,7 @@ class TestSupported:
 
         # This will load the ruleset and check if it is valid.
 
-        contracts = dille.checkers.api_contracts.rule_loading.load_rules(force_reload=True)
+        contracts = dille.rules.evaluators.rule_loading.load_rules(force_reload=True)
         assert len(contracts) > 0
         assert isinstance(contracts, dict)
         assert all(isinstance(v, list) for v in contracts.values())

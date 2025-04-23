@@ -1,12 +1,13 @@
-import astroid
 from dataclasses import dataclass
-from typing import Dict, Any, Callable
 from enum import Enum
+from typing import Dict, Any, Callable
 
-from dille.checkers.data_tracer import DataTracer
-from dille.checkers.object_call_tracer import ObjectCallTracer
-from dille.checkers.api_contracts.rule import Rule
-from dille.util.indirect_function_loading import load_function_from_name
+import astroid
+
+from dille.rules.rule import Rule
+from dille.tracing.data_tracer import DataTracer
+from dille.tracing.object_call_tracer import ObjectCallTracer
+from dille.util.dynamic_imports import load_function_from_name
 
 import logging
 

@@ -1,13 +1,13 @@
-import astroid
+from collections.abc import Mapping, Callable
 import logging
-import pandas as pd
+from pathlib import Path
 from io import StringIO
 
-from collections.abc import Mapping, Callable
-from pathlib import Path
+import astroid
+import pandas as pd
 
-from dille.checkers.sampling.rapid_csv_sampler import RapidCsvSampler
 from dille.config import ConfigKeys, get_setting
+from dille.data_loading.sampling.rapid_csv_sampler import RapidCsvSampler
 
 
 logger = logging.getLogger(__name__)
