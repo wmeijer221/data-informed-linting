@@ -19,6 +19,7 @@ class PropertyKey(Enum):
     ValueCounts = "value_counts"
     Unique = ("unique",)
     HasNa = "hasna"
+    # TODO: Dimensionality is redundant and is captured by PropertyKey.Shape and PropertyKey.Columns
     Dimensionality = "dimensionality"
     IsSparse = "issparse"
     IsNumeric = "isnumeric"

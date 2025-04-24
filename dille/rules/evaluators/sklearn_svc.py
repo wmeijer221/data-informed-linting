@@ -108,27 +108,10 @@ def increase_cache_size(context: EvaluationContext) -> bool:
 
 
 def require_square_matrix(context: EvaluationContext) -> bool:
-    # TODO: Implementing this requires auxiliary knowledge about the input data.
-    return True
-
-    # trace = context.call_tracer.get_trace_from_call(context.evaluated_ast_node)
-    # if not trace:
-    #     # If we can't evaluate the trace, we won't enforce the rule.
-    #     return True
-
-    # contstructor = trace[0]
-    # kwargs = {kw.arg: kw.value.value for kw in contstructor.keywords}
-
-    # if not ('kernel' in kwargs and kwargs['kernel'] == 'precomputed'):
-    #     # The rule doesn't apply.
-    #     return True
-
-    # # Figures out dimensionality
-    # kwargs = build_kwargs(context.evaluated_ast_node,
-    #                       context.rule.parameters)
-    # dataset_name = kwargs['X']
-    # properties = context.dataset_tracker.get_properties_of(dataset_name)
-    # dimensions = properties[PropertyKey.Dimensionality]
-
-    # is_square = dimensions[0] == dimensions[1]
-    # return is_square
+    kwargs = build_kwargs(context.evaluated_ast_node, context.rule.parameters)
+    dataset_name = kwargs["X"]
+    data = context.dataset_tracker.get_properties(dataset_name)
+    properties = data.properties
+    shape = properties[PropertyKey.Shape]
+    is_square = shape[0] == shape[1]
+    return is_square

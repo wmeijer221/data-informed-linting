@@ -180,10 +180,6 @@
                             "inherits": "TMPLF007"
                         },
                         {
-                            "id": "SKSVF004",
-                            "inherits": "TMPLF006"
-                        },
-                        {
                             "importance": "High",
                             "rule_name": "Performance Risk With High Dimensionality",
                             "evaluator_function": "dille.rules.evaluators.sklearn_svc.high_dimensionality_requires_linear_kernel",
@@ -214,6 +210,10 @@
                             "threshold": null,
                             "description": "For multiclass, decision_function_shape='ovr' converts OVO to OVR decision values. Tie-breaking adds computational cost.",
                             "id": "SKSVP003"
+                        },
+                        {
+                            "id": "SKSVF004",
+                            "inherits": "TMPLF006"
                         }
                     ]
                 }
