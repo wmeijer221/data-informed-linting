@@ -15,20 +15,17 @@ def preserve_column_order_between_predict_and_transform(context: EvaluationConte
     my_data_key = context.rule.variables["dataset"]
     kwargs = build_kwargs(context.evaluated_ast_node, context.rule.parameters)
     my_data_name = kwargs[my_data_key]
-    my_data = context.dataset_tracker.get_properties(
-        my_data_name, context.evaluated_ast_node)
+    my_data = context.dataset_tracker.get_properties(my_data_name, context.evaluated_ast_node)
     my_properties = my_data.properties
     my_columns = my_properties[PropertyKey.Columns]
 
     # Grabs data for fit call.
-    fit_call = context.call_tracer.get_last_related_call(
-        context.evaluated_ast_node, method_name='fit')
+    fit_call = context.call_tracer.get_last_related_call(context.evaluated_ast_node, method_name="fit")
     other_key = "other_dataset" if "other_dataset" in context.rule.variables else "dataset"
     other_data_key = context.rule.variables[other_key]
     other_kwargs = build_kwargs(fit_call, context.rule.parameters)
     other_data_name = other_kwargs[other_data_key]
-    other_data = context.dataset_tracker.get_properties(
-        other_data_name, fit_call)
+    other_data = context.dataset_tracker.get_properties(other_data_name, fit_call)
     other_properties = other_data.properties
     other_columns = other_properties[PropertyKey.Columns]
 

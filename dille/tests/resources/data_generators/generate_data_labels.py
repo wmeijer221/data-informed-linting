@@ -1,3 +1,4 @@
+import itertools
 from pathlib import Path
 
 import pandas as pd
@@ -12,10 +13,18 @@ def generate_multiclass_data_labels(
     output_path: Path, class_count: int = defaults.MULTICLASS_COUNT, write_to_file: bool = True
 ):
     np.random.seed(defaults.SEED)
-    opts = list(range(class_count))
-    probs = [1 / class_count] * class_count
-    data = np.random.choice(opts, size=(defaults.SAMPLE_SIZE, 1), p=probs)
-    df = pd.DataFrame(data, columns=["y"])
+    class_size = defaults.SAMPLE_SIZE // class_count
+    left_overs = defaults.SAMPLE_SIZE % class_count
+
+    entries = list()
+    for i in range(class_count):
+        real_class_size = class_size + 1 if i < left_overs else class_size
+        new_entries = (i for _ in range(real_class_size))
+        entries.extend(new_entries)
+
+    np.random.shuffle(entries)
+    df = pd.DataFrame(entries, columns=["y"])
+
     if write_to_file:
         df.to_csv(output_path, index=False)
     return df

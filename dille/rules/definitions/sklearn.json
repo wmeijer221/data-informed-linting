@@ -162,6 +162,12 @@
                     "rules": [
                         {
                             "importance": "Critical",
+                            "with_constructor_parameter": {
+                                "kernel": {
+                                    "required": "precomputed",
+                                    "default": "rbf"
+                                }
+                            },
                             "rule_name": "Kernel Compatibility For Precomputed",
                             "evaluator_function": "dille.rules.evaluators.sklearn_svc.require_square_matrix",
                             "description": "For kernel='precomputed', input X must be a square matrix matching (n_samples, n_samples). Other kernels require (n_samples, n_features).",

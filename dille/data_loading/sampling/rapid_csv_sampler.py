@@ -271,9 +271,7 @@ class RapidCsvSampler:
                 if len(my_row) == 0:
                     failed_finds += 1
                     continue
-                # We can always take the first, as the read byte string
-                # is too short for a second to be present.
-                my_row = my_row[0]
+                my_row = random.choice(my_row)
                 yield my_row
             if failed_finds > 0:
                 logger.warning(f"Failed at finding a row {failed_finds} times.")

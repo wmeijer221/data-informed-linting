@@ -61,10 +61,7 @@ class ObjectCallTracer:
 
     def get_last_related_call(self, call_node: astroid.Call, *, method_name: str) -> astroid.Call | None:
         trace = self.get_trace_from_call(call_node)
-        last_call = [
-            call for call in trace
-            if call.full_name.endswith(method_name)
-        ]
+        last_call = [call for call in trace if call.full_name.endswith(method_name)]
         if len(last_call) > 0:
             return last_call[-1]
         return None
