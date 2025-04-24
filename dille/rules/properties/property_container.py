@@ -1,7 +1,7 @@
 from collections.abc import Mapping, Callable, Sequence
 import logging
 # TODO: Use TypeVar instead of Any?
-from typing import Any
+from typing import Any, Tuple
 
 from dille.rules.properties.property import DataProperty
 
@@ -38,39 +38,40 @@ class PropertyContainer:
         keys = list(self._properties.keys())
         return keys
 
+    def _to_key(self, callable: Callable) -> str:
+        key = f'{callable.__module__}.{callable.__qualname__}'
+        return key
+
+    def _to_complex_key(self, callables: Sequence[Callable]) -> str:
+        components = [self._to_key(callable) for callable in callables]
+        complex_key = ";".join(components)
+        return complex_key
+
     def _calculate_from_callable(
+        _self, key: str,
+        calculate: Callable[[], Any],
+        *args,
+        **kwargs
+    ) -> DataProperty:
+        val = calculate(*args, **kwargs)
+        prop = DataProperty(name=key, value=val, granularity="")
+        _self[key] = prop
+        return prop
+
+    def _get_or_calculate_from_callable(
         _self, key: str | None,
         calculate: Callable[[], Any],
         **kwargs
     ) -> DataProperty:
         """Calculates the data property by invoking the method."""
         if key is None:
-            key = f'{calculate.__module__}.{calculate.__qualname__}'
+            key = _self._to_key(calculate)
 
-        val = calculate(**kwargs)
-        prop = DataProperty(name=key, value=val, granularity="")
-        _self[key] = prop
+        if key in _self._properties:
+            return _self._properties[key], key
+
+        prop = _self._calculate_from_callable(key, calculate, **kwargs)
         return prop
-
-    # def _calculate_from_property(
-    #     _self, key: str | None,
-    #     calculate: property,
-    #     **kwargs
-    # ) -> DataProperty:
-    #     """
-    #     Calculates the data property (our kind) from an object
-    #     property (the OOP kind).
-    #     """
-    #     calculate = calculate.fget
-    #     return _self._calculate_from_callable(key, calculate)
-
-    #     if key is None:
-    #         key = f'{calculate.__module__}.{calculate.__qualname__}'
-
-    #     val = calculate(**kwargs)
-    #     prop = DataProperty(name=key, value=val, granularity="")
-    #     _self[key] = prop
-    #     return prop
 
     def get_or_calculate(
         _self, *, key: str | None = None,
@@ -85,16 +86,38 @@ class PropertyContainer:
         # NOTE: This method and the `_calculate_from_*` methods use `_self` instead
         # of `self` because `self` might be passed in kwargs (e.g., when
         # calculating a with a property).
-        if key in _self._properties:
-            return _self[key]
-        elif isinstance(calculate, Callable):
-            return _self._calculate_from_callable(key, calculate, **kwargs)
+        if isinstance(calculate, Callable):
+            prop = _self._get_or_calculate_from_callable(
+                key, calculate, **kwargs)
+            return prop
         elif isinstance(calculate, property):
             calculate = calculate.fget
-            return _self._calculate_from_callable(key, calculate, **kwargs)
-            # return _self._calculate_from_property(key, calculate, **kwargs)
+            prop = _self._get_or_calculate_from_callable(
+                key, calculate, **kwargs)
+            return prop
 
         raise ValueError(f"Calculate of type {type(calculate)} is unsupported")
+
+    def get_or_calculate_from_chain(
+        _self, *,
+        calculate_chain: Sequence[Tuple[Callable[[], Any] | property, Mapping]],
+    ) -> DataProperty:
+        # TODO: Make kwargs specification optional.
+        compound_key = []
+        args = []
+        for (calculate, kwargs) in calculate_chain:
+            if isinstance(calculate, property):
+                calculate = calculate.fget
+            new_component = _self._to_key(calculate)
+            compound_key.append(new_component)
+            compound_key_str = ";".join(compound_key)
+            if compound_key_str in _self._properties:
+                prop = _self._properties[compound_key_str]
+            else:
+                prop = _self._calculate_from_callable(
+                    compound_key_str, calculate, *args, **kwargs)
+            args = [prop.value]
+        return prop
 
     @classmethod
     def build_from(cls, inherited: 'PropertyContainer') -> 'PropertyContainer':
