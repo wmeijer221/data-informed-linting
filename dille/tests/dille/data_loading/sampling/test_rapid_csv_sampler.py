@@ -10,7 +10,6 @@ from dille.data_loading.sampling.rapid_csv_sampler import RapidCsvSampler
 from dille.tests.resources.resource_management import (
     get_dataset_path,
     load_data_based_script,
-    load_data_based_script_as_ast_body,
 )
 
 
