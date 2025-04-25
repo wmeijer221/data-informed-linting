@@ -87,8 +87,7 @@ class DataTracer:
             node = node
             data_key = data_name
         else:
-            raise TypeError(
-                f"Expected astroid.Name but received {type(data_name)}")
+            raise TypeError(f"Expected astroid.Name but received {type(data_name)}")
 
         timestamp = self._get_timestamp_from_node(node)
         data = self._get_data_at(data_key, timestamp)
@@ -99,8 +98,7 @@ class DataTracer:
         func_id = get_function_id_from_call(call_node)
 
         if func_id not in self.__supported_data_loading:
-            logger.warning(
-                f"Unsupported function id for data loading '{func_id}'")
+            logger.warning(f"Unsupported function id for data loading '{func_id}'")
             return None
 
         logger.info(f"Loading dataframe using '{func_id}'")

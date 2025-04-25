@@ -1,5 +1,6 @@
 from collections.abc import Mapping, Callable, Sequence
 import logging
+
 # TODO: Use TypeVar instead of Any?
 from typing import Any, Tuple
 
@@ -9,13 +10,18 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_SUFFIX_DELIMITER = ":"
 DEFAULT_COMPOUND_DELIMITER = ";"
-DEFAULT_DELIMITER = '.'
+DEFAULT_DELIMITER = "."
 
 
 class PropertyContainer:
     """Contains all properties of a single dataset."""
 
-    def __init__(self, delimiter: str = DEFAULT_DELIMITER, compound_delimiter: str = DEFAULT_COMPOUND_DELIMITER, suffix_delimiter: str = DEFAULT_SUFFIX_DELIMITER):
+    def __init__(
+        self,
+        delimiter: str = DEFAULT_DELIMITER,
+        compound_delimiter: str = DEFAULT_COMPOUND_DELIMITER,
+        suffix_delimiter: str = DEFAULT_SUFFIX_DELIMITER,
+    ):
         self._delimiter = delimiter
         self._compound_delimiter = compound_delimiter
         self._suffix_delimiter = suffix_delimiter
@@ -61,8 +67,14 @@ class PropertyContainer:
         return keys
 
     def _to_key(self, callable: Callable) -> str:
-        key = self._delimiter.join(
-            [callable.__module__, callable.__qualname__])
+        if isinstance(callable, Callable):
+            pass
+        elif isinstance(callable, property):
+            callable = callable.fget
+        else:
+            # TODO: I don't know if this catch all is sufficient.
+            callable = callable.__class__
+        key = self._delimiter.join([callable.__module__, callable.__qualname__])
         return key
 
     def _to_complex_key(self, callables: Sequence[Callable]) -> str:
@@ -70,22 +82,19 @@ class PropertyContainer:
         complex_key = self._compound_delimiter.join(components)
         return complex_key
 
-    def _calculate_from_callable(
-        _self, key: str,
-        calculate: Callable[[], Any],
-        *args,
-        **kwargs
-    ) -> DataProperty:
-        val = calculate(*args, **kwargs)
+    def _calculate(_self, key: str, calculate: Callable[[], Any], *args, **kwargs) -> DataProperty:
+        if isinstance(calculate, Callable):
+            val = calculate(*args, **kwargs)
+        elif isinstance(calculate, property):
+            val = calculate.fget(*args, **kwargs)
+        else:
+            # TODO: I don't know if this catch all is sufficient either.
+            val = calculate
         prop = DataProperty(name=key, value=val)
         _self[key] = prop
         return prop
 
-    def _get_or_calculate_from_callable(
-        _self, key: str | None,
-        calculate: Callable[[], Any],
-        **kwargs
-    ) -> DataProperty:
+    def _get_or_calculate_from_callable(_self, key: str | None, calculate: Callable[[], Any], **kwargs) -> DataProperty:
         """Calculates the data property by invoking the method."""
         if key is None:
             key = _self._to_key(calculate)
@@ -93,14 +102,11 @@ class PropertyContainer:
         if key in _self._properties:
             return _self._properties[key], key
 
-        prop = _self._calculate_from_callable(key, calculate, **kwargs)
+        prop = _self._calculate(key, calculate, **kwargs)
         return prop
 
     def get_or_calculate(
-        _self, *,
-        key_suffix: str | None = None,
-        calculate: Callable[[], Any] | property,
-        **kwargs
+        _self, *, key_suffix: str | None = None, calculate: Callable[[], Any] | property, **kwargs
     ) -> DataProperty:
         """
         Returns the cached property if it exists, and
@@ -108,13 +114,13 @@ class PropertyContainer:
         provided, it uses the method name as a key.
         """
         chain = [(calculate, kwargs)]
-        prop = _self.get_or_calculate_from_chain(
-            key_suffix=key_suffix, calculate_chain=chain)
+        prop = _self.get_or_calculate_from_chain(key_suffix=key_suffix, calculate_chain=chain)
         return prop
 
     def get_or_calculate_from_chain(
-        _self, *,
-        key_suffix:  str | None = None,
+        _self,
+        *,
+        key_suffix: str | None = None,
         calculate_chain: Sequence[Tuple[Callable[[], Any] | property, Mapping] | Callable[[], Any] | property],
     ) -> DataProperty:
         """
@@ -152,8 +158,7 @@ class PropertyContainer:
             if compound_key_str in _self._properties:
                 prop = _self._properties[compound_key_str]
             else:
-                prop = _self._calculate_from_callable(
-                    compound_key_str, calculate, *args, **kwargs)
+                prop = _self._calculate(compound_key_str, calculate, *args, **kwargs)
 
             # The output of the previous call is always the input
             # argument of the next, as is the case with normal method
@@ -162,7 +167,7 @@ class PropertyContainer:
         return prop
 
     @classmethod
-    def build_from(cls, inherited: 'PropertyContainer') -> 'PropertyContainer':
+    def build_from(cls, inherited: "PropertyContainer") -> "PropertyContainer":
         """
         Creates new `PropertyContainer` instance and inherits
         properties from previous.

@@ -1,11 +1,11 @@
 import logging
 
+import numpy as np
 import pandas as pd
+from scipy.sparse import issparse
 from scipy.stats import chisquare
 
 from dille.config import get_setting, ConfigKeys
-from dille.rules.properties.property import DataProperty
-from dille.rules.properties.property_container import PropertyContainer
 from dille.rules.evaluation import EvaluationContext
 from dille.util.astroid_utils import build_kwargs
 
@@ -22,9 +22,8 @@ def no_multiclass_support(context: EvaluationContext) -> bool:
     labels_name = kwargs[label_key]
     data = context.dataset_tracker.get_properties(labels_name)
     properties = data.properties
-    unique_classes = properties.get_or_calculate(
-        calculate=data.dataset.nunique)
-    is_multiclass = unique_classes.value[label_key] > 2
+    unique_classes = properties.get_or_calculate(calculate=data.dataset.nunique).value
+    is_multiclass = unique_classes[label_key] > 2
     return not is_multiclass
 
 
@@ -34,9 +33,8 @@ def no_multi_output_support(context: EvaluationContext) -> bool:
     labels_name = kwargs[label_key]
     data = context.dataset_tracker.get_properties(labels_name)
     properties = data.properties
-    shape = properties.get_or_calculate(
-        calculate=pd.DataFrame.shape, self=data.dataset)
-    is_multi_dimensional = shape.value[1] > 1
+    shape = properties.get_or_calculate(calculate=pd.DataFrame.shape, self=data.dataset).value
+    is_multi_dimensional = shape[1] > 1
     return not is_multi_dimensional
 
 
@@ -51,13 +49,8 @@ def no_missing_data(context: EvaluationContext) -> bool:
     # What about poorly imputed data (e.g., when it's 0 or "")?
     # What about `pandas.options.use_inf_as_na`?
     chain = [data.dataset.isna, pd.DataFrame.any, pd.Series.any]
-    has_missing_data = properties.get_or_calculate_from_chain(
-        key_suffix='hasna',
-        calculate_chain=chain)
-    # def hasna(data: pd.DataFrame): return data.isna().any().any()
-    # has_missing_data = properties.get_or_calculate(
-    # calculate=hasna, data=data.dataset)
-    return not has_missing_data.value
+    has_missing_data = properties.get_or_calculate_from_chain(key_suffix="hasna", calculate_chain=chain).value
+    return not has_missing_data
 
 
 def no_high_cardinality(context: EvaluationContext) -> bool:
@@ -81,14 +74,13 @@ def no_class_imbalance(context: EvaluationContext) -> bool:
 
     # NOTE: This is possible, but it's crazy strict.
     # Determines whether there is an imbalance using Chi2.
-    value_counts = properties[PropertyKey.ValueCounts]
+    value_counts = properties.get_or_calculate(calculate=data.dataset.value_counts).value
     observed = value_counts.values
     expected = [sum(observed) / len(observed)] * len(observed)
     _, p_value = chisquare(observed, f_exp=expected)
     max_p_value = get_setting(ConfigKeys.PValue)
     has_significant_difference = p_value < max_p_value
     if has_significant_difference:
-        value_counts = properties[PropertyKey.ValueCounts]
         ratio = value_counts[0] / value_counts[1]
         if ratio < 1:
             ratio = 1 / ratio
@@ -112,7 +104,7 @@ def no_unequal_scales(context: EvaluationContext) -> bool:
 
     # Calculates the difference in scale by taking the ratio between the
     # largest and smallest L2 norm in the dataset.
-    l2_norms = properties[PropertyKey.L2Norms]
+    l2_norms = properties.get_or_calculate(calculate=np.linalg.norm, x=data.dataset, axis=0).value
     mn = min(l2_norms)
     mx = max(l2_norms)
     ratio = mx / mn
@@ -135,32 +127,35 @@ def no_unequal_ranges(context: EvaluationContext) -> bool:
 
     # Calculates the difference in scale by taking the ratio between the
     # largest and smallest L2 norm in the dataset.
-    minima = properties[PropertyKey.Min]
+    minima = properties.get_or_calculate(calculate=data.dataset.min).value
     same_minimum = all(mn == minima.iloc[0] for mn in minima.iloc[1:])
-    maxima = properties[PropertyKey.Max]
+    maxima = properties.get_or_calculate(calculate=data.dataset.max).value
     same_maximum = all(mx == maxima.iloc[0] for mx in maxima.iloc[1:])
     same_range = same_minimum and same_maximum
     return same_range
 
 
 def predict_data_cannot_be_sparse_when_fit_data_is_dense(context: EvaluationContext) -> bool:
-    # TODO: implement this once we have support for evaluating previous function calls.
-
     my_data_key = context.rule.variables["dataset"]
-    my_properties = get_my_properties(context, my_data_key)
-    my_is_sparse = my_properties[PropertyKey.IsSparse]
 
-    fit_call = context.call_tracer.get_last_related_call(
-        context.evaluated_ast_node, method_name="fit")
+    # Evaluate predict
+    my_kwargs = build_kwargs(context.evaluated_ast_node, context.rule.parameters)
+    my_labels_name = my_kwargs[my_data_key]
+    my_data = context.dataset_tracker.get_properties(my_labels_name)
+    my_properties = my_data.properties
+    my_is_sparse = my_properties.get_or_calculate(calculate=issparse, x=my_data.dataset).value
+
+    # Evaluate fit
+    fit_call = context.call_tracer.get_last_related_call(context.evaluated_ast_node, method_name="fit")
     other_key = "other_dataset" if "other_dataset" in context.rule.variables else "dataset"
     other_data_key = context.rule.variables[other_key]
     other_kwargs = build_kwargs(fit_call, context.rule.parameters)
     other_data_name = other_kwargs[other_data_key]
-    other_data = context.dataset_tracker.get_properties(
-        other_data_name, fit_call)
+    other_data = context.dataset_tracker.get_properties(other_data_name, fit_call)
     other_properties = other_data.properties
-    other_is_sparse = other_properties[PropertyKey.IsSparse]
+    other_is_sparse = other_properties.get_or_calculate(calculate=issparse, x=other_data.dataset).value
 
+    # Compare
     is_compatible = other_is_sparse == my_is_sparse
     return is_compatible
 
@@ -172,10 +167,9 @@ def no_sparse_data(context: EvaluationContext) -> bool:
     label_key = context.rule.variables["dataset"]
     kwargs = build_kwargs(context.evaluated_ast_node, context.rule.parameters)
     labels_name = kwargs[label_key]
-    data = context.dataset_tracker.get_properties(
-        labels_name, context.evaluated_ast_node)
+    data = context.dataset_tracker.get_properties(labels_name, context.evaluated_ast_node)
     properties = data.properties
-    is_sparse = properties[PropertyKey.IsSparse]
+    is_sparse = properties.get_or_calculate(calculate=issparse, x=data.dataset).value
     return not is_sparse
 
 
@@ -185,8 +179,10 @@ def is_numeric_data(context: EvaluationContext) -> bool:
     labels_name = kwargs[label_key]
     data = context.dataset_tracker.get_properties(labels_name)
     properties = data.properties
-    is_numeric = properties[PropertyKey.IsNumeric]
-    all_numeric = all(is_numeric)
+    chain = [(data.dataset.select_dtypes, {"include": "number"}), pd.DataFrame.shape]
+    numeric_dtype_shape = properties.get_or_calculate_from_chain(key_suffix="is_numeric", calculate_chain=chain).value
+    df_shape = properties.get_or_calculate(calculate=pd.DataFrame.shape, self=data.dataset).value
+    all_numeric = df_shape[1] == numeric_dtype_shape[1]
     return all_numeric
 
 
@@ -196,7 +192,7 @@ def input_must_be_matrix(context: EvaluationContext) -> bool:
     labels_name = kwargs[label_key]
     data = context.dataset_tracker.get_properties(labels_name)
     properties = data.properties
-    shape = properties[PropertyKey.Shape]
+    shape = properties.get_or_calculate(calculate=pd.DataFrame.shape, self=data.dataset).value
     has_two_dims = len(shape) == 2
     no_empty_dims = all(ele > 0 for ele in shape)
     is_matrix = has_two_dims and no_empty_dims

@@ -2,7 +2,8 @@
 Implements the supported contracts for the sklearn.svc library.
 """
 
-from dille.rules.properties.supported import PropertyKey
+import pandas as pd
+
 from dille.rules.evaluation import EvaluationContext
 from dille.util.astroid_utils import build_kwargs
 
@@ -41,7 +42,7 @@ def sklearn_svm_SVC_fit_multiclass_ovr(context: EvaluationContext) -> bool:
     fit_kwargs = build_kwargs(last_fit_call, ["X", "y", "sample_weight"])
     label_data = context.dataset_tracker.get_properties(fit_kwargs["y"])
     label_properties = label_data.properties
-    labels = label_properties[PropertyKey.Unique]
+    labels = label_properties.get_or_calculate(calculate=label_data.dataset.nunique).value
     is_multiclass = labels > 2
     return not is_multiclass.any()
 
@@ -65,7 +66,8 @@ def high_dimensionality_requires_linear_kernel(context: EvaluationContext) -> bo
     dataset_name = kwargs["X"]
     data = context.dataset_tracker.get_properties(dataset_name)
     properties = data.properties
-    dimensions = properties[PropertyKey.Dimensionality]
+    shape = properties.get_or_calculate(calculate=pd.DataFrame.shape, self=data.dataset).value
+    dimensions = shape[1]
     feature_count = dimensions[1]
 
     # Evaluates dimensionality
@@ -96,7 +98,8 @@ def increase_cache_size(context: EvaluationContext) -> bool:
     dataset_name = kwargs["X"]
     data = context.dataset_tracker.get_properties(dataset_name)
     properties = data.properties
-    dimensions = properties[PropertyKey.Dimensionality]
+    shape = properties.get_or_calculate(calculate=pd.DataFrame.shape, self=data.dataset).value
+    dimensions = shape[1]
     feature_count = dimensions
 
     # TODO: feature_count[0] is not representative at all for the size of the dataset.
@@ -112,6 +115,6 @@ def require_square_matrix(context: EvaluationContext) -> bool:
     dataset_name = kwargs["X"]
     data = context.dataset_tracker.get_properties(dataset_name)
     properties = data.properties
-    shape = properties[PropertyKey.Shape]
+    shape = properties.get_or_calculate(calculate=pd.DataFrame.shape, self=data.dataset).value
     is_square = shape[0] == shape[1]
     return is_square
