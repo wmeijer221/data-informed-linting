@@ -100,22 +100,37 @@ class PropertyContainer:
 
     def get_or_calculate_from_chain(
         _self, *,
-        calculate_chain: Sequence[Tuple[Callable[[], Any] | property, Mapping]],
+        calculate_chain: Sequence[Tuple[Callable[[], Any] | property, Mapping] | Callable[[], Any] | property],
     ) -> DataProperty:
-        # TODO: Make kwargs specification optional.
         compound_key = []
         args = []
-        for (calculate, kwargs) in calculate_chain:
+        for calculate_and_kwargs in calculate_chain:
+            # Unwraps the entries if  they have specified kwargs
+            if isinstance(calculate_and_kwargs, Tuple):
+                calculate, kwargs = calculate_and_kwargs
+            else:
+                calculate = calculate_and_kwargs
+                kwargs = {}
+            
+            # Translates properties into their `get` calls
             if isinstance(calculate, property):
                 calculate = calculate.fget
+
+            # Constructs the compound key.
             new_component = _self._to_key(calculate)
             compound_key.append(new_component)
             compound_key_str = ";".join(compound_key)
+
+            # Resolves the property (from cache).
             if compound_key_str in _self._properties:
                 prop = _self._properties[compound_key_str]
             else:
                 prop = _self._calculate_from_callable(
                     compound_key_str, calculate, *args, **kwargs)
+                
+            # The output of the previous call is always the input
+            # argument of the next, as is the case with normal method
+            # chains.
             args = [prop.value]
         return prop
 

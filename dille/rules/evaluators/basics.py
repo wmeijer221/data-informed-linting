@@ -50,10 +50,9 @@ def no_missing_data(context: EvaluationContext) -> bool:
     # NOTE: This is only a limited means to test missing data.
     # What about poorly imputed data (e.g., when it's 0 or "")?
     # What about `pandas.options.use_inf_as_na`?
-    chain = [(data.dataset.isna, {}),
-             (pd.DataFrame.any, {}),
-             (pd.Series.any, {})]
-    has_missing_data = properties.get_or_calculate_from_chain(calculate_chain=chain)
+    chain = [data.dataset.isna, pd.DataFrame.any, pd.Series.any]
+    has_missing_data = properties.get_or_calculate_from_chain(
+        calculate_chain=chain)
     # def hasna(data: pd.DataFrame): return data.isna().any().any()
     # has_missing_data = properties.get_or_calculate(
     # calculate=hasna, data=data.dataset)
