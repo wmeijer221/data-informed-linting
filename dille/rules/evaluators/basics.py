@@ -52,6 +52,7 @@ def no_missing_data(context: EvaluationContext) -> bool:
     # What about `pandas.options.use_inf_as_na`?
     chain = [data.dataset.isna, pd.DataFrame.any, pd.Series.any]
     has_missing_data = properties.get_or_calculate_from_chain(
+        key_suffix='hasna',
         calculate_chain=chain)
     # def hasna(data: pd.DataFrame): return data.isna().any().any()
     # has_missing_data = properties.get_or_calculate(
