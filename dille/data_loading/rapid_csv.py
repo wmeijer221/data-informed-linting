@@ -30,9 +30,15 @@ def pandas_read_csv(call_node: astroid.Call) -> pd.DataFrame:
     # df = df.convert_dtypes()
 
     if len(df) != sample_size:
-        logger.warning(f"The requested and received sample size are different ({sample_size} != {len(df)}).")
+        logger.warning(
+            f"The requested and received sample size are different ({sample_size} != {len(df)}).")
 
     return df
 
 
-SUPPORTED_RAPID_CSV: Mapping[str, Callable[[astroid.Call], pd.DataFrame]] = {"pandas.read_csv": pandas_read_csv}
+__SUPPORTED_RAPID_CSV: Mapping[str, Callable[[astroid.Call], pd.DataFrame]] = {
+    "pandas.read_csv": pandas_read_csv}
+
+
+def get_loader_from_key(key: str) -> Callable[[astroid.Call], pd.DataFrame]:
+    return __SUPPORTED_RAPID_CSV[key]

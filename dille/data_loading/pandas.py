@@ -22,4 +22,8 @@ def pandas_read_csv(call_node: astroid.Call) -> pd.DataFrame:
     return df
 
 
-SUPPORTED_PANDAS: Mapping[str, Callable[[astroid.Call], pd.DataFrame]] = {"pandas.read_csv": pandas_read_csv}
+__SUPPORTED_PANDAS: Mapping[str, Callable[[astroid.Call], pd.DataFrame]] = {"pandas.read_csv": pandas_read_csv}
+
+
+def get_loader_from_key(key: str) -> Callable[[astroid.Call], pd.DataFrame]:
+    return __SUPPORTED_PANDAS[key]

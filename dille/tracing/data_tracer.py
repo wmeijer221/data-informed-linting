@@ -5,7 +5,7 @@ import logging
 import astroid
 import pandas as pd
 
-from dille.data_loading.supported import get_supported_loaders
+from dille.data_loading.loader import get_supported_loaders, UnsupportedLoaderException
 from dille.rules.properties.property_container import PropertyContainer
 from dille.util.astroid_utils import get_function_id_from_call
 from dille.util.safe_dict import SafeDict
@@ -97,13 +97,14 @@ class DataTracer:
     def _get_dataset_from_call(self, call_node: astroid.Call) -> Data:
         func_id = get_function_id_from_call(call_node)
 
-        if func_id not in self.__supported_data_loading:
+        logger.info(f"Loading dataframe using '{func_id}'")
+
+        try:
+            load_dataset = self.__supported_data_loading(key=func_id)
+        except UnsupportedLoaderException:
             logger.warning(f"Unsupported function id for data loading '{func_id}'")
             return None
 
-        logger.info(f"Loading dataframe using '{func_id}'")
-
-        load_dataset = self.__supported_data_loading[func_id]
         dataset = load_dataset(call_node)
         properties = PropertyContainer()
 
