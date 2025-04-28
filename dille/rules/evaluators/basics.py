@@ -2,11 +2,15 @@ import logging
 
 import numpy as np
 import pandas as pd
-from scipy.sparse import issparse
-from scipy.stats import chisquare
+from scipy import stats, sparse
 
 from dille.config import get_setting, ConfigKeys
 from dille.rules.evaluation import EvaluationContext
+from dille.rules.evaluators.helpers.scipy_stats_anderson import (
+    calculate_anderson_for_all_columns,
+    get_pvalue_from_anderson_results,
+)
+from dille.rules.evaluators.helpers.scipy_stats_shapiro import calculate_shapiro_for_all_columns
 from dille.util.astroid_utils import build_kwargs
 
 logger = logging.getLogger(__name__)
@@ -77,7 +81,7 @@ def no_class_imbalance(context: EvaluationContext) -> bool:
     value_counts = properties.get_or_calculate(calculate=data.dataset.value_counts).value
     observed = value_counts.values
     expected = [sum(observed) / len(observed)] * len(observed)
-    _, p_value = chisquare(observed, f_exp=expected)
+    _, p_value = stats.chisquare(observed, f_exp=expected)
     max_p_value = get_setting(ConfigKeys.PValue)
     has_significant_difference = p_value < max_p_value
     if has_significant_difference:
@@ -143,7 +147,7 @@ def predict_data_cannot_be_sparse_when_fit_data_is_dense(context: EvaluationCont
     my_labels_name = my_kwargs[my_data_key]
     my_data = context.dataset_tracker.get_properties(my_labels_name)
     my_properties = my_data.properties
-    my_is_sparse = my_properties.get_or_calculate(calculate=issparse, x=my_data.dataset).value
+    my_is_sparse = my_properties.get_or_calculate(calculate=sparse.issparse, x=my_data.dataset).value
 
     # Evaluate fit
     fit_call = context.call_tracer.get_last_related_call(context.evaluated_ast_node, method_name="fit")
@@ -153,7 +157,7 @@ def predict_data_cannot_be_sparse_when_fit_data_is_dense(context: EvaluationCont
     other_data_name = other_kwargs[other_data_key]
     other_data = context.dataset_tracker.get_properties(other_data_name, fit_call)
     other_properties = other_data.properties
-    other_is_sparse = other_properties.get_or_calculate(calculate=issparse, x=other_data.dataset).value
+    other_is_sparse = other_properties.get_or_calculate(calculate=sparse.issparse, x=other_data.dataset).value
 
     # Compare
     is_compatible = other_is_sparse == my_is_sparse
@@ -169,7 +173,7 @@ def no_sparse_data(context: EvaluationContext) -> bool:
     labels_name = kwargs[label_key]
     data = context.dataset_tracker.get_properties(labels_name, context.evaluated_ast_node)
     properties = data.properties
-    is_sparse = properties.get_or_calculate(calculate=issparse, x=data.dataset).value
+    is_sparse = properties.get_or_calculate(calculate=sparse.issparse, x=data.dataset).value
     return not is_sparse
 
 
@@ -197,3 +201,39 @@ def input_must_be_matrix(context: EvaluationContext) -> bool:
     no_empty_dims = all(ele > 0 for ele in shape)
     is_matrix = has_two_dims and no_empty_dims
     return is_matrix
+
+
+def is_normally_distributed(context: EvaluationContext) -> bool:
+    """
+    Uses the Anderson and the Shapiro test to evaluate whether the
+    inputted data is normally distributed. This rule fails if the
+    results of either test does not meet the set p-value criteria.
+    """
+    label_key = context.rule.variables["dataset"]
+    kwargs = build_kwargs(context.evaluated_ast_node, context.rule.parameters)
+    labels_name = kwargs[label_key]
+    data = context.dataset_tracker.get_properties(labels_name)
+    properties = data.properties
+
+    pvalue_threshold = get_setting(ConfigKeys.PValue)
+
+    # Tests with shapiro's test.
+    shapiro_stats = properties.get_or_calculate(
+        calculate=calculate_shapiro_for_all_columns, data=data, nan_policy="omit"
+    ).value
+    for stat in shapiro_stats.values():
+        is_normal = stat.value <= pvalue_threshold
+        if not is_normal:
+            return False
+
+    # Tests with anderson's test.
+    anderson_stats = properties.get_or_calculate(
+        key_suffix="anderson_norm", calculate=calculate_anderson_for_all_columns, data=data, dist="norm"
+    ).value
+    for stat in anderson_stats.values():
+        pvalue = get_pvalue_from_anderson_results(stat)
+        is_normal = pvalue <= pvalue_threshold
+        if not is_normal:
+            return False
+
+    return True

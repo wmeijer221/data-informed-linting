@@ -97,6 +97,13 @@
                     "evaluator_function": "dille.rules.evaluators.basics.input_must_be_matrix",
                     "description": "Input must be 2D array-like of shape (n_samples, n_features). Single-feature data requires reshape to (n_samples, 1).",
                     "id": "TMPLF012"
+                },
+                {
+                    "importance": "High",
+                    "rule_name": "Input Data Must Have Normal Distribution",
+                    "evaluator_function": "dille.rules.evaluators.basics.is_normally_distributed",
+                    "description": "The input features must be approximately normally distributed.",
+                    "id": "TMPLF013"
                 }
             ]
         }
@@ -261,6 +268,10 @@
                         {
                             "inherits": "TMPLF012",
                             "id": "SKSSF004"
+                        },
+                        {
+                            "inherits": "TMPLF013",
+                            "id": "SKSSF007"
                         }
                     ]
                 },
@@ -287,6 +298,10 @@
                             "inherits": "TMPLF008",
                             "description": "Transforming sparse matrices with with_mean=True forces dense output. Use with_mean=False to maintain sparsity at the cost of true standardization.",
                             "id": "SKSSP005"
+                        },
+                        {
+                            "inherits": "TMPLF013",
+                            "id": "SKSSF008"
                         }
                     ]
                 }

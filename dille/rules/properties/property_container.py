@@ -151,6 +151,8 @@ class PropertyContainer:
             new_component = _self._to_key(calculate)
             compound_key.append(new_component)
             compound_key_str = _self._compound_delimiter.join(compound_key)
+            # TODO: Add the option/default setting to not cache intermediary results?
+            # I feel like caching them incorectly is a source of bugs.
             if i == len(calculate_chain) - 1 and key_suffix is not None:
                 compound_key_str = _self._suffix_delimiter.join([compound_key_str, key_suffix])
 
