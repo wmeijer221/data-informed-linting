@@ -22,6 +22,9 @@ class ConfigKeys(Enum):
     SampleSize = "sample_size"
     PValue = "p_value"
     PrecomputedPropertyPath = "precomputed_properties_path"
+    SaveFinalDataState = "save_final_data_state"
+    DataStateStoragePath = "data_state_storage_path"
+    StoreIntermediaryResults = "store_intermediary_results"
 
 
 _CONFIG_PATH_ENV_KEY = "DILLE_CONFIG"
@@ -33,6 +36,9 @@ _DEFAULT_CONFIG = {
     ConfigKeys.SampleSize.value: 385,
     ConfigKeys.PValue.value: 0.05,
     ConfigKeys.PrecomputedPropertyPath.value: "precomputed_properties.json",
+    ConfigKeys.SaveFinalDataState.value: False,
+    ConfigKeys.DataStateStoragePath.value: Path("data").joinpath("state_storage").__str__(),
+    ConfigKeys.StoreIntermediaryResults.value: False,
 }
 _config: ReadOnlyDict[str, Any] | None = None
 

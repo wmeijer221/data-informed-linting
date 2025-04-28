@@ -1,12 +1,15 @@
 import logging
+from pathlib import Path
 
 import astroid
 from pylint.checkers import BaseChecker
 from pylint.interfaces import UNDEFINED
 
+from dille.config import get_setting, ConfigKeys
 from dille.rules.evaluation import evaluate, EvaluationContext, RuleResult, EvaluationStatus
 from dille.rules.loading import load_rules
 from dille.tracing.data_tracer import DataTracer
+from dille.tracing.data_trace_storing import save_data_state_to_file
 from dille.tracing.object_call_tracer import ObjectCallTracer
 from dille.util.astroid_utils import get_function_id_from_call
 
@@ -38,6 +41,15 @@ class DatasetApiConflictChecker(BaseChecker):
         self._data_context = DataTracer()
         self._call_tracer = ObjectCallTracer()
         self.__supported_contracts = load_rules()
+
+    def close(self):
+        super().close()
+        store_final_state = get_setting(ConfigKeys.SaveFinalDataState)
+        if store_final_state:
+            store_directory = get_setting(ConfigKeys.DataStateStoragePath)
+            store_directory = Path(store_directory)
+            store_path = save_data_state_to_file(self._data_context, store_directory)
+            logger.info(f"Stored final data state at '{store_path}'")
 
     def visit_assign(self, assign_node: astroid.Assign) -> None:
         # TODO: This does not support anything beyond a regular assignment (i.e., no strong typed or wallrus, etc.).

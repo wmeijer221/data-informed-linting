@@ -21,11 +21,13 @@ class PropertyContainer:
         delimiter: str = DEFAULT_DELIMITER,
         compound_delimiter: str = DEFAULT_COMPOUND_DELIMITER,
         suffix_delimiter: str = DEFAULT_SUFFIX_DELIMITER,
+        cache_intermediary: bool = False,
     ):
         self._delimiter = delimiter
         self._compound_delimiter = compound_delimiter
         self._suffix_delimiter = suffix_delimiter
         self._properties = dict()
+        self._cache_intermediary = cache_intermediary
 
     def __getitem__(self, key: str) -> DataProperty | None:
         if key not in self._properties:
@@ -82,7 +84,9 @@ class PropertyContainer:
         complex_key = self._compound_delimiter.join(components)
         return complex_key
 
-    def _calculate_and_cache(_self, key: str, calculate: Callable[[], Any], *args, **kwargs) -> DataProperty:
+    def _calculate_and_cache(
+        _self, key: str, calculate: Callable[[], Any], cache_result: bool, *args, **kwargs
+    ) -> DataProperty:
         if isinstance(calculate, Callable):
             val = calculate(*args, **kwargs)
         elif isinstance(calculate, property):
@@ -91,18 +95,8 @@ class PropertyContainer:
             # TODO: I don't know if this catch all is sufficient either.
             val = calculate
         prop = DataProperty(name=key, value=val)
-        _self[key] = prop
-        return prop
-
-    def _get_or_calculate_from_callable(_self, key: str | None, calculate: Callable[[], Any], **kwargs) -> DataProperty:
-        """Calculates the data property by invoking the method."""
-        if key is None:
-            key = _self._to_key(calculate)
-
-        if key in _self._properties:
-            return _self._properties[key], key
-
-        prop = _self._calculate_and_cache(key, calculate, **kwargs)
+        if cache_result:
+            _self[key] = prop
         return prop
 
     def get_or_calculate(
@@ -158,14 +152,16 @@ class PropertyContainer:
             compound_key_str = _self._compound_delimiter.join(compound_key)
             # TODO: Add the option/default setting to not cache intermediary results?
             # I feel like caching them incorectly is a source of bugs.
-            if i == len(calculate_chain) - 1 and key_suffix is not None:
+            is_last = i == len(calculate_chain) - 1
+            if is_last and key_suffix is not None:
                 compound_key_str = _self._suffix_delimiter.join([compound_key_str, key_suffix])
 
             # Resolves the property (from cache).
             if compound_key_str in _self._properties:
                 prop = _self._properties[compound_key_str]
             else:
-                prop = _self._calculate_and_cache(compound_key_str, calculate, *args, **kwargs)
+                cache_result = is_last or _self._cache_intermediary
+                prop = _self._calculate_and_cache(compound_key_str, calculate, cache_result, *args, **kwargs)
 
             # The output of the previous call is always the input
             # argument of the next, as is the case with normal method
