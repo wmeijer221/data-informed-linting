@@ -136,7 +136,8 @@ class PropertyContainer:
         if key_suffix is not None:
             results = _self.get_from_terminal(key_suffix)
             # TODO: We cannot assume that this sequence has length 1 in the long run.
-            return results[0]
+            if len(results) > 0:
+                return results[0]
         compound_key = []
         args = []
         for i, calculate_and_kwargs in enumerate(calculate_chain):

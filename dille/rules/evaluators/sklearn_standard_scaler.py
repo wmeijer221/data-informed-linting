@@ -26,7 +26,7 @@ def preserve_column_order_between_predict_and_transform(context: EvaluationConte
     other_data_name = other_kwargs[other_data_key]
     other_data = context.dataset_tracker.get_properties(other_data_name, fit_call)
     other_properties = other_data.properties
-    other_columns = other_properties.get_or_calculate(key_suffix="columns", calculate=other_data.dataset.columns).value
+    other_columns = other_properties.get_or_calculate(key_suffix="columns", calculate=my_data.dataset.columns).value
 
     # Compares the two
     if len(my_columns) != len(other_columns):
