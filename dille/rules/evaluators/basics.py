@@ -52,7 +52,7 @@ def no_missing_data(context: EvaluationContext) -> bool:
     # NOTE: This is only a limited means to test missing data.
     # What about poorly imputed data (e.g., when it's 0 or "")?
     # What about `pandas.options.use_inf_as_na`?
-    chain = [data.dataset.isna, pd.DataFrame.any, pd.Series.any]
+    chain = [(pd.DataFrame.isna, {"self": data.dataset}), pd.DataFrame.any, pd.Series.any]
     has_missing_data = properties.get_or_calculate_from_chain(key_suffix="hasna", calculate_chain=chain).value
     return not has_missing_data
 
@@ -183,9 +183,9 @@ def is_numeric_data(context: EvaluationContext) -> bool:
     labels_name = kwargs[label_key]
     data = context.dataset_tracker.get_properties(labels_name)
     properties = data.properties
-    chain = [(data.dataset.select_dtypes, {"include": "number"}), pd.DataFrame.shape]
+    chain = [(pd.DataFrame.select_dtypes, {"self": data.dataset, "include": "number"}), pd.DataFrame.shape]
     numeric_dtype_shape = properties.get_or_calculate_from_chain(key_suffix="is_numeric", calculate_chain=chain).value
-    df_shape = properties.get_or_calculate(calculate=pd.DataFrame.shape, self=data.dataset).value
+    df_shape = properties.get_or_calculate(key_suffix="shape", calculate=pd.DataFrame.shape, self=data.dataset).value
     all_numeric = df_shape[1] == numeric_dtype_shape[1]
     return all_numeric
 
@@ -196,7 +196,7 @@ def input_must_be_matrix(context: EvaluationContext) -> bool:
     labels_name = kwargs[label_key]
     data = context.dataset_tracker.get_properties(labels_name)
     properties = data.properties
-    shape = properties.get_or_calculate(calculate=pd.DataFrame.shape, self=data.dataset).value
+    shape = properties.get_or_calculate(key_suffix="shape", calculate=pd.DataFrame.shape, self=data.dataset).value
     has_two_dims = len(shape) == 2
     no_empty_dims = all(ele > 0 for ele in shape)
     is_matrix = has_two_dims and no_empty_dims
@@ -219,7 +219,7 @@ def is_normally_distributed(context: EvaluationContext) -> bool:
 
     # Tests with shapiro's test.
     shapiro_stats = properties.get_or_calculate(
-        calculate=calculate_shapiro_for_all_columns, data=data, nan_policy="omit"
+        key_suffix="shapiro", calculate=calculate_shapiro_for_all_columns, data=data, nan_policy="omit"
     ).value
     for stat in shapiro_stats.values():
         is_normal = stat.value <= pvalue_threshold

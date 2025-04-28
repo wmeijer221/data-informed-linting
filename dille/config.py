@@ -37,18 +37,33 @@ _DEFAULT_CONFIG = {
 _config: ReadOnlyDict[str, Any] | None = None
 
 
-def initialize():
+class AlreadyInitializedError(Exception):
+    pass
+
+
+def initialize(
+    preloaded_config: Mapping[str, Any] | None = None, config_path: str | None = None, force_reload: bool = False
+):
     global _config
-    if _config is not None:
-        raise RuntimeError("Trying to initialize dille for a second time.")
+    if _config is not None and not force_reload:
+        raise AlreadyInitializedError("Trying to initialize dille for a second time.")
 
-    config_path = os.getenv(_CONFIG_PATH_ENV_KEY, _DEFAULT_CONFIG_PATH)
-    config_path = Path(config_path).absolute()
-    _logger.info(f"{config_path=}")
+    if preloaded_config is None:
+        if config_path is None:
+            config_path = os.getenv(_CONFIG_PATH_ENV_KEY, _DEFAULT_CONFIG_PATH)
 
-    loaded_config = load_config_from_file(config_path)
-    _logger.info(f"{json.dumps(loaded_config)=}")
-    _config = to_read_only_dict(loaded_config)
+        config_path = Path(config_path).absolute()
+        _logger.info(f"{config_path=}")
+
+        loaded_config = load_config_from_file(config_path)
+    else:
+        loaded_config = preloaded_config
+
+    config = deepcopy(_DEFAULT_CONFIG)
+    __overwrite_config(config, loaded_config)
+
+    _logger.info(f"{json.dumps(config)=}")
+    _config = to_read_only_dict(config)
 
 
 def load_config_from_file(path: Path) -> Mapping[str, Any]:
@@ -56,17 +71,16 @@ def load_config_from_file(path: Path) -> Mapping[str, Any]:
         return _DEFAULT_CONFIG
 
     config = toml.load(path)
-    if 'dille' in config:
-        loaded_config = config['dille']
-    if 'tool' in config and 'dille' in config['tool']:
-        loaded_config = config["tool"]['dille']
+    if "dille" in config:
+        loaded_config = config["dille"]
+    if "tool" in config and "dille" in config["tool"]:
+        loaded_config = config["tool"]["dille"]
     else:
         return _DEFAULT_CONFIG
-    
-    config = deepcopy(_DEFAULT_CONFIG)
-    __overwrite_config(config, loaded_config)
 
-    return config
+    _logger.info(f"Loading proprties from file: '{path}'.")
+
+    return loaded_config
 
 
 def get_config() -> ReadOnlyDict[str, Any]:

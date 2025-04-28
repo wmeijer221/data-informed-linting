@@ -25,7 +25,7 @@ class PropertyContainer:
         self._delimiter = delimiter
         self._compound_delimiter = compound_delimiter
         self._suffix_delimiter = suffix_delimiter
-        self._properties: Mapping[str, DataProperty] = dict()
+        self._properties = dict()
 
     def __getitem__(self, key: str) -> DataProperty | None:
         if key not in self._properties:
@@ -40,17 +40,17 @@ class PropertyContainer:
     def get(self, key: str) -> Any | None:
         return self[key]
 
-    def get_from_terminal(self, key: str) -> Sequence:
+    def get_from_terminal(self, target_key: str) -> Sequence:
         """
         Returns the candidate properties by looking at the terminal
         key of the property name.
         """
         candidates = list()
         for key, value in self._properties.items():
-            final = key.split(self._suffix_delimiter)[-1]
-            final = final.split(self._compound_delimiter)[-1]
-            final = final.split(self._delimiter)
-            if final != key:
+            key = key.split(self._suffix_delimiter)[-1]
+            key = key.split(self._compound_delimiter)[-1]
+            key = key.split(self._delimiter)[-1]
+            if key != target_key:
                 continue
             candidates.append(value)
         return candidates
@@ -82,7 +82,7 @@ class PropertyContainer:
         complex_key = self._compound_delimiter.join(components)
         return complex_key
 
-    def _calculate(_self, key: str, calculate: Callable[[], Any], *args, **kwargs) -> DataProperty:
+    def _calculate_and_cache(_self, key: str, calculate: Callable[[], Any], *args, **kwargs) -> DataProperty:
         if isinstance(calculate, Callable):
             val = calculate(*args, **kwargs)
         elif isinstance(calculate, property):
@@ -102,7 +102,7 @@ class PropertyContainer:
         if key in _self._properties:
             return _self._properties[key], key
 
-        prop = _self._calculate(key, calculate, **kwargs)
+        prop = _self._calculate_and_cache(key, calculate, **kwargs)
         return prop
 
     def get_or_calculate(
@@ -133,6 +133,10 @@ class PropertyContainer:
         # NOTE: This method and the `_calculate_from_*` methods use `_self` instead
         # of `self` because `self` might be passed in kwargs (e.g., when
         # calculating a with a property).
+        if key_suffix is not None:
+            results = _self.get_from_terminal(key_suffix)
+            # TODO: We cannot assume that this sequence has length 1 in the long run.
+            return results[0]
         compound_key = []
         args = []
         for i, calculate_and_kwargs in enumerate(calculate_chain):
@@ -160,13 +164,18 @@ class PropertyContainer:
             if compound_key_str in _self._properties:
                 prop = _self._properties[compound_key_str]
             else:
-                prop = _self._calculate(compound_key_str, calculate, *args, **kwargs)
+                prop = _self._calculate_and_cache(compound_key_str, calculate, *args, **kwargs)
 
             # The output of the previous call is always the input
             # argument of the next, as is the case with normal method
             # chains.
             args = [prop.value]
         return prop
+
+    def inherit_from(self, inherited: "PropertyContainer"):
+        """Copies all properties from the previous container."""
+        for key, value in inherited._properties.items():
+            self._properties[key] = value
 
     @classmethod
     def build_from(cls, inherited: "PropertyContainer") -> "PropertyContainer":
@@ -175,6 +184,5 @@ class PropertyContainer:
         properties from previous.
         """
         new = cls()
-        for key, value in inherited._properties.items():
-            new._properties[key] = value
+        new.inherit_from(inherited)
         return new

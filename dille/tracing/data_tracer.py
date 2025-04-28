@@ -7,6 +7,7 @@ import pandas as pd
 
 from dille.data_loading.loader import get_supported_loaders, UnsupportedLoaderException
 from dille.rules.properties.property_container import PropertyContainer
+from dille.rules.properties.property_container_builder import build_property_container
 from dille.util.astroid_utils import get_function_id_from_call
 from dille.util.safe_dict import SafeDict
 
@@ -20,7 +21,7 @@ DataMapping = Mapping[str, Mapping[int, "Data"]]
 class Data:
     """Data object to store datasets with their properties."""
 
-    dataset: pd.DataFrame
+    dataset: pd.DataFrame | None
     properties: PropertyContainer
 
 
@@ -66,8 +67,6 @@ class DataTracer:
         if data is None:
             return False
 
-        # data.properties.set_name(dataset_name)
-
         timestamp = self._get_timestamp_from_node(assign_node)
         self._data[dataset_name][timestamp] = data
 
@@ -106,7 +105,7 @@ class DataTracer:
             return None
 
         dataset = load_dataset(call_node)
-        properties = PropertyContainer()
+        properties = self._build_property_container(call_node)
 
         data = Data(dataset, properties)
         return data
@@ -123,10 +122,21 @@ class DataTracer:
         # NOTE: This currently ignores indexing rows.
         columns = [ele.value for ele in subscript_node.slice.elts]
         old_data = self._get_data_at(source_name, subscript_node.lineno)
-        dataset = old_data.dataset[columns]
-        properties = PropertyContainer.build_from(old_data.properties)
+        # TODO: We might want to handle this a little better by encapsulating the dataset.
+        dataset = None if old_data.dataset is None else old_data.dataset[columns]
+        properties = self._build_property_container(subscript_node)
+        # TODO: This inheritance is a source of bugs when the global data assumptions
+        # do not match that of the inheriting dataset (e.g., when a mean of the whole
+        # dataset is calculated and only a couple of features are translated to the
+        # data subset).
+        properties.inherit_from(old_data.properties)
         data = Data(dataset, properties)
         return data
+
+    def _build_property_container(self, node: astroid.NodeNG) -> PropertyContainer:
+        timestamp = self._get_timestamp_from_node(node)
+        properties = build_property_container(timestamp)
+        return properties
 
     def _get_data_at(self, data_key: str, timestamp: int) -> Data | None:
         """Returns a past dataset state that is the closest to the provided time."""

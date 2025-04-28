@@ -18,4 +18,7 @@ if sys.version_info < (3,):
 
 register = plugin.register  # pylint: disable=invalid-name
 
-config.initialize()
+try:
+    config.initialize()
+except config.AlreadyInitializedError:
+    logger.warning("Configuration was already initialized before starting module.")
