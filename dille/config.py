@@ -21,16 +21,18 @@ class ConfigKeys(Enum):
     DataBackend = "data_backend"
     SampleSize = "sample_size"
     PValue = "p_value"
+    PrecomputedPropertyPath = "precomputed_properties_path"
 
 
 _CONFIG_PATH_ENV_KEY = "DILLE_CONFIG"
-_DEFAULT_CONFIG_PATH = "./.dille_config"
+_DEFAULT_CONFIG_PATH = "./pyproject.toml"
 
 # TODO: move this to some toml file, not in python.
 _DEFAULT_CONFIG = {
     ConfigKeys.DataBackend.value: "rapid_csv",
     ConfigKeys.SampleSize.value: 385,
     ConfigKeys.PValue.value: 0.05,
+    ConfigKeys.PrecomputedPropertyPath.value: "precomputed_properties.json",
 }
 _config: ReadOnlyDict[str, Any] | None = None
 
@@ -50,17 +52,20 @@ def initialize():
 
 
 def load_config_from_file(path: Path) -> Mapping[str, Any]:
-    if not os.path.exists(path):
+    if not path.exists():
         return _DEFAULT_CONFIG
-    with open(path, "r", encoding="utf-8") as config_file:
-        config_data = config_file.read()
-    return load_config_from_str(config_data)
 
-
-def load_config_from_str(config_str: str) -> Mapping[str, Any]:
+    config = toml.load(path)
+    if 'dille' in config:
+        loaded_config = config['dille']
+    if 'tool' in config and 'dille' in config['tool']:
+        loaded_config = config["tool"]['dille']
+    else:
+        return _DEFAULT_CONFIG
+    
     config = deepcopy(_DEFAULT_CONFIG)
-    overwrites = toml.loads(config_str)
-    __overwrite_config(config, overwrites)
+    __overwrite_config(config, loaded_config)
+
     return config
 
 
