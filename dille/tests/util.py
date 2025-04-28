@@ -12,6 +12,7 @@ def run_all_assignments(checker, nodes: Sequence[astroid.NodeNG]):
 
 def visit_nodes(checker, nodes: Sequence[astroid.NodeNG], max_idx: int = -1):
     """Visits all nodes in the given sequence."""
+    # TODO: This should use the `CheckerTestCase`'s `walk` method instead.
     for idx, node in enumerate(nodes):
         if max_idx >= 0 and idx > max_idx:
             break
