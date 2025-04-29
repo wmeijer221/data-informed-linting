@@ -76,7 +76,7 @@ def _test_stored_property_equivalence(precomputed_file_path_of_calculated, preco
         prec = json.load(prec_file)
 
     def test_equivalence(calc, prec, depth):
-        assert type(calc) == type(prec)
+        assert type(calc) is type(prec)
         if isinstance(calc, Mapping):
             assert len(calc) == len(prec)
             calc_keys = set(calc.keys())
@@ -85,17 +85,18 @@ def _test_stored_property_equivalence(precomputed_file_path_of_calculated, preco
             assert len(calc_keys) == len(prec_keys)
             if depth == 2:
                 # At depth == 2, we evaluate the property names, which are supposed to be different
-                prec_keys = {key[len("precomputed;") :] for key in prec_keys}
+                prefix_length = len("precomputed;")
+                prec_keys = {key[prefix_length:] for key in prec_keys}
             assert len(calc_keys.difference(prec_keys)) == 0
             for key in calc_keys:
-                l = calc[key]
+                sub_calc = calc[key]
                 the_key = f"precomputed;{key}" if depth == 2 else key
-                r = prec[the_key]
-                test_equivalence(l, r, depth + 1)
+                sub_prec = prec[the_key]
+                test_equivalence(sub_calc, sub_prec, depth + 1)
         elif isinstance(calc, Sequence) and not isinstance(calc, str):
             assert len(calc) == len(prec)
-            for l, r in zip(calc, prec):
-                test_equivalence(l, r, depth + 1)
+            for sub_calc, sub_prec in zip(calc, prec):
+                test_equivalence(sub_calc, sub_prec, depth + 1)
         else:
             assert calc == prec
 

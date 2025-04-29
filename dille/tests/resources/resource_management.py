@@ -24,6 +24,7 @@ DEFAULT_GENERATOR_PACKAGE = "dille.tests.resources.data_generators"
 DEFAULT_RESOURCE_DIRECTORY = Path(__file__).parent.absolute()
 DEFAULT_GENERATED_DATASET_DIRECTORY = DEFAULT_RESOURCE_DIRECTORY.joinpath("data")
 DEFAULT_TEST_SCRIPT_DIRECTORY = DEFAULT_RESOURCE_DIRECTORY.joinpath("scripts")
+DEFAULT_PRECOMPUTED_DIRECTORY = DEFAULT_RESOURCE_DIRECTORY.joinpath("precomputed_properties")
 
 
 _GENERATORS: Mapping[str, "DataGenerator"] | None = None
@@ -244,3 +245,7 @@ def load_data_based_script_as_ast_body(
     script = load_data_based_script(script_path, data_paths)
     body = astroid.parse(script).body
     return body
+
+
+def get_precomputed_path(precomputed_key: str, dataset_directory: Path = DEFAULT_PRECOMPUTED_DIRECTORY) -> Path:
+    return dataset_directory.joinpath(precomputed_key).with_suffix(".json")
