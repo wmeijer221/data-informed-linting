@@ -22,11 +22,10 @@ class TestTDataTraceStoring(pylint.testutils.CheckerTestCase):
     CHECKER_CLASS = DatasetApiConflictChecker
 
     def setup_method(self):
-        
+
         importlib.reload(dille.config)
 
-        dille.config.initialize(force_reload=True, preloaded_config={
-                   "save_final_data_state": True})
+        dille.config.initialize(force_reload=True, preloaded_config={"save_final_data_state": True})
 
         # NOTE: we clear the directory so we can assume that there is only one output file later.
         self.output_path = Path(dille.config.get_setting(dille.config.ConfigKeys.DataStateStoragePath))
@@ -36,10 +35,8 @@ class TestTDataTraceStoring(pylint.testutils.CheckerTestCase):
         super().setup_method()
         self.checker = self.CHECKER_CLASS(self.linter)
 
-        script = load_data_based_script(
-            "simple_rf", ["numeric_uniform_dataset", "imbalanced_binary_labels"])
-        script2 = load_data_based_script("simple_standard_scaler", [
-                                         "numeric_uniform_dataset"])
+        script = load_data_based_script("simple_rf", ["numeric_uniform_dataset", "imbalanced_binary_labels"])
+        script2 = load_data_based_script("simple_standard_scaler", ["numeric_uniform_dataset"])
         script = "\n\n".join([script2, script])
 
         module = astroid.parse(script)
@@ -53,7 +50,6 @@ class TestTDataTraceStoring(pylint.testutils.CheckerTestCase):
         assert len(files) == 1
         output_file = files[0]
         assert output_file.is_file()
-
 
     def test_output_format(self):
         output_file = list(self.output_path.iterdir())[0]
@@ -73,5 +69,4 @@ class TestTDataTraceStoring(pylint.testutils.CheckerTestCase):
                 assert isinstance(properties, dict)
 
                 for _, prop in properties.items():
-                    assert isinstance(
-                        prop, (int, float, str, bool, bytes, type(None), Mapping, Sequence))
+                    assert isinstance(prop, (int, float, str, bool, bytes, type(None), Mapping, Sequence))

@@ -42,7 +42,9 @@ def sklearn_svm_SVC_fit_multiclass_ovr(context: EvaluationContext) -> bool:
     fit_kwargs = build_kwargs(last_fit_call, ["X", "y", "sample_weight"])
     label_data = context.dataset_tracker.get_properties(fit_kwargs["y"])
     label_properties = label_data.properties
-    labels = label_properties.get_or_calculate(key_suffix='nunique', calculate=pd.DataFrame.nunique,self= label_data.dataset).value
+    labels = label_properties.get_or_calculate(
+        key_suffix="nunique", calculate=pd.DataFrame.nunique, self=label_data.dataset
+    ).value
     is_multiclass = any(label > 2 for label in labels)
     return not is_multiclass
 
@@ -66,7 +68,7 @@ def high_dimensionality_requires_linear_kernel(context: EvaluationContext) -> bo
     dataset_name = kwargs["X"]
     data = context.dataset_tracker.get_properties(dataset_name)
     properties = data.properties
-    shape = properties.get_or_calculate(key_suffix='shape', calculate=pd.DataFrame.shape, self=data.dataset).value
+    shape = properties.get_or_calculate(key_suffix="shape", calculate=pd.DataFrame.shape, self=data.dataset).value
     dimensions = shape[1]
     feature_count = dimensions[1]
 
@@ -98,7 +100,7 @@ def increase_cache_size(context: EvaluationContext) -> bool:
     dataset_name = kwargs["X"]
     data = context.dataset_tracker.get_properties(dataset_name)
     properties = data.properties
-    shape = properties.get_or_calculate(key_suffix='shape', calculate=pd.DataFrame.shape, self=data.dataset).value
+    shape = properties.get_or_calculate(key_suffix="shape", calculate=pd.DataFrame.shape, self=data.dataset).value
     dimensions = shape[1]
     feature_count = dimensions
 
@@ -106,7 +108,7 @@ def increase_cache_size(context: EvaluationContext) -> bool:
     # It's calculated based on a subsampled dataset, not the complete one.
     # NOTE: This approximation concerns the size of the kernel with is a square
     # matrix where the number of rows/columns is equal to the number of features.
-    approx_memory_needed = (feature_count ** 2 * 8) / (1024**2)
+    approx_memory_needed = (feature_count**2 * 8) / (1024**2)
 
     need_more_cache = approx_memory_needed > set_cache
     return not need_more_cache
@@ -117,6 +119,6 @@ def require_square_matrix(context: EvaluationContext) -> bool:
     dataset_name = kwargs["X"]
     data = context.dataset_tracker.get_properties(dataset_name)
     properties = data.properties
-    shape = properties.get_or_calculate(key_suffix='shape', calculate=pd.DataFrame.shape, self=data.dataset).value
+    shape = properties.get_or_calculate(key_suffix="shape", calculate=pd.DataFrame.shape, self=data.dataset).value
     is_square = shape[0] == shape[1]
     return is_square

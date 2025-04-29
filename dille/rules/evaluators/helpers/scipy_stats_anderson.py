@@ -12,9 +12,8 @@ def calculate_anderson_for_all_columns(*, data: Data, dist: str):
     all_stats = dict()
 
     df_columns = data.properties.get_or_calculate(
-        key_suffix="columns",
-        calculate=pd.DataFrame.columns,
-        self=data.dataset).value
+        key_suffix="columns", calculate=pd.DataFrame.columns, self=data.dataset
+    ).value
     for column in df_columns:
         sub_df = data.dataset[column]
         col_stats = data.properties.get_or_calculate(

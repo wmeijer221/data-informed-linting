@@ -36,7 +36,7 @@ def load_from_precomputed(data_name: str, timestamp: int | str) -> PropertyConta
 
     if data_name not in precomputed:
         return None
-    
+
     if isinstance(timestamp, int):
         timestamp = str(timestamp)
     properties = PropertyContainer()

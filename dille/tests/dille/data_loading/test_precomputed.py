@@ -35,7 +35,6 @@ class TestPrecomputedProperties(pylint.testutils.CheckerTestCase):
         assert len(mx) == 1
         assert mx[0].value == 1
 
-
     def test_standard_scaler_precomputed(self):
         """Message should be added if there is a chain indexing on pandas dataframe."""
         preloaded_config = {
@@ -47,14 +46,12 @@ class TestPrecomputedProperties(pylint.testutils.CheckerTestCase):
         super().setup_method()
         self.checker = self.CHECKER_CLASS(self.linter)
 
-        body = load_data_based_script_as_ast_body(
-            "simple_standard_scaler", ["numeric_uniform_dataset"])
+        body = load_data_based_script_as_ast_body("simple_standard_scaler", ["numeric_uniform_dataset"])
         visit_nodes(self.checker, body, max_idx=5)
 
         svc_call_node = body[6].value
         self.checker.visit_call(svc_call_node)
         assert len(self.checker.messages) == 0
-
 
     def test_identical_outputs(self):
         cases = [
@@ -64,9 +61,8 @@ class TestPrecomputedProperties(pylint.testutils.CheckerTestCase):
             ("simple_standard_scaler_different_cols", ["numeric_uniform_dataset"]),
             ("simple_svm", ["numeric_unequally_scaled_dataset", "binary_labels"]),
             ("simple_svm", ["numeric_uniform_dataset", "imbalanced_binary_labels"]),
-            ("simple_svm_predict", ["numeric_uniform_dataset", "multiclass_labels"])
+            ("simple_svm_predict", ["numeric_uniform_dataset", "multiclass_labels"]),
         ]
 
         for script_name, data_names in cases:
-            evaluate_equivalence_of_precomputed_and_calculated_cases(
-                self, script_name, data_names)
+            evaluate_equivalence_of_precomputed_and_calculated_cases(self, script_name, data_names)

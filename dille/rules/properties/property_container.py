@@ -76,8 +76,7 @@ class PropertyContainer:
         else:
             # TODO: I don't know if this catch all is sufficient.
             callable = callable.__class__
-        key = self._delimiter.join(
-            [callable.__module__, callable.__qualname__])
+        key = self._delimiter.join([callable.__module__, callable.__qualname__])
         return key
 
     def _to_complex_key(self, callables: Sequence[Callable]) -> str:
@@ -97,8 +96,7 @@ class PropertyContainer:
         elif hasattr(_calculate, "__array__"):
             val = _calculate.__array__(*call_args, **call_kwargs)
         else:
-            logger.warning(
-                f'There is no way to calculate properties using an object of type "{type(callable)}"')
+            logger.warning(f'There is no way to calculate properties using an object of type "{type(callable)}"')
             val = _calculate
         # TODO: Consider parsing the returned value to the basic serialized before returning them.
         # This makes implementation of rules a lot more consistent (as precomputed and non-precomputed
@@ -118,15 +116,16 @@ class PropertyContainer:
         provided, it uses the method name as a key.
         """
         chain = [(calculate, args, kwargs)]
-        prop = _self.get_or_calculate_from_chain(
-            key_suffix=key_suffix, calculate_chain=chain)
+        prop = _self.get_or_calculate_from_chain(key_suffix=key_suffix, calculate_chain=chain)
         return prop
 
     def get_or_calculate_from_chain(
         _self,
         *,
         key_suffix: str | None = None,
-        calculate_chain: Sequence[Tuple[Callable[[], Any] | property, Sequence, Mapping] | Callable[[], Any] | property],
+        calculate_chain: Sequence[
+            Tuple[Callable[[], Any] | property, Sequence, Mapping] | Callable[[], Any] | property
+        ],
     ) -> DataProperty:
         """
         Returns the cached property if it exists, and
@@ -175,8 +174,7 @@ class PropertyContainer:
             # I feel like caching them incorectly is a source of bugs.
             is_last = i == len(calculate_chain) - 1
             if is_last and key_suffix is not None:
-                compound_key_str = _self._suffix_delimiter.join(
-                    [compound_key_str, key_suffix])
+                compound_key_str = _self._suffix_delimiter.join([compound_key_str, key_suffix])
 
             # Resolves the property (from cache).
             if compound_key_str in _self._properties:
@@ -184,12 +182,7 @@ class PropertyContainer:
             else:
                 cache_result = is_last or _self._cache_intermediary
                 real_args = [*intermediary_args, *args]
-                prop = _self._calculate_and_cache(
-                    compound_key_str,
-                    calculate,
-                    cache_result,
-                    real_args,
-                    kwargs)
+                prop = _self._calculate_and_cache(compound_key_str, calculate, cache_result, real_args, kwargs)
 
             # The output of the previous call is always the input
             # argument of the next, as is the case with normal method
