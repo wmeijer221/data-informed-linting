@@ -98,13 +98,15 @@ def increase_cache_size(context: EvaluationContext) -> bool:
     dataset_name = kwargs["X"]
     data = context.dataset_tracker.get_properties(dataset_name)
     properties = data.properties
-    shape = properties.get_or_calculate(calculate=pd.DataFrame.shape, self=data.dataset).value
+    shape = properties.get_or_calculate(key_suffix='shape', calculate=pd.DataFrame.shape, self=data.dataset).value
     dimensions = shape[1]
     feature_count = dimensions
 
     # TODO: feature_count[0] is not representative at all for the size of the dataset.
     # It's calculated based on a subsampled dataset, not the complete one.
-    approx_memory_needed = (feature_count[0] ** 2 * 8) / (1024**2)
+    # NOTE: This approximation concerns the size of the kernel with is a square
+    # matrix where the number of rows/columns is equal to the number of features.
+    approx_memory_needed = (feature_count ** 2 * 8) / (1024**2)
 
     need_more_cache = approx_memory_needed > set_cache
     return not need_more_cache

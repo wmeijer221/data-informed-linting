@@ -51,8 +51,13 @@ class TestPrecomputedProperties(pylint.testutils.CheckerTestCase):
 
     def test_identical_outputs(self):
         cases = [
-            ("simple_standard_scaler_different_cols",
-             ["numeric_uniform_dataset"])
+            ("simple_rf", ["numeric_uniform_dataset", "binary_labels"]),
+            ("simple_rf", ["numeric_uniform_dataset", "imbalanced_binary_labels"]),
+            ("simple_standard_scaler", ["numeric_uniform_dataset"]),
+            ("simple_standard_scaler_different_cols", ["numeric_uniform_dataset"]),
+            ("simple_svm", ["numeric_unequally_scaled_dataset", "binary_labels"]),
+            ("simple_svm", ["numeric_uniform_dataset", "imbalanced_binary_labels"]),
+            ("simple_svm_predict", ["numeric_uniform_dataset", "multiclass_labels"])
         ]
 
         for script_name, data_names in cases:

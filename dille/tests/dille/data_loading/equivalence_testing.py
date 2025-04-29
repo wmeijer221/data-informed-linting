@@ -71,22 +71,30 @@ def evaluate_equivalence_of_precomputed_and_calculated_cases(
     that use real data, and those that only use high-level properties.
     """
 
-    first_config = {
+    config_for_calculated = {
         'save_final_data_state': True,
         "data_backend": "rapid_csv"
     }
-    first_results = _run_case(checker, script_name, data_names, first_config)
+    results_for_calculated = _run_case(
+        checker, script_name, data_names, config_for_calculated)
 
-    precomputed_file = _get_precomputed_file()
-    precomputed_file = _move_file_to_tmp(precomputed_file, name_suffix='_calculated')
-    second_config = {
+    precomputed_file_path_of_calculated = _get_precomputed_file()
+    precomputed_file_path_of_calculated = _move_file_to_tmp(
+        precomputed_file_path_of_calculated, name_suffix='_calculated')
+    config_for_precomputed = {
         'save_final_data_state': True,
         "data_backend": "precomputed",
-        "precomputed_properties_path": str(precomputed_file)
+        "precomputed_properties_path": str(precomputed_file_path_of_calculated)
     }
-    second_results = _run_case(checker, script_name, data_names, second_config)
-    
-    second_precomputed_file = _get_precomputed_file()
-    second_precomputed_file = _move_file_to_tmp(second_precomputed_file, name_suffix='_precomputed')
+    results_for_precomputed = _run_case(
+        checker, script_name, data_names, config_for_precomputed)
 
-    assert len(first_results.messages) == len(second_results.messages)
+    precomputed_file_path_of_precomputed = _get_precomputed_file()
+    precomputed_file_path_of_precomputed = _move_file_to_tmp(
+        precomputed_file_path_of_precomputed, name_suffix='_precomputed')
+
+    assert len(results_for_calculated.messages) == len(
+        results_for_precomputed.messages)
+
+    for message_calculated, message_precomputed in zip(results_for_calculated.messages, results_for_precomputed.messages):
+        assert message_calculated.symbol == message_precomputed.symbol

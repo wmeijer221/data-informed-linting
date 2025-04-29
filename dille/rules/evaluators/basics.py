@@ -26,8 +26,8 @@ def no_multiclass_support(context: EvaluationContext) -> bool:
     labels_name = kwargs[label_key]
     data = context.dataset_tracker.get_properties(labels_name)
     properties = data.properties
-    unique_classes = properties.get_or_calculate(calculate=data.dataset.nunique).value
-    is_multiclass = unique_classes[label_key] > 2
+    unique_classes = properties.get_or_calculate(key_suffix='nunique', calculate=pd.DataFrame.nunique, self=data.dataset).value
+    is_multiclass = any(ele > 2 for ele in unique_classes)
     return not is_multiclass
 
 
@@ -37,7 +37,7 @@ def no_multi_output_support(context: EvaluationContext) -> bool:
     labels_name = kwargs[label_key]
     data = context.dataset_tracker.get_properties(labels_name)
     properties = data.properties
-    shape = properties.get_or_calculate(calculate=pd.DataFrame.shape, self=data.dataset).value
+    shape = properties.get_or_calculate(key_suffix='shape', calculate=pd.DataFrame.shape, self=data.dataset).value
     is_multi_dimensional = shape[1] > 1
     return not is_multi_dimensional
 
@@ -78,8 +78,8 @@ def no_class_imbalance(context: EvaluationContext) -> bool:
 
     # NOTE: This is possible, but it's crazy strict.
     # Determines whether there is an imbalance using Chi2.
-    value_counts = properties.get_or_calculate(calculate=data.dataset.value_counts).value
-    observed = value_counts.values
+    value_counts = properties.get_or_calculate(key_suffix='value_counts', calculate=pd.DataFrame.value_counts, self=data.dataset).value
+    observed = list(value_counts)
     expected = [sum(observed) / len(observed)] * len(observed)
     _, p_value = stats.chisquare(observed, f_exp=expected)
     max_p_value = get_setting(ConfigKeys.PValue)
@@ -108,7 +108,7 @@ def no_unequal_scales(context: EvaluationContext) -> bool:
 
     # Calculates the difference in scale by taking the ratio between the
     # largest and smallest L2 norm in the dataset.
-    l2_norms = properties.get_or_calculate(calculate=np.linalg.norm, x=data.dataset, axis=0).value
+    l2_norms = properties.get_or_calculate(key_suffix='norm', calculate=np.linalg.norm, x=data.dataset, axis=0).value
     mn = min(l2_norms)
     mx = max(l2_norms)
     ratio = mx / mn
@@ -131,9 +131,9 @@ def no_unequal_ranges(context: EvaluationContext) -> bool:
 
     # Calculates the difference in scale by taking the ratio between the
     # largest and smallest L2 norm in the dataset.
-    minima = properties.get_or_calculate(calculate=data.dataset.min).value
+    minima = properties.get_or_calculate(key_suffix='min', calculate=pd.DataFrame.min, self=data.dataset).value
     same_minimum = all(mn == minima.iloc[0] for mn in minima.iloc[1:])
-    maxima = properties.get_or_calculate(calculate=data.dataset.max).value
+    maxima = properties.get_or_calculate(key_suffix = 'max', calculate=pd.DataFrame.max, self=data.dataset).value
     same_maximum = all(mx == maxima.iloc[0] for mx in maxima.iloc[1:])
     same_range = same_minimum and same_maximum
     return same_range
@@ -147,7 +147,7 @@ def predict_data_cannot_be_sparse_when_fit_data_is_dense(context: EvaluationCont
     my_labels_name = my_kwargs[my_data_key]
     my_data = context.dataset_tracker.get_properties(my_labels_name)
     my_properties = my_data.properties
-    my_is_sparse = my_properties.get_or_calculate(calculate=sparse.issparse, x=my_data.dataset).value
+    my_is_sparse = my_properties.get_or_calculate(key_suffix='issparse', calculate=sparse.issparse, x=my_data.dataset).value
 
     # Evaluate fit
     fit_call = context.call_tracer.get_last_related_call(context.evaluated_ast_node, method_name="fit")
@@ -157,7 +157,7 @@ def predict_data_cannot_be_sparse_when_fit_data_is_dense(context: EvaluationCont
     other_data_name = other_kwargs[other_data_key]
     other_data = context.dataset_tracker.get_properties(other_data_name, fit_call)
     other_properties = other_data.properties
-    other_is_sparse = other_properties.get_or_calculate(calculate=sparse.issparse, x=other_data.dataset).value
+    other_is_sparse = other_properties.get_or_calculate(key_suffix='issparse', calculate=sparse.issparse, x=other_data.dataset).value
 
     # Compare
     is_compatible = other_is_sparse == my_is_sparse
@@ -173,7 +173,7 @@ def no_sparse_data(context: EvaluationContext) -> bool:
     labels_name = kwargs[label_key]
     data = context.dataset_tracker.get_properties(labels_name, context.evaluated_ast_node)
     properties = data.properties
-    is_sparse = properties.get_or_calculate(calculate=sparse.issparse, x=data.dataset).value
+    is_sparse = properties.get_or_calculate(key_suffix='issparse', calculate=sparse.issparse, x=data.dataset).value
     return not is_sparse
 
 

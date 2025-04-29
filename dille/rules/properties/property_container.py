@@ -100,6 +100,10 @@ class PropertyContainer:
             logger.warning(
                 f'There is no way to calculate properties using an object of type "{type(callable)}"')
             val = _calculate
+        # TODO: Consider parsing the returned value to the basic serialized before returning them.
+        # This makes implementation of rules a lot more consistent (as precomputed and non-precomputed
+        # deal with the exact same data representation), but it would make the meaning of the values
+        # less obvious as well.
         prop = DataProperty(name=_key, value=val)
         if _cache_result:
             _self[_key] = prop
