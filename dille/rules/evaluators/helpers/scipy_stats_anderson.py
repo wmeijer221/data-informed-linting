@@ -1,3 +1,4 @@
+import pandas as pd
 from scipy import stats
 
 from dille.tracing.data_tracer import Data
@@ -10,7 +11,10 @@ def calculate_anderson_for_all_columns(*, data: Data, dist: str):
     """
     all_stats = dict()
 
-    df_columns = data.properties.get_or_calculate(key_suffix="columns", calculate=data.dataset.columns).value
+    df_columns = data.properties.get_or_calculate(
+        key_suffix="columns",
+        calculate=pd.DataFrame.columns,
+        self=data.dataset).value
     for column in df_columns:
         sub_df = data.dataset[column]
         col_stats = data.properties.get_or_calculate(
@@ -24,9 +28,9 @@ def calculate_anderson_for_all_columns(*, data: Data, dist: str):
 
 def get_pvalue_from_anderson_results(anderson_results) -> float:
     """Returns the pvalue corresponding to the Anderson results."""
-    stat = anderson_results.statistic
+    stat, critical_values, significance_level = anderson_results
     best_pvalue = 100
-    for thresh, pvalue in zip(anderson_results.critical_values, anderson_results.significance_level):
+    for thresh, pvalue in zip(critical_values, significance_level):
         if stat < thresh:
             break
         best_pvalue = pvalue

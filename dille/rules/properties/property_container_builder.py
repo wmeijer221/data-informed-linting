@@ -8,14 +8,14 @@ from dille.rules.properties.property import DataProperty
 DEFAULT_PRECOMPUTED_KEY = "precomputed{}{}"
 
 
-def build_property_container(timestamp: int | str) -> PropertyContainer:
+def build_property_container(data_name: str, timestamp: int | str) -> PropertyContainer:
     data_backend = get_setting(ConfigKeys.DataBackend)
 
     match (data_backend):
         # TODO: extract backend options to a separate file.
         # Currently, we're tightly coupled with `data_loader`.
         case "precomputed":
-            container = load_from_precomputed(timestamp)
+            container = load_from_precomputed(data_name, timestamp)
         case _:
             # TODO: The proprty container specifies delimiters in the constructor.
             # We could probably load those here from some config file if we want.
@@ -24,7 +24,7 @@ def build_property_container(timestamp: int | str) -> PropertyContainer:
     return container
 
 
-def load_from_precomputed(timestamp: int | str) -> PropertyContainer:
+def load_from_precomputed(data_name: str, timestamp: int | str) -> PropertyContainer:
     """
     Creates a `PropertyContainer` instance with properties
     corresponding to the provided timetstamp.
@@ -36,8 +36,8 @@ def load_from_precomputed(timestamp: int | str) -> PropertyContainer:
     properties = PropertyContainer()
     if isinstance(timestamp, int):
         timestamp = str(timestamp)
-    if timestamp in precomputed:
-        precomputed = precomputed[timestamp]
+    if data_name in precomputed and timestamp in precomputed[data_name]:
+        precomputed = precomputed[data_name][timestamp]
         for key, value in precomputed.items():
             real_key = DEFAULT_PRECOMPUTED_KEY.format(properties._compound_delimiter, key)
             prop = DataProperty(real_key, value)

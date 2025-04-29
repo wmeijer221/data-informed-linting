@@ -1,15 +1,12 @@
-from pathlib import Path
-import shutil
-
-import astroid
 import pylint.testutils
 
-from dille.config import initialize, get_setting, ConfigKeys
+from dille.config import initialize
 from dille.dataset_api_conflict_checker import DatasetApiConflictChecker
 from dille.rules.properties.property_container_builder import load_from_precomputed
 
-from dille.tests.resources.resource_management import load_data_based_script_as_ast_body, load_data_based_script
+from dille.tests.resources.resource_management import load_data_based_script_as_ast_body
 from dille.tests.util import visit_nodes
+from dille.tests.dille.data_loading.equivalence_testing import evaluate_equivalence_of_precomputed_and_calculated_cases
 
 
 class TestPrecomputedProperties(pylint.testutils.CheckerTestCase):
@@ -53,25 +50,11 @@ class TestPrecomputedProperties(pylint.testutils.CheckerTestCase):
         assert len(self.checker.messages) == 0
 
     def test_identical_outputs(self):
-        initialize(force_reload=True, preloaded_config={
-                   "save_final_data_state": True})
+        cases = [
+            ("simple_standard_scaler_different_cols",
+             ["numeric_uniform_dataset"])
+        ]
 
-        # NOTE: we clear the directory so we can assume that there is only one output file later.
-        self.output_path = Path(get_setting(ConfigKeys.DataStateStoragePath))
-        if self.output_path.exists():
-            shutil.rmtree(self.output_path)
-
-        super().setup_method()
-        self.checker = self.CHECKER_CLASS(self.linter)
-
-        script = load_data_based_script(
-            "simple_rf", ["numeric_uniform_dataset", "imbalanced_binary_labels"])
-        script2 = load_data_based_script("simple_standard_scaler", [
-                                         "numeric_uniform_dataset"])
-        script = "\n\n".join([script2, script])
-
-        module = astroid.parse(script)
-        self.walk(module)
-
-        self.checker.close()
-        output_file = list(self.output_path.iterdir())[0]
+        for script_name, data_names in cases:
+            evaluate_equivalence_of_precomputed_and_calculated_cases(
+                self, script_name, data_names)

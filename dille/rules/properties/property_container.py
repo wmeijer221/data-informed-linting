@@ -76,7 +76,8 @@ class PropertyContainer:
         else:
             # TODO: I don't know if this catch all is sufficient.
             callable = callable.__class__
-        key = self._delimiter.join([callable.__module__, callable.__qualname__])
+        key = self._delimiter.join(
+            [callable.__module__, callable.__qualname__])
         return key
 
     def _to_complex_key(self, callables: Sequence[Callable]) -> str:
@@ -85,37 +86,43 @@ class PropertyContainer:
         return complex_key
 
     def _calculate_and_cache(
-        _self, key: str, calculate: Callable[[], Any], cache_result: bool, *args, **kwargs
+        _self, _key: str, _calculate: Callable[[], Any], _cache_result: bool, call_args, call_kwargs
     ) -> DataProperty:
-        if isinstance(calculate, Callable):
-            val = calculate(*args, **kwargs)
-        elif isinstance(calculate, property):
-            val = calculate.fget(*args, **kwargs)
+        if isinstance(_calculate, Callable):
+            val = _calculate(*call_args, **call_kwargs)
+        elif isinstance(_calculate, property):
+            val = _calculate.fget(*call_args, **call_kwargs)
+        elif hasattr(_calculate, "__get__"):
+            val = _calculate.__get__(*call_args, *call_kwargs.values())
+        elif hasattr(_calculate, "__array__"):
+            val = _calculate.__array__(*call_args, **call_kwargs)
         else:
-            # TODO: I don't know if this catch all is sufficient either.
-            val = calculate
-        prop = DataProperty(name=key, value=val)
-        if cache_result:
-            _self[key] = prop
+            logger.warning(
+                f'There is no way to calculate properties using an object of type "{type(callable)}"')
+            val = _calculate
+        prop = DataProperty(name=_key, value=val)
+        if _cache_result:
+            _self[_key] = prop
         return prop
 
     def get_or_calculate(
-        _self, *, key_suffix: str | None = None, calculate: Callable[[], Any] | property, **kwargs
+        _self, calculate: Callable[[], Any] | property, key_suffix: str | None = None, *args, **kwargs
     ) -> DataProperty:
         """
         Returns the cached property if it exists, and
         calculates and caches it otherwise. If not key is
         provided, it uses the method name as a key.
         """
-        chain = [(calculate, kwargs)]
-        prop = _self.get_or_calculate_from_chain(key_suffix=key_suffix, calculate_chain=chain)
+        chain = [(calculate, args, kwargs)]
+        prop = _self.get_or_calculate_from_chain(
+            key_suffix=key_suffix, calculate_chain=chain)
         return prop
 
     def get_or_calculate_from_chain(
         _self,
         *,
         key_suffix: str | None = None,
-        calculate_chain: Sequence[Tuple[Callable[[], Any] | property, Mapping] | Callable[[], Any] | property],
+        calculate_chain: Sequence[Tuple[Callable[[], Any] | property, Sequence, Mapping] | Callable[[], Any] | property],
     ) -> DataProperty:
         """
         Returns the cached property if it exists, and
@@ -133,13 +140,23 @@ class PropertyContainer:
             if len(results) > 0:
                 return results[0]
         compound_key = []
-        args = []
+        intermediary_args = []
         for i, calculate_and_kwargs in enumerate(calculate_chain):
             # Unwraps the entries if  they have specified kwargs
             if isinstance(calculate_and_kwargs, Tuple):
-                calculate, kwargs = calculate_and_kwargs
+                if len(calculate_and_kwargs) == 3:
+                    calculate, args, kwargs = calculate_and_kwargs
+                elif isinstance(calculate_and_kwargs[1], Sequence):
+                    calculate, args = calculate_and_kwargs
+                    kwargs = {}
+                else:
+                    calculate, kwargs = calculate_and_kwargs
+                    args = []
+                assert isinstance(args, Sequence)
+                assert isinstance(kwargs, Mapping)
             else:
                 calculate = calculate_and_kwargs
+                args = []
                 kwargs = {}
 
             # Translates properties into their `get` calls
@@ -154,25 +171,32 @@ class PropertyContainer:
             # I feel like caching them incorectly is a source of bugs.
             is_last = i == len(calculate_chain) - 1
             if is_last and key_suffix is not None:
-                compound_key_str = _self._suffix_delimiter.join([compound_key_str, key_suffix])
+                compound_key_str = _self._suffix_delimiter.join(
+                    [compound_key_str, key_suffix])
 
             # Resolves the property (from cache).
             if compound_key_str in _self._properties:
                 prop = _self._properties[compound_key_str]
             else:
                 cache_result = is_last or _self._cache_intermediary
-                prop = _self._calculate_and_cache(compound_key_str, calculate, cache_result, *args, **kwargs)
+                real_args = [*intermediary_args, *args]
+                prop = _self._calculate_and_cache(
+                    compound_key_str,
+                    calculate,
+                    cache_result,
+                    real_args,
+                    kwargs)
 
             # The output of the previous call is always the input
             # argument of the next, as is the case with normal method
             # chains.
-            args = [prop.value]
+            intermediary_args = [prop.value]
         return prop
 
     def inherit_from(self, inherited: "PropertyContainer"):
         """Copies all properties from the previous container."""
-        for key, value in inherited._properties.items():
-            self._properties[key] = value
+        # for key, value in inherited._properties.items():
+        #     self._properties[key] = value
 
     @classmethod
     def build_from(cls, inherited: "PropertyContainer") -> "PropertyContainer":

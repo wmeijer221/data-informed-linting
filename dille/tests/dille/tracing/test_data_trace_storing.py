@@ -11,7 +11,7 @@ from dille.dataset_api_conflict_checker import DatasetApiConflictChecker
 
 from dille.tests.resources.resource_management import load_data_based_script
 
-
+# TODO: Add more tests to make sure ALL properties we can calculate are serialized at least once.
 class TestTDataTraceStoring(pylint.testutils.CheckerTestCase):
     """Class which test ChainIndexingPandasChecker."""
 
@@ -50,8 +50,8 @@ class TestTDataTraceStoring(pylint.testutils.CheckerTestCase):
             j_data = json.load(json_file)
         assert isinstance(j_data, dict)
         keys = set(j_data.keys())
-        assert len(keys) == 4  # df, X, df_labels, and y
         expected_keys = ["df", "X", "df_labels", "y"]
+        assert len(keys) == len(expected_keys)
         assert len(keys.difference(expected_keys)) == 0
 
         for _, timed_properties in j_data.items():

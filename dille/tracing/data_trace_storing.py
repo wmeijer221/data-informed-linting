@@ -37,20 +37,25 @@ def pandas_type_serializer(obj):
 
 
 def dille_serializer(obj):
+    # Dille-specific
     if isinstance(obj, Data):
         return obj.properties
     elif isinstance(obj, PropertyContainer):
         return obj._properties
     elif isinstance(obj, DataProperty):
-        return {"name": obj.name, "value": obj.value}
-    elif isinstance(obj, np.generic):
+        return obj.value
+
+    # Third-party packages
+    package = type(obj).__module__.split(".")[0]
+    if package == "numpy":
         return numpy_type_serializer(obj)
-    elif isinstance(obj, pd.core.generic.PandasObject):
+    elif package == "pandas":
         return pandas_type_serializer(obj)
-    else:
-        obj = f"Could not parse object of type {obj}, so we skipped it."
-        logger.error(obj)
-        return obj
+
+    # Fallback
+    obj = f"Could not parse object of type {type(obj)}, so we skipped it."
+    logger.error(obj)
+    return obj
 
 
 def save_data_state_to_file(data_state: DataTracer, directory: Path, filename_format: str = DEFAULT_PATH_FORMAT):

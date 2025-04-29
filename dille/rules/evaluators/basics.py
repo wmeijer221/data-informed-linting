@@ -221,8 +221,8 @@ def is_normally_distributed(context: EvaluationContext) -> bool:
     shapiro_stats = properties.get_or_calculate(
         key_suffix="shapiro", calculate=calculate_shapiro_for_all_columns, data=data, nan_policy="omit"
     ).value
-    for stat in shapiro_stats.values():
-        is_normal = stat.value <= pvalue_threshold
+    for _, pvalue in shapiro_stats.values():
+        is_normal = pvalue <= pvalue_threshold
         if not is_normal:
             return False
 

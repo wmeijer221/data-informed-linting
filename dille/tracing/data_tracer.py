@@ -62,9 +62,9 @@ class DataTracer:
         dataset_name = assign_node.targets[0].name
 
         if isinstance(source_node, astroid.Call):
-            data = self._get_dataset_from_call(source_node)
+            data = self._get_dataset_from_call(dataset_name, source_node)
         elif isinstance(source_node, astroid.Subscript):
-            data = self._get_dataset_from_subscript(source_node)
+            data = self._get_dataset_from_subscript(dataset_name, source_node)
         else:
             return False
 
@@ -97,7 +97,7 @@ class DataTracer:
 
         return data
 
-    def _get_dataset_from_call(self, call_node: astroid.Call) -> Data:
+    def _get_dataset_from_call(self, dataset_name: str, call_node: astroid.Call) -> Data:
         func_id = get_function_id_from_call(call_node)
 
         logger.info(f"Loading dataframe using '{func_id}'")
@@ -109,12 +109,12 @@ class DataTracer:
             return None
 
         dataset = load_dataset(call_node)
-        properties = self._build_property_container(call_node)
+        properties = self._build_property_container(dataset_name, call_node)
 
         data = Data(dataset, properties)
         return data
 
-    def _get_dataset_from_subscript(self, subscript_node: astroid.Subscript) -> Data:
+    def _get_dataset_from_subscript(self, dataset_name: str, subscript_node: astroid.Subscript) -> Data:
         # TODO: This should be separated as much as possible from this class.
         # NOTE: I assume we subscript on a previously used dataset.
         # NOTE: This does not account for dataframe -> series transformations.
@@ -128,7 +128,7 @@ class DataTracer:
         old_data = self._get_data_at(source_name, subscript_node.lineno)
         # TODO: We might want to handle this a little better by encapsulating the dataset.
         dataset = None if old_data.dataset is None else old_data.dataset[columns]
-        properties = self._build_property_container(subscript_node)
+        properties = self._build_property_container(dataset_name, subscript_node)
         # TODO: This inheritance is a source of bugs when the global data assumptions
         # do not match that of the inheriting dataset (e.g., when a mean of the whole
         # dataset is calculated and only a couple of features are translated to the
@@ -137,9 +137,9 @@ class DataTracer:
         data = Data(dataset, properties)
         return data
 
-    def _build_property_container(self, node: astroid.NodeNG) -> PropertyContainer:
+    def _build_property_container(self, dataset_name: str, node: astroid.NodeNG) -> PropertyContainer:
         timestamp = self._get_timestamp_from_node(node)
-        properties = build_property_container(timestamp)
+        properties = build_property_container(dataset_name, timestamp)
         return properties
 
     def _get_data_at(self, data_key: str, timestamp: int) -> Data | None:
