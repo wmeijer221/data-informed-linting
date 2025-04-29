@@ -22,7 +22,7 @@ class TestPrecomputedProperties(pylint.testutils.CheckerTestCase):
         super().setup_method()
         self.checker = self.CHECKER_CLASS(self.linter)
 
-        property_container = load_from_precomputed(0)
+        property_container = load_from_precomputed("X", 0)
         assert len(property_container._properties) == 2
         mn = property_container.get_from_terminal("min")
         assert len(mn) == 1

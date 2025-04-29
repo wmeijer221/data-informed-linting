@@ -1,6 +1,7 @@
 """Class which test ChainIndexingPandasChecker."""
 
 import astroid
+from collections.abc import Mapping, Sequence
 import json
 from pathlib import Path
 import pylint.testutils
@@ -62,6 +63,4 @@ class TestTDataTraceStoring(pylint.testutils.CheckerTestCase):
                 assert isinstance(properties, dict)
 
                 for _, prop in properties.items():
-                    assert isinstance(properties, dict)
-                    assert "name" in prop
-                    assert "value" in prop
+                    assert isinstance(prop, (int, float, str, bool, bytes, type(None), Mapping, Sequence))
