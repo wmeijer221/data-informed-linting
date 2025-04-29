@@ -1,6 +1,7 @@
+import importlib
 import pylint.testutils
 
-from dille.config import initialize
+import dille.config
 from dille.dataset_api_conflict_checker import DatasetApiConflictChecker
 from dille.rules.properties.property_container_builder import load_from_precomputed
 
@@ -18,7 +19,10 @@ class TestPrecomputedProperties(pylint.testutils.CheckerTestCase):
             "data_backend": "precomputed",
             "precomputed_properties_path": "./dille/tests/resources/precomputed_properties/simple_properties.json",
         }
-        initialize(preloaded_config=preloaded_config, force_reload=True)
+        # TODO: Rework the config system such that it doesn't require reloading to ensure isolation across threads.
+        # Quite a lot of the test cases have this boilerplate code now, which is suboptimal.
+        importlib.reload(dille.config)
+        dille.config.initialize(preloaded_config=preloaded_config, force_reload=True)
         super().setup_method()
         self.checker = self.CHECKER_CLASS(self.linter)
 
@@ -31,13 +35,15 @@ class TestPrecomputedProperties(pylint.testutils.CheckerTestCase):
         assert len(mx) == 1
         assert mx[0].value == 1
 
+
     def test_standard_scaler_precomputed(self):
         """Message should be added if there is a chain indexing on pandas dataframe."""
         preloaded_config = {
             "data_backend": "precomputed",
             "precomputed_properties_path": "./dille/tests/resources/precomputed_properties/simple_standard_scaler_properties.json",
         }
-        initialize(preloaded_config=preloaded_config, force_reload=True)
+        importlib.reload(dille.config)
+        dille.config.initialize(preloaded_config=preloaded_config, force_reload=True)
         super().setup_method()
         self.checker = self.CHECKER_CLASS(self.linter)
 
@@ -48,6 +54,7 @@ class TestPrecomputedProperties(pylint.testutils.CheckerTestCase):
         svc_call_node = body[6].value
         self.checker.visit_call(svc_call_node)
         assert len(self.checker.messages) == 0
+
 
     def test_identical_outputs(self):
         cases = [

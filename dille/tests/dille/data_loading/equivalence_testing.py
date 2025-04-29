@@ -12,6 +12,11 @@ from dille.config import get_setting, ConfigKeys, initialize
 from dille.tests.resources.resource_management import load_data_based_script
 
 
+_TMP_PATH = Path(__file__).parent.parent.parent\
+    .joinpath("resources")\
+    .joinpath('tmp')
+
+
 def _delete_storage_directory():
     output_path = Path(get_setting(ConfigKeys.DataStateStoragePath))
     if output_path.exists():
@@ -27,13 +32,16 @@ def _get_precomputed_file():
 
 
 def _move_file_to_tmp(file_name: Path, name_suffix: str) -> Path:
-    target_path = Path(__file__).parent.parent.parent\
-        .joinpath("resources")\
-        .joinpath('tmp')\
-        .joinpath(file_name.name).with_name(f"{file_name.name}{name_suffix}")
+    target_path = _TMP_PATH \
+        .joinpath(file_name.name)\
+        .with_name(f"{file_name.name}{name_suffix}")
     os.makedirs(target_path.parent, exist_ok=True)
     shutil.move(file_name, target_path)
     return target_path
+
+
+def _delete_tmp():
+    shutil.rmtree(_TMP_PATH)
 
 
 def _run_case(
@@ -69,10 +77,10 @@ def _test_warning_output_equivalence(results_for_calculated, results_for_precomp
 
 
 def _test_stored_property_equivalence(precomputed_file_path_of_calculated, precomputed_file_path_of_precomputed):
-    with open(precomputed_file_path_of_calculated, 'r', encoding='utf-8') as calc_file: 
+    with open(precomputed_file_path_of_calculated, 'r', encoding='utf-8') as calc_file:
         calc = json.load(calc_file)
 
-    with open(precomputed_file_path_of_precomputed, 'r', encoding='utf-8') as prec_file: 
+    with open(precomputed_file_path_of_precomputed, 'r', encoding='utf-8') as prec_file:
         prec = json.load(prec_file)
 
     def test_equivalence(calc, prec, depth):
@@ -101,6 +109,7 @@ def _test_stored_property_equivalence(precomputed_file_path_of_calculated, preco
 
     test_equivalence(calc, prec, 0)
 
+
 def evaluate_equivalence_of_precomputed_and_calculated_cases(
         checker: pylint.testutils.CheckerTestCase,
         script_name: str,
@@ -111,11 +120,16 @@ def evaluate_equivalence_of_precomputed_and_calculated_cases(
     equivalence in terms of outputted lint-rule violations between
     dille using precomputed and calculated properties; i.e., those
     that use real data, and those that only use high-level properties.
+
+    It then tests whether linter output is identical in terms of the
+    violated rules, and whether the serialized data trace is identical
+    for the calculated the the precomputed instances.
     """
 
     config_for_calculated = {
         'save_final_data_state': True,
-        "data_backend": "rapid_csv"
+        "data_backend": "rapid_csv",
+        "data_state_storage_path": str(_TMP_PATH.joinpath("storage"))
     }
     results_for_calculated = _run_case(
         checker, script_name, data_names, config_for_calculated)
@@ -126,7 +140,8 @@ def evaluate_equivalence_of_precomputed_and_calculated_cases(
     config_for_precomputed = {
         'save_final_data_state': True,
         "data_backend": "precomputed",
-        "precomputed_properties_path": str(precomputed_file_path_of_calculated)
+        "precomputed_properties_path": str(precomputed_file_path_of_calculated),
+        "data_state_storage_path": str(_TMP_PATH.joinpath("storage"))
     }
     results_for_precomputed = _run_case(
         checker, script_name, data_names, config_for_precomputed)
@@ -140,3 +155,5 @@ def evaluate_equivalence_of_precomputed_and_calculated_cases(
 
     _test_stored_property_equivalence(
         precomputed_file_path_of_calculated, precomputed_file_path_of_precomputed)
+
+    _delete_tmp()

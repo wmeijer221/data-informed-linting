@@ -33,15 +33,15 @@ _DEFAULT_CONFIG_PATH = "./pyproject.toml"
 # TODO: move this to some toml file, not in python.
 _DEFAULT_CONFIG = {
     ConfigKeys.DataBackend.value: "rapid_csv",
-    ConfigKeys.SampleSize.value: 385,
+    ConfigKeys.SampleSize.value: 400,
     ConfigKeys.PValue.value: 0.05,
     ConfigKeys.PrecomputedPropertyPath.value: "precomputed_properties.json",
     ConfigKeys.SaveFinalDataState.value: False,
     ConfigKeys.DataStateStoragePath.value: Path("data").joinpath("state_storage").__str__(),
     ConfigKeys.StoreIntermediaryResults.value: False,
 }
-_config: ReadOnlyDict[str, Any] | None = None
 
+_config: ReadOnlyDict[str, Any] | None = None
 
 class AlreadyInitializedError(Exception):
     pass
@@ -51,8 +51,10 @@ def initialize(
     preloaded_config: Mapping[str, Any] | None = None, config_path: str | None = None, force_reload: bool = False
 ):
     global _config
+
     if _config is not None and not force_reload:
-        raise AlreadyInitializedError("Trying to initialize dille for a second time.")
+        raise AlreadyInitializedError(
+            "Trying to initialize dille for a second time.")
 
     if preloaded_config is None:
         if config_path is None:
@@ -90,8 +92,9 @@ def load_config_from_file(path: Path) -> Mapping[str, Any]:
 
 
 def get_config() -> ReadOnlyDict[str, Any]:
-    if _config is None:
-        raise RuntimeError("Trying to access dille configuration while it has not been loaded yet.")
+    if _config is None :
+        raise RuntimeError(
+            "Trying to access dille configuration while it has not been loaded yet.")
     return _config
 
 
@@ -106,7 +109,8 @@ def __overwrite_config(target: Mapping, source: Mapping):
         if key not in target:
             raise KeyError(f"Key '{key}' is not a valid dille config setting.")
         if isinstance(value, Mapping) != isinstance(target[key], Mapping):
-            raise ValueError(f"Cannot load config {key} as source and target are not both dictionaries.")
+            raise ValueError(
+                f"Cannot load config {key} as source and target are not both dictionaries.")
         elif isinstance(value, Mapping) and isinstance(target[key], Mapping):
             __overwrite_config(target[key], value)
         else:

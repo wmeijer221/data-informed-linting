@@ -2,35 +2,44 @@
 
 import astroid
 from collections.abc import Mapping, Sequence
+import importlib
 import json
 from pathlib import Path
 import pylint.testutils
 import shutil
 
-from dille.config import get_setting, ConfigKeys, initialize
+import dille.config
 from dille.dataset_api_conflict_checker import DatasetApiConflictChecker
 
 from dille.tests.resources.resource_management import load_data_based_script
 
 # TODO: Add more tests to make sure ALL properties we can calculate are serialized at least once.
+
+
 class TestTDataTraceStoring(pylint.testutils.CheckerTestCase):
     """Class which test ChainIndexingPandasChecker."""
 
     CHECKER_CLASS = DatasetApiConflictChecker
 
     def setup_method(self):
-        initialize(force_reload=True, preloaded_config={"save_final_data_state": True})
+        
+        importlib.reload(dille.config)
+
+        dille.config.initialize(force_reload=True, preloaded_config={
+                   "save_final_data_state": True})
 
         # NOTE: we clear the directory so we can assume that there is only one output file later.
-        self.output_path = Path(get_setting(ConfigKeys.DataStateStoragePath))
+        self.output_path = Path(dille.config.get_setting(dille.config.ConfigKeys.DataStateStoragePath))
         if self.output_path.exists():
             shutil.rmtree(self.output_path)
 
         super().setup_method()
         self.checker = self.CHECKER_CLASS(self.linter)
 
-        script = load_data_based_script("simple_rf", ["numeric_uniform_dataset", "imbalanced_binary_labels"])
-        script2 = load_data_based_script("simple_standard_scaler", ["numeric_uniform_dataset"])
+        script = load_data_based_script(
+            "simple_rf", ["numeric_uniform_dataset", "imbalanced_binary_labels"])
+        script2 = load_data_based_script("simple_standard_scaler", [
+                                         "numeric_uniform_dataset"])
         script = "\n\n".join([script2, script])
 
         module = astroid.parse(script)
@@ -44,6 +53,7 @@ class TestTDataTraceStoring(pylint.testutils.CheckerTestCase):
         assert len(files) == 1
         output_file = files[0]
         assert output_file.is_file()
+
 
     def test_output_format(self):
         output_file = list(self.output_path.iterdir())[0]
@@ -63,4 +73,5 @@ class TestTDataTraceStoring(pylint.testutils.CheckerTestCase):
                 assert isinstance(properties, dict)
 
                 for _, prop in properties.items():
-                    assert isinstance(prop, (int, float, str, bool, bytes, type(None), Mapping, Sequence))
+                    assert isinstance(
+                        prop, (int, float, str, bool, bytes, type(None), Mapping, Sequence))

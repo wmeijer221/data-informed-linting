@@ -1,7 +1,10 @@
 """Class which test ChainIndexingPandasChecker."""
 
+import importlib
+
 import pylint.testutils
 
+import dille.config
 from dille.dataset_api_conflict_checker import DatasetApiConflictChecker
 
 from dille.tests.resources.resource_management import load_data_based_script_as_ast_body
@@ -16,6 +19,8 @@ class TestSklearnRandomForest(pylint.testutils.CheckerTestCase):
     def setup_method(self):
         super().setup_method()
         self.checker = self.CHECKER_CLASS(self.linter)
+        importlib.reload(dille.config)
+        dille.config.initialize()
 
     def test_non_violate_rf_class_imbalance(self):
         """Message should be added if there is a chain indexing on pandas dataframe."""
