@@ -110,6 +110,8 @@ class DataTracer:
 
         dataset = load_dataset(call_node)
         properties = self._build_property_container(dataset_name, call_node)
+        if properties is None:
+            return None
 
         data = Data(dataset, properties)
         return data
@@ -129,6 +131,8 @@ class DataTracer:
         # TODO: We might want to handle this a little better by encapsulating the dataset.
         dataset = None if old_data.dataset is None else old_data.dataset[columns]
         properties = self._build_property_container(dataset_name, subscript_node)
+        if properties is None:
+            return None
         # TODO: This inheritance is a source of bugs when the global data assumptions
         # do not match that of the inheriting dataset (e.g., when a mean of the whole
         # dataset is calculated and only a couple of features are translated to the
@@ -137,7 +141,7 @@ class DataTracer:
         data = Data(dataset, properties)
         return data
 
-    def _build_property_container(self, dataset_name: str, node: astroid.NodeNG) -> PropertyContainer:
+    def _build_property_container(self, dataset_name: str, node: astroid.NodeNG) -> PropertyContainer | None:
         timestamp = self._get_timestamp_from_node(node)
         properties = build_property_container(dataset_name, timestamp)
         return properties

@@ -8,7 +8,7 @@ from dille.rules.properties.property import DataProperty
 DEFAULT_PRECOMPUTED_KEY = "precomputed{}{}"
 
 
-def build_property_container(data_name: str, timestamp: int | str) -> PropertyContainer:
+def build_property_container(data_name: str, timestamp: int | str) -> PropertyContainer | None:
     data_backend = get_setting(ConfigKeys.DataBackend)
 
     match (data_backend):
@@ -24,7 +24,7 @@ def build_property_container(data_name: str, timestamp: int | str) -> PropertyCo
     return container
 
 
-def load_from_precomputed(data_name: str, timestamp: int | str) -> PropertyContainer:
+def load_from_precomputed(data_name: str, timestamp: int | str) -> PropertyContainer | None:
     """
     Creates a `PropertyContainer` instance with properties
     corresponding to the provided timetstamp.
@@ -33,13 +33,18 @@ def load_from_precomputed(data_name: str, timestamp: int | str) -> PropertyConta
     precomputed_path = Path(precomputed_path)
     with open(precomputed_path, "r", encoding="utf-8") as precomputed_file:
         precomputed = json.load(precomputed_file)
-    properties = PropertyContainer()
+
+    if data_name not in precomputed:
+        return None
+    
     if isinstance(timestamp, int):
         timestamp = str(timestamp)
-    if data_name in precomputed and timestamp in precomputed[data_name]:
+    properties = PropertyContainer()
+    if timestamp in precomputed[data_name]:
         precomputed = precomputed[data_name][timestamp]
         for key, value in precomputed.items():
             real_key = DEFAULT_PRECOMPUTED_KEY.format(properties._compound_delimiter, key)
             prop = DataProperty(real_key, value)
             properties[real_key] = prop
+
     return properties

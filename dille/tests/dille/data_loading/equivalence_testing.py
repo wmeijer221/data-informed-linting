@@ -1,4 +1,5 @@
-from collections.abc import Sequence
+from collections.abc import Sequence, Mapping
+import json
 import os
 from pathlib import Path
 import shutil
@@ -59,6 +60,47 @@ def _run_case(
     return checker_results
 
 
+def _test_warning_output_equivalence(results_for_calculated, results_for_precomputed):
+    assert len(results_for_calculated.messages) == len(
+        results_for_precomputed.messages)
+
+    for message_calculated, message_precomputed in zip(results_for_calculated.messages, results_for_precomputed.messages):
+        assert message_calculated.symbol == message_precomputed.symbol
+
+
+def _test_stored_property_equivalence(precomputed_file_path_of_calculated, precomputed_file_path_of_precomputed):
+    with open(precomputed_file_path_of_calculated, 'r', encoding='utf-8') as calc_file: 
+        calc = json.load(calc_file)
+
+    with open(precomputed_file_path_of_precomputed, 'r', encoding='utf-8') as prec_file: 
+        prec = json.load(prec_file)
+
+    def test_equivalence(calc, prec, depth):
+        assert type(calc) == type(prec)
+        if isinstance(calc, Mapping):
+            assert len(calc) == len(prec)
+            calc_keys = set(calc.keys())
+            prec_keys = set(prec.keys())
+
+            assert len(calc_keys) == len(prec_keys)
+            if depth == 2:
+                # At depth == 2, we evaluate the property names, which are supposed to be different
+                prec_keys = {key[len('precomputed;'):] for key in prec_keys}
+            assert len(calc_keys.difference(prec_keys)) == 0
+            for key in calc_keys:
+                l = calc[key]
+                the_key = f'precomputed;{key}' if depth == 2 else key
+                r = prec[the_key]
+                test_equivalence(l, r, depth + 1)
+        elif isinstance(calc, Sequence) and not isinstance(calc, str):
+            assert len(calc) == len(prec)
+            for l, r in zip(calc, prec):
+                test_equivalence(l, r, depth + 1)
+        else:
+            assert calc == prec
+
+    test_equivalence(calc, prec, 0)
+
 def evaluate_equivalence_of_precomputed_and_calculated_cases(
         checker: pylint.testutils.CheckerTestCase,
         script_name: str,
@@ -93,8 +135,8 @@ def evaluate_equivalence_of_precomputed_and_calculated_cases(
     precomputed_file_path_of_precomputed = _move_file_to_tmp(
         precomputed_file_path_of_precomputed, name_suffix='_precomputed')
 
-    assert len(results_for_calculated.messages) == len(
-        results_for_precomputed.messages)
+    _test_warning_output_equivalence(
+        results_for_calculated, results_for_precomputed)
 
-    for message_calculated, message_precomputed in zip(results_for_calculated.messages, results_for_precomputed.messages):
-        assert message_calculated.symbol == message_precomputed.symbol
+    _test_stored_property_equivalence(
+        precomputed_file_path_of_calculated, precomputed_file_path_of_precomputed)
