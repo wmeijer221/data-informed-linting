@@ -1,7 +1,7 @@
 #!/bin/bash
 
 pip install --upgrade pip
-pip install poetry black pytest-xdist
+pip install poetry black
 
 poetry lock --no-update
 poetry install
