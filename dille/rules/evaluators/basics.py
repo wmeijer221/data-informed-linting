@@ -132,9 +132,9 @@ def no_unequal_ranges(context: EvaluationContext) -> bool:
     # Calculates the difference in scale by taking the ratio between the
     # largest and smallest L2 norm in the dataset.
     minima = properties.get_or_calculate(key_suffix='min', calculate=pd.DataFrame.min, self=data.dataset).value
-    same_minimum = all(mn == minima.iloc[0] for mn in minima.iloc[1:])
+    same_minimum = all(mn == minima[0] for mn in minima[1:])
     maxima = properties.get_or_calculate(key_suffix = 'max', calculate=pd.DataFrame.max, self=data.dataset).value
-    same_maximum = all(mx == maxima.iloc[0] for mx in maxima.iloc[1:])
+    same_maximum = all(mx == maxima[0] for mx in maxima[1:])
     same_range = same_minimum and same_maximum
     return same_range
 

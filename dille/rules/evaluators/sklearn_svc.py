@@ -42,9 +42,9 @@ def sklearn_svm_SVC_fit_multiclass_ovr(context: EvaluationContext) -> bool:
     fit_kwargs = build_kwargs(last_fit_call, ["X", "y", "sample_weight"])
     label_data = context.dataset_tracker.get_properties(fit_kwargs["y"])
     label_properties = label_data.properties
-    labels = label_properties.get_or_calculate(calculate=label_data.dataset.nunique).value
-    is_multiclass = labels > 2
-    return not is_multiclass.any()
+    labels = label_properties.get_or_calculate(key_suffix='nunique', calculate=pd.DataFrame.nunique,self= label_data.dataset).value
+    is_multiclass = any(label > 2 for label in labels)
+    return not is_multiclass
 
 
 def high_dimensionality_requires_linear_kernel(context: EvaluationContext) -> bool:
@@ -66,7 +66,7 @@ def high_dimensionality_requires_linear_kernel(context: EvaluationContext) -> bo
     dataset_name = kwargs["X"]
     data = context.dataset_tracker.get_properties(dataset_name)
     properties = data.properties
-    shape = properties.get_or_calculate(calculate=pd.DataFrame.shape, self=data.dataset).value
+    shape = properties.get_or_calculate(key_suffix='shape', calculate=pd.DataFrame.shape, self=data.dataset).value
     dimensions = shape[1]
     feature_count = dimensions[1]
 
@@ -117,6 +117,6 @@ def require_square_matrix(context: EvaluationContext) -> bool:
     dataset_name = kwargs["X"]
     data = context.dataset_tracker.get_properties(dataset_name)
     properties = data.properties
-    shape = properties.get_or_calculate(calculate=pd.DataFrame.shape, self=data.dataset).value
+    shape = properties.get_or_calculate(key_suffix='shape', calculate=pd.DataFrame.shape, self=data.dataset).value
     is_square = shape[0] == shape[1]
     return is_square
