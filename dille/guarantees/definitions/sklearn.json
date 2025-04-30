@@ -1,26 +1,23 @@
 {
-    "concrete_guarantees": [
+    "api_definitions": [
         {
             "version": "1.6.1",
             "api": "sklearn.ensemble.RandomForestClassifier",
-            "guarantees": [
+            "endpoint_definitions": [
                 {
                     "endpoint": "fit",
-                    "variables": {
-                        "dataset": "X"
-                    },
-                    "guarantees": [
+                    "concrete_definitions": [
                         {
                             "id": "SKRFG000",
                             "name": "mean",
                             "description": "This is the original mean, inserted into the z-score formula using the mean/variance of the original.",
-                            "value": null,
                             "calculator": "dille.rules.guarantees.basics.mean_is_ratio_of_means_between_transform_and_fit"
                         },
                         {
                             "id": "SKRFG001",
                             "name": "std",
-                            "description": "This is the ratio of the new variance over the original variance."
+                            "description": "This is the ratio of the new variance over the original variance.",
+                            "calculator": "dille.rules.guarantees.basics.std_is_ratio_something_something"
                         }
                     ]
                 }

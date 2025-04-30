@@ -32,7 +32,8 @@ class DefinitionLoader:
         - Properties that are shared at an API level, and
         - Properties that are specific to some API end point.
 
-    The general structure of a definition file is as follows:
+    The general structure of a definition file is as follows
+    (where arrays can be arbitrarily long):
 
     ```
     {

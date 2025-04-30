@@ -1,5 +1,4 @@
 from collections.abc import Sequence, Mapping
-from typing import TypeVar
 
 from dille.definitions.definition_loader import DefinitionLoader, TDefinition
 from dille.util.safe_dict import SafeDict
