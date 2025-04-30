@@ -302,6 +302,13 @@
                         {
                             "inherits": "TMPLF013",
                             "id": "SKSSF008"
+                        },
+                        {
+                            "id": "SKSSP009",
+                            "rule_name": "Input Distribution Must Me Similar",
+                            "importance": "High",
+                            "description": "The input data of the fit and predict methods must have a similar distribution (mean and variance/standard deviation).",
+                            "evaluator_function": "dille.rules.evaluators.sklearn_standard_scaler.mean_and_variance_are_similar"
                         }
                     ]
                 }
