@@ -1,6 +1,8 @@
 from dataclasses import dataclass
 from typing import Optional, Dict, Any, Sequence
 
+from dille.definitions.definition import Definition
+
 
 @dataclass
 class ParameterPrerequisite:
@@ -9,10 +11,7 @@ class ParameterPrerequisite:
 
 
 @dataclass
-class Rule:
-    id: str
-    api: str
-    endpoint: str
+class Rule(Definition):
     version: str
     importance: str
     rule_name: str
@@ -21,7 +20,8 @@ class Rule:
     parameters: Optional[Sequence[str]] = None
     threshold: Optional[Any] = None
     variables: Optional[Dict[str, Any]] = None
-    with_constructor_parameter: Optional[Dict[str, ParameterPrerequisite]] = None
+    with_constructor_parameter: Optional[Dict[str,
+                                              ParameterPrerequisite]] = None
 
     def __init__(
         self,
@@ -38,9 +38,7 @@ class Rule:
         variables: Optional[Dict[str, Any]] = None,
         with_constructor_parameter: Optional[Dict[str, Dict[str, Any]]] = None,
     ):
-        self.id = id
-        self.api = api
-        self.endpoint = endpoint
+        super().__init__(id, api, endpoint)
         self.version = version
         self.importance = importance
         self.rule_name = rule_name

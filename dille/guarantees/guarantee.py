@@ -1,14 +1,13 @@
 from dataclasses import dataclass
 from typing import Optional, Dict, Any
 
+from dille.definitions.definition import Definition
+
 
 @dataclass
-class Guarantee:
-    id: str
-    api: str
-    endpoint: str
+class Guarantee(Definition):
     version: str
     name: str
     calculator: str
-    description: str
+    description: Optional[str] = None
     variables: Optional[Dict[str, Any]] = None

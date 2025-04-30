@@ -4,11 +4,12 @@ import logging
 from typing import TypeVar, Type
 
 
+from dille.definitions.definition import Definition
 from dille.util.json_directory_reader import DirectoryReader
 from dille.util.safe_dict import SafeDict
 
 
-T = TypeVar("T")
+TDefinition = TypeVar("TDefinition", bound=Definition)
 
 DEFAULT_TEMPLATE_KEY = "template_definitions"
 DEFAULT_API_KEY = "api_definitions"
@@ -74,7 +75,7 @@ class DefinitionLoader:
     def __init__(
         self,
         directory_reader: DirectoryReader,
-        definition_type: Type,
+        definition_type: Type[TDefinition],
         template_key: str = DEFAULT_TEMPLATE_KEY,
         api_key: str = DEFAULT_API_KEY,
         endpoint_key: str = DEFAULT_ENDPOINT_KEY,
@@ -82,6 +83,8 @@ class DefinitionLoader:
         inherits_key: str = DEFAULT_INHERITS_KEY,
         id_key: str = DEFAULT_ID_KEY,
     ):
+        assert issubclass(definition_type, Definition)
+
         self._definition_type = definition_type
         self._directory_reader = directory_reader
 
@@ -96,7 +99,7 @@ class DefinitionLoader:
         self._inheriting_definitions = list()
         self._definitions = SafeDict(default_value=list)
 
-    def load(self) -> Mapping[str, T]:
+    def load(self) -> Mapping[str, TDefinition]:
         loaded_definitions = list()
         for _, raw_definitions in self._directory_reader.load():
             for raw_def in raw_definitions:
@@ -104,33 +107,38 @@ class DefinitionLoader:
                 loaded_definitions.extend(new_defs)
         return loaded_definitions
 
-    def _parse_definitions(self, raw_definitions: Mapping[Mapping]) -> Sequence[T]:
+    def _parse_definitions(self, raw_definitions: Mapping[Mapping]) -> Sequence[TDefinition]:
         if self._template_key in raw_definitions:
             template_definitions: Sequence[Mapping] = raw_definitions[self._template_key]
-            template_definitions = self._load_template_definitions(template_definitions)
+            template_definitions = self._load_template_definitions(
+                template_definitions)
         else:
             template_definitions = dict()
 
         api_definitions: Sequence[Mapping] = raw_definitions[self._api_key]
-        endpoint_definitions = self._load_endpoint_definitions_from_api(api_definitions, template_definitions)
+        endpoint_definitions = self._load_endpoint_definitions_from_api(
+            api_definitions, template_definitions)
         return endpoint_definitions
 
     def _load_template_definitions(self, template_definitions: Sequence[Mapping]) -> Mapping[str, Mapping]:
         loaded_template_definitions = dict()
         for template in template_definitions:
-            base = {key: value for key, value in template.items() if key != self._concrete_key}
+            base = {key: value for key, value in template.items() if key !=
+                    self._concrete_key}
             for definition in template[self._concrete_key]:
                 definition = dict(deepcopy(definition))
                 definition.update(base)
-                loaded_template_definitions[definition[self._id_key]] = definition
+                loaded_template_definitions[definition[self._id_key]
+                                            ] = definition
         return loaded_template_definitions
 
     def _load_endpoint_definitions_from_api(
         self, raw_api_definitions: Sequence[Mapping], template_definitions: Mapping[str, Mapping]
-    ):
+    ) -> Sequence[TDefinition]:
         loaded_definitions = list()
         for api in raw_api_definitions:
-            api_params = {key: value for key, value in api.items() if key != self._endpoint_key}
+            api_params = {key: value for key,
+                          value in api.items() if key != self._endpoint_key}
 
             for endpoint_definitions in api[self._endpoint_key]:
                 endpoint_params = {
@@ -153,7 +161,8 @@ class DefinitionLoader:
                     if self._inherits_key in complete_definition:
                         del complete_definition[self._inherits_key]
 
-                    new_definition = self._definition_type(**complete_definition)
+                    new_definition = self._definition_type(
+                        **complete_definition)
                     loaded_definitions.append(new_definition)
 
         return loaded_definitions
