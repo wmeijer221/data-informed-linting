@@ -31,7 +31,7 @@ def _get_precomputed_file():
 
 def _move_file_to_tmp(file_path: Path, name_suffix: str) -> Path:
     file_suffix = file_path.suffix
-    file_name = file_path.with_suffix('').name
+    file_name = file_path.with_suffix("").name
     target_path = _TMP_PATH.joinpath(file_path.name).with_name(f"{file_name}{name_suffix}{file_suffix}")
     os.makedirs(target_path.parent, exist_ok=True)
     shutil.move(file_path, target_path)

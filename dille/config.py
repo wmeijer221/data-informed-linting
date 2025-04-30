@@ -18,13 +18,20 @@ _logger = logging.getLogger(__name__)
 # TODO: Make this whole thing compatible with pylint's 'options':
 # https://pylint.pycqa.org/en/stable/development_guide/how_tos/custom_checkers.html#writing-an-ast-checker
 class ConfigKeys(Enum):
+    # Product config
     DataBackend = "data_backend"
+    SaveFinalDataState = "save_final_data_state"
+    StoreIntermediaryResults = "store_intermediary_results"
+
+    # Statistic configs
     SampleSize = "sample_size"
     PValue = "p_value"
-    PrecomputedPropertyPath = "precomputed_properties_path"
-    SaveFinalDataState = "save_final_data_state"
+
+    # Paths
     DataStateStoragePath = "data_state_storage_path"
-    StoreIntermediaryResults = "store_intermediary_results"
+    PrecomputedPropertyPath = "precomputed_properties_path"
+    RuleDefinitionPath = "rule_definition_path"
+    GuaranteeDefinitionPath = "guarantee_definition_path"
 
 
 _CONFIG_PATH_ENV_KEY = "DILLE_CONFIG"
@@ -33,12 +40,17 @@ _DEFAULT_CONFIG_PATH = "./pyproject.toml"
 # TODO: move this to some toml file, not in python.
 _DEFAULT_CONFIG = {
     ConfigKeys.DataBackend.value: "rapid_csv",
+    ConfigKeys.SaveFinalDataState.value: False,
+    ConfigKeys.StoreIntermediaryResults.value: False,
     ConfigKeys.SampleSize.value: 400,
     ConfigKeys.PValue.value: 0.05,
-    ConfigKeys.PrecomputedPropertyPath.value: "precomputed_properties.json",
-    ConfigKeys.SaveFinalDataState.value: False,
     ConfigKeys.DataStateStoragePath.value: Path("data").joinpath("state_storage").__str__(),
-    ConfigKeys.StoreIntermediaryResults.value: False,
+    ConfigKeys.PrecomputedPropertyPath.value: "precomputed_properties.json",
+    ConfigKeys.RuleDefinitionPath.value: Path(__file__).parent.joinpath("rules").joinpath("definitions").__str__(),
+    ConfigKeys.GuaranteeDefinitionPath.value: Path(__file__)
+    .parent.joinpath("guarantees")
+    .joinpath("definitions")
+    .__str__(),
 }
 
 _config: ReadOnlyDict[str, Any] | None = None

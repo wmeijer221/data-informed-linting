@@ -1,0 +1,56 @@
+from collections.abc import Mapping, Sequence, Generator
+from dataclasses import dataclass
+import json
+import logging
+from pathlib import Path
+from typing import Tuple
+
+logger = logging.getLogger(__name__)
+
+
+@dataclass
+class DirectoryReader:
+    def __init__(self, root: Path | str, is_nested: bool = False):
+        if isinstance(root, str):
+            root = Path(root)
+        self._root = root
+        self._is_nested = is_nested
+
+    def load(self) -> Sequence[Tuple[Path, Mapping]]:
+        raise NotImplementedError()
+
+
+class JsonDirectoryReader(DirectoryReader):
+    """"""
+
+    def __init__(self, root: Path | str, is_nested: bool = False, is_jsonl: bool = False):
+        super().__init__(root, is_nested)
+        self._parse_from_file = self._parse_jsonl_from_file if is_jsonl else self._parse_json_from_file
+
+    def _iterate_through_files(self, path: Path) -> Generator[Mapping, None, None]:
+        for entry in path.iterdir():
+            if entry.is_file():
+                yield entry
+            elif self._is_nested and entry.is_dir():
+                yield from self._iterate_through_files(entry)
+
+    def _parse_json_from_file(self, path: Path) -> Generator[Mapping, None, None]:
+        with open(path, "r", encoding="utf-8") as json_file:
+            j_data = json.load(json_file)
+        yield j_data
+
+    def _parse_jsonl_from_file(self, path: Path) -> Generator[Mapping, None, None]:
+        with open(path, "r", encoding="utf-8") as json_file:
+            for line in json_file:
+                j_data = json.loads(line)
+                yield j_data
+
+    def load(self) -> Sequence[Tuple[Path, Mapping]]:
+        if not (self._root.exists() and self._root.is_dir()):
+            raise NotADirectoryError(f"Cannot find ruleset directory: {self._root}")
+
+        j_data = self._iterate_through_files(self._root)
+        j_data = ((path, list(self._parse_from_file(path))) for path in j_data)
+        j_data = list(j_data)
+
+        return j_data

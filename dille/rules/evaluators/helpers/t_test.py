@@ -5,7 +5,9 @@ from scipy import stats
 from typing import Tuple
 
 
-def many_column_aggregate_t_test(means1, stds1, n1: Number, means2, stds2, n2: Number) -> Sequence[Tuple[Number, Number]]:
+def many_column_aggregate_t_test(
+    means1, stds1, n1: Number, means2, stds2, n2: Number
+) -> Sequence[Tuple[Number, Number]]:
     """
     Performs a column-wise t-test using precomputed aggregate
     statistics and returns the results.
@@ -18,7 +20,9 @@ def many_column_aggregate_t_test(means1, stds1, n1: Number, means2, stds2, n2: N
     return results
 
 
-def aggregate_t_test(mean1: Number, std1: Number, n1: Number, mean2: Number, std2: Number, n2: Number) -> Tuple[Number, Number]:
+def aggregate_t_test(
+    mean1: Number, std1: Number, n1: Number, mean2: Number, std2: Number, n2: Number
+) -> Tuple[Number, Number]:
     """
     Performs a t-test using precomputed aggregate
     statistics and returns the results.

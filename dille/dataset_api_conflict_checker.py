@@ -7,11 +7,12 @@ from pylint.interfaces import UNDEFINED
 
 from dille.config import get_setting, ConfigKeys
 from dille.rules.evaluation import evaluate, EvaluationContext, RuleResult, EvaluationStatus
-from dille.rules.loading import load_rules
+from dille.rules.loading import RuleLoader
 from dille.tracing.data_tracer import DataTracer
 from dille.tracing.data_trace_storing import save_data_state_to_file
 from dille.tracing.object_call_tracer import ObjectCallTracer
 from dille.util.astroid_utils import get_function_id_from_call
+from dille.util.json_directory_reader import JsonDirectoryReader
 
 # TODO: We could actively consider sklearn's pipelines somehow:
 # https://scikit-learn.org/1.5/modules/generated/sklearn.pipeline.Pipeline.html#pipeline
@@ -40,7 +41,10 @@ class DatasetApiConflictChecker(BaseChecker):
 
         self._data_context = DataTracer()
         self._call_tracer = ObjectCallTracer()
-        self.__supported_contracts = load_rules()
+
+        self._supported_contracts = RuleLoader(
+            JsonDirectoryReader(get_setting(ConfigKeys.RuleDefinitionPath))
+        ).load_per_api_endpoint()
 
     def close(self):
         super().close()
@@ -74,12 +78,12 @@ class DatasetApiConflictChecker(BaseChecker):
     def _handle_function_call(self, call_node: astroid.Call) -> bool:
         func_id = get_function_id_from_call(call_node)
 
-        if func_id not in self.__supported_contracts:
+        if func_id not in self._supported_contracts:
             logger.warning(f"Unsupported function id for contracts '{func_id}'")
             return False
-        
+
         logger.info(f"Evaluating contract for '{func_id}'")
-        rules = self.__supported_contracts[func_id]
+        rules = self._supported_contracts[func_id]
 
         eval_contexts = (EvaluationContext(rule, call_node, self._data_context, self._call_tracer) for rule in rules)
         rule_results = (evaluate(context) for context in eval_contexts)
