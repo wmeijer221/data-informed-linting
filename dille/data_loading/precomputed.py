@@ -4,7 +4,7 @@ import astroid
 import pandas as pd
 
 
-def load_from_any(call_node: astroid.Call) -> None:
+def load_from_any(_: astroid.Call) -> None:
     """When everything is precomputed, we don't need to load anything."""
     return None
 

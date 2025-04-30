@@ -77,7 +77,7 @@ class DatasetApiConflictChecker(BaseChecker):
         if func_id not in self.__supported_contracts:
             logger.warning(f"Unsupported function id for contracts '{func_id}'")
             return False
-
+        
         logger.info(f"Evaluating contract for '{func_id}'")
         rules = self.__supported_contracts[func_id]
 

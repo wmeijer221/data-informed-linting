@@ -34,6 +34,8 @@ def load_from_precomputed(data_name: str, timestamp: int | str) -> PropertyConta
     with open(precomputed_path, "r", encoding="utf-8") as precomputed_file:
         precomputed = json.load(precomputed_file)
 
+    # TODO: We want to remove this option of data being None.
+    # If there is no data, we shouldn't try to collect it's properties.
     if data_name not in precomputed:
         return None
 

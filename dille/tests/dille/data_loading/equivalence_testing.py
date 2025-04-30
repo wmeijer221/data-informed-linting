@@ -29,10 +29,12 @@ def _get_precomputed_file():
     return output_file
 
 
-def _move_file_to_tmp(file_name: Path, name_suffix: str) -> Path:
-    target_path = _TMP_PATH.joinpath(file_name.name).with_name(f"{file_name.name}{name_suffix}")
+def _move_file_to_tmp(file_path: Path, name_suffix: str) -> Path:
+    file_suffix = file_path.suffix
+    file_name = file_path.with_suffix('').name
+    target_path = _TMP_PATH.joinpath(file_path.name).with_name(f"{file_name}{name_suffix}{file_suffix}")
     os.makedirs(target_path.parent, exist_ok=True)
-    shutil.move(file_name, target_path)
+    shutil.move(file_path, target_path)
     return target_path
 
 
@@ -145,4 +147,4 @@ def evaluate_equivalence_of_precomputed_and_calculated_cases(
 
     _test_stored_property_equivalence(precomputed_file_path_of_calculated, precomputed_file_path_of_precomputed)
 
-    _delete_tmp()
+    # _delete_tmp()
