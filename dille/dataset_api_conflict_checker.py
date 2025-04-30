@@ -43,13 +43,13 @@ class DatasetApiConflictChecker(BaseChecker):
         self._data_context = DataTracer()
         self._call_tracer = ObjectCallTracer()
 
+        # TODO: Build the directory reader somewhere else and make it configurable.
         self._rules = RuleLoader(
             JsonDirectoryReader(get_setting(ConfigKeys.RuleDefinitionPath))
         ).load_per_api_endpoint()
         self._guarantees = GuaranteeLoader(
             JsonDirectoryReader(get_setting(ConfigKeys.GuaranteeDefinitionPath))
         ).load_per_api_endpoint()
-
 
     def close(self):
         super().close()

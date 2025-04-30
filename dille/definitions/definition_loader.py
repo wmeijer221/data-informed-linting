@@ -111,26 +111,22 @@ class DefinitionLoader:
     def _parse_definitions(self, raw_definitions: Mapping[Mapping]) -> Sequence[TDefinition]:
         if self._template_key in raw_definitions:
             template_definitions: Sequence[Mapping] = raw_definitions[self._template_key]
-            template_definitions = self._load_template_definitions(
-                template_definitions)
+            template_definitions = self._load_template_definitions(template_definitions)
         else:
             template_definitions = dict()
 
         api_definitions: Sequence[Mapping] = raw_definitions[self._api_key]
-        endpoint_definitions = self._load_endpoint_definitions_from_api(
-            api_definitions, template_definitions)
+        endpoint_definitions = self._load_endpoint_definitions_from_api(api_definitions, template_definitions)
         return endpoint_definitions
 
     def _load_template_definitions(self, template_definitions: Sequence[Mapping]) -> Mapping[str, Mapping]:
         loaded_template_definitions = dict()
         for template in template_definitions:
-            base = {key: value for key, value in template.items() if key !=
-                    self._concrete_key}
+            base = {key: value for key, value in template.items() if key != self._concrete_key}
             for definition in template[self._concrete_key]:
                 definition = dict(deepcopy(definition))
                 definition.update(base)
-                loaded_template_definitions[definition[self._id_key]
-                                            ] = definition
+                loaded_template_definitions[definition[self._id_key]] = definition
         return loaded_template_definitions
 
     def _load_endpoint_definitions_from_api(
@@ -138,8 +134,7 @@ class DefinitionLoader:
     ) -> Sequence[TDefinition]:
         loaded_definitions = list()
         for api in raw_api_definitions:
-            api_params = {key: value for key,
-                          value in api.items() if key != self._endpoint_key}
+            api_params = {key: value for key, value in api.items() if key != self._endpoint_key}
 
             for endpoint_definitions in api[self._endpoint_key]:
                 endpoint_params = {
@@ -162,8 +157,7 @@ class DefinitionLoader:
                     if self._inherits_key in complete_definition:
                         del complete_definition[self._inherits_key]
 
-                    new_definition = self._definition_type(
-                        **complete_definition)
+                    new_definition = self._definition_type(**complete_definition)
                     loaded_definitions.append(new_definition)
 
         return loaded_definitions

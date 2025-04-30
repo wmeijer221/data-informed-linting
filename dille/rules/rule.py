@@ -20,8 +20,7 @@ class Rule(Definition):
     parameters: Optional[Sequence[str]] = None
     threshold: Optional[Any] = None
     variables: Optional[Dict[str, Any]] = None
-    with_constructor_parameter: Optional[Dict[str,
-                                              ParameterPrerequisite]] = None
+    with_constructor_parameter: Optional[Dict[str, ParameterPrerequisite]] = None
 
     def __init__(
         self,
