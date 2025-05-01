@@ -35,10 +35,6 @@ class DataTracer:
         self._data: DataMapping = SafeDict(default_value=dict)
         self.__supported_data_loading = get_supported_loaders()
 
-    def __del__(self):
-        # TODO: see if you can store the state at this point.
-        logger.info("whatever")
-
     def add_dataset_from_assign(self, assign_node: astroid.Assign) -> bool:
         """
         Analyzes an assignment node to determine if it represents a dataset and adds it to the internal dataset tracker.
