@@ -1,9 +1,7 @@
 """Class which test ChainIndexingPandasChecker."""
 
-import importlib
 import pylint.testutils
 
-import dille.config
 from dille.dataset_api_conflict_checker import DatasetApiConflictChecker
 
 from dille.tests.resources.resource_management import load_data_based_script_as_ast_body
@@ -14,12 +12,6 @@ class TestSklearnSVC(pylint.testutils.CheckerTestCase):
     """Class which test ChainIndexingPandasChecker."""
 
     CHECKER_CLASS = DatasetApiConflictChecker
-
-    def setup_method(self):
-        super().setup_method()
-        self.checker = self.CHECKER_CLASS(self.linter)
-        importlib.reload(dille.config)
-        dille.config.initialize(force_reload=True)
 
     def test_violate_svc_range_is_equal(self):
         """Message should be added if there is a chain indexing on pandas dataframe."""

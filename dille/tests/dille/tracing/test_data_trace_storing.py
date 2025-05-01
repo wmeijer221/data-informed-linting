@@ -2,14 +2,11 @@
 
 import astroid
 from collections.abc import Mapping, Sequence
-import importlib
 import json
-from pathlib import Path
 import pylint.testutils
 import shutil
 
-import dille.config
-from dille.dataset_api_conflict_checker import DatasetApiConflictChecker
+from dille.dataset_api_conflict_checker import DatasetApiConflictChecker, DatasetApiConflictCheckerConfig
 
 from dille.tests.resources.resource_management import load_data_based_script
 
@@ -23,17 +20,14 @@ class TestTDataTraceStoring(pylint.testutils.CheckerTestCase):
 
     def setup_method(self):
 
-        importlib.reload(dille.config)
-
-        dille.config.initialize(force_reload=True, preloaded_config={"save_final_data_state": True})
-
         # NOTE: we clear the directory so we can assume that there is only one output file later.
-        self.output_path = Path(dille.config.get_setting(dille.config.ConfigKeys.DataStateStoragePath))
+        config = DatasetApiConflictCheckerConfig(store_final_state=True)
+        self.output_path = config.data_state_storage_path
         if self.output_path.exists():
             shutil.rmtree(self.output_path)
 
         super().setup_method()
-        self.checker = self.CHECKER_CLASS(self.linter)
+        self.checker = self.CHECKER_CLASS(self.linter, config=config)
 
         script = load_data_based_script("simple_rf", ["numeric_uniform_dataset", "imbalanced_binary_labels"])
         script2 = load_data_based_script("simple_standard_scaler", ["numeric_uniform_dataset"])

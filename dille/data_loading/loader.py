@@ -9,8 +9,6 @@ from functools import partial
 import astroid
 import pandas as pd
 
-from dille.config import get_config, ConfigKeys
-
 
 class UnsupportedLoaderException(Exception):
     pass
@@ -27,10 +25,7 @@ def _get_loader_from_key(loader: Callable[[astroid.Call], pd.DataFrame], key: st
         raise UnsupportedLoaderException(e)
 
 
-def get_supported_loaders() -> Mapping[str, Callable[[astroid.Call], Any]]:
-    config = get_config()
-
-    data_backend = config[ConfigKeys.DataBackend.value]
+def get_supported_loaders(data_backend: str) -> Mapping[str, Callable[[astroid.Call], Any]]:
     match (data_backend):
         case "pandas":
             from dille.data_loading.pandas import get_loader_from_key

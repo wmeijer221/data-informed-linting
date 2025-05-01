@@ -18,39 +18,19 @@ _logger = logging.getLogger(__name__)
 # TODO: Make this whole thing compatible with pylint's 'options':
 # https://pylint.pycqa.org/en/stable/development_guide/how_tos/custom_checkers.html#writing-an-ast-checker
 class ConfigKeys(Enum):
-    # Product config
-    DataBackend = "data_backend"
-    SaveFinalDataState = "save_final_data_state"
-    StoreIntermediaryResults = "store_intermediary_results"
-
     # Statistic configs
     SampleSize = "sample_size"
     PValue = "p_value"
-
-    # Paths
-    DataStateStoragePath = "data_state_storage_path"
-    PrecomputedPropertyPath = "precomputed_properties_path"
-    RuleDefinitionPath = "rule_definition_path"
-    GuaranteeDefinitionPath = "guarantee_definition_path"
 
 
 _CONFIG_PATH_ENV_KEY = "DILLE_CONFIG"
 _DEFAULT_CONFIG_PATH = "./pyproject.toml"
 
 # TODO: move this to some toml file, not in python.
+# TODO Rename this to StatsConfig or something.
 _DEFAULT_CONFIG = {
-    ConfigKeys.DataBackend.value: "rapid_csv",
-    ConfigKeys.SaveFinalDataState.value: False,
-    ConfigKeys.StoreIntermediaryResults.value: False,
     ConfigKeys.SampleSize.value: 400,
     ConfigKeys.PValue.value: 0.05,
-    ConfigKeys.DataStateStoragePath.value: Path("data").joinpath("state_storage").__str__(),
-    ConfigKeys.PrecomputedPropertyPath.value: "precomputed_properties.json",
-    ConfigKeys.RuleDefinitionPath.value: Path(__file__).parent.joinpath("rules").joinpath("definitions").__str__(),
-    ConfigKeys.GuaranteeDefinitionPath.value: Path(__file__)
-    .parent.joinpath("guarantees")
-    .joinpath("definitions")
-    .__str__(),
 }
 
 _config: ReadOnlyDict[str, Any] | None = None
@@ -60,12 +40,10 @@ class AlreadyInitializedError(Exception):
     pass
 
 
-def initialize(
-    preloaded_config: Mapping[str, Any] | None = None, config_path: str | None = None, force_reload: bool = False
-):
+def initialize(preloaded_config: Mapping[str, Any] | None = None, config_path: str | None = None):
     global _config
 
-    if _config is not None and not force_reload:
+    if _config is not None:
         raise AlreadyInitializedError("Trying to initialize dille for a second time.")
 
     if preloaded_config is None:

@@ -1,13 +1,14 @@
 from collections.abc import Mapping
 from dataclasses import dataclass
 import logging
+from pathlib import Path
 
 import astroid
 import pandas as pd
 
 from dille.data_loading.loader import get_supported_loaders, UnsupportedLoaderException
 from dille.rules.properties.property_container import PropertyContainer
-from dille.rules.properties.property_container_builder import build_property_container
+from dille.rules.properties.property_container_builder import PropertyContainerBuilder
 from dille.util.astroid_utils import get_function_id_from_call
 from dille.util.safe_dict import SafeDict
 
@@ -31,9 +32,10 @@ class DataTracer:
     It maintains an internal registry of datasets and provides functionality to add and manage them.
     """
 
-    def __init__(self):
+    def __init__(self, data_backend: str, precomputed_path: Path):
         self._data: DataMapping = SafeDict(default_value=dict)
-        self.__supported_data_loading = get_supported_loaders()
+        self._supported_data_loading = get_supported_loaders(data_backend)
+        self._property_container_builder = PropertyContainerBuilder(data_backend, precomputed_path)
 
     def add_dataset_from_assign(self, assign_node: astroid.Assign) -> bool:
         """
@@ -103,7 +105,7 @@ class DataTracer:
         logger.info(f"Loading dataframe using '{func_id}'")
 
         try:
-            load_dataset = self.__supported_data_loading(key=func_id)
+            load_dataset = self._supported_data_loading(key=func_id)
         except UnsupportedLoaderException:
             logger.warning(f"Unsupported function id for data loading '{func_id}'")
             return None
@@ -138,7 +140,7 @@ class DataTracer:
 
     def _build_property_container(self, dataset_name: str, node: astroid.NodeNG) -> PropertyContainer | None:
         timestamp = self._get_timestamp_from_node(node)
-        properties = build_property_container(dataset_name, timestamp)
+        properties = self._property_container_builder.build_property_container(dataset_name, timestamp)
         return properties
 
     def _get_data_at(self, data_key: str, timestamp: int) -> Data | None:

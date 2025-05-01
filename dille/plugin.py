@@ -9,5 +9,6 @@ logger = logging.getLogger(__name__)
 
 
 def register(linter):
-    linter.register_checker(DatasetApiConflictChecker(linter))
+    checker = DatasetApiConflictChecker(linter)
+    linter.register_checker(checker)
     logger.info("Successfully registered dille to pylint.")

@@ -1,7 +1,5 @@
-import importlib
 import pylint.testutils
 
-import dille.config
 from dille.dataset_api_conflict_checker import DatasetApiConflictChecker
 from dille.tracing.data_tracer import DataTracer
 
@@ -13,12 +11,6 @@ class TestSklearnStandardScaler(pylint.testutils.CheckerTestCase):
     """Class which test ChainIndexingPandasChecker."""
 
     CHECKER_CLASS = DatasetApiConflictChecker
-
-    def setup_method(self):
-        super().setup_method()
-        self.checker = self.CHECKER_CLASS(self.linter)
-        importlib.reload(dille.config)
-        dille.config.initialize()
 
     def test_adds_properties(self):
         """Message should be added if there is a chain indexing on pandas dataframe."""

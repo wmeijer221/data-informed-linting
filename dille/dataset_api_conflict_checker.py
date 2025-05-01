@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 import logging
 from pathlib import Path
 
@@ -5,7 +6,6 @@ import astroid
 from pylint.checkers import BaseChecker
 from pylint.interfaces import UNDEFINED
 
-from dille.config import get_setting, ConfigKeys
 from dille.rules.evaluation import evaluate, EvaluationContext, RuleResult, EvaluationStatus
 from dille.rules.loading import RuleLoader
 from dille.tracing.data_tracer import DataTracer
@@ -22,6 +22,22 @@ from dille.guarantees.evaluator import GuaranteeEvaluator
 logger = logging.getLogger(__name__)
 
 
+@dataclass(frozen=True)
+class DatasetApiConflictCheckerConfig:
+    data_backend: str = "rapid_csv"
+    store_final_state: bool = False
+    store_intermediary_results: bool = False
+
+    data_state_storage_path: Path = Path(__file__).parent.parent.joinpath("data").joinpath("state_storage")
+    precomputed_properties_path: Path | None = None
+    rule_definition_path: Path = Path(__file__).parent.joinpath("rules").joinpath("definitions")
+    guarantee_definition_path: Path = Path(__file__).parent.joinpath("guarantees").joinpath("definitions")
+
+    def __post_init__(self):
+        if self.data_backend == "precomputed":
+            assert self.precomputed_properties_path is not None
+
+
 MSG_KEY = "W5200"
 
 
@@ -34,33 +50,30 @@ class DatasetApiConflictChecker(BaseChecker):
 
     # TODO: We probably want to separate BaseChecker interface methods and control logic into different classes (MVC-like).
 
-    def __init__(self, linter):
+    def __init__(self, linter, config: DatasetApiConflictCheckerConfig | None = None):
         super().__init__(linter)
+
+        self._config = config if config else DatasetApiConflictCheckerConfig()
 
         self.name = "data-api-conflict"
         self.priority = -1
         self.msgs = {}
         self.options = ()
 
-        self._data_context = DataTracer()
+        self._data_context = DataTracer(self._config.data_backend, self._config.precomputed_properties_path)
         self._call_tracer = ObjectCallTracer()
 
         # TODO: Build the directory reader somewhere else and make it configurable.
-        self._rules = RuleLoader(
-            JsonDirectoryReader(get_setting(ConfigKeys.RuleDefinitionPath))
-        ).load_per_api_endpoint()
+        rule_reader = JsonDirectoryReader(self._config.rule_definition_path)
+        self._rules = RuleLoader(rule_reader).load_per_api_endpoint()
 
-        guarantee_path = get_setting(ConfigKeys.GuaranteeDefinitionPath)
-        guarantee_reader = JsonDirectoryReader(guarantee_path)
+        guarantee_reader = JsonDirectoryReader(self._config.guarantee_definition_path)
         self._guarantee_evaluator = GuaranteeEvaluator(guarantee_reader, self._data_context, self._call_tracer)
 
     def close(self):
         super().close()
-        store_final_state = get_setting(ConfigKeys.SaveFinalDataState)
-        if store_final_state:
-            store_directory = get_setting(ConfigKeys.DataStateStoragePath)
-            store_directory = Path(store_directory)
-            store_path = save_data_state_to_file(self._data_context, store_directory)
+        if self._config.store_final_state:
+            store_path = save_data_state_to_file(self._data_context, self._config.data_state_storage_path)
             logger.info(f"Stored final data state at '{store_path}'")
 
     def visit_assign(self, assign_node: astroid.Assign) -> None:
