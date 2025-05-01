@@ -57,7 +57,7 @@ class TestTDataTraceStoring(pylint.testutils.CheckerTestCase):
             j_data = json.load(json_file)
         assert isinstance(j_data, dict)
         keys = set(j_data.keys())
-        expected_keys = ["df", "X", "df_labels", "y", 'rf', 'ss', 'scaled']
+        expected_keys = ["df", "X", "df_labels", "y", "rf", "ss", "scaled"]
         assert len(keys) == len(expected_keys)
         assert len(keys.difference(expected_keys)) == 0
 

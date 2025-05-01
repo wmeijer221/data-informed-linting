@@ -5,7 +5,7 @@ import astroid
 from pylint.checkers import BaseChecker
 from pylint.interfaces import UNDEFINED
 
-from dille.config import get_setting, ConfigKeys, initialize, AlreadyInitializedError
+from dille.config import get_setting, ConfigKeys
 from dille.rules.evaluation import evaluate, EvaluationContext, RuleResult, EvaluationStatus
 from dille.rules.loading import RuleLoader
 from dille.tracing.data_tracer import DataTracer
@@ -52,11 +52,7 @@ class DatasetApiConflictChecker(BaseChecker):
 
         guarantee_path = get_setting(ConfigKeys.GuaranteeDefinitionPath)
         guarantee_reader = JsonDirectoryReader(guarantee_path)
-        self._guarantee_evaluator = GuaranteeEvaluator(
-            guarantee_reader,
-            self._data_context,
-            self._call_tracer
-        )
+        self._guarantee_evaluator = GuaranteeEvaluator(guarantee_reader, self._data_context, self._call_tracer)
 
     def close(self):
         super().close()
@@ -64,8 +60,7 @@ class DatasetApiConflictChecker(BaseChecker):
         if store_final_state:
             store_directory = get_setting(ConfigKeys.DataStateStoragePath)
             store_directory = Path(store_directory)
-            store_path = save_data_state_to_file(
-                self._data_context, store_directory)
+            store_path = save_data_state_to_file(self._data_context, store_directory)
             logger.info(f"Stored final data state at '{store_path}'")
 
     def visit_assign(self, assign_node: astroid.Assign) -> None:
@@ -80,8 +75,7 @@ class DatasetApiConflictChecker(BaseChecker):
 
     def visit_call(self, call_node: astroid.Call) -> None:
         _ = self._evaluate_rules_on(call_node)
-        _ = self._guarantee_evaluator.apply_guarantees_on_operands_of(
-            call_node)
+        _ = self._guarantee_evaluator.apply_guarantees_on_operands_of(call_node)
         self._call_tracer.add_new_call(call_node)
 
     def visit_expr(self, expr_node: astroid.Expr) -> None:
@@ -107,14 +101,11 @@ class DatasetApiConflictChecker(BaseChecker):
         logger.info(f"Evaluating contract for '{func_id}'")
         rules = self._rules[func_id]
 
-        eval_contexts = (EvaluationContext(
-            rule, call_node, self._data_context, self._call_tracer) for rule in rules)
+        eval_contexts = (EvaluationContext(rule, call_node, self._data_context, self._call_tracer) for rule in rules)
         rule_results = (evaluate(context) for context in eval_contexts)
-        failed_results = [
-            result for result in rule_results if result.status == EvaluationStatus.Failed]
+        failed_results = [result for result in rule_results if result.status == EvaluationStatus.Failed]
 
-        logger.info(
-            f"Violation of {len(failed_results)} rule(s) in '{func_id}'.")
+        logger.info(f"Violation of {len(failed_results)} rule(s) in '{func_id}'.")
 
         for failed_result in failed_results:
             self._report_failed_contract(call_node, failed_result)

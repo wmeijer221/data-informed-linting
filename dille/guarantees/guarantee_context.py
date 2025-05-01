@@ -1,4 +1,3 @@
-
 import astroid
 from dataclasses import dataclass
 

@@ -18,12 +18,12 @@ class Guarantee(Definition, ConstructorParameterPrerequisite):
     variables: Optional[Mapping[str, Any]] = None
 
     def __post_init__(self):
-        assert self.calculator is None or self.value is None, \
-            "Must define either calculator or value"
-        assert not (self.calculator is None and self.value is None), \
-            "Cannot define both value and calculator"
-        assert self.applies_to in {'return', 'parameter'}
-        assert not (self.applies_to == 'return' and self.target_parameter_name is not None), \
-            f"You cannot define a target parameter name when applies_to='{self.applies_to}'"
-        assert not (self.applies_to == 'parameter' and self.target_parameter_name is None), \
-            f"When applied_to='parameter' you must set target_parameter name"
+        assert self.calculator is None or self.value is None, "Must define either calculator or value"
+        assert not (self.calculator is None and self.value is None), "Cannot define both value and calculator"
+        assert self.applies_to in {"return", "parameter"}
+        assert not (
+            self.applies_to == "return" and self.target_parameter_name is not None
+        ), f"You cannot define a target parameter name when applies_to='{self.applies_to}'"
+        assert not (
+            self.applies_to == "parameter" and self.target_parameter_name is None
+        ), "When applied_to='parameter' you must set target_parameter name"

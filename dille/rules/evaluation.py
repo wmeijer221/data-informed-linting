@@ -72,11 +72,9 @@ class RuleResult:
 def evaluate(context: EvaluationContext) -> RuleResult:
     """Evaluates a rule using its evaluator function in the provided code/data context."""
 
-    meets_prereq = meets_constructor_requirement(
-        context.rule, context.evaluated_ast_node, context.call_tracer)
+    meets_prereq = meets_constructor_requirement(context.rule, context.evaluated_ast_node, context.call_tracer)
     if meets_prereq:
-        evaluate_rule: EvaluationRule = load_function_from_name(
-            context.rule.evaluator_function)
+        evaluate_rule: EvaluationRule = load_function_from_name(context.rule.evaluator_function)
         try:
             passed = evaluate_rule(context)
             # TODO: have the rules return the status instead of parsing it here.
@@ -89,6 +87,5 @@ def evaluate(context: EvaluationContext) -> RuleResult:
     else:
         status = EvaluationStatus.Irrelevant
 
-    result = RuleResult(
-        context.rule, status, context.evaluated_ast_node, *context.args, **context.kwargs)
+    result = RuleResult(context.rule, status, context.evaluated_ast_node, *context.args, **context.kwargs)
     return result

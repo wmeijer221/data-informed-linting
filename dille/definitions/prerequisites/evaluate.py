@@ -6,9 +6,9 @@ from dille.definitions.prerequisites.parameter_prerequisite import ConstructorPa
 
 
 def meets_constructor_requirement(
-        definition: ConstructorParameterPrerequisite | Definition,
-        evaluated_ast_node: astroid.NodeNG,
-        call_tracer: ObjectCallTracer
+    definition: ConstructorParameterPrerequisite | Definition,
+    evaluated_ast_node: astroid.NodeNG,
+    call_tracer: ObjectCallTracer,
 ) -> bool:
     """
     Evaluates whether the constructor prerequisite is met.
@@ -19,8 +19,7 @@ def meets_constructor_requirement(
     there is a requirement that cannot be verified, it automatically
     fails to meet it.
     """
-    if not isinstance(definition, ConstructorParameterPrerequisite) \
-            or definition.with_constructor_parameter is None:
+    if not isinstance(definition, ConstructorParameterPrerequisite) or definition.with_constructor_parameter is None:
         return True
     required_keywords = definition.with_constructor_parameter
 

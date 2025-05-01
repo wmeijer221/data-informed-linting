@@ -15,18 +15,13 @@ from dille.util.dynamic_imports import load_function_from_name
 from dille.util.json_directory_reader import DirectoryReader
 
 # TODO: This key fully ignores the formatting used in the property while it shouldn't.
-PROPERTY_KEY_FORMAT = 'guarantee;{}:{}'
+PROPERTY_KEY_FORMAT = "guarantee;{}:{}"
 
 logger = logging.getLogger(__name__)
 
 
 class GuaranteeEvaluator:
-    def __init__(
-        self,
-        reader: DirectoryReader,
-        data_tracer: DataTracer,
-        call_tracer: ObjectCallTracer
-    ):
+    def __init__(self, reader: DirectoryReader, data_tracer: DataTracer, call_tracer: ObjectCallTracer):
         loader = GuaranteeLoader(reader)
         self._guarantees = loader.load_per_api_endpoint()
         self._data_tracer = data_tracer
@@ -42,14 +37,12 @@ class GuaranteeEvaluator:
             return False
         # TODO: We assume there is only one return value, which cannot be true.
         if len(assign_node.targets) > 1:
-            logger.warning(
-                f"Assignment {assign_node} has multiple return values, skipping...")
+            logger.warning(f"Assignment {assign_node} has multiple return values, skipping...")
             return
         target = assign_node.targets[0]
         # TODO: We assume the target is a name, this cannot be true.
         if not isinstance(target, (astroid.AssignName, astroid.Name)):
-            logger.warning(
-                f"Assignment {assign_node} is not assigning to a name, skipping")
+            logger.warning(f"Assignment {assign_node} is not assigning to a name, skipping")
             return
 
         self._set_guarantees(source, target)
@@ -59,20 +52,17 @@ class GuaranteeEvaluator:
     def _calculate_guarantees_of(self, call_node: astroid.Call) -> Generator[Tuple[Guarantee, Any]]:
         func_id = get_function_id_from_call(call_node)
         if func_id not in self._guarantees:
-            logger.warning(
-                f"Could not find guarantee for function id '{func_id}'")
+            logger.warning(f"Could not find guarantee for function id '{func_id}'")
             return False
         guarantees = self._guarantees[func_id]
 
         for guarantee in guarantees:
-            result, success = self._calculate_guarantee_of(
-                call_node, guarantee)
+            result, success = self._calculate_guarantee_of(call_node, guarantee)
             if success:
                 yield (guarantee, result)
 
     def _calculate_guarantee_of(self, call_node: astroid.Call, guarantee: Guarantee) -> Tuple[Any, bool]:
-        meets_prereq = meets_constructor_requirement(
-            guarantee, call_node, self._call_tracer)
+        meets_prereq = meets_constructor_requirement(guarantee, call_node, self._call_tracer)
         if not meets_prereq:
             return None, False
 
@@ -80,14 +70,12 @@ class GuaranteeEvaluator:
             return guarantee.value, True
 
         calculate: Callable = load_function_from_name(guarantee.calculator)
-        context = GuaranteeContext(
-            guarantee, call_node, self._data_tracer, self._call_tracer)
+        context = GuaranteeContext(guarantee, call_node, self._data_tracer, self._call_tracer)
 
         try:
             value = calculate(context)
         except Exception as e:
-            logger.error(
-                f"Could not calculate guarantee property {guarantee.calculator}: {e}")
+            logger.error(f"Could not calculate guarantee property {guarantee.calculator}: {e}")
             return None, False
 
         return value, True
@@ -96,6 +84,5 @@ class GuaranteeEvaluator:
         data = self._data_tracer.get_properties(target)
         guarantees = self._calculate_guarantees_of(source)
         for guarantee, value in guarantees:
-            key = PROPERTY_KEY_FORMAT.format(
-                guarantee.calculator, guarantee.name)
+            key = PROPERTY_KEY_FORMAT.format(guarantee.calculator, guarantee.name)
             data.properties.set(key, value)

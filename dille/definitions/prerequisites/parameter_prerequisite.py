@@ -10,6 +10,7 @@ class ParameterPrerequisite:
     required: Any
     default: Any
 
+
 KeyWordPrerequisites = Mapping[str, ParameterPrerequisite]
 
 

@@ -67,7 +67,7 @@ class DataTracer:
             data = self._get_dataset_from_subscript(dataset_name, source_node)
         else:
             return False
-        
+
         if data is None:
             # NOTE: Even though the data can be None, we will always add an entry as it is possible to add
             # promised properties to the datasource later.
@@ -78,7 +78,9 @@ class DataTracer:
 
         return True
 
-    def get_properties(self, data_name: astroid.Name | astroid.AssignName | str, node: astroid.NodeNG | None = None) -> Data | None:
+    def get_properties(
+        self, data_name: astroid.Name | astroid.AssignName | str, node: astroid.NodeNG | None = None
+    ) -> Data | None:
         """
         Retrieve the properties associated with a given dataset name.
         """
@@ -92,8 +94,7 @@ class DataTracer:
             node = node
             data_key = data_name
         else:
-            raise TypeError(
-                f"Expected astroid.Name but received {type(data_name)}")
+            raise TypeError(f"Expected astroid.Name but received {type(data_name)}")
 
         timestamp = self._get_timestamp_from_node(node)
         data = self._get_data_at(data_key, timestamp)
@@ -108,8 +109,7 @@ class DataTracer:
         try:
             load_dataset = self.__supported_data_loading(key=func_id)
         except UnsupportedLoaderException:
-            logger.warning(
-                f"Unsupported function id for data loading '{func_id}'")
+            logger.warning(f"Unsupported function id for data loading '{func_id}'")
             return None
 
         dataset = load_dataset(call_node)
@@ -134,8 +134,7 @@ class DataTracer:
         old_data = self._get_data_at(source_name, subscript_node.lineno)
         # TODO: We might want to handle this a little better by encapsulating the dataset.
         dataset = None if old_data.dataset is None else old_data.dataset[columns]
-        properties = self._build_property_container(
-            dataset_name, subscript_node)
+        properties = self._build_property_container(dataset_name, subscript_node)
         if properties is None:
             return None
         data = Data(dataset, properties)
