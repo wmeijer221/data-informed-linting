@@ -189,18 +189,3 @@ class PropertyContainer:
             # chains.
             intermediary_args = [prop.value]
         return prop
-
-    def inherit_from(self, inherited: "PropertyContainer"):
-        """Copies all properties from the previous container."""
-        # for key, value in inherited._properties.items():
-        #     self._properties[key] = value
-
-    @classmethod
-    def build_from(cls, inherited: "PropertyContainer") -> "PropertyContainer":
-        """
-        Creates new `PropertyContainer` instance and inherits
-        properties from previous.
-        """
-        new = cls()
-        new.inherit_from(inherited)
-        return new

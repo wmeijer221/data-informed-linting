@@ -13,7 +13,9 @@ def build_property_container(data_name: str, timestamp: int | str) -> PropertyCo
 
     match (data_backend):
         # TODO: extract backend options to a separate file.
-        # Currently, we're tightly coupled with `data_loader`.
+        # Currently, we're tightly coupled with `data_loader.py`.
+        # TODO: Optimally, precomputed properties and calculated properties are not mutually exclusive.
+        # They should be complementary.
         case "precomputed":
             container = load_from_precomputed(data_name, timestamp)
         case _:

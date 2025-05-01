@@ -133,11 +133,6 @@ class DataTracer:
         properties = self._build_property_container(dataset_name, subscript_node)
         if properties is None:
             return None
-        # TODO: This inheritance is a source of bugs when the global data assumptions
-        # do not match that of the inheriting dataset (e.g., when a mean of the whole
-        # dataset is calculated and only a couple of features are translated to the
-        # data subset).
-        properties.inherit_from(old_data.properties)
         data = Data(dataset, properties)
         return data
 
@@ -167,6 +162,9 @@ class DataTracer:
         # We could replace it with the order in which pylint iterates through the AST
         # And just count the number of instances we end up processing and assign that to time.
         # If pylint follows execution order, our "timestamps" will always be accurate and we don't
-        # have to implement anything ourselves.
+        # have to implement anything ourselves. We can't use a regular counter for this, and this needs to
+        # come from an inherent property of NodeNG as not doing so would make precomputed properties not
+        # compatible across different Dille versions (as we will end up processing a different number of 
+        # nodes in different versions). We probably don't want to consider code updates at this point.
         t = node.lineno
         return t
