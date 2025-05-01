@@ -32,5 +32,5 @@ class GuaranteeEvaluator:
         return True
         
     
-    def _apply_post_guarantee_on_operands_of(call_node: astroid.Call, guarantee: Guarantee):
+    def _apply_post_guarantee_on_operands_of(self, call_node: astroid.Call, guarantee: Guarantee):
         pass

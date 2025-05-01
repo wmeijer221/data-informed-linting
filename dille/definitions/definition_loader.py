@@ -182,7 +182,5 @@ class DefinitionLoader:
         for keyword, prerequisite in param.items():
             real_prereq = ParameterPrerequisite(
                 keyword=keyword, **prerequisite)
-            real_prereq = ConstructorParameterPrerequisite(
-                with_constructor_parameter=real_prereq)
             new_constructor_parameters[keyword] = real_prereq
         complete_definition[con_key] = new_constructor_parameters
