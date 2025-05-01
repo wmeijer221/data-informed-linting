@@ -5,10 +5,9 @@ import astroid
 from pylint.checkers import BaseChecker
 from pylint.interfaces import UNDEFINED
 
-from dille.config import get_setting, ConfigKeys
+from dille.config import get_setting, ConfigKeys, initialize, AlreadyInitializedError
 from dille.rules.evaluation import evaluate, EvaluationContext, RuleResult, EvaluationStatus
 from dille.rules.loading import RuleLoader
-from dille.guarantees.loading import GuaranteeLoader
 from dille.tracing.data_tracer import DataTracer
 from dille.tracing.data_trace_storing import save_data_state_to_file
 from dille.tracing.object_call_tracer import ObjectCallTracer
@@ -54,7 +53,10 @@ class DatasetApiConflictChecker(BaseChecker):
         guarantee_path = get_setting(ConfigKeys.GuaranteeDefinitionPath)
         guarantee_reader = JsonDirectoryReader(guarantee_path)
         self._guarantee_evaluator = GuaranteeEvaluator(
-            guarantee_reader, self._data_context)
+            guarantee_reader,
+            self._data_context,
+            self._call_tracer
+        )
 
     def close(self):
         super().close()
@@ -69,6 +71,7 @@ class DatasetApiConflictChecker(BaseChecker):
     def visit_assign(self, assign_node: astroid.Assign) -> None:
         # TODO: This does not support anything beyond a regular assignment (i.e., no strong typed or wallrus, etc.).
         _ = self._data_context.add_dataset_from_assign(assign_node)
+        _ = self._guarantee_evaluator.apply_guarantees_to_return_of(assign_node)
 
         # TODO: This also does not support anything beyond a regular assignment.
         added_trace = self._call_tracer.add_new_object(assign_node)
@@ -77,7 +80,7 @@ class DatasetApiConflictChecker(BaseChecker):
 
     def visit_call(self, call_node: astroid.Call) -> None:
         _ = self._evaluate_rules_on(call_node)
-        _ = self._guarantee_evaluator.apply_post_guarantees_on_operands_of(
+        _ = self._guarantee_evaluator.apply_guarantees_on_operands_of(
             call_node)
         self._call_tracer.add_new_call(call_node)
 

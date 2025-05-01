@@ -12,7 +12,8 @@ from dille.config import get_setting, ConfigKeys, initialize
 from dille.tests.resources.resource_management import load_data_based_script
 
 
-_TMP_PATH = Path(__file__).parent.parent.parent.joinpath("resources").joinpath("tmp")
+_TMP_PATH = Path(__file__).parent.parent.parent.joinpath(
+    "resources").joinpath("tmp")
 
 
 def _delete_storage_directory():
@@ -32,7 +33,8 @@ def _get_precomputed_file():
 def _move_file_to_tmp(file_path: Path, name_suffix: str) -> Path:
     file_suffix = file_path.suffix
     file_name = file_path.with_suffix("").name
-    target_path = _TMP_PATH.joinpath(file_path.name).with_name(f"{file_name}{name_suffix}{file_suffix}")
+    target_path = _TMP_PATH.joinpath(file_path.name).with_name(
+        f"{file_name}{name_suffix}{file_suffix}")
     os.makedirs(target_path.parent, exist_ok=True)
     shutil.move(file_path, target_path)
     return target_path
@@ -62,7 +64,8 @@ def _run_case(checker: pylint.testutils.CheckerTestCase, script_name: str, data_
 
 
 def _test_warning_output_equivalence(results_for_calculated, results_for_precomputed):
-    assert len(results_for_calculated.messages) == len(results_for_precomputed.messages)
+    assert len(results_for_calculated.messages) == len(
+        results_for_precomputed.messages)
 
     for message_calculated, message_precomputed in zip(
         results_for_calculated.messages, results_for_precomputed.messages
@@ -87,12 +90,14 @@ def _test_stored_property_equivalence(precomputed_file_path_of_calculated, preco
             assert len(calc_keys) == len(prec_keys)
             if depth == 2:
                 # At depth == 2, we evaluate the property names, which are supposed to be different
-                prefix_length = len("precomputed;")
-                prec_keys = {key[prefix_length:] for key in prec_keys}
+                prefix = "precomputed;"
+                prefix_length = len(prefix)
+                prec_keys = {key[prefix_length:] if key.startswith(prefix) else key
+                             for key in prec_keys}
             assert len(calc_keys.difference(prec_keys)) == 0
             for key in calc_keys:
                 sub_calc = calc[key]
-                the_key = f"precomputed;{key}" if depth == 2 else key
+                the_key = f"precomputed;{key}" if depth == 2 and not key.startswith("guarantee;") else key
                 sub_prec = prec[the_key]
                 test_equivalence(sub_calc, sub_prec, depth + 1)
         elif isinstance(calc, Sequence) and not isinstance(calc, str):
@@ -124,7 +129,8 @@ def evaluate_equivalence_of_precomputed_and_calculated_cases(
         "data_backend": "rapid_csv",
         "data_state_storage_path": str(_TMP_PATH.joinpath("storage")),
     }
-    results_for_calculated = _run_case(checker, script_name, data_names, config_for_calculated)
+    results_for_calculated = _run_case(
+        checker, script_name, data_names, config_for_calculated)
 
     precomputed_file_path_of_calculated = _get_precomputed_file()
     precomputed_file_path_of_calculated = _move_file_to_tmp(
@@ -136,15 +142,18 @@ def evaluate_equivalence_of_precomputed_and_calculated_cases(
         "precomputed_properties_path": str(precomputed_file_path_of_calculated),
         "data_state_storage_path": str(_TMP_PATH.joinpath("storage")),
     }
-    results_for_precomputed = _run_case(checker, script_name, data_names, config_for_precomputed)
+    results_for_precomputed = _run_case(
+        checker, script_name, data_names, config_for_precomputed)
 
     precomputed_file_path_of_precomputed = _get_precomputed_file()
     precomputed_file_path_of_precomputed = _move_file_to_tmp(
         precomputed_file_path_of_precomputed, name_suffix="_precomputed"
     )
 
-    _test_warning_output_equivalence(results_for_calculated, results_for_precomputed)
+    _test_warning_output_equivalence(
+        results_for_calculated, results_for_precomputed)
 
-    _test_stored_property_equivalence(precomputed_file_path_of_calculated, precomputed_file_path_of_precomputed)
+    _test_stored_property_equivalence(
+        precomputed_file_path_of_calculated, precomputed_file_path_of_precomputed)
 
     # _delete_tmp()

@@ -47,6 +47,10 @@ def load_from_precomputed(data_name: str, timestamp: int | str) -> PropertyConta
     if timestamp in precomputed[data_name]:
         precomputed = precomputed[data_name][timestamp]
         for key, value in precomputed.items():
+            # NOTE: I'm not sure if this is the right call. In principle guarantees should
+            # be inferrable for the other proprties, so this shouldn't cause any issues.
+            if key.startswith("guarantee;"):
+                continue
             real_key = DEFAULT_PRECOMPUTED_KEY.format(properties._compound_delimiter, key)
             prop = DataProperty(real_key, value)
             properties[real_key] = prop

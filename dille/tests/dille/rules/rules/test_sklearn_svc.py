@@ -19,7 +19,7 @@ class TestSklearnSVC(pylint.testutils.CheckerTestCase):
         super().setup_method()
         self.checker = self.CHECKER_CLASS(self.linter)
         importlib.reload(dille.config)
-        dille.config.initialize()
+        dille.config.initialize(force_reload=True)
 
     def test_violate_svc_range_is_equal(self):
         """Message should be added if there is a chain indexing on pandas dataframe."""

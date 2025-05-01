@@ -13,6 +13,5 @@ class Rule(ConstructorParameterPrerequisite, Definition):
     rule_name: str
     evaluator_function: str
     description: str
-    parameters: Optional[Sequence[str]] = None
     threshold: Optional[Any] = None
     variables: Optional[Mapping[str, Any]] = None

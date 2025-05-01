@@ -67,30 +67,33 @@ class DataTracer:
             data = self._get_dataset_from_subscript(dataset_name, source_node)
         else:
             return False
-
+        
         if data is None:
-            return False
+            # NOTE: Even though the data can be None, we will always add an entry as it is possible to add
+            # promised properties to the datasource later.
+            data = Data(None, PropertyContainer())
 
         timestamp = self._get_timestamp_from_node(assign_node)
         self._data[dataset_name][timestamp] = data
 
         return True
 
-    def get_properties(self, data_name: astroid.Name | str, node: astroid.NodeNG | None = None) -> Data | None:
+    def get_properties(self, data_name: astroid.Name | astroid.AssignName | str, node: astroid.NodeNG | None = None) -> Data | None:
         """
         Retrieve the properties associated with a given dataset name.
         """
         # TODO: This method's operands might be too restrictive for general use.
         # In any case, they're not very intuitive to use.
 
-        if isinstance(data_name, astroid.Name):
+        if isinstance(data_name, (astroid.Name, astroid.AssignName)):
             node = data_name
             data_key = data_name.name
         elif isinstance(data_name, str):
             node = node
             data_key = data_name
         else:
-            raise TypeError(f"Expected astroid.Name but received {type(data_name)}")
+            raise TypeError(
+                f"Expected astroid.Name but received {type(data_name)}")
 
         timestamp = self._get_timestamp_from_node(node)
         data = self._get_data_at(data_key, timestamp)
@@ -105,7 +108,8 @@ class DataTracer:
         try:
             load_dataset = self.__supported_data_loading(key=func_id)
         except UnsupportedLoaderException:
-            logger.warning(f"Unsupported function id for data loading '{func_id}'")
+            logger.warning(
+                f"Unsupported function id for data loading '{func_id}'")
             return None
 
         dataset = load_dataset(call_node)
@@ -130,7 +134,8 @@ class DataTracer:
         old_data = self._get_data_at(source_name, subscript_node.lineno)
         # TODO: We might want to handle this a little better by encapsulating the dataset.
         dataset = None if old_data.dataset is None else old_data.dataset[columns]
-        properties = self._build_property_container(dataset_name, subscript_node)
+        properties = self._build_property_container(
+            dataset_name, subscript_node)
         if properties is None:
             return None
         data = Data(dataset, properties)
@@ -148,8 +153,8 @@ class DataTracer:
         last_t = None
         # NOTE: This assumes the data is stored as a queue.
         for t in self._data[data_key].keys():
-            # NOTE: This assumption (>=) is highly dependent on the granularity of time.
-            if t >= timestamp:
+            # NOTE: This assumption (>) is highly dependent on the granularity of time.
+            if t > timestamp:
                 break
             last_t = t
         if last_t is None:
@@ -164,7 +169,7 @@ class DataTracer:
         # If pylint follows execution order, our "timestamps" will always be accurate and we don't
         # have to implement anything ourselves. We can't use a regular counter for this, and this needs to
         # come from an inherent property of NodeNG as not doing so would make precomputed properties not
-        # compatible across different Dille versions (as we will end up processing a different number of 
+        # compatible across different Dille versions (as we will end up processing a different number of
         # nodes in different versions). We probably don't want to consider code updates at this point.
         t = node.lineno
         return t
