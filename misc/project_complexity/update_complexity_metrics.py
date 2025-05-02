@@ -182,7 +182,7 @@ def update_readme_buttons(df: pd.DataFrame, readme_path: Path):
         new_mi_std = round(updated["mi_std"], 1)
         new_mi_grade = "A" if new_mi > 20 else "B" if new_mi > 10 else "C"
         new_color = "44cc11" if new_mi > 20 else "dfb317" if new_mi > 10 else "e05d44"
-        new_readme = re.sub(r"(?<=Project_size-)(\d+)_LOC,_(\d+)_SLOC", f"{new_loc}_LOC,{new_sloc}_SLOC", readme)
+        new_readme = re.sub(r"(?<=Project_size-)(\d+)_LOC,_(\d+)_SLOC", f"{new_loc}_LOC,_{new_sloc}_SLOC", readme)
         new_readme = re.sub(
             r"(?<=Maintainability-)([A-F]),_\(([\d.]+)_±_([\d.]+)\)-[0-9a-fA-F]{6}",
             f"{new_mi_grade},_({new_mi}_±_{new_mi_std})-{new_color}",
