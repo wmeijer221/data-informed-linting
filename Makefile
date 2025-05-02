@@ -17,3 +17,6 @@ lint:
 
 test:
 	poetry run pytest .
+
+metrics:
+	python ./misc/project_complexity/update_complexity_metrics.py
