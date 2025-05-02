@@ -109,7 +109,7 @@ def save_to_file(df: pd.DataFrame, output_dir: Path) -> pd.DataFrame:
 
 def get_displayed_metrics(df: pd.DataFrame):
     res1 = calc_metrics(df)
-    df2 = df[df["file"].apply(lambda x: x.endswith("__init__.py")) != True]
+    df2 = df[~df["file"].apply(lambda x: x.endswith("__init__.py"))]
     res2 = calc_metrics(df2)
     displayed = {
         "loc": res1["sum"]["loc"],
