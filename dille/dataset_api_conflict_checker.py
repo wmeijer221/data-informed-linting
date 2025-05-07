@@ -38,9 +38,6 @@ class DatasetApiConflictCheckerConfig:
             assert self.precomputed_properties_path is not None
 
 
-MSG_KEY = "W5200"
-
-
 class DatasetApiConflictChecker(BaseChecker):
     """
     General checker interface that is responsible for propagating checker interface methods
@@ -50,15 +47,21 @@ class DatasetApiConflictChecker(BaseChecker):
 
     # TODO: We probably want to separate BaseChecker interface methods and control logic into different classes (MVC-like).
 
+    name = "data-api-conflict"
+    priority = -1
+    msgs = {
+        "W5200": (
+            "Data API Conflict",
+            "data-api-conflict",
+            "The input data and the used API are misaligned.",
+        ),
+    }
+    options = ()  # If you have config options, define them here
+
     def __init__(self, linter, config: DatasetApiConflictCheckerConfig | None = None):
         super().__init__(linter)
 
         self._config = config if config else DatasetApiConflictCheckerConfig()
-
-        self.name = "data-api-conflict"
-        self.priority = -1
-        self.msgs = {}
-        self.options = ()
 
         self._data_context = DataTracer(self._config.data_backend, self._config.precomputed_properties_path)
         self._call_tracer = ObjectCallTracer()
@@ -86,7 +89,7 @@ class DatasetApiConflictChecker(BaseChecker):
         if not added_trace:
             logger.warning(f"Could not add call to trace: {assign_node}")
 
-    def visit_call(self, call_node: astroid.Call) -> None:
+    def visit_call(self, call_node):
         _ = self._evaluate_rules_on(call_node)
         _ = self._guarantee_evaluator.apply_guarantees_on_operands_of(call_node)
         self._call_tracer.add_new_call(call_node)
@@ -138,8 +141,9 @@ class DatasetApiConflictChecker(BaseChecker):
             encoded_name,
             message,
         )
-        self.msgs[MSG_KEY] = specific_message
+        # TODO: Overwritting this all the time is an anti-pattern, we need a better system for this.
+        # self.msgs["W5200"] = specific_message
         # TODO: specify confidence level somehow. This is likely
         # rule-dependent, so likely should be propagated to the
         # specific functions.
-        self.add_message(encoded_name, node=call_node, confidence=UNDEFINED)
+        self.add_message(self.name, node=call_node, confidence=UNDEFINED)
