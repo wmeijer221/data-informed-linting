@@ -38,6 +38,10 @@ class DatasetApiConflictCheckerConfig:
             assert self.precomputed_properties_path is not None
 
 
+MSG_KEY = "W5200"
+# MSG_KEY = "W5200"
+
+
 class DatasetApiConflictChecker(BaseChecker):
     """
     General checker interface that is responsible for propagating checker interface methods
@@ -47,10 +51,11 @@ class DatasetApiConflictChecker(BaseChecker):
 
     # TODO: We probably want to separate BaseChecker interface methods and control logic into different classes (MVC-like).
 
+    pretty_name = "Data API Conflict"
     name = "data-api-conflict"
     priority = -1
     msgs = {
-        "W5200": (
+        MSG_KEY: (
             "Data API Conflict",
             "data-api-conflict",
             "The input data and the used API are misaligned.",
@@ -59,8 +64,6 @@ class DatasetApiConflictChecker(BaseChecker):
     options = ()  # If you have config options, define them here
 
     def __init__(self, linter, config: DatasetApiConflictCheckerConfig | None = None):
-        super().__init__(linter)
-
         self._config = config if config else DatasetApiConflictCheckerConfig()
 
         self._data_context = DataTracer(self._config.data_backend, self._config.precomputed_properties_path)
@@ -72,6 +75,34 @@ class DatasetApiConflictChecker(BaseChecker):
 
         guarantee_reader = JsonDirectoryReader(self._config.guarantee_definition_path)
         self._guarantee_evaluator = GuaranteeEvaluator(guarantee_reader, self._data_context, self._call_tracer)
+
+        self._set_rules_as_msgs()
+        super().__init__(linter)
+
+    def _set_rules_as_msgs(self):
+        msgs = dict()
+        names = set()
+        msg_key_base = MSG_KEY[0]
+        msg_key_counter = int(MSG_KEY[1:])
+        for _, method_rules in self._rules.items():
+            for rule in method_rules:
+                key = f"{msg_key_base}{msg_key_counter}"
+                msg_key_counter += 1
+                # key = f'{MSG_KEY}-{rule.id}'
+                name = rule.rule_name
+                encoded_name = rule.rule_name.lower().replace(" ", "-")
+                original = encoded_name
+                # TODO: We must find a better way to deal with duplicates (this is due to inheritance)
+                # TODO: Some of the rules don't represent the thing they test; e.g., `data-has-equal-ranges` is triggered when the data doesn't have equal ranges.
+                count = 1
+                while encoded_name in names:
+                    encoded_name = f"{original}-{count}"
+                    count += 1
+                message = rule.description
+                entry = (name, encoded_name, message)
+                msgs[key] = entry
+                names.add(encoded_name)
+        self.msgs = msgs
 
     def close(self):
         super().close()
@@ -136,6 +167,7 @@ class DatasetApiConflictChecker(BaseChecker):
             failed_rule.rule.api, encoded_name, failed_rule.rule.id, failed_rule.rule.description
         )
         # TODO: Not sure if this violates any standard.
+        new_key = f"{MSG_KEY}-{self.name}"
         specific_message = (
             failed_rule.rule.rule_name,
             encoded_name,
@@ -143,7 +175,8 @@ class DatasetApiConflictChecker(BaseChecker):
         )
         # TODO: Overwritting this all the time is an anti-pattern, we need a better system for this.
         # self.msgs["W5200"] = specific_message
+        self.msgs[new_key] = specific_message
         # TODO: specify confidence level somehow. This is likely
         # rule-dependent, so likely should be propagated to the
         # specific functions.
-        self.add_message(self.name, node=call_node, confidence=UNDEFINED)
+        self.add_message(encoded_name, node=call_node, confidence=UNDEFINED)
