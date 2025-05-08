@@ -8,6 +8,9 @@ from dille.tests.resources.resource_management import load_data_based_script_as_
 from dille.tests.util import run_all_assignments
 
 
+IMBALANCE_RULE_ID = "dille-skrff004-target-classes-must-be-balanced"
+
+
 class TestSklearnRandomForest(pylint.testutils.CheckerTestCase):
     """Class which test ChainIndexingPandasChecker."""
 
@@ -22,8 +25,8 @@ class TestSklearnRandomForest(pylint.testutils.CheckerTestCase):
         svc_call_node = body[7].value
         self.checker.visit_call(svc_call_node)
 
-        violated_contract = "target-classes-must-be-balanced"
-        assert all(violated_contract not in message.description for message in self.checker.messages)
+        received_messages = self.checker.linter.release_messages()
+        assert all(IMBALANCE_RULE_ID not in message.description for message in received_messages)
 
     def test_violate_rf_class_imbalance(self):
         """Message should be added if there is a chain indexing on pandas dataframe."""
@@ -33,7 +36,7 @@ class TestSklearnRandomForest(pylint.testutils.CheckerTestCase):
 
         svc_call_node = body[7].value
         expected_msg = pylint.testutils.MessageTest(
-            msg_id="target-classes-must-be-balanced",
+            msg_id=IMBALANCE_RULE_ID,
             node=svc_call_node,
             line=svc_call_node.lineno,
             end_line=svc_call_node.end_lineno,

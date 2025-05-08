@@ -52,7 +52,7 @@ class TestPrecomputedProperties(pylint.testutils.CheckerTestCase):
 
         svc_call_node = body[6].value
         self.checker.visit_call(svc_call_node)
-        assert len(self.checker.messages) == 0
+        assert len(self.linter.release_messages()) == 0
 
     def test_identical_outputs(self):
         cases = [
@@ -109,12 +109,19 @@ class TestPrecomputedProperties(pylint.testutils.CheckerTestCase):
 
     @pytest.mark.skip(reason="not a test")
     def _test_warning_output_equivalence(self, results_for_calculated, results_for_precomputed):
-        assert len(results_for_calculated.messages) == len(results_for_precomputed.messages)
+        calculated_messages = results_for_calculated.linter.release_messages()
+        precomputed_messages = results_for_precomputed.linter.release_messages()
+        assert len(calculated_messages) == len(
+            precomputed_messages
+        ), "Precomputed and calculated analyses have a different number of messages"
 
+        # Asserts whether the flags are the same and in the same order.
         for message_calculated, message_precomputed in zip(
-            results_for_calculated.messages, results_for_precomputed.messages
+            results_for_calculated.linter.release_messages(), results_for_precomputed.linter.release_messages()
         ):
-            assert message_calculated.symbol == message_precomputed.symbol
+            assert (
+                message_calculated.symbol == message_precomputed.symbol
+            ), "The triggered flag is not equivalent for precomputed and calculated analyses"
 
     @pytest.mark.skip(reason="not a test")
     def _test_stored_property_equivalence(

@@ -1,10 +1,9 @@
 import sys
 import os
 import subprocess
-from dille.dataset_api_conflict_checker import DatasetApiConflictChecker, MSG_KEY
+import regex as re
 
 from dille.tests.resources.resource_management import load_data_based_script
-from dille.tests.util import run_all_assignments
 
 
 from pathlib import Path
@@ -29,11 +28,11 @@ class TestSklearnRandomForest:
             "--enable=data-api-conflict",
             str(output_path),
         ]
-        print(cmd)
         result = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-
-        stdout = result.stdout
-        stderr = result.stderr
-        print(result.returncode)
         os.remove(output_path)
-        assert MSG_KEY in stdout
+
+        assert result.returncode < 32, "Pylint process terminated with 'Usage error' flag."
+
+        expr = re.compile(r"dille-[a-z]{5}\d{3}(?:-[a-z]+)+")
+        res = re.findall(expr, result.stdout)
+        assert len(res) > 0, "There must be at least one violated rule."
