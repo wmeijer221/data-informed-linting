@@ -104,7 +104,7 @@ class DatasetApiConflictChecker(BaseChecker):
 
     def visit_assign(self, assign_node: astroid.Assign) -> None:
         # TODO: This does not support anything beyond a regular assignment (i.e., no strong typed or wallrus, etc.).
-        _ = self._data_context.add_dataset_from_assign(assign_node)
+        _ = self._data_context.add_dataset_from(assign_node)
         _ = self._guarantee_evaluator.apply_guarantees_to_return_of(assign_node)
 
         # TODO: This also does not support anything beyond a regular assignment.
