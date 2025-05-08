@@ -6,20 +6,25 @@ import astroid
 from pylint.checkers import BaseChecker
 from pylint.interfaces import UNDEFINED
 
+from dille.guarantees.evaluator import GuaranteeEvaluator
 from dille.rules.evaluation import evaluate, EvaluationContext, RuleResult, EvaluationStatus
 from dille.rules.loading import RuleLoader
+from dille.rules.rule import Rule
 from dille.tracing.data_tracer import DataTracer
 from dille.tracing.data_trace_storing import save_data_state_to_file
 from dille.tracing.object_call_tracer import ObjectCallTracer
 from dille.util.astroid_utils import get_function_id_from_call
 from dille.util.json_directory_reader import JsonDirectoryReader
-from dille.guarantees.evaluator import GuaranteeEvaluator
+from dille.util.pylint_id_counter import PylintIDCounter
+
 
 # TODO: We could actively consider sklearn's pipelines somehow:
 # https://scikit-learn.org/1.5/modules/generated/sklearn.pipeline.Pipeline.html#pipeline
 # it does not seem to be very actively used, however.
 
 logger = logging.getLogger(__name__)
+
+RULE_ID_FORMAT = "dille-{id}-{name}"
 
 
 @dataclass(frozen=True)
@@ -38,10 +43,6 @@ class DatasetApiConflictCheckerConfig:
             assert self.precomputed_properties_path is not None
 
 
-MSG_KEY = "W5200"
-# MSG_KEY = "W5200"
-
-
 class DatasetApiConflictChecker(BaseChecker):
     """
     General checker interface that is responsible for propagating checker interface methods
@@ -51,17 +52,10 @@ class DatasetApiConflictChecker(BaseChecker):
 
     # TODO: We probably want to separate BaseChecker interface methods and control logic into different classes (MVC-like).
 
-    pretty_name = "Data API Conflict"
     name = "data-api-conflict"
     priority = -1
-    msgs = {
-        MSG_KEY: (
-            "Data API Conflict",
-            "data-api-conflict",
-            "The input data and the used API are misaligned.",
-        ),
-    }
-    options = ()  # If you have config options, define them here
+    msgs = {}
+    options = ()
 
     def __init__(self, linter, config: DatasetApiConflictCheckerConfig | None = None):
         self._config = config if config else DatasetApiConflictCheckerConfig()
@@ -77,32 +71,30 @@ class DatasetApiConflictChecker(BaseChecker):
         self._guarantee_evaluator = GuaranteeEvaluator(guarantee_reader, self._data_context, self._call_tracer)
 
         self._set_rules_as_msgs()
+        # NOTE: `super` MUST be called after our initialization as it caches `msgs` etc.
+        # This means we have to set those properly upfront and cannot update them afterwards.
         super().__init__(linter)
 
     def _set_rules_as_msgs(self):
+        counter = PylintIDCounter(id_type="W", id_number=5200)
         msgs = dict()
-        names = set()
-        msg_key_base = MSG_KEY[0]
-        msg_key_counter = int(MSG_KEY[1:])
         for _, method_rules in self._rules.items():
             for rule in method_rules:
-                key = f"{msg_key_base}{msg_key_counter}"
-                msg_key_counter += 1
-                # key = f'{MSG_KEY}-{rule.id}'
-                name = rule.rule_name
-                encoded_name = rule.rule_name.lower().replace(" ", "-")
-                original = encoded_name
-                # TODO: We must find a better way to deal with duplicates (this is due to inheritance)
-                # TODO: Some of the rules don't represent the thing they test; e.g., `data-has-equal-ranges` is triggered when the data doesn't have equal ranges.
-                count = 1
-                while encoded_name in names:
-                    encoded_name = f"{original}-{count}"
-                    count += 1
-                message = rule.description
-                entry = (name, encoded_name, message)
-                msgs[key] = entry
-                names.add(encoded_name)
+                key = counter.get_next()
+                msgs[key] = (
+                    # Entry name
+                    rule.rule_name,
+                    # Entry ID (we use this to reference the entry)
+                    self._rule_to_msg_key(rule),
+                    # Entry message
+                    f"{rule.api}.{rule.endpoint}: {rule.description}",
+                )
         self.msgs = msgs
+
+    def _rule_to_msg_key(self, rule: Rule) -> str:
+        encoded_name = RULE_ID_FORMAT.format(id=rule.id, name=rule.rule_name)
+        encoded_name = encoded_name.lower().replace(" ", "-")
+        return encoded_name
 
     def close(self):
         super().close()
@@ -128,9 +120,6 @@ class DatasetApiConflictChecker(BaseChecker):
     def visit_expr(self, expr_node: astroid.Expr) -> None:
         if isinstance(expr_node.value, astroid.Call):
             self.visit_call(expr_node.value)
-
-    def visit_return(self, return_node: astroid.Return) -> None:
-        self.add_message(self.name, node=return_node)
 
     def _evaluate_rules_on(self, call_node: astroid.Call) -> bool:
         """
@@ -160,23 +149,8 @@ class DatasetApiConflictChecker(BaseChecker):
         return True
 
     def _report_failed_contract(self, call_node: astroid.Call, failed_rule: RuleResult) -> None:
-        # Handles failed cases.
-
-        encoded_name = failed_rule.rule.rule_name.lower().replace(" ", "-")
-        message = "Violation in input data of '{}': {} ({}) - {}.".format(
-            failed_rule.rule.api, encoded_name, failed_rule.rule.id, failed_rule.rule.description
-        )
-        # TODO: Not sure if this violates any standard.
-        new_key = f"{MSG_KEY}-{self.name}"
-        specific_message = (
-            failed_rule.rule.rule_name,
-            encoded_name,
-            message,
-        )
-        # TODO: Overwritting this all the time is an anti-pattern, we need a better system for this.
-        # self.msgs["W5200"] = specific_message
-        self.msgs[new_key] = specific_message
         # TODO: specify confidence level somehow. This is likely
         # rule-dependent, so likely should be propagated to the
         # specific functions.
+        encoded_name = self._rule_to_msg_key(failed_rule.rule)
         self.add_message(encoded_name, node=call_node, confidence=UNDEFINED)
