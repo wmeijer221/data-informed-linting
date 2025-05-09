@@ -1,0 +1,139 @@
+[
+    {
+        "api": "pandas.get_dummies",
+        "version": "2.1.0",
+        "importance": "Critical",
+        "rule_name": "input_data_type_requirement",
+        "function": "get_dummies",
+        "evaluator_function": "pandas.api.types.is_list_like",
+        "threshold": {
+            "default": null,
+            "note": "Accepts DataFrame/Series/list-like. Fails with non-iterable inputs"
+        },
+        "description": "Input data must be pandas DataFrame, Series, or list-like structure. Non-iterable inputs will raise TypeError.",
+        "id": "PDG001"
+    },
+    {
+        "api": "pandas.get_dummies",
+        "version": "2.1.0",
+        "importance": "High",
+        "rule_name": "nan_handling_visibility",
+        "function": "get_dummies",
+        "evaluator_function": "pandas.isna",
+        "threshold": {
+            "default": false,
+            "note": "Set dummy_na=True to create separate NaN indicator columns"
+        },
+        "description": "NaN values are silently excluded unless dummy_na=True. Missing category indicators may lead to data leakage if not properly handled.",
+        "id": "PDG002"
+    },
+    {
+        "api": "pandas.get_dummies",
+        "version": "2.1.0",
+        "importance": "High",
+        "rule_name": "prefix_namespace_management",
+        "function": "get_dummies",
+        "evaluator_function": null,
+        "threshold": {
+            "default": "column_name",
+            "note": "Required when encoding multiple columns to prevent duplicate column names"
+        },
+        "description": "When encoding multiple columns, use prefix parameter or default column-based prefixes to avoid namespace collisions in resulting DataFrame.",
+        "id": "PDG003"
+    },
+    {
+        "api": "pandas.get_dummies",
+        "version": "2.1.0",
+        "importance": "Critical",
+        "rule_name": "multicollinearity_prevention",
+        "function": "get_dummies",
+        "evaluator_function": null,
+        "threshold": {
+            "default": false,
+            "note": "Set drop_first=True to remove first category and avoid dummy variable trap"
+        },
+        "description": "The dummy variable trap can occur when using all N categories. Essential for linear models to enable drop_first=True or manually remove reference category.",
+        "id": "PDG004"
+    },
+    {
+        "api": "pandas.get_dummies",
+        "version": "2.1.0",
+        "importance": "Medium",
+        "rule_name": "memory_optimization",
+        "function": "get_dummies",
+        "evaluator_function": "numpy.dtype",
+        "threshold": {
+            "default": "uint8",
+            "note": "Use dtype=np.uint8 for memory efficiency instead of default np.int64"
+        },
+        "description": "Default int64 dtype may waste memory. Use uint8 for dummy variables (0/1 values) to reduce memory footprint by 8x.",
+        "id": "PDG005"
+    },
+    {
+        "api": "pandas.get_dummies",
+        "version": "2.1.0",
+        "importance": "Medium",
+        "rule_name": "sparse_matrix_deprecation",
+        "function": "get_dummies",
+        "evaluator_function": null,
+        "threshold": {
+            "default": false,
+            "note": "SparseDataFrame output deprecated since pandas 1.0"
+        },
+        "description": "sparse=True parameter is deprecated. Use scipy.sparse matrices or pandas.SparseArray for memory-efficient storage instead.",
+        "id": "PDG006"
+    },
+    {
+        "api": "pandas.get_dummies",
+        "version": "2.1.0",
+        "importance": "Critical",
+        "rule_name": "category_cardinality_warning",
+        "function": "get_dummies",
+        "evaluator_function": "pandas.Series.nunique",
+        "threshold": {
+            "default": null,
+            "note": "High cardinality (>100 categories) may cause memory explosion"
+        },
+        "description": "Columns with high cardinality can exponentially increase DataFrame size. Consider frequency encoding or other dimensionality reduction techniques.",
+        "id": "PDG007"
+    },
+    {
+        "api": "pandas.get_dummies",
+        "version": "2.1.0",
+        "importance": "High",
+        "rule_name": "test_train_consistency",
+        "function": "get_dummies",
+        "evaluator_function": "pandas.Index.isin",
+        "threshold": null,
+        "description": "New categories in test data not present during training will be silently dropped. Use categories parameter or sklearn.preprocessing.OneHotEncoder for production pipelines.",
+        "id": "PDG008"
+    },
+    {
+        "api": "pandas.get_dummies",
+        "version": "2.1.0",
+        "importance": "Medium",
+        "rule_name": "selective_column_encoding",
+        "function": "get_dummies",
+        "evaluator_function": "pandas.DataFrame.columns",
+        "threshold": {
+            "default": null,
+            "note": "Explicitly specify columns parameter to avoid encoding numeric features"
+        },
+        "description": "Automatically encodes all object/category dtype columns. Prevent accidental encoding of numeric features by explicitly specifying columns parameter.",
+        "id": "PDG009"
+    },
+    {
+        "api": "pandas.get_dummies",
+        "version": "2.1.0",
+        "importance": "Low",
+        "rule_name": "prefix_separator_consistency",
+        "function": "get_dummies",
+        "evaluator_function": null,
+        "threshold": {
+            "default": "_",
+            "note": "Must match across multiple encoding steps for column alignment"
+        },
+        "description": "prefix_sep parameter should remain consistent between training and inference to maintain predictable column naming patterns.",
+        "id": "PDG010"
+    }
+]

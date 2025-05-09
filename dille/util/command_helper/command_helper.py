@@ -7,7 +7,7 @@ import logging
 
 logger = logging.getLogger(__name__)
 
-T = TypeVar('T')
+T = TypeVar("T")
 
 
 class CommandResolverException(Exception):
@@ -28,8 +28,8 @@ class CommandHelper:
         self,
         subject: Any,
         command_prefix: str,
-        command_resolver: Callable[[T],  str] | None = None,
-        pass_key_to_command: bool = False
+        command_resolver: Callable[[T], str] | None = None,
+        pass_key_to_command: bool = False,
     ):
         self._subject = subject
         target_class = type(subject)
@@ -42,8 +42,7 @@ class CommandHelper:
             for name, method in inspect.getmembers(target_class, predicate=inspect.isfunction)
             if name in target_class.__dict__ and re.match(pattern, name)
         }
-        logger.info(
-            f"Loaded {len(self._methods)} methods in {target_class} with matching {self._command_prefix}")
+        logger.info(f"Loaded {len(self._methods)} methods in {target_class} with matching {self._command_prefix}")
 
     def safe_call(self, command: str | T, **kwargs) -> Tuple[bool, Any]:
         """Calls the command if such a command exists, otherwise returns False."""

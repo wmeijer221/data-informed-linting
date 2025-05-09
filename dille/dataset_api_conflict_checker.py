@@ -128,6 +128,7 @@ class DatasetApiConflictChecker(BaseChecker):
         indicative of whether they were met or not, just whether they were
         evaluated).
         """
+        # TODO: calls on objects (i.e., not libraries) get weird compound IDs.
         func_id = get_function_id_from_call(call_node)
 
         if func_id not in self._rules:

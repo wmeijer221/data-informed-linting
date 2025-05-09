@@ -22,6 +22,8 @@ DEFAULT_CONCRETE_KEY = "concrete_definitions"
 DEFAULT_INHERITS_KEY = "inherits"
 DEFAULT_ID_KEY = "id"
 
+DEFAULT_VARIABLES_KEY = "variables"
+
 
 logger = logging.getLogger(__name__)
 
@@ -157,6 +159,16 @@ class DefinitionLoader:
                     complete_definition.update(api_params)
                     complete_definition.update(endpoint_params)
                     complete_definition.update(concrete_definition)
+
+                    variables = dict()
+                    if DEFAULT_VARIABLES_KEY in api_params:
+                        variables.update(api_params[DEFAULT_VARIABLES_KEY])
+                    if DEFAULT_VARIABLES_KEY in endpoint_params:
+                        variables.update(endpoint_params[DEFAULT_VARIABLES_KEY])
+                    if DEFAULT_VARIABLES_KEY in concrete_definition:
+                        variables.update(concrete_definition[DEFAULT_VARIABLES_KEY])
+                    if len(variables) > 0:
+                        complete_definition[DEFAULT_VARIABLES_KEY] = variables
 
                     if self._inherits_key in complete_definition:
                         del complete_definition[self._inherits_key]

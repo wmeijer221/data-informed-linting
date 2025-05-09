@@ -60,6 +60,12 @@ def no_missing_data(context: EvaluationContext) -> bool:
 
 
 def no_high_cardinality(context: EvaluationContext) -> bool:
+    # is_categorical = data_is_categorical(context)
+    # # TODO: We make the assumpion that if it's categorical, the cardinality is low.
+    # # This is not true by definition.
+    # if is_categorical:
+    #     return True
+
     # TODO: the only rule that uses this is `SKRFF003` which is a rule on a property.
     # We don't support properties yet.
     logger.warning("NotImplementedWarning: `no_high_cardinality`.")
@@ -245,3 +251,36 @@ def is_normally_distributed(context: EvaluationContext) -> bool:
             return False
 
     return True
+
+
+def data_is_categorical(context: EvaluationContext) -> bool:
+    """
+    This rule fails if the inputted data is not categorical.
+    """
+    label_key = context.rule.variables["dataset"]
+    kwargs = build_kwargs(context.evaluated_ast_node, context.rule.parameters)
+    labels_name = kwargs[label_key]
+    data = context.dataset_tracker.get_properties(labels_name)
+    properties = data.properties
+
+    def all_features_are_categorical(filtered_features: pd.DataFrame) -> bool:
+        is_categorical = filtered_features.shape[1] == df_shape[1]
+        return is_categorical
+
+    chain = [
+        (
+            pd.DataFrame.select_dtypes,
+            {
+                # TODO: We include `object` because that's used for strings, but we really shouldn't allow that.
+                "include": ["category", "object", "character", "integer", "bool", "datetime"],
+                "self": data.dataset,
+            },
+        ),
+        all_features_are_categorical,
+    ]
+    categorical_features = properties.get_or_calculate_from_chain(
+        key_suffix="all_features_are_categorical", calculate_chain=chain
+    ).value
+    df_shape = properties.get_or_calculate(key_suffix="shape", calculate=pd.DataFrame.shape, self=data.dataset).value
+    is_categorical = categorical_features.shape[1] == df_shape[1]
+    return is_categorical

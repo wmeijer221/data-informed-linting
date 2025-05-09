@@ -37,12 +37,9 @@ class DataTracer:
     def __init__(self, data_backend: str, precomputed_path: Path):
         self._data: DataMapping = SafeDict(default_value=dict)
         self._supported_data_loading = get_supported_loaders(data_backend)
-        self._property_container_builder = PropertyContainerBuilder(
-            data_backend, precomputed_path)
-        self._get_ds_from = AstroidCommandHelper(
-            self, command_prefix="_get_dataset_from_")
-        self._add_ds_from = AstroidCommandHelper(
-            self, command_prefix="_add_dataset_from_")
+        self._property_container_builder = PropertyContainerBuilder(data_backend, precomputed_path)
+        self._get_ds_from = AstroidCommandHelper(self, command_prefix="_get_dataset_from_")
+        self._add_ds_from = AstroidCommandHelper(self, command_prefix="_add_dataset_from_")
 
     def add_dataset_from(self, node: astroid.NodeNG, **kwargs) -> bool:
         is_supported, success = self._add_ds_from.safe_call(node, **kwargs)
@@ -52,7 +49,10 @@ class DataTracer:
         return success
 
     def get_properties(
-        self, data_name: astroid.Name | astroid.AssignName | str, node: astroid.NodeNG | None = None
+        self,
+        data_name: astroid.Name | astroid.AssignName | str,
+        node: astroid.NodeNG | None = None,
+        use_geq: bool = False,
     ) -> Data | None:
         """
         Retrieve the properties associated with a given dataset name.
@@ -67,10 +67,12 @@ class DataTracer:
             node = node
             data_key = data_name
         else:
-            raise TypeError(
-                f"Expected astroid.Name but received {type(data_name)}")
+            raise TypeError(f"Expected astroid.Name but received {type(data_name)}")
 
         timestamp = self._get_timestamp_from_node(node)
+        # HACK: This is a workaround that most likely won't work when we redefine time.
+        if use_geq:
+            timestamp += 1
         data = self._get_data_at(data_key, timestamp)
 
         return data
@@ -133,8 +135,7 @@ class DataTracer:
         try:
             load_dataset = self._supported_data_loading(key=func_id)
         except UnsupportedLoaderException:
-            logger.warning(
-                f"Unsupported function id for data loading '{func_id}'")
+            logger.warning(f"Unsupported function id for data loading '{func_id}'")
             return None
 
         dataset = load_dataset(node)
@@ -177,8 +178,7 @@ class DataTracer:
 
     def _build_property_container(self, dataset_name: str, node: astroid.NodeNG) -> PropertyContainer | None:
         timestamp = self._get_timestamp_from_node(node)
-        properties = self._property_container_builder.build_property_container(
-            dataset_name, timestamp)
+        properties = self._property_container_builder.build_property_container(dataset_name, timestamp)
         return properties
 
     def _get_data_at(self, data_key: str, timestamp: int) -> Data | None:
@@ -189,7 +189,7 @@ class DataTracer:
         # NOTE: This assumes the data is stored as a queue.
         for t in self._data[data_key].keys():
             # NOTE: This assumption (>) is highly dependent on the granularity of time.
-            if t > timestamp:
+            if t >= timestamp:
                 break
             last_t = t
         if last_t is None:

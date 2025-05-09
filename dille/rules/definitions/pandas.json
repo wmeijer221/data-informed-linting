@@ -1,0 +1,70 @@
+{
+    "template_rules": [
+        {
+            "variables": {
+                "dataset": "data"
+            },
+            "rules": [
+                {
+                    "importance": "Critical",
+                    "rule_name": "Data Is Categorical",
+                    "evaluator_function": "dille.rules.evaluators.basics.data_is_categorical",
+                    "description": "The input data must be categorical",
+                    "id": "TMPLF100"
+                },
+                {
+                    "importance": "High",
+                    "rule_name": "Constructor Parameter Must Be Set",
+                    "evaluator_function": "dille.rules.evaluators.basics.constructor_parameter_must_be_set",
+                    "description": "The constructor parameter must be set",
+                    "id": "TMPLF101"
+                }
+            ]
+        }
+    ],
+    "concrete_rules": [
+        {
+            "version": "2.2.3",
+            "api": "pandas",
+            "rules": [
+                {
+                    "endpoint": "get_dummies",
+                    "parameters": [
+                        "data",
+                        "prefix",
+                        "prefix_sep",
+                        "dummy_na",
+                        "columns",
+                        "sparse",
+                        "drop_first",
+                        "dtype"
+                    ],
+                    "variables": {
+                        "default_parameters": {
+                            "prefix": null,
+                            "prefix_sep": "_",
+                            "dummy_na": false,
+                            "sparse": false,
+                            "drop_first": false,
+                            "dtype": "bool"
+                        }
+                    },
+                    "rules": [
+                        {
+                            "inherits": "TMPLF100",
+                            "id": "PDPDF000"
+                        },
+                        {
+                            "importance": "Medium",
+                            "rule_name": "Sensitivity To High Cardinality",
+                            "evaluator_function": "dille.rules.evaluators.basics.no_high_cardinality",
+                            "threshold": 100,
+                            "description": "The cardinality of the used input features is too large.",
+                            "id": "PDPDF004"
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

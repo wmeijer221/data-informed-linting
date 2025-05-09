@@ -72,6 +72,8 @@ class RuleResult:
 def evaluate(context: EvaluationContext) -> RuleResult:
     """Evaluates a rule using its evaluator function in the provided code/data context."""
 
+    # TODO: Add rules that check the inverse; i.e., if the data has some property, some constructor argument should be set.
+    # TODO: How to handle forward looking rules? (e.g., if the data has some property that must be accounted for using some other method.)
     meets_prereq = meets_constructor_requirement(context.rule, context.evaluated_ast_node, context.call_tracer)
     if meets_prereq:
         evaluate_rule: EvaluationRule = load_function_from_name(context.rule.evaluator_function)

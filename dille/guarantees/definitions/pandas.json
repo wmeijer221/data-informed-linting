@@ -1,0 +1,72 @@
+{
+    "template_definitions": [
+        {
+            "concrete_definitions": [
+                {
+                    "name": "all_features_are_categorical",
+                    "description": "Used to indicate that all features in a dataset are categorical.",
+                    "value": true,
+                    "id": "TMPLF100"
+                },
+                {
+                    "name": "all_features_are_categorical",
+                    "description": "Used to indicate that all features in a dataset are categorical.",
+                    "value": true,
+                    "id": "TMPLF100"
+                }
+            ]
+        }
+    ],
+    "api_definitions": [
+        {
+            "version": "2.2.3",
+            "api": "pandas",
+            "endpoint_definitions": [
+                {
+                    "endpoint": "get_dummies",
+                    "parameters": [
+                        "data",
+                        "prefix",
+                        "prefix_sep",
+                        "dummy_na",
+                        "columns",
+                        "sparse",
+                        "drop_first",
+                        "dtype"
+                    ],
+                    "variables": {
+                        "dataset": "data",
+                        "default_parameters": {
+                            "prefix": null,
+                            "prefix_sep": "_",
+                            "dummy_na": false,
+                            "columns": null,
+                            "sparse": false,
+                            "drop_first": false,
+                            "dtype": "bool"
+                        }
+                    },
+                    "concrete_definitions": [
+                        {
+                            "id": "PDPDG000",
+                            "inherits": "TMPLF100",
+                            "applies_to": "return"
+                        },
+                        {
+                            "name": "shape",
+                            "calculator": "dille.guarantees.calculators.pandas.calculate_get_dummies_output_shape",
+                            "applies_to": "return",
+                            "id": "PDPDG001"
+                        },
+                        {
+                            "name": "nunique",
+                            "calculator": "dille.guarantees.calculators.pandas.calculate_get_dummies_output_nunique",
+                            "applies_to": "return",
+                            "id": "PDPDG002"
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

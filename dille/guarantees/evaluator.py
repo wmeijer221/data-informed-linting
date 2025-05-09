@@ -15,7 +15,8 @@ from dille.util.dynamic_imports import load_function_from_name
 from dille.util.json_directory_reader import DirectoryReader
 
 # TODO: This key fully ignores the formatting used in the property while it shouldn't.
-PROPERTY_KEY_FORMAT = "guarantee;{}:{}"
+CALCULATED_PROPERTY_KEY_FORMAT = "guarantee;{}:{}"
+STATIC_PROPERTY_KEY_FORMAT = "guarantee;{}"
 
 logger = logging.getLogger(__name__)
 
@@ -81,8 +82,13 @@ class GuaranteeEvaluator:
         return value, True
 
     def _set_guarantees(self, source: astroid.Call, target: astroid.Name):
-        data = self._data_tracer.get_properties(target)
+        data = self._data_tracer.get_properties(target, use_geq=True)
         guarantees = self._calculate_guarantees_of(source)
+        # TODO: Add support to set multiple guarantees using the same method.
+        # This will prevent A LOT of duplicate code in the calculator methods.
         for guarantee, value in guarantees:
-            key = PROPERTY_KEY_FORMAT.format(guarantee.calculator, guarantee.name)
+            if guarantee.calculator is None:
+                key = STATIC_PROPERTY_KEY_FORMAT.format(guarantee.name)
+            else:
+                key = CALCULATED_PROPERTY_KEY_FORMAT.format(guarantee.calculator, guarantee.name)
             data.properties.set(key, value)
