@@ -45,11 +45,7 @@ class DataTracer:
             self, command_prefix="_add_dataset_from_")
 
     def add_dataset_from(self, node: astroid.NodeNG, **kwargs) -> bool:
-        is_supported, success = self._add_ds_from.safe_call(
-            key=node,
-            node=node,
-            **kwargs
-        )
+        is_supported, success = self._add_ds_from.safe_call(node, **kwargs)
         success = is_supported and success
         if not success:
             logger.warning(f"Could not resolve add_dataset_from for `{node}`")
@@ -80,11 +76,7 @@ class DataTracer:
         return data
 
     def _get_dataset_from(self, node: astroid.NodeNG, **kwargs) -> Tuple[bool, Data]:
-        success, res = self._get_ds_from.safe_call(
-            key=node,
-            node=node,
-            **kwargs
-        )
+        success, res = self._get_ds_from.safe_call(node, **kwargs)
         if not success:
             logger.warning(f"Could not resolve _get_dataset_from for `{node}`")
         return success, res
@@ -165,7 +157,7 @@ class DataTracer:
                 # TODO: Figure out how to implemen this.
                 dataset = None
         return dataset
-    
+
     def _get_dataset_from_attribute(self, node: astroid.Attribute) -> Any:
         source = node.expr
         _, source_data = self._get_dataset_from(source)
@@ -174,7 +166,7 @@ class DataTracer:
             value = getattr(source_data, node.attrname)
             return value
         return source_data
-    
+
     def _get_dataset_from_name(self, node: astroid.Name) -> Any:
         name = node.name
         timestamp = self._get_timestamp_from_node(node)
@@ -182,7 +174,6 @@ class DataTracer:
         if data is None:
             return None
         return data.dataset
-
 
     def _build_property_container(self, dataset_name: str, node: astroid.NodeNG) -> PropertyContainer | None:
         timestamp = self._get_timestamp_from_node(node)

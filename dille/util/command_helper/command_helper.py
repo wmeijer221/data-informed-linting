@@ -28,12 +28,14 @@ class CommandHelper:
         self,
         subject: Any,
         command_prefix: str,
-        command_resolver: Callable[[T],  str] | None = None
+        command_resolver: Callable[[T],  str] | None = None,
+        pass_key_to_command: bool = False
     ):
         self._subject = subject
         target_class = type(subject)
-        self._method_pattern = command_prefix
-        self._key_resolver = command_resolver
+        self._command_prefix = command_prefix
+        self._command_resolver = command_resolver
+        self._pass_key_to_command = pass_key_to_command
         pattern = re.compile(command_prefix)
         self._methods = {
             name: method
@@ -41,7 +43,7 @@ class CommandHelper:
             if name in target_class.__dict__ and re.match(pattern, name)
         }
         logger.info(
-            f"Loaded {len(self._methods)} methods in {target_class} with matching {self._method_pattern}")
+            f"Loaded {len(self._methods)} methods in {target_class} with matching {self._command_prefix}")
 
     def safe_call(self, command: str | T, **kwargs) -> Tuple[bool, Any]:
         """Calls the command if such a command exists, otherwise returns False."""
@@ -49,26 +51,33 @@ class CommandHelper:
             method = self.get_command(command)
         except KeyError:
             return False, None
-        res = method(self._subject, **kwargs)
+        res = self._call_method(method, command, **kwargs)
         return True, res
 
-    def call(self, key: str | T, **kwargs) -> Any:
-        method = self.get_command(key)
-        res = method(self._subject, **kwargs)
+    def call(self, command: str | T, **kwargs) -> Any:
+        method = self.get_command(command)
+        res = self._call_method(method, command, **kwargs)
         return res
 
-    def get_command(self, key: str | T) -> Callable:
-        if self._key_resolver is not None:
-            key = self._resolve_key(key)
-        method = self._methods[key]
+    def get_command(self, command: str | T) -> Callable:
+        if self._command_resolver is not None:
+            command = self._resolve_key(command)
+        method = self._methods[command]
         return method
+
+    def _call_method(self, method: Callable, command, **kwargs):
+        if self._pass_key_to_command:
+            res = method(self._subject, command, **kwargs)
+        else:
+            res = method(self._subject, **kwargs)
+        return res
 
     def _resolve_key(self, key: T) -> str:
         """
         Resolves the key to a method name.
         """
         try:
-            key = self._key_resolver(key)
+            key = self._command_resolver(key)
         except Exception as e:
             raise CommandResolverException(e)
         return key
