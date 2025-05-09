@@ -1,0 +1,74 @@
+from typing import Any, Tuple, TypeVar
+from collections.abc import Callable
+import regex as re
+import inspect
+
+import logging
+
+logger = logging.getLogger(__name__)
+
+T = TypeVar('T')
+
+
+class CommandResolverException(Exception):
+    """
+    Exception raised when the command resolver fails to resolve a key.
+    """
+
+
+class CommandHelper:
+    """
+    Implements support functionality for implementing a command pattern.
+    Given a subject, it will look for all methods with a given prefix, allowing
+    you call the method based on a key, omitting the hassle of finding the right
+    method for the right key.
+    """
+
+    def __init__(
+        self,
+        subject: Any,
+        command_prefix: str,
+        command_resolver: Callable[[T],  str] | None = None
+    ):
+        self._subject = subject
+        target_class = type(subject)
+        self._method_pattern = command_prefix
+        self._key_resolver = command_resolver
+        pattern = re.compile(command_prefix)
+        self._methods = {
+            name: method
+            for name, method in inspect.getmembers(target_class, predicate=inspect.isfunction)
+            if name in target_class.__dict__ and re.match(pattern, name)
+        }
+        logger.info(
+            f"Loaded {len(self._methods)} methods in {target_class} with matching {self._method_pattern}")
+
+    def safe_call(self, command: str | T, **kwargs) -> Tuple[bool, Any]:
+        """Calls the command if such a command exists, otherwise returns False."""
+        try:
+            method = self.get_command(command)
+        except KeyError:
+            return False, None
+        res = method(self._subject, **kwargs)
+        return True, res
+
+    def call(self, key: str | T, **kwargs) -> Any:
+        method = self.get_command(key)
+        res = method(self._subject, **kwargs)
+        return res
+
+    def get_command(self, key: str | T) -> Callable:
+        if self._key_resolver is not None:
+            key = self._resolve_key(key)
+        method = self._methods[key]
+        return method
+
+    def _resolve_key(self, key: T) -> str:
+        """
+        Resolves the key to a method name.
+        """
+        try:
+            key = self._key_resolver(key)
+        except Exception as e:
+            raise CommandResolverException(e)
+        return key

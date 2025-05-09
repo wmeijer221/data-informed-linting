@@ -12,7 +12,7 @@ from dille.rules.properties.property_container import PropertyContainer
 from dille.rules.properties.property_container_builder import PropertyContainerBuilder
 from dille.util.astroid_utils import get_function_id_from_call
 from dille.util.safe_dict import SafeDict
-from dille.util.method_handling.astroid_method_caller import AstroidMethodCaller
+from dille.util.command_helper.astroid_command_helper import AstroidCommandHelper
 
 
 logger = logging.getLogger(__name__)
@@ -39,13 +39,13 @@ class DataTracer:
         self._supported_data_loading = get_supported_loaders(data_backend)
         self._property_container_builder = PropertyContainerBuilder(
             data_backend, precomputed_path)
-        self._get_ds_from = AstroidMethodCaller(
-            self, method_pattern="_get_dataset_from_")
-        self._add_ds_from = AstroidMethodCaller(
-            self, method_pattern="_add_dataset_from_")
+        self._get_ds_from = AstroidCommandHelper(
+            self, command_prefix="_get_dataset_from_")
+        self._add_ds_from = AstroidCommandHelper(
+            self, command_prefix="_add_dataset_from_")
 
     def add_dataset_from(self, node: astroid.NodeNG, **kwargs) -> bool:
-        is_supported, success = self._add_ds_from.safe_call_from_key(
+        is_supported, success = self._add_ds_from.safe_call(
             key=node,
             node=node,
             **kwargs
@@ -80,7 +80,7 @@ class DataTracer:
         return data
 
     def _get_dataset_from(self, node: astroid.NodeNG, **kwargs) -> Tuple[bool, Data]:
-        success, res = self._get_ds_from.safe_call_from_key(
+        success, res = self._get_ds_from.safe_call(
             key=node,
             node=node,
             **kwargs
