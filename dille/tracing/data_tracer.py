@@ -24,6 +24,7 @@ DataMapping = Mapping[str, Mapping[int, "Data"]]
 class Data:
     """Data object to store datasets with their properties."""
 
+    # TODO: Replace `dataset` with an `ObjectProxy` object instead of a DataFrame.
     dataset: pd.DataFrame | None
     properties: PropertyContainer
 
