@@ -23,6 +23,7 @@ def meets_constructor_requirement(
         return True
     required_keywords = definition.with_constructor_parameter
 
+    # TODO: Add option to 'meet the requirement' of the hyperparameter not being set.
     # Verifies the requirement.
     trace = call_tracer.get_trace_from_call(evaluated_ast_node)
     # TODO: Generalize this such that we can use it for non-constructor parameters?

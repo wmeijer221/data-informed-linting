@@ -11,13 +11,6 @@
                     "evaluator_function": "dille.rules.evaluators.basics.data_is_categorical",
                     "description": "The input data must be categorical",
                     "id": "TMPLF100"
-                },
-                {
-                    "importance": "High",
-                    "rule_name": "Constructor Parameter Must Be Set",
-                    "evaluator_function": "dille.rules.evaluators.basics.constructor_parameter_must_be_set",
-                    "description": "The constructor parameter must be set",
-                    "id": "TMPLF101"
                 }
             ]
         }
