@@ -1,9 +1,12 @@
+from copy import deepcopy
+import logging
+
+import astroid
+import numpy as np
 import pandas as pd
-from typing import Sequence
 
 from dille.guarantees.guarantee_context import GuaranteeContext
-
-from dille.guarantees.guarantee_context import GuaranteeContext
+from dille.guarantees.calculated_guarantee import CalculatedGuarantee
 from dille.util.astroid_utils import build_kwargs
 
 # TODO: Add column names to the output properties, add nan to the properties.
@@ -12,8 +15,10 @@ from dille.util.astroid_utils import build_kwargs
 # Why would we not just apply the function to the sampled data? This should work
 # for basic preprocessing steps like get_dummies.
 
+logger = logging.getLogger(__name__)
 
-def calculate_get_dummies_output_shape(context: GuaranteeContext) -> Sequence:
+
+def calculate_get_dummies_output_shape(context: GuaranteeContext) -> CalculatedGuarantee:
     my_label_key = context.guarantee.variables["dataset"]
     my_kwargs = build_kwargs(context.evaluated_ast_node, context.guarantee.parameters)
     my_labels_name = my_kwargs[my_label_key]
@@ -58,10 +63,10 @@ def calculate_get_dummies_output_shape(context: GuaranteeContext) -> Sequence:
     columns = my_unique_values.sum() + len(copied_columns)
     output_shape = (my_shape[0], columns)
 
-    return output_shape
+    return CalculatedGuarantee(output_shape)
 
 
-def calculate_get_dummies_output_nunique(context: GuaranteeContext) -> Sequence:
+def calculate_get_dummies_output_nunique(context: GuaranteeContext) -> CalculatedGuarantee:
     # TODO: The bulk of this method is a copy of calculate_get_dummies_output_shape.
     my_label_key = context.guarantee.variables["dataset"]
     my_kwargs = build_kwargs(context.evaluated_ast_node, context.guarantee.parameters)
@@ -108,4 +113,37 @@ def calculate_get_dummies_output_nunique(context: GuaranteeContext) -> Sequence:
     for _ in range(dummies):
         nunique.append(2)
 
-    return nunique
+    return CalculatedGuarantee(nunique)
+
+
+def train_test_split_inherit_all_features(context: GuaranteeContext) -> CalculatedGuarantee:
+    assert isinstance(context.evaluated_ast_node, astroid.Call)
+    args = context.evaluated_ast_node.args
+
+    inherited_props = list()
+    for ds in args:
+        props = context.dataset_tracker.get_properties(ds).properties._properties
+        props_train = deepcopy(props)
+        props_test = deepcopy(props)
+
+        try:
+            data = context.dataset_tracker.get_properties(ds)
+            shape_prop = data.properties.get_or_calculate(pd.DataFrame.shape, key_suffix="shape", self=data.dataset)
+
+            # NOTE: Yes, this is supposed to happen twice.
+            train_size = np.ceil(shape_prop.value[0] * 0.25)
+            props_train[shape_prop.name] = (train_size, shape_prop.value[1])
+
+            test_size = shape_prop.value[0] - train_size
+            props_test[shape_prop.name] = (test_size, shape_prop.value[1])
+        except KeyError as e:
+            logger.error(f"Could not calculate shape: {e}")
+
+        inherited_props.append(props_train)
+        inherited_props.append(props_test)
+
+    return CalculatedGuarantee(
+        value=inherited_props,
+        is_aggregate=True,
+        is_tuple=True,
+    )

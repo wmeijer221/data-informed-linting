@@ -15,6 +15,7 @@ _DEFAULT_ENCODING = "utf-8"
 _DEFAULT_ADJUSTED_SAMPLE_MULTIPLIER = 2
 _DEFAULT_SAMPLE_RETRY_MAXIMUM = 50
 
+
 # TODO: This seems to undersample with more complex datasets (containing different datatypes, strings, etc.)
 class RapidCsvSampler:
     """

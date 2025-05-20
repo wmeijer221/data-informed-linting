@@ -1,11 +1,11 @@
 import pandas as pd
-from typing import Sequence
 
 from dille.guarantees.guarantee_context import GuaranteeContext
+from dille.guarantees.calculated_guarantee import CalculatedGuarantee
 from dille.util.astroid_utils import build_kwargs
 
 
-def mean_is_zscore_mean(context: GuaranteeContext) -> float:
+def mean_is_zscore_mean(context: GuaranteeContext) -> CalculatedGuarantee:
     my_label_key = context.guarantee.variables["dataset"]
     my_kwargs = build_kwargs(context.evaluated_ast_node, context.guarantee.parameters)
     my_labels_name = my_kwargs[my_label_key]
@@ -31,10 +31,10 @@ def mean_is_zscore_mean(context: GuaranteeContext) -> float:
     assert len(my_mean) == len(other_mean) and len(other_mean) == len(other_std), "Sequence lengths must be the same."
     new_mean = [(m - o) / s for m, o, s in zip(my_mean, other_mean, other_std)]
 
-    return new_mean
+    return CalculatedGuarantee(new_mean)
 
 
-def mean_is_offset_mean(context: GuaranteeContext) -> Sequence[float] | float:
+def mean_is_offset_mean(context: GuaranteeContext) -> CalculatedGuarantee:
     my_label_key = context.guarantee.variables["dataset"]
     my_kwargs = build_kwargs(context.evaluated_ast_node, context.guarantee.parameters)
     my_labels_name = my_kwargs[my_label_key]
@@ -56,10 +56,10 @@ def mean_is_offset_mean(context: GuaranteeContext) -> Sequence[float] | float:
     assert len(my_mean) == len(other_mean), "Sequence lengths must be the same."
     new_mean = [m - o for m, o in zip(my_mean, other_mean)]
 
-    return new_mean
+    return CalculatedGuarantee(new_mean)
 
 
-def std_is_std_ratio(context: GuaranteeContext) -> float:
+def std_is_std_ratio(context: GuaranteeContext) -> CalculatedGuarantee:
     my_label_key = context.guarantee.variables["dataset"]
     my_kwargs = build_kwargs(context.evaluated_ast_node, context.guarantee.parameters)
     my_labels_name = my_kwargs[my_label_key]
@@ -81,8 +81,8 @@ def std_is_std_ratio(context: GuaranteeContext) -> float:
     assert len(my_std) == len(other_std), "Sequence lengths must be the same."
     new_std = [m / o for m, o in zip(my_std, other_std)]
 
-    return new_std
+    return CalculatedGuarantee(new_std)
 
 
-def properties_are_identical(context: GuaranteeContext) -> float:
-    return 0
+def properties_are_identical(context: GuaranteeContext) -> CalculatedGuarantee:
+    return CalculatedGuarantee(0)

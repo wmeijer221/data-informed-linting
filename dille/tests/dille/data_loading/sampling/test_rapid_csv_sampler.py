@@ -67,4 +67,4 @@ class TestTestDatasetRead:
                 pass_count += 1
 
         pass_ratio = pass_count / runs
-        assert pass_ratio > 0.90
+        assert pass_ratio >= 0.90

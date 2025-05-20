@@ -17,4 +17,5 @@ class GuaranteeLoader(DefinitionLoaderPerAPIEndpoint):
         logger.info(f"Loading guarantees from '{str(self._directory_reader)}'")
         guarantees: Mapping[str, Guarantee] = super().load_per_api_endpoint()
         guarantees = ReadOnlyDict(guarantees)
+        logger.info(f"Loaded guarantees from {len(guarantees)} endpoints")
         return guarantees

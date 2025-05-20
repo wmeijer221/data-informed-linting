@@ -77,6 +77,42 @@
                     ]
                 }
             ]
+        },
+        {
+            "version": "1.6.1",
+            "api": "sklearn.model_selection",
+            "endpoint_definitions": [
+                {
+                    "endpoint": "train_test_split",
+                    "parameters": [
+                        "arrays",
+                        "test_size",
+                        "train_size",
+                        "random_state",
+                        "shuffle",
+                        "stratify"
+                    ],
+                    "variables": {
+                        "dataset": "data",
+                        "default_parameters": {
+                            "test_size": null,
+                            "train_size": 0.25,
+                            "__random_state_note": "The default is the complement of train_size.",
+                            "random_state": 0.75,
+                            "shuffle": true,
+                            "stratify": null
+                        }
+                    },
+                    "concrete_definitions": [
+                        {
+                            "name": "inherit_all_features",
+                            "calculator": "dille.guarantees.calculators.pandas.train_test_split_inherit_all_features",
+                            "applies_to": "return",
+                            "id": "PDPDG003"
+                        }
+                    ]
+                }
+            ]
         }
     ]
 }

@@ -113,18 +113,29 @@ class DataTracer:
                 `True` if the assignment node is identified and successfully added as a dataset, `False` otherwise.
         """
 
-        source_node = node.value
+        # NOTE: astroid.Assign.target is only length > 1 when you're doing a changed assignment; i.e., a = b = c = 1
+        for targets in node.targets:
+            targets = targets.elts if isinstance(targets, astroid.Tuple) else [targets]
 
-        # NOTE: I assume the target is one element of type AssignName.
-        dataset_name = node.targets[0].name
-        data = self._get_data_from(source_node, dataset_name=dataset_name)
-        if data is None:
-            # NOTE: Even though the data can be None, we will always add an entry as it is possible to add
-            # promised properties to the datasource later.
-            data = Data(None, PropertyContainer())
+            for target in targets:
+                if isinstance(target, astroid.Subscript):
+                    # NOTE: I assume the target is one element of type AssignName.
+                    assert isinstance(target.value, astroid.Name)
+                    assert isinstance(target.slice, astroid.Const)
+                    data_key = (target.value.name, target.slice.value)
+                # NOTE: I assume the target is one element of type AssignName.
+                elif isinstance(target, (astroid.Name, astroid.AssignName)):
+                    data_key = target.name
 
-        timestamp = self._get_timestamp_from_node(node)
-        self._data[dataset_name][timestamp] = data
+                source_node = node.value
+                data = self._get_data_from(source_node, dataset_name=data_key)
+                if data is None:
+                    # NOTE: Even though the data can be None, we will always add an entry as it is possible to add
+                    # promised properties to the datasource later.
+                    data = Data(None, PropertyContainer())
+
+                timestamp = self._get_timestamp_from_node(node)
+                self._data[data_key][timestamp] = data
 
         return True
 
@@ -147,6 +158,7 @@ class DataTracer:
         _, dataset = self._get_dataset_from(source)
         if dataset is None:
             return None
+
         # TODO: 1) I'm not sure if these are the only ones, and 2) we probably need some recursive solution to deal with lists?
         match type(node.slice):
             case astroid.List:
