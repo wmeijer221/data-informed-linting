@@ -15,11 +15,13 @@ class TestSklearnStandardScaler(pylint.testutils.CheckerTestCase):
     def test_adds_properties(self):
         """Message should be added if there is a chain indexing on pandas dataframe."""
 
-        tree = load_data_based_script_as_ast("simple_standard_scaler", ["numeric_uniform_dataset"])
+        tree = load_data_based_script_as_ast("simple_standard_scaler", [
+                                             "numeric_uniform_dataset"])
         self.walk(tree)
 
         dc: DataTracer = self.checker._data_context
-        props = dc.get_properties("scaled", tree.body[-1])
+        node = tree.body[-1]
+        props = dc.get_properties("scaled", node, use_geq=True)
         mean = props.properties.get_from_terminal("mean")
         assert len(mean) == 1
         mean = mean[0]
