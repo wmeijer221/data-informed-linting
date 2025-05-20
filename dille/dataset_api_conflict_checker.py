@@ -10,9 +10,9 @@ from dille.guarantees.evaluator import GuaranteeEvaluator
 from dille.rules.evaluation import evaluate, EvaluationContext, RuleResult, EvaluationStatus
 from dille.rules.loading import RuleLoader
 from dille.rules.rule import Rule
-from dille.tracing.data_tracer import DataTracer
-from dille.tracing.data_trace_storing import save_data_state_to_file
-from dille.tracing.object_call_tracer import ObjectCallTracer
+from dille.tracing.data_tracing.data_tracer import DataTracer
+from dille.tracing.data_tracing.serialization.data_trace_storing import save_data_state_to_file
+from dille.tracing.call_tracing.object_call_tracer import ObjectCallTracer
 from dille.util.astroid_utils import get_function_id_from_call
 from dille.util.json_directory_reader import JsonDirectoryReader
 from dille.util.pylint_id_counter import PylintIDCounter

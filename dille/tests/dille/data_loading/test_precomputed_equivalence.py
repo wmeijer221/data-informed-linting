@@ -10,7 +10,7 @@ import pytest
 from pylint.testutils.unittest_linter import UnittestLinter
 
 from dille.dataset_api_conflict_checker import DatasetApiConflictChecker, DatasetApiConflictCheckerConfig
-from dille.rules.properties.property_container_builder import PropertyContainerBuilder
+from dille.tracing.data_tracing.properties.property_container_builder import PropertyContainerBuilder
 
 from dille.tests.resources.resource_management import (
     load_data_based_script_as_ast_body,

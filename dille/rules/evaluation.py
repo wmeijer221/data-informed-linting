@@ -5,8 +5,8 @@ from typing import Dict, Any, Callable
 import astroid
 
 from dille.rules.rule import Rule
-from dille.tracing.data_tracer import DataTracer
-from dille.tracing.object_call_tracer import ObjectCallTracer
+from dille.tracing.data_tracing.data_tracer import DataTracer
+from dille.tracing.call_tracing.object_call_tracer import ObjectCallTracer
 from dille.util.dynamic_imports import load_function_from_name
 from dille.definitions.prerequisites.evaluate import meets_constructor_requirement
 

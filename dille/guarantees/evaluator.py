@@ -8,8 +8,8 @@ from dille.definitions.prerequisites.evaluate import meets_constructor_requireme
 from dille.guarantees.guarantee import Guarantee
 from dille.guarantees.guarantee_context import GuaranteeContext
 from dille.guarantees.loading import GuaranteeLoader
-from dille.tracing.data_tracer import DataTracer
-from dille.tracing.object_call_tracer import ObjectCallTracer
+from dille.tracing.data_tracing.data_tracer import DataTracer
+from dille.tracing.call_tracing.object_call_tracer import ObjectCallTracer
 from dille.util.astroid_utils import get_function_id_from_call
 from dille.util.dynamic_imports import load_function_from_name
 from dille.util.json_directory_reader import DirectoryReader

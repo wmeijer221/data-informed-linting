@@ -2,7 +2,7 @@ import pandas as pd
 
 from dille.config import get_setting, ConfigKeys
 from dille.rules.evaluation import EvaluationContext
-from dille.tracing.data_tracer import Data
+from dille.tracing.data_tracing.data_tracer import Data
 from dille.util.astroid_utils import build_kwargs
 from dille.rules.evaluators.helpers.t_test import many_column_aggregate_t_test
 

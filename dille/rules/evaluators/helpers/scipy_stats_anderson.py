@@ -1,7 +1,7 @@
 import pandas as pd
 from scipy import stats
 
-from dille.tracing.data_tracer import Data
+from dille.tracing.data_tracing.data_tracer import Data
 
 
 def calculate_anderson_for_all_columns(*, data: Data, dist: str):

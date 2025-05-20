@@ -1,7 +1,7 @@
 from scipy import stats
 import pandas as pd
 
-from dille.tracing.data_tracer import Data
+from dille.tracing.data_tracing.data_tracer import Data
 
 
 def calculate_shapiro_for_all_columns(*, data: Data, **kwargs):

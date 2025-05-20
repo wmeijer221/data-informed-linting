@@ -7,9 +7,9 @@ from pathlib import Path
 import os
 
 
-from dille.tracing.data_tracer import DataTracer, Data
-from dille.rules.properties.property import DataProperty
-from dille.rules.properties.property_container import PropertyContainer
+from dille.tracing.data_tracing.data_tracer import DataTracer, Data
+from dille.tracing.data_tracing.properties.property import DataProperty
+from dille.tracing.data_tracing.properties.property_container import PropertyContainer
 
 
 logger = logging.getLogger(__name__)

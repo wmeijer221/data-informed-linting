@@ -4,7 +4,7 @@ import logging
 # TODO: Use TypeVar instead of Any?
 from typing import Any, Tuple
 
-from dille.rules.properties.property import DataProperty
+from dille.tracing.data_tracing.properties.property import DataProperty
 
 logger = logging.getLogger(__name__)
 

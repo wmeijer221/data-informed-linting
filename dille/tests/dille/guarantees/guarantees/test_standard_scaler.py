@@ -1,7 +1,7 @@
 import pylint.testutils
 
 from dille.dataset_api_conflict_checker import DatasetApiConflictChecker
-from dille.tracing.data_tracer import DataTracer
+from dille.tracing.data_tracing.data_tracer import DataTracer
 
 
 from dille.tests.resources.resource_management import load_data_based_script_as_ast

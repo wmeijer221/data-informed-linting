@@ -8,8 +8,8 @@ import astroid
 import pandas as pd
 
 from dille.data_loading.loader import get_supported_loaders, UnsupportedLoaderException
-from dille.rules.properties.property_container import PropertyContainer
-from dille.rules.properties.property_container_builder import PropertyContainerBuilder
+from dille.tracing.data_tracing.properties.property_container import PropertyContainer
+from dille.tracing.data_tracing.properties.property_container_builder import PropertyContainerBuilder
 from dille.util.astroid_utils import get_function_id_from_call
 from dille.util.safe_dict import SafeDict
 from dille.util.command_helper.astroid_command_helper import AstroidCommandHelper

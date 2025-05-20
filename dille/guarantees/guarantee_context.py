@@ -2,8 +2,8 @@ import astroid
 from dataclasses import dataclass
 
 from dille.guarantees.guarantee import Guarantee
-from dille.tracing.data_tracer import DataTracer
-from dille.tracing.object_call_tracer import ObjectCallTracer
+from dille.tracing.data_tracing.data_tracer import DataTracer
+from dille.tracing.call_tracing.object_call_tracer import ObjectCallTracer
 
 
 @dataclass

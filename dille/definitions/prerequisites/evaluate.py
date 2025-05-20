@@ -1,7 +1,7 @@
 import astroid
 
 from dille.definitions.definition import Definition
-from dille.tracing.object_call_tracer import ObjectCallTracer
+from dille.tracing.call_tracing.object_call_tracer import ObjectCallTracer
 from dille.definitions.prerequisites.parameter_prerequisite import ConstructorParameterPrerequisite
 
 
