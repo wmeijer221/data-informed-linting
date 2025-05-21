@@ -1,76 +1,298 @@
-from catboost import Pool
-from sklearn.metrics import roc_auc_score
-from catboost import CatBoostClassifier
-from sklearn.model_selection import train_test_split
-
+import sklearn.ensemble
+import sklearn.metrics
+import sklearn.model_selection
+import sklearn.preprocessing
+import sklearn.svm
+import numpy
 import pandas
-from jupyter_client.session import utcnow
-trd = pandas.read_csv('./data/cs-training.csv')
-tsd = pandas.read_csv('./data/cs-test.csv')
 
-
-df = trd.drop(['Unnamed: 0'], axis=1)
-
-df_numeric = df.select_dtypes(include='number')
-dil_df_median = df_numeric.median()
-df_numeric.fillna(dil_df_median, inplace=True)
-
-df_object = df.select_dtypes(exclude='number')
-df_numeric = df_numeric.drop(['SeriousDlqin2yrs'], axis=1)
-
-X = df_numeric
-y = df[['SeriousDlqin2yrs']]
-
-X_train, X_valid, y_train, y_valid = train_test_split(
-    X, y, test_size=0.3, random_state=42)
-
-X_valid1, X_valid2, y_valid1, y_valid2 = train_test_split(
-    X_valid, y_valid, test_size=0.5, random_state=42)
-
-cat_features = ['NumberRealEstateLoansOrLines', 'NumberOfOpenCreditLinesAndLoans',
-                'NumberOfTime30-59DaysPastDueNotWorse', 'age', 'NumberOfTime60-89DaysPastDueNotWorse']
-eval_pool = Pool(X_valid1, y_valid1, cat_features)
-cl = CatBoostClassifier(eval_metric='AUC', random_seed=42)
-cl.fit(X_train, y_train, cat_features,
-       eval_set=eval_pool,
-       early_stopping_rounds=100,
-       use_best_model=True,
-       verbose=0)
-
-p_valid2 = cl.predict_proba(X_valid2)
-p_valid2 = p_valid2[:, 1]
-dil_roc_auc_score = roc_auc_score(y_valid2, p_valid2)
-print(dil_roc_auc_score)
-
-dil_fi_data = cl.feature_importances_
-dil_fi_index = df.drop('SeriousDlqin2yrs', axis=1)
-dil_fi_index = dil_fi_index.columns
-dil_fi_columns = ["Importance"]
-feat_importances = pandas.DataFrame(
-    dil_fi_data, index=dil_fi_index, columns=["Importance"])
-feat_importances.sort_values(by='Importance', ascending=False, inplace=True)
-
-test = trd.drop(['Unnamed: 0'], axis=1)
-
-test_n = test.select_dtypes(include='number')
-dil_test_n_median = test_n.median()
-test_n.fillna(dil_test_n_median, inplace=True)
-
-test_n = test_n.drop(['SeriousDlqin2yrs'], axis=1)
-X_test_2 = test_n
-
-dil_predictions = cl.predict_proba(X_test_2)
-predictions = dil_predictions[:, 1]
-
-submission = pandas.DataFrame({'Id': test.index+1, 'Probability': predictions})
-submission.to_csv('./data/submission.csv', index=False)
-
-out = pandas.read_csv("./data/sampleEntry.csv")
-X_test = tsd.drop(["Unnamed: 0", "SeriousDlqin2yrs"], axis=1)
-dil_X_test_median = X_test.dropna()
-dil_X_test_median = dil_X_test_median.median()
-X_test = X_test.fillna(dil_X_test_median)
-
-out_probability = cl.predict_proba(X_test)
-out["Probability"] = out_probability[:, 1]
-out.to_csv("submission.csv", index=False)
+data = pandas.read_csv("./data/datasets/Training.csv")
+# data = data.dropna(axis=1)
+data = data[
+    [
+        "itching",
+        "skin_rash",
+        "nodal_skin_eruptions",
+        "continuous_sneezing",
+        "shivering",
+        "chills",
+        "joint_pain",
+        "stomach_pain",
+        "acidity",
+        "ulcers_on_tongue",
+        "muscle_wasting",
+        "vomiting",
+        "burning_micturition",
+        "spotting_ urination",
+        "fatigue",
+        "weight_gain",
+        "anxiety",
+        "cold_hands_and_feets",
+        "mood_swings",
+        "weight_loss",
+        "restlessness",
+        "lethargy",
+        "patches_in_throat",
+        "irregular_sugar_level",
+        "cough",
+        "high_fever",
+        "sunken_eyes",
+        "breathlessness",
+        "sweating",
+        "dehydration",
+        "indigestion",
+        "headache",
+        "yellowish_skin",
+        "dark_urine",
+        "nausea",
+        "loss_of_appetite",
+        "pain_behind_the_eyes",
+        "back_pain",
+        "constipation",
+        "abdominal_pain",
+        "diarrhoea",
+        "mild_fever",
+        "yellow_urine",
+        "yellowing_of_eyes",
+        "acute_liver_failure",
+        "fluid_overload",
+        "swelling_of_stomach",
+        "swelled_lymph_nodes",
+        "malaise",
+        "blurred_and_distorted_vision",
+        "phlegm",
+        "throat_irritation",
+        "redness_of_eyes",
+        "sinus_pressure",
+        "runny_nose",
+        "congestion",
+        "chest_pain",
+        "weakness_in_limbs",
+        "fast_heart_rate",
+        "pain_during_bowel_movements",
+        "pain_in_anal_region",
+        "bloody_stool",
+        "irritation_in_anus",
+        "neck_pain",
+        "dizziness",
+        "cramps",
+        "bruising",
+        "obesity",
+        "swollen_legs",
+        "swollen_blood_vessels",
+        "puffy_face_and_eyes",
+        "enlarged_thyroid",
+        "brittle_nails",
+        "swollen_extremeties",
+        "excessive_hunger",
+        "extra_marital_contacts",
+        "drying_and_tingling_lips",
+        "slurred_speech",
+        "knee_pain",
+        "hip_joint_pain",
+        "muscle_weakness",
+        "stiff_neck",
+        "swelling_joints",
+        "movement_stiffness",
+        "spinning_movements",
+        "loss_of_balance",
+        "unsteadiness",
+        "weakness_of_one_body_side",
+        "loss_of_smell",
+        "bladder_discomfort",
+        "foul_smell_of urine",
+        "continuous_feel_of_urine",
+        "passage_of_gases",
+        "internal_itching",
+        "toxic_look_(typhos)",
+        "depression",
+        "irritability",
+        "muscle_pain",
+        "altered_sensorium",
+        "red_spots_over_body",
+        "belly_pain",
+        "abnormal_menstruation",
+        "dischromic _patches",
+        "watering_from_eyes",
+        "increased_appetite",
+        "polyuria",
+        "family_history",
+        "mucoid_sputum",
+        "rusty_sputum",
+        "lack_of_concentration",
+        "visual_disturbances",
+        "receiving_blood_transfusion",
+        "receiving_unsterile_injections",
+        "coma",
+        "stomach_bleeding",
+        "distention_of_abdomen",
+        "history_of_alcohol_consumption",
+        "fluid_overload.1",
+        "blood_in_sputum",
+        "prominent_veins_on_calf",
+        "palpitations",
+        "painful_walking",
+        "pus_filled_pimples",
+        "blackheads",
+        "scurring",
+        "skin_peeling",
+        "silver_like_dusting",
+        "small_dents_in_nails",
+        "inflammatory_nails",
+        "blister",
+        "red_sore_around_nose",
+        "yellow_crust_ooze",
+    ]
+]
+encoder = sklearn.preprocessing.LabelEncoder()
+data["prognosis"] = encoder.fit_transform(data["prognosis"])
+X = data[
+    [
+        "itching",
+        "skin_rash",
+        "nodal_skin_eruptions",
+        "continuous_sneezing",
+        "shivering",
+        "chills",
+        "joint_pain",
+        "stomach_pain",
+        "acidity",
+        "ulcers_on_tongue",
+        "muscle_wasting",
+        "vomiting",
+        "burning_micturition",
+        "spotting_ urination",
+        "fatigue",
+        "weight_gain",
+        "anxiety",
+        "cold_hands_and_feets",
+        "mood_swings",
+        "weight_loss",
+        "restlessness",
+        "lethargy",
+        "patches_in_throat",
+        "irregular_sugar_level",
+        "cough",
+        "high_fever",
+        "sunken_eyes",
+        "breathlessness",
+        "sweating",
+        "dehydration",
+        "indigestion",
+        "headache",
+        "yellowish_skin",
+        "dark_urine",
+        "nausea",
+        "loss_of_appetite",
+        "pain_behind_the_eyes",
+        "back_pain",
+        "constipation",
+        "abdominal_pain",
+        "diarrhoea",
+        "mild_fever",
+        "yellow_urine",
+        "yellowing_of_eyes",
+        "acute_liver_failure",
+        "fluid_overload",
+        "swelling_of_stomach",
+        "swelled_lymph_nodes",
+        "malaise",
+        "blurred_and_distorted_vision",
+        "phlegm",
+        "throat_irritation",
+        "redness_of_eyes",
+        "sinus_pressure",
+        "runny_nose",
+        "congestion",
+        "chest_pain",
+        "weakness_in_limbs",
+        "fast_heart_rate",
+        "pain_during_bowel_movements",
+        "pain_in_anal_region",
+        "bloody_stool",
+        "irritation_in_anus",
+        "neck_pain",
+        "dizziness",
+        "cramps",
+        "bruising",
+        "obesity",
+        "swollen_legs",
+        "swollen_blood_vessels",
+        "puffy_face_and_eyes",
+        "enlarged_thyroid",
+        "brittle_nails",
+        "swollen_extremeties",
+        "excessive_hunger",
+        "extra_marital_contacts",
+        "drying_and_tingling_lips",
+        "slurred_speech",
+        "knee_pain",
+        "hip_joint_pain",
+        "muscle_weakness",
+        "stiff_neck",
+        "swelling_joints",
+        "movement_stiffness",
+        "spinning_movements",
+        "loss_of_balance",
+        "unsteadiness",
+        "weakness_of_one_body_side",
+        "loss_of_smell",
+        "bladder_discomfort",
+        "foul_smell_of urine",
+        "continuous_feel_of_urine",
+        "passage_of_gases",
+        "internal_itching",
+        "toxic_look_(typhos)",
+        "depression",
+        "irritability",
+        "muscle_pain",
+        "altered_sensorium",
+        "red_spots_over_body",
+        "belly_pain",
+        "abnormal_menstruation",
+        "dischromic _patches",
+        "watering_from_eyes",
+        "increased_appetite",
+        "polyuria",
+        "family_history",
+        "mucoid_sputum",
+        "rusty_sputum",
+        "lack_of_concentration",
+        "visual_disturbances",
+        "receiving_blood_transfusion",
+        "receiving_unsterile_injections",
+        "coma",
+        "stomach_bleeding",
+        "distention_of_abdomen",
+        "history_of_alcohol_consumption",
+        "fluid_overload.1",
+        "blood_in_sputum",
+        "prominent_veins_on_calf",
+        "palpitations",
+        "painful_walking",
+        "pus_filled_pimples",
+        "blackheads",
+        "scurring",
+        "skin_peeling",
+        "silver_like_dusting",
+        "small_dents_in_nails",
+        "inflammatory_nails",
+        "blister",
+        "red_sore_around_nose",
+        "yellow_crust_ooze",
+    ]
+]
+y = data["prognosis"]
+X_train, X_test, y_train, y_test = sklearn.model_selection.train_test_split(X, y, test_size=0.2, random_state=24)
+rf_model = sklearn.ensemble.RandomForestClassifier(random_state=18)
+svc_model = sklearn.svm.SVC()
+rf_model.fit(X_train, y_train)
+svc_model.fit(X_train, y_train)
+rf_train_preds = rf_model.predict(X_train)
+rf_test_preds = rf_model.predict(X_test)
+svc_train_preds = svc_model.predict(X_train)
+svc_test_preds = svc_model.predict(X_test)
+rf_train_accuracy = sklearn.metrics.accuracy_score(y_train, rf_train_preds)
+rf_test_accuracy = sklearn.metrics.accuracy_score(y_test, rf_test_preds)
+svc_train_accuracy = sklearn.metrics.accuracy_score(y_train, svc_train_preds)
+svc_test_accuracy = sklearn.metrics.accuracy_score(y_test, svc_test_preds)

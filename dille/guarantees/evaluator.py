@@ -14,6 +14,7 @@ from dille.tracing.call_tracing.object_call_tracer import ObjectCallTracer
 from dille.util.astroid_utils import get_function_id_from_call
 from dille.util.dynamic_imports import load_function_from_name
 from dille.util.json_directory_reader import DirectoryReader
+from dille.util.command_helper.astroid_command_helper import AstroidCommandHelper
 
 # TODO: This key fully ignores the formatting used in the property while it shouldn't.
 CALCULATED_PROPERTY_KEY_FORMAT = "guarantee;{}:{}"
@@ -31,6 +32,8 @@ class GuaranteeEvaluator:
         self._data_tracer = data_tracer
         self._call_tracer = call_tracer
 
+        self._guarantee_applyer = AstroidCommandHelper(subject=self, command_prefix="_apply_guarantees_to_")
+
     def apply_guarantees_on_operands_of(self, call_node: astroid.Call) -> bool:
         # raise NotImplementedError()
         return False
@@ -40,20 +43,13 @@ class GuaranteeEvaluator:
         if not isinstance(source, astroid.Call):
             return False
 
-        # NOTE: the astroid.assign.targets is only >= 1 in chainged assignments; i.e., a = b = c = 1
-        for targets in assign_node.targets:
+        guarantees = list(self._calculate_guarantees_of(source))
 
-            if isinstance(targets, astroid.Tuple):
-                targets = list(targets.elts)
-                # TODO: We assume the target is a name, this cannot be true.
-                assert all(
-                    isinstance(target, (astroid.AssignName, astroid.Name)) for target in targets
-                ), f"Assignment {assign_node} is not assigning to a name, skipping"
-                self._set_guarantees_tuple(source, targets)
-            elif isinstance(targets, (astroid.Name, astroid.AssignName)):
-                self._set_guarantees(source, targets)
-            else:
-                raise NotImplementedError(f"Cannot handle assignment to {targets} in {assign_node}")
+        for target in assign_node.targets:
+            success, _ = self._guarantee_applyer.safe_call(target, guarantees=guarantees)
+            if not success:
+                logger.warning(f"Unsupported assignment of guarantee to {type(target)} object")
+
         return True
 
     def _calculate_guarantees_of(self, call_node: astroid.Call) -> Generator[Tuple[Guarantee, CalculatedGuarantee]]:
@@ -97,9 +93,8 @@ class GuaranteeEvaluator:
             key = CALCULATED_PROPERTY_KEY_FORMAT.format(guarantee.calculator, guarantee.name)
         return key
 
-    def _set_guarantees(self, source: astroid.Call, target: astroid.Name):
+    def _apply_guarantees_to_name(self, target: astroid.Name, guarantees: List[CalculatedGuarantee]):
         data = self._data_tracer.get_properties(target, use_geq=True)
-        guarantees = self._calculate_guarantees_of(source)
         # TODO: Add support to set multiple guarantees using the same method.
         # This will prevent A LOT of duplicate code in the calculator methods.
         for guarantee, value in guarantees:
@@ -109,9 +104,16 @@ class GuaranteeEvaluator:
                 key = COMPOUND_PROPERTY_KEY_FORMAT.format(key_prefix, key)
                 data.properties.set(key, val)
 
-    def _set_guarantees_tuple(self, source: astroid.Call, targets: List[astroid.Name]):
-        guarantees = self._calculate_guarantees_of(source)
-        guarantees = list(guarantees)
+    def _apply_guarantees_to_assignname(self, target: astroid.AssignName, guarantees: List[CalculatedGuarantee]):
+        res = self._apply_guarantees_to_name(target, guarantees=guarantees)
+        return res
+
+    def _apply_guarantees_to_tuple(self, target: astroid.Tuple, guarantees: List[CalculatedGuarantee]):
+        targets = list(target.elts)
+        # TODO: We assume the target is a name, this cannot be true.
+        assert all(
+            isinstance(ele, (astroid.AssignName, astroid.Name)) for ele in target
+        ), f"Assignment {target} is not assigning to a name, skipping"
         for idx, target in enumerate(targets):
             data = self._data_tracer.get_properties(target, use_geq=True)
             # TODO: Add support to set multiple guarantees using the same method.
@@ -125,3 +127,7 @@ class GuaranteeEvaluator:
                     key_prefix = self._get_guarantee_name(guarantee)
                     key = COMPOUND_PROPERTY_KEY_FORMAT.format(key_prefix, key)
                     data.properties.set(key, val)
+
+    def _apply_guarantees_to_subscript(self, target: astroid.Subscript, guarantees: List[CalculatedGuarantee]):
+        #
+        pass
