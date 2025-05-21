@@ -1,6 +1,7 @@
-from collections.abc import Callable, Generator
+from collections.abc import Callable, Generator, Sequence
 import logging
-from typing import Tuple, List
+from typing import Tuple, List, Any
+import itertools
 
 import astroid
 
@@ -32,7 +33,8 @@ class GuaranteeEvaluator:
         self._data_tracer = data_tracer
         self._call_tracer = call_tracer
 
-        self._guarantee_applyer = AstroidCommandHelper(subject=self, command_prefix="_apply_guarantees_to_")
+        self._guarantee_applyer = AstroidCommandHelper(
+            subject=self, command_prefix="_apply_guarantees_to_")
 
     def apply_guarantees_on_operands_of(self, call_node: astroid.Call) -> bool:
         # raise NotImplementedError()
@@ -43,31 +45,52 @@ class GuaranteeEvaluator:
         if not isinstance(source, astroid.Call):
             return False
 
-        guarantees = list(self._calculate_guarantees_of(source))
+        guarantees = self._calculate_guarantees_of(source)
 
-        for target in assign_node.targets:
-            success, _ = self._guarantee_applyer.safe_call(target, guarantees=guarantees)
-            if not success:
-                logger.warning(f"Unsupported assignment of guarantee to {type(target)} object")
+        for (guarantee, calculated), target in itertools.product(guarantees, assign_node.targets):
+            # Transforms all output to look like its an aggregate, so we can do uniform processing.
+            if calculated.is_aggregate:
+                agg_value = {
+                    COMPOUND_PROPERTY_KEY_FORMAT.format(self._get_guarantee_name(guarantee), key):
+                    value for key, value in calculated.value.items()
+                }
+            else:
+                agg_value = {self._get_guarantee_name(
+                    guarantee): calculated.value}
+
+            # Assigns the property to the target.
+            for key, value in agg_value.items():
+                success, _ = self._guarantee_applyer.safe_call(
+                    target,
+                    key=key,
+                    value=value
+                )
+                if not success:
+                    logger.warning(
+                        f"Unsupported assignment of guarantee to {type(target)} object. Skipping the other properties.")
+                    break
 
         return True
 
     def _calculate_guarantees_of(self, call_node: astroid.Call) -> Generator[Tuple[Guarantee, CalculatedGuarantee]]:
         func_id = get_function_id_from_call(call_node)
         if func_id not in self._guarantees:
-            logger.warning(f"Could not find guarantee for function id '{func_id}'")
+            logger.warning(
+                f"Could not find guarantee for function id '{func_id}'")
             return False
         guarantees = self._guarantees[func_id]
 
         for guarantee in guarantees:
-            result, success = self._calculate_guarantee_of(call_node, guarantee)
+            result, success = self._calculate_guarantee_of(
+                call_node, guarantee)
             if success:
                 yield (guarantee, result)
 
     def _calculate_guarantee_of(
         self, call_node: astroid.Call, guarantee: Guarantee
     ) -> Tuple[CalculatedGuarantee, bool]:
-        meets_prereq = meets_constructor_requirement(guarantee, call_node, self._call_tracer)
+        meets_prereq = meets_constructor_requirement(
+            guarantee, call_node, self._call_tracer)
         if not meets_prereq:
             return None, False
 
@@ -75,13 +98,16 @@ class GuaranteeEvaluator:
             return guarantee.value, True
 
         calculate: Callable = load_function_from_name(guarantee.calculator)
-        context = GuaranteeContext(guarantee, call_node, self._data_tracer, self._call_tracer)
+        context = GuaranteeContext(
+            guarantee, call_node, self._data_tracer, self._call_tracer)
 
         try:
             result = calculate(context)
-            assert isinstance(result, CalculatedGuarantee), f"Guarantee {type(result)} is not a CalculatedGuarantee"
+            assert isinstance(
+                result, CalculatedGuarantee), f"Guarantee {type(result)} is not a CalculatedGuarantee"
         except Exception as e:
-            logger.error(f"Could not calculate guarantee property {guarantee.calculator}: {e}")
+            logger.error(
+                f"Could not calculate guarantee property {guarantee.calculator}: {e}")
             return None, False
 
         return (result, True)
@@ -90,44 +116,33 @@ class GuaranteeEvaluator:
         if guarantee.calculator is None:
             key = STATIC_PROPERTY_KEY_FORMAT.format(guarantee.name)
         else:
-            key = CALCULATED_PROPERTY_KEY_FORMAT.format(guarantee.calculator, guarantee.name)
+            key = CALCULATED_PROPERTY_KEY_FORMAT.format(
+                guarantee.calculator, guarantee.name)
         return key
 
-    def _apply_guarantees_to_name(self, target: astroid.Name, guarantees: List[CalculatedGuarantee]):
+    def _apply_guarantees_to_name(self, target: astroid.Name, key: str, value: Any):
         data = self._data_tracer.get_properties(target, use_geq=True)
-        # TODO: Add support to set multiple guarantees using the same method.
-        # This will prevent A LOT of duplicate code in the calculator methods.
-        for guarantee, value in guarantees:
-            value = value.value if value.is_aggregate else {self._get_guarantee_name(guarantee): value.value}
-            for key, val in value.items():
-                key_prefix = self._get_guarantee_name(guarantee)
-                key = COMPOUND_PROPERTY_KEY_FORMAT.format(key_prefix, key)
-                data.properties.set(key, val)
+        data.properties.set(key, value)
 
-    def _apply_guarantees_to_assignname(self, target: astroid.AssignName, guarantees: List[CalculatedGuarantee]):
-        res = self._apply_guarantees_to_name(target, guarantees=guarantees)
-        return res
+    def _apply_guarantees_to_assignname(self, target: astroid.AssignName, key: str, value: Any):
+        self._apply_guarantees_to_name(target, key, value)
 
-    def _apply_guarantees_to_tuple(self, target: astroid.Tuple, guarantees: List[CalculatedGuarantee]):
-        targets = list(target.elts)
+    def _apply_guarantees_to_tuple(self, targets: astroid.Tuple, key: str, value: List[Any]):
         # TODO: We assume the target is a name, this cannot be true.
-        assert all(
-            isinstance(ele, (astroid.AssignName, astroid.Name)) for ele in target
-        ), f"Assignment {target} is not assigning to a name, skipping"
-        for idx, target in enumerate(targets):
+        assert all(isinstance(ele, (astroid.AssignName, astroid.Name)) for ele in target), \
+            f"Assignment {target} is not assigning to a name, skipping"
+        assert isinstance(value, Sequence), \
+            "Trying to assign non-indexable object to a tuple"
+
+        for idx, target in enumerate(targets.elts):
             data = self._data_tracer.get_properties(target, use_geq=True)
-            # TODO: Add support to set multiple guarantees using the same method.
-            # This will prevent A LOT of duplicate code in the calculator methods.
-            for guarantee, value in guarantees:
-                assert value.is_tuple, f"Guarantee {type(value)} is not a tuple of guarantees"
+            val = value[idx]
+            data.properties.set(key, val)
 
-                value = value[idx] if value.is_aggregate else {self._get_guarantee_name(guarantee): value[idx]}
+    def _apply_guarantees_to_subscript(self, target: astroid.Subscript, key: str, value: Any):
+        assert isinstance(target.value, astroid.Name), f"Object {type(target.value)} is not a Name object."
+        name = target.value.name
 
-                for key, val in value.items():
-                    key_prefix = self._get_guarantee_name(guarantee)
-                    key = COMPOUND_PROPERTY_KEY_FORMAT.format(key_prefix, key)
-                    data.properties.set(key, val)
 
-    def _apply_guarantees_to_subscript(self, target: astroid.Subscript, guarantees: List[CalculatedGuarantee]):
-        #
+        # TODO: We're that the root of the target is a name object. This is probably unreasonable.
         pass

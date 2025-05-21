@@ -17,7 +17,7 @@ from dille.util.command_helper.astroid_command_helper import AstroidCommandHelpe
 
 logger = logging.getLogger(__name__)
 
-DataMapping = Mapping[str, Mapping[int, "Data"]]
+DataMapping = Mapping[Tuple[str], Mapping[int, "Data"]]
 
 
 @dataclass

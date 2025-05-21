@@ -19,16 +19,25 @@ class ObjectCallTracer:
         if not isinstance(source_node, astroid.Call):
             return False
 
-        # NOTE: I assume the target is one element of type AssignName.
-        object_name = assign_node.targets[0].name
+        added_anything = False
+        for target in assign_node.targets:
 
-        self._call_trace[object_name] = list()
-        added_call = self._add_call(object_name, source_node)
+            # NOTE: I assume the target is one element of type AssignName.
+            # TODO: This should allow astroid.Name as well and trace its calls separately.
+            if not isinstance(target, astroid.AssignName):
+                continue
 
-        if not added_call:
-            del self._call_trace[object_name]
+            object_name = target.name
 
-        return added_call
+            self._call_trace[object_name] = list()
+            added_call = self._add_call(object_name, source_node)
+
+            if not added_call:
+                del self._call_trace[object_name]
+            else:
+                added_anything = True
+
+        return added_anything
 
     def add_new_call(self, call_node: astroid.Call) -> bool:
         """Adds a function call to the trace."""
@@ -61,7 +70,8 @@ class ObjectCallTracer:
 
     def get_last_related_call(self, call_node: astroid.Call, *, method_name: str) -> astroid.Call | None:
         trace = self.get_trace_from_call(call_node)
-        last_call = [call for call in trace if call.full_name.endswith(method_name)]
+        last_call = [
+            call for call in trace if call.full_name.endswith(method_name)]
         if len(last_call) > 0:
             return last_call[-1]
         return None
