@@ -3,7 +3,7 @@ import os
 import subprocess
 import regex as re
 
-from dille.tests.resources.resource_management import load_data_based_script
+from tests.resources.resource_management import load_data_based_script
 
 
 from pathlib import Path

@@ -4,7 +4,7 @@ import pylint.testutils
 
 from dille.dataset_api_conflict_checker import DatasetApiConflictChecker
 
-from dille.tests.resources.resource_management import load_data_based_script_as_ast
+from tests.resources.resource_management import load_data_based_script_as_ast
 
 RANGE_IS_EQUAL_RULE_ID = "dille-sksvf007-data-has-equal-ranges"
 SCALE_IS_EQUAL_RULE_ID = "dille-sksvf002-data-has-equal-scales"

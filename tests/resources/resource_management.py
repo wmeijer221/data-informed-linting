@@ -10,7 +10,7 @@ import shutil
 
 import astroid
 
-from dille.tests.resources.data_generators.data_generator_decorator import (
+from tests.resources.data_generators.data_generator_decorator import (
     IS_GENERATOR_FLAG,
     GENERATOR_DATASET_NAME,
     GENERATOR_DATASET_FILE_NAME,
