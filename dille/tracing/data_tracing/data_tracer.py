@@ -1,4 +1,4 @@
-from collections.abc import Mapping
+from collections.abc import Mapping, Generator
 from dataclasses import dataclass
 import logging
 from pathlib import Path
@@ -38,9 +38,12 @@ class DataTracer:
     def __init__(self, data_backend: str, precomputed_path: Path):
         self._data: DataMapping = SafeDict(default_value=dict)
         self._supported_data_loading = get_supported_loaders(data_backend)
-        self._property_container_builder = PropertyContainerBuilder(data_backend, precomputed_path)
-        self._get_ds_from = AstroidCommandHelper(self, command_prefix="_get_dataset_from_")
-        self._add_ds_from = AstroidCommandHelper(self, command_prefix="_add_dataset_from_")
+        self._property_container_builder = PropertyContainerBuilder(
+            data_backend, precomputed_path)
+        self._get_ds_from = AstroidCommandHelper(
+            self, command_prefix="_get_dataset_from_")
+        self._add_ds_from = AstroidCommandHelper(
+            self, command_prefix="_add_dataset_from_")
 
     def add_dataset_from(self, node: astroid.NodeNG, **kwargs) -> bool:
         is_supported, success = self._add_ds_from.safe_call(node, **kwargs)
@@ -68,7 +71,8 @@ class DataTracer:
             node = node
             data_key = data_name
         else:
-            raise TypeError(f"Expected astroid.Name but received {type(data_name)}")
+            raise TypeError(
+                f"Expected astroid.Name but received {type(data_name)}")
 
         timestamp = self._get_timestamp_from_node(node)
         # HACK: This is a workaround that most likely won't work when we redefine time.
@@ -84,7 +88,7 @@ class DataTracer:
             logger.warning(f"Could not resolve _get_dataset_from for `{node}`")
         return success, res
 
-    def _get_data_from(self, node: astroid.NodeNG, dataset_name: str, **kwargs) -> PropertyContainer | None:
+    def _get_data_from(self, node: astroid.NodeNG, dataset_name: str, **kwargs) -> None | Generator[PropertyContainer]:
         success, dataset = self._get_dataset_from(node, **kwargs)
         if not success:
             return None
@@ -94,7 +98,21 @@ class DataTracer:
             return None
 
         data = Data(dataset, properties)
-        return data
+        yield dataset_name, data
+
+        # TODO: Separate this to support other representations.
+        if isinstance(dataset, pd.DataFrame):
+            for col in dataset.columns:
+                col_series = dataset[col]
+                key_tup = (dataset_name, col)
+                # NOTE: The only reason `key` is a string is for serialization reasons.
+                # This assumption should probably be dealt with somewhere else.
+                key = "-".join(key_tup)
+                col_props = self._build_property_container(key, node)
+                col_data = Data(col_series, col_props)
+                yield key_tup, col_data
+
+        # return data
 
     def _add_dataset_from_assign(self, node: astroid.Assign) -> bool:
         """
@@ -115,7 +133,8 @@ class DataTracer:
 
         # NOTE: astroid.Assign.target is only length > 1 when you're doing a changed assignment; i.e., a = b = c = 1
         for targets in node.targets:
-            targets = targets.elts if isinstance(targets, astroid.Tuple) else [targets]
+            targets = targets.elts if isinstance(
+                targets, astroid.Tuple) else [targets]
 
             for target in targets:
                 if isinstance(target, astroid.Subscript):
@@ -132,10 +151,13 @@ class DataTracer:
                 if data is None:
                     # NOTE: Even though the data can be None, we will always add an entry as it is possible to add
                     # promised properties to the datasource later.
-                    data = Data(None, PropertyContainer())
+                    [data] = Data(None, PropertyContainer())
 
                 timestamp = self._get_timestamp_from_node(node)
-                self._data[data_key][timestamp] = data
+                # TODO: We need to account for data being written to the same name.
+                # When they're overwritten, it's fine, but sometimes, they cease to exist (e.g., when dropping cols).
+                for key, ele in data:
+                    self._data[key][timestamp] = ele
 
         return True
 
@@ -147,7 +169,8 @@ class DataTracer:
         try:
             load_dataset = self._supported_data_loading(key=func_id)
         except UnsupportedLoaderException:
-            logger.warning(f"Unsupported function id for data loading '{func_id}'")
+            logger.warning(
+                f"Unsupported function id for data loading '{func_id}'")
             return None
 
         dataset = load_dataset(node)
@@ -191,7 +214,8 @@ class DataTracer:
 
     def _build_property_container(self, dataset_name: str, node: astroid.NodeNG) -> PropertyContainer | None:
         timestamp = self._get_timestamp_from_node(node)
-        properties = self._property_container_builder.build_property_container(dataset_name, timestamp)
+        properties = self._property_container_builder.build_property_container(
+            dataset_name, timestamp)
         return properties
 
     def _get_data_at(self, data_key: str, timestamp: int) -> Data | None:

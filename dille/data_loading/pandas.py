@@ -21,6 +21,9 @@ def pandas_read_csv(call_node: astroid.Call) -> pd.DataFrame:
     df.sample(sample_size)
     return df
 
+def sklearn_test_split(call_node: astroid.Call):
+    pass
+
 
 __SUPPORTED_PANDAS: Mapping[str, Callable[[astroid.Call], pd.DataFrame]] = {"pandas.read_csv": pandas_read_csv}
 

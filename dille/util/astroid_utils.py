@@ -1,3 +1,6 @@
+from astroid import nodes
+from typing import Dict, Any
+from typing import Dict, Any, List
 from collections.abc import Sequence, Mapping
 
 import astroid
@@ -23,7 +26,8 @@ def get_function_id_from_call(
 
     func = call_node.func
     if not isinstance(func, (astroid.Attribute, astroid.Name)):
-        raise ValueError("Provided astroid.Call.func object is not astroid.Attribute or astroid.Name")
+        raise ValueError(
+            "Provided astroid.Call.func object is not astroid.Attribute or astroid.Name")
 
     # Resolves attributes until name is found.
     parts = get_function_id_from_func(func)

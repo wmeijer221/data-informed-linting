@@ -2,7 +2,7 @@
 
 import pylint.testutils
 
-from dille.dataset_api_conflict_checker import DatasetApiConflictChecker
+from dille.my_reengineering import DatasetApiConflictChecker
 
 from dille.tests.resources.resource_management import load_data_based_script_as_ast_body
 from dille.tests.util import run_all_assignments

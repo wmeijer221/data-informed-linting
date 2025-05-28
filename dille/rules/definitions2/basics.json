@@ -1,0 +1,32 @@
+{
+    "template_rules": [],
+    "concrete_rules": [
+        {
+            "api": "sklearn.ensemble.RandomForestClassifier",
+            "version": "1.6.1",
+            "rules": [
+                {
+                    "endpoint": "fit",
+                    "parameters": [],
+                    "variables": {
+                        "default_parameters": {
+                            "X": null,
+                            "y": null,
+                            "sample_weight": null
+                        }
+                    },
+                    "rules": [
+                        {
+                            "id": "SKRFF000",
+                            "importance": "Critical",
+                            "with_constructor_parameter": {},
+                            "rule_name": "Target classes must be balanced",
+                            "evaluator_function": "dille.my_reengineering.no_class_imbalance",
+                            "description": "The predicted variable must have balanced classes."
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

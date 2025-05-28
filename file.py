@@ -142,6 +142,7 @@ data = data[
         "blister",
         "red_sore_around_nose",
         "yellow_crust_ooze",
+        'prognosis'
     ]
 ]
 encoder = sklearn.preprocessing.LabelEncoder()

@@ -20,7 +20,8 @@ logger = logging.getLogger(__name__)
 
 def calculate_get_dummies_output_shape(context: GuaranteeContext) -> CalculatedGuarantee:
     my_label_key = context.guarantee.variables["dataset"]
-    my_kwargs = build_kwargs(context.evaluated_ast_node, context.guarantee.parameters)
+    my_kwargs = build_kwargs(context.evaluated_ast_node,
+                             context.guarantee.parameters)
     my_labels_name = my_kwargs[my_label_key]
     my_data = context.dataset_tracker.get_properties(my_labels_name)
     my_properties = my_data.properties
@@ -37,7 +38,8 @@ def calculate_get_dummies_output_shape(context: GuaranteeContext) -> CalculatedG
         # TODO: We make a VERY strong assumption about the `columns` entry being an astroid object here.
         # This will not last when we handle kwargs better in the future.
         addressed_columns = [ele.value for ele in addressed_columns.elts]
-        copied_columns = [col for col in my_columns if col not in addressed_columns]
+        copied_columns = [
+            col for col in my_columns if col not in addressed_columns]
     else:
         addressed_columns = my_columns
         copied_columns = []
@@ -54,7 +56,8 @@ def calculate_get_dummies_output_shape(context: GuaranteeContext) -> CalculatedG
     ]
     # TODO: We don't actually want to cache this value as it describes the output not the input data.
     # This is why we don't specify a useful key_suffix.
-    my_unique_values = my_properties.get_or_calculate_from_chain(key_suffix=None, calculate_chain=chain).value
+    my_unique_values = my_properties.get_or_calculate_from_chain(
+        key_suffix=None, calculate_chain=chain).value
 
     my_shape = my_properties.get_or_calculate(
         key_suffix="shape", calculate=pd.DataFrame.shape, self=my_data.dataset
@@ -69,7 +72,8 @@ def calculate_get_dummies_output_shape(context: GuaranteeContext) -> CalculatedG
 def calculate_get_dummies_output_nunique(context: GuaranteeContext) -> CalculatedGuarantee:
     # TODO: The bulk of this method is a copy of calculate_get_dummies_output_shape.
     my_label_key = context.guarantee.variables["dataset"]
-    my_kwargs = build_kwargs(context.evaluated_ast_node, context.guarantee.parameters)
+    my_kwargs = build_kwargs(context.evaluated_ast_node,
+                             context.guarantee.parameters)
     my_labels_name = my_kwargs[my_label_key]
     my_data = context.dataset_tracker.get_properties(my_labels_name)
     my_properties = my_data.properties
@@ -86,7 +90,8 @@ def calculate_get_dummies_output_nunique(context: GuaranteeContext) -> Calculate
         # TODO: We make a VERY strong assumption about the `columns` entry being an astroid object here.
         # This will not last when we handle kwargs better in the future.
         addressed_columns = [ele.value for ele in addressed_columns.elts]
-        copied_columns = [col for col in my_columns if col not in addressed_columns]
+        copied_columns = [
+            col for col in my_columns if col not in addressed_columns]
     else:
         addressed_columns = my_columns
         copied_columns = []
@@ -103,7 +108,8 @@ def calculate_get_dummies_output_nunique(context: GuaranteeContext) -> Calculate
     ]
     # TODO: We don't actually want to cache this value as it describes the output not the input data.
     # This is why we don't specify a useful key_suffix.
-    my_unique_values = my_properties.get_or_calculate_from_chain(key_suffix=None, calculate_chain=chain).value
+    my_unique_values = my_properties.get_or_calculate_from_chain(
+        key_suffix=None, calculate_chain=chain).value
 
     nunique = list()
 
@@ -122,20 +128,31 @@ def train_test_split_inherit_all_features(context: GuaranteeContext) -> Calculat
 
     inherited_props = list()
     for ds in args:
-        props = context.dataset_tracker.get_properties(ds).properties._properties
+        props = context.dataset_tracker.get_properties(
+            ds).properties._properties
         props_train = deepcopy(props)
         props_test = deepcopy(props)
 
         try:
             data = context.dataset_tracker.get_properties(ds)
-            shape_prop = data.properties.get_or_calculate(pd.DataFrame.shape, key_suffix="shape", self=data.dataset)
+
+            assert isinstance(data.dataset, (pd.DataFrame, pd.Series)
+                              ), f"Object type {type(data.dataset)} is not Series or DataFrame"
+
+            if isinstance(data.dataset, pd.DataFrame):
+                shape_prop = data.properties.get_or_calculate(
+                    pd.DataFrame.shape, key_suffix="shape", self=data.dataset)
+            elif isinstance(data.dataset, pd.Series):
+                shape_prop = data.properties.get_or_calculate(
+                    pd.Series.shape, key_suffix="shape", self=data.dataset)
 
             # NOTE: Yes, this is supposed to happen twice.
             train_size = np.ceil(shape_prop.value[0] * 0.25)
-            props_train[shape_prop.name] = (train_size, shape_prop.value[1])
-
             test_size = shape_prop.value[0] - train_size
-            props_test[shape_prop.name] = (test_size, shape_prop.value[1])
+            if len(shape_prop) > 1:
+                props_train[shape_prop.name] = (
+                    train_size, shape_prop.value[1])
+                props_test[shape_prop.name] = (test_size, shape_prop.value[1])
         except KeyError as e:
             logger.error(f"Could not calculate shape: {e}")
 

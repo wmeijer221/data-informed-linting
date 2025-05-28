@@ -1,0 +1,116 @@
+{
+    "template_definitions": [],
+    "api_definitions": [
+        {
+            "version": "2.2.3",
+            "api": "pandas",
+            "endpoint_definitions": [
+                {
+                    "endpoint": "read_csv",
+                    "parameters": [],
+                    "variables": {
+                        "dataset": "data",
+                        "default_parameters": {
+                            "filepath_or_buffer": null,
+                            "__note": "There are many more, but those are irrelevant for now."
+                        },
+                        "applies_to": [
+                            "*"
+                        ]
+                    },
+                    "concrete_definitions": [
+                        {
+                            "id": "PDPDG000",
+                            "name": "calculate_properties_with_shadow",
+                            "with_constructor_parameter": {},
+                            "calculator": "dille.my_reengineering.calculate_properties_with_shadow",
+                            "applies_to": "return"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "api": "sklearn.preprocessing.LabelEncoder",
+            "version": "1.6.1",
+            "endpoint_definitions": [
+                {
+                    "endpoint": "fit_transform",
+                    "parameters": [],
+                    "with_constructor_parameter": {},
+                    "variables": {
+                        "default_parameters": {
+                            "y": null
+                        }
+                    },
+                    "concrete_definitions": [
+                        {
+                            "id": "SKLEG000",
+                            "name": "inherit_length",
+                            "variables": {
+                                "applies_to": [
+                                    "shape"
+                                ]
+                            },
+                            "with_constructor_parameter": {},
+                            "calculator": "dille.my_reengineering.inherit_length",
+                            "applies_to": "return"
+                        },
+                        {
+                            "id": "SKLEG002",
+                            "name": "same_value_counts_as_input",
+                            "variables": {
+                                "applies_to": [
+                                    "value_counts"
+                                ]
+                            },
+                            "with_constructor_parameter": {},
+                            "calculator": "dille.my_reengineering.same_value_counts_as_input",
+                            "applies_to": "return"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "api": "sklearn.model_selection",
+            "version": "1.6.1",
+            "endpoint_definitions": [
+                {
+                    "endpoint": "train_test_split",
+                    "parameters": [
+                        "arrays",
+                        "test_size",
+                        "train_size",
+                        "random_state",
+                        "shuffle",
+                        "stratify"
+                    ],
+                    "with_constructor_parameter": {},
+                    "variables": {
+                        "default_parameters": {
+                            "test_size": null,
+                            "train_size": 0.25,
+                            "__random_state_note": "The default is the complement of train_size.",
+                            "random_state": 0.75,
+                            "shuffle": true,
+                            "stratify": null
+                        },
+                        "applies_to": [
+                            "*"
+                        ]
+                    },
+                    "concrete_definitions": [
+                        {
+                            "name": "inherit_all_features",
+                            "with_constructor_parameter": {},
+                            "calculator": "dille.my_reengineering.train_test_split_inherit_all_features",
+                            "applies_to": "return",
+                            "id": "SKTTG003"
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}
