@@ -3,7 +3,7 @@
 import pylint.testutils
 import astroid
 
-from dille.my_reengineering import DatasetApiConflictChecker
+from dille.dataset_api_conflict_checker import DatasetApiConflictChecker
 
 
 IMBALANCE_RULE_ID = "dille-skrff004-target-classes-must-be-balanced"

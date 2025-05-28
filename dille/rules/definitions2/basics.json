@@ -21,7 +21,7 @@
                             "importance": "Critical",
                             "with_constructor_parameter": {},
                             "rule_name": "Target classes must be balanced",
-                            "evaluator_function": "dille.my_reengineering.no_class_imbalance",
+                            "evaluator_function": "dille.rules.evaluators.basics.no_class_imbalance",
                             "description": "The predicted variable must have balanced classes."
                         }
                     ]

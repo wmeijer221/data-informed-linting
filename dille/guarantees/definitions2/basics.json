@@ -23,7 +23,7 @@
                             "id": "PDPDG000",
                             "name": "calculate_properties_with_shadow",
                             "with_constructor_parameter": {},
-                            "calculator": "dille.my_reengineering.calculate_properties_with_shadow",
+                            "calculator": "dille.guarantees.calulators.basics.calculate_properties_with_shadow",
                             "applies_to": "return"
                         }
                     ]
@@ -53,7 +53,7 @@
                                 ]
                             },
                             "with_constructor_parameter": {},
-                            "calculator": "dille.my_reengineering.inherit_length",
+                            "calculator": "dille.guarantees.calulators.basics.inherit_length",
                             "applies_to": "return"
                         },
                         {
@@ -65,7 +65,7 @@
                                 ]
                             },
                             "with_constructor_parameter": {},
-                            "calculator": "dille.my_reengineering.same_value_counts_as_input",
+                            "calculator": "dille.guarantees.calulators.basics.same_value_counts_as_input",
                             "applies_to": "return"
                         }
                     ]
@@ -104,7 +104,7 @@
                         {
                             "name": "inherit_all_features",
                             "with_constructor_parameter": {},
-                            "calculator": "dille.my_reengineering.train_test_split_inherit_all_features",
+                            "calculator": "dille.guarantees.calulators.basics.train_test_split_inherit_all_features",
                             "applies_to": "return",
                             "id": "SKTTG003"
                         }

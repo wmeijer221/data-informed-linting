@@ -1,23 +1,27 @@
 import importlib
-from typing import Callable
 
 
-def load_function_from_name(function_name: str) -> Callable:
-    """Load a function from a string specification (module.function_name)"""
-    try:
-        module_path, func_name = function_name.rsplit(".", 1)
+def import_object(dotted_path: str):
+    parts = dotted_path.split('.')
 
-        module = importlib.import_module(module_path)
-        function = getattr(module, func_name)
-        if not isinstance(function, Callable):
-            raise ValueError(f"Function {func_name} is not callable")
-        # TODO: Add better type checking?
-        # To ensure the loaded method has the expected signature?
-        return function
-    except Exception as e:
-        raise NotImplementedError(e)
+    # Try progressively longer module names from left to right
+    for i in range(len(parts), 0, -1):
+        module_path = '.'.join(parts[:i])
+        try:
+            module = importlib.import_module(module_path)
+            attr_path = parts[i:]
+            break
+        except ImportError:
+            continue
+    else:
+        raise ImportError(f"Could not import any module from '{dotted_path}'")
 
+    # Resolve remaining attributes (e.g., class names, methods)
+    obj = module
+    for attr in attr_path:
+        try:
+            obj = getattr(obj, attr)
+        except AttributeError:
+            raise ImportError(f"Attribute '{attr}' not found in '{obj}'")
 
-
-
-
+    return obj

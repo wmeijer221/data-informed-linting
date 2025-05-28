@@ -1,6 +1,3 @@
-from astroid import nodes
-from typing import Dict, Any
-from typing import Dict, Any, List
 from collections.abc import Sequence, Mapping
 
 import astroid
@@ -75,14 +72,3 @@ def get_expr_module(expr: astroid.Expr) -> astroid.Module:
     while not isinstance(current, astroid.Module):
         current = current.parent
     return current
-
-
-def build_kwargs(call_node: astroid.Call, keys: Sequence[str]) -> Mapping[str, astroid.Expr]:
-    kwargs = {}
-    kwargs.update({kw.arg: kw.value for kw in call_node.keywords})
-    for key, value in zip(keys, call_node.args):
-        if key in kwargs:
-            raise ValueError("Passed keyword is already specified.")
-        kwargs[key] = value
-    # NOTE: This does not support astroid.Call.kwargs (yet), so these arguments are missing.
-    return kwargs

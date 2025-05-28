@@ -21,8 +21,6 @@ class DirectoryReader:
 
 
 class JsonDirectoryReader(DirectoryReader):
-    """"""
-
     def __init__(self, root: Path | str, is_nested: bool = False, is_jsonl: bool = False):
         super().__init__(root, is_nested)
         self._parse_from_file = self._parse_jsonl_from_file if is_jsonl else self._parse_json_from_file

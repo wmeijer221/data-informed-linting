@@ -1,0 +1,58 @@
+from collections.abc import Sequence, Mapping
+from dataclasses import dataclass
+import logging
+
+import astroid
+
+from dille.rules.rule import Rule
+from dille.properties.property_helper import PropertyHelper
+from dille.tracing.call_tracer import CallTracer
+from dille.tracing.data_tracer import DataTracer
+from dille.util.astroid.call_interface import Kwargs, extract_call_arguments_from_node
+from dille.util.dynamic_imports import import_object
+from dille.util.astroid.call_name import get_function_id_from_call
+logger = logging.getLogger(__name__)
+
+
+class RuleEvaluator:
+    @dataclass
+    class RuleEvaluationContext:
+        property_helper: PropertyHelper
+        call_node: astroid.Call
+        rule: Rule
+        kwargs: Kwargs
+
+    def __init__(self, data_tracer: DataTracer, call_tracer: CallTracer, property_helper: PropertyHelper, rules: Mapping[str, Sequence[Rule]]):
+        self._data_tracer = data_tracer
+        self._call_tracer = call_tracer
+        self._property_helper = property_helper
+        self._rules = rules
+
+    def evaluate_rules_for_call(self, call_node: astroid.Call) -> Sequence[Rule]:
+        func_id = get_function_id_from_call(call_node)
+        # func_id2 = call_node.inferred()
+
+        if func_id not in self._rules:
+            logger.warning(f"Could not find rules for function id '{func_id}'")
+            return []
+
+        logger.info(f"Evaluating contract for '{func_id}'")
+        rules = self._rules[func_id]
+
+        failed_rules = [rule for rule in rules
+                        if not self.evaluate(call_node, rule)]
+
+        return failed_rules
+
+    def evaluate(self, node: astroid.Call, rule: Rule) -> bool:
+        eval_method = import_object(rule.evaluator_function)
+        kwargs = extract_call_arguments_from_node(node)
+        context = RuleEvaluator.RuleEvaluationContext(
+            self._property_helper, node, rule, kwargs)
+        try:
+            passed = eval_method(context)
+        except Exception as e:
+            logger.error(f"Failed evaluating rule '{rule}' "
+                         + f"for line {node.lineno}: {e}")
+            passed = False
+        return passed

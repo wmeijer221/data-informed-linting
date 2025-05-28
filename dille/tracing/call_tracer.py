@@ -1,0 +1,50 @@
+import logging
+
+import astroid
+
+from dille.util.astroid.name import _resolve_named_object
+from dille.util.astroid.call_name import get_function_id_from_call
+from dille.util.command_helper.astroid_command_helper import AstroidCommandHelper
+from dille.util.safe_dict import SafeDict
+
+logger = logging.getLogger(__name__)
+
+
+class CallTracer:
+    def __init__(self):
+        self._call_trace = SafeDict(default_value=list)
+        self._add_trace = AstroidCommandHelper(
+            self, command_prefix="_add_trace_for_")
+
+    def _add_trace_for_call(self, call_node: astroid.Call):
+        try:
+            source_node = get_function_id_from_call(
+                call_node, search_globals=False, cache_result=False)
+        except ValueError as e:
+            logger.error(f"Failed tracing call {call_node}: {e}")
+        obj_name = source_node.split(".")
+        key = (*obj_name[:-1],)
+        self._call_trace[key].append(call_node)
+
+    def _add_trace_for_assign(self, assign_node: astroid.Assign):
+        call_node = assign_node.value
+        if not isinstance(call_node, astroid.Call):
+            return
+        for target in assign_node.targets:
+
+            if isinstance(target, astroid.Tuple):
+                real_targets = target.elts
+            else:
+                real_targets = [target]
+
+            for targ in real_targets:
+                key = _resolve_named_object(targ)
+                self._call_trace[key].append(call_node)
+
+    def _add_trace_for_annassign(self, ann_assign_node: astroid.AnnAssign):
+        self._add_trace_for_assign(ann_assign_node)
+
+    def add_trace(self, node: astroid.Call | astroid.Assign | astroid.AnnAssign):
+        success, _ = self._add_trace.safe_call(node)
+        if not success:
+            logger.warning(f'Could not add trace for {node}')

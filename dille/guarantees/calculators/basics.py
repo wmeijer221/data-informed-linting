@@ -1,88 +1,60 @@
-import pandas as pd
+from typing import Any
 
-from dille.guarantees.guarantee_context import GuaranteeContext
-from dille.guarantees.calculated_guarantee import CalculatedGuarantee
-from dille.util.astroid_utils import build_kwargs
+import pandas
 
-
-def mean_is_zscore_mean(context: GuaranteeContext) -> CalculatedGuarantee:
-    my_label_key = context.guarantee.variables["dataset"]
-    my_kwargs = build_kwargs(context.evaluated_ast_node, context.guarantee.parameters)
-    my_labels_name = my_kwargs[my_label_key]
-    my_data = context.dataset_tracker.get_properties(my_labels_name)
-    my_properties = my_data.properties
-    my_mean = my_properties.get_or_calculate(key_suffix="mean", calculate=pd.DataFrame.mean, self=my_data.dataset).value
-
-    fit_call = context.call_tracer.get_last_related_call(context.evaluated_ast_node, method_name="fit")
-    other_key = "other_dataset" if "other_dataset" in context.guarantee.variables else "dataset"
-    other_data_key = context.guarantee.variables[other_key]
-    other_kwargs = build_kwargs(fit_call, context.guarantee.parameters)
-    other_data_name = other_kwargs[other_data_key]
-    other_data = context.dataset_tracker.get_properties(other_data_name, fit_call)
-    other_properties = other_data.properties
-    other_mean = other_properties.get_or_calculate(
-        key_suffix="mean", calculate=pd.DataFrame.mean, self=other_data.dataset
-    ).value
-    other_std = other_properties.get_or_calculate(
-        key_suffix="std", calculate=pd.DataFrame.std, self=other_data.dataset
-    ).value
-
-    # TODO: This curently doesn't generalize to non-arrays
-    assert len(my_mean) == len(other_mean) and len(other_mean) == len(other_std), "Sequence lengths must be the same."
-    new_mean = [(m - o) / s for m, o, s in zip(my_mean, other_mean, other_std)]
-
-    return CalculatedGuarantee(new_mean)
+from dille.data_loading.rapid_csv import get_loader_from_key
+from dille.util.astroid_utils import get_function_id_from_call
+from dille.properties.property_helper import GuaranteeCalculator
 
 
-def mean_is_offset_mean(context: GuaranteeContext) -> CalculatedGuarantee:
-    my_label_key = context.guarantee.variables["dataset"]
-    my_kwargs = build_kwargs(context.evaluated_ast_node, context.guarantee.parameters)
-    my_labels_name = my_kwargs[my_label_key]
-    my_data = context.dataset_tracker.get_properties(my_labels_name)
-    my_properties = my_data.properties
-    my_mean = my_properties.get_or_calculate(key_suffix="mean", calculate=pd.DataFrame.mean, self=my_data.dataset).value
-
-    fit_call = context.call_tracer.get_last_related_call(context.evaluated_ast_node, method_name="fit")
-    other_key = "other_dataset" if "other_dataset" in context.guarantee.variables else "dataset"
-    other_data_key = context.guarantee.variables[other_key]
-    other_kwargs = build_kwargs(fit_call, context.guarantee.parameters)
-    other_data_name = other_kwargs[other_data_key]
-    other_data = context.dataset_tracker.get_properties(other_data_name, fit_call)
-    other_properties = other_data.properties
-    other_mean = other_properties.get_or_calculate(
-        key_suffix="mean", calculate=pd.DataFrame.mean, self=other_data.dataset
-    ).value
-
-    assert len(my_mean) == len(other_mean), "Sequence lengths must be the same."
-    new_mean = [m - o for m, o in zip(my_mean, other_mean)]
-
-    return CalculatedGuarantee(new_mean)
+def train_test_split_inherit_all_features(context: GuaranteeCalculator.GuaranteeCalculationContext) -> Any:
+    input_idx = context.output_idx // 2
+    input = context.kwargs.get('arrays')
+    input = input[input_idx]
+    prop = context.property_helper.get_property_unsafe(
+        input, context.property_name)
+    return prop
 
 
-def std_is_std_ratio(context: GuaranteeContext) -> CalculatedGuarantee:
-    my_label_key = context.guarantee.variables["dataset"]
-    my_kwargs = build_kwargs(context.evaluated_ast_node, context.guarantee.parameters)
-    my_labels_name = my_kwargs[my_label_key]
-    my_data = context.dataset_tracker.get_properties(my_labels_name)
-    my_properties = my_data.properties
-    my_std = my_properties.get_or_calculate(key_suffix="std", calculate=pd.DataFrame.std, self=my_data.dataset).value
-
-    fit_call = context.call_tracer.get_last_related_call(context.evaluated_ast_node, method_name="fit")
-    other_key = "other_dataset" if "other_dataset" in context.guarantee.variables else "dataset"
-    other_data_key = context.guarantee.variables[other_key]
-    other_kwargs = build_kwargs(fit_call, context.guarantee.parameters)
-    other_data_name = other_kwargs[other_data_key]
-    other_data = context.dataset_tracker.get_properties(other_data_name, fit_call)
-    other_properties = other_data.properties
-    other_std = other_properties.get_or_calculate(
-        key_suffix="std", calculate=pd.DataFrame.std, self=other_data.dataset
-    ).value
-
-    assert len(my_std) == len(other_std), "Sequence lengths must be the same."
-    new_std = [m / o for m, o in zip(my_std, other_std)]
-
-    return CalculatedGuarantee(new_std)
+def same_value_counts_as_input(context: GuaranteeCalculator.GuaranteeCalculationContext) -> Any:
+    input = context.kwargs.get('y')
+    prop = context.property_helper.get_property_unsafe(
+        input, "value_counts", column_name=context.target_column)
+    return prop
 
 
-def properties_are_identical(context: GuaranteeContext) -> CalculatedGuarantee:
-    return CalculatedGuarantee(0)
+def inherit_length(context: GuaranteeCalculator.GuaranteeCalculationContext) -> Any:
+    return None
+
+
+def calculate_properties_with_shadow(context: GuaranteeCalculator.GuaranteeCalculationContext) -> Any:
+    SHADOW_DS_KEY = '_dille_shadow_dataset'
+    if hasattr(context.call_node, SHADOW_DS_KEY):
+        shadow_dataset = getattr(context.call_node, SHADOW_DS_KEY)
+    else:
+        func_id = get_function_id_from_call(context.call_node)
+        loader = get_loader_from_key(func_id)
+        shadow_dataset: pandas.DataFrame = loader(context.call_node)
+        setattr(context.call_node, SHADOW_DS_KEY, shadow_dataset)
+
+    if context.target_column is None:
+        match(context.property_name):
+            case "shape":
+                prop = shadow_dataset.shape
+            case "columns":
+                prop = shadow_dataset.columns
+            case "dtypes":
+                prop = shadow_dataset.dtypes
+            case _:
+                raise ValueError(
+                    f"Cannot calculate property '{context.property_name}' for shadow dataset")
+    else:
+        match(context.property_name):
+            case "value_counts":
+                prop = shadow_dataset[context.target_column].value_counts()
+                return prop
+            case _:
+                raise ValueError(
+                    f"Cannot calculate property '{context.property_name}' for shadow dataset")
+
+    return prop
