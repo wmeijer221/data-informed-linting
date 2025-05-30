@@ -180,7 +180,7 @@
                             "importance": "High",
                             "rule_name": "Performance Risk With High Dimensionality",
                             "without_constructor_parameter": {
-                                "kernel": "rbf"
+                                "kernel": "linear"
                             },
                             "evaluator_function": "dille.rules.evaluators.basics.no_high_cardinality",
                             "threshold": 30,
@@ -191,6 +191,13 @@
                             "importance": "Medium",
                             "rule_name": "Cache Size Optimization",
                             "evaluator_function": "dille.rules.evaluators.sklearn_svc.increase_cache_size",
+                            "with_constructor_parameter": {
+                                "kernel": [
+                                    "rbf",
+                                    "poly",
+                                    "sigmoid"
+                                ]
+                            },
                             "threshold": 10000,
                             "description": "Larger cache_size improves performance by storing kernel computations, but requires sufficient memory.",
                             "id": "SKSVP006"

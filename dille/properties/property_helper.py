@@ -187,12 +187,17 @@ class PropertyHelper:
             column = context.column_name
         elif isinstance(subscript_node.slice, astroid.Const):
             column = subscript_node.slice.value
-        elif context.property_name is 'columns' and context.column_name is None and isinstance(subscript_node.slice, astroid.List):
+        elif context.column_name is None and isinstance(subscript_node.slice, astroid.List):
             assert all(isinstance(ele, astroid.Const)
                        for ele in subscript_node.slice.elts)
-            # TODO: I'm not sure if adding this edge-case is the right thing to do.
-            columns = [ele.value for ele in subscript_node.slice.elts]
-            return columns
+            # TODO: I'm not sure if adding edge-cases like is the right thing to do.
+            # Limiting it to columns is probably alright as that's intrinsic to the astroid object.
+            if context.property_name == 'columns':
+                columns = [ele.value for ele in subscript_node.slice.elts]
+                return columns
+            raise NotImplementedError(
+                f"No support for prorty {context.property_name} when slice"
+                + "is astroid.List and column_name is not specified.")
         else:
             logger.warning(
                 f'Cannot resolve subscript {subscript_node.slice} of type {type(subscript_node.slice)}')

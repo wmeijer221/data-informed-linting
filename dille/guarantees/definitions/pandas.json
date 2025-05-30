@@ -25,7 +25,7 @@
                         {
                             "id": "PDPDG000",
                             "name": "calculate_properties_with_shadow",
-                            "calculator": "dille.guarantees.calculators.basics.calculate_properties_with_shadow"
+                            "calculator": "dille.guarantees.calculators.shadow.calculate_properties_with_shadow"
                         }
                     ]
                 },

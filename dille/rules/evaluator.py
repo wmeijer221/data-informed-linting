@@ -19,6 +19,7 @@ logger = logging.getLogger(__name__)
 class RuleEvaluationContext:
     property_helper: PropertyHelper
     call_node: astroid.Call
+    call_tracer: CallTracer
     rule: Rule
     kwargs: Kwargs
 
@@ -58,7 +59,7 @@ class RuleEvaluator:
         eval_method = import_object(rule.evaluator_function)
         kwargs = extract_call_arguments_from_node(node)
         context = RuleEvaluationContext(
-            self._property_helper, node, rule, kwargs)
+            self._property_helper, node, self._call_tracer, rule, kwargs)
         try:
             passed = eval_method(context)
         except Exception as e:

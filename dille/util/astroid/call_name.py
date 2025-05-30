@@ -16,8 +16,9 @@ def get_function_id_from_call(
         raise ValueError("The provided node is not an astroid.Call object.")
 
     # Uses cached results if possible.
+    name_key = "_dille_full_name"
     if cache_result:
-        full_name = getattr(call_node, "full_name", None)
+        full_name = getattr(call_node, name_key, None)
         if full_name:
             return full_name
 
@@ -51,7 +52,7 @@ def get_function_id_from_call(
     full_name = ".".join(parts)
 
     if cache_result:
-        setattr(call_node, "full_name", full_name)
+        setattr(call_node, name_key, full_name)
 
     return full_name
 
