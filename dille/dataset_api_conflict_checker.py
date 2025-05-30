@@ -9,7 +9,8 @@ from pylint.interfaces import UNDEFINED
 
 
 from dille.guarantees.loading import GuaranteeLoader
-from dille.properties.property_helper import GuaranteeCalculator, PropertyHelper
+from dille.guarantees.calculator import GuaranteeCalculator
+from dille.properties.property_helper import PropertyHelper
 from dille.rules.loading import RuleLoader
 from dille.rules.evaluator import RuleEvaluator
 from dille.rules.rule import Rule

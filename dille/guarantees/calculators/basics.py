@@ -3,11 +3,11 @@ from typing import Any
 import pandas
 
 from dille.data_loading.rapid_csv import get_loader_from_key
-from dille.util.astroid_utils import get_function_id_from_call
-from dille.properties.property_helper import GuaranteeCalculator
+from dille.util.astroid.call_name import get_function_id_from_call
+from dille.guarantees.calculator import GuaranteeCalculationContext
 
 
-def train_test_split_inherit_all_features(context: GuaranteeCalculator.GuaranteeCalculationContext) -> Any:
+def train_test_split_inherit_all_features(context: GuaranteeCalculationContext) -> Any:
     input_idx = context.output_idx // 2
     input = context.kwargs.get('arrays')
     input = input[input_idx]
@@ -16,18 +16,18 @@ def train_test_split_inherit_all_features(context: GuaranteeCalculator.Guarantee
     return prop
 
 
-def same_value_counts_as_input(context: GuaranteeCalculator.GuaranteeCalculationContext) -> Any:
+def same_value_counts_as_input(context: GuaranteeCalculationContext) -> Any:
     input = context.kwargs.get('y')
     prop = context.property_helper.get_property_unsafe(
         input, "value_counts", column_name=context.target_column)
     return prop
 
 
-def inherit_length(context: GuaranteeCalculator.GuaranteeCalculationContext) -> Any:
+def inherit_length(context: GuaranteeCalculationContext) -> Any:
     return None
 
 
-def calculate_properties_with_shadow(context: GuaranteeCalculator.GuaranteeCalculationContext) -> Any:
+def calculate_properties_with_shadow(context: GuaranteeCalculationContext) -> Any:
     SHADOW_DS_KEY = '_dille_shadow_dataset'
     if hasattr(context.call_node, SHADOW_DS_KEY):
         shadow_dataset = getattr(context.call_node, SHADOW_DS_KEY)
