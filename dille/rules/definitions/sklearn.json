@@ -29,9 +29,6 @@
             ]
         },
         {
-            "variables": {
-                "dataset": "X"
-            },
             "rules": [
                 {
                     "importance": "Medium",
@@ -115,11 +112,6 @@
             "rules": [
                 {
                     "endpoint": "fit",
-                    "parameters": [
-                        "X",
-                        "y",
-                        "sample_weight"
-                    ],
                     "rules": [
                         {
                             "inherits": "TMPLF000",
@@ -161,11 +153,6 @@
             "rules": [
                 {
                     "endpoint": "fit",
-                    "parameters": [
-                        "X",
-                        "y",
-                        "sample_weight"
-                    ],
                     "rules": [
                         {
                             "importance": "Critical",
@@ -212,9 +199,6 @@
                 },
                 {
                     "endpoint": "predict",
-                    "parameters": [
-                        "X"
-                    ],
                     "rules": [
                         {
                             "importance": "Medium",
@@ -238,19 +222,13 @@
             "rules": [
                 {
                     "endpoint": "fit",
-                    "parameters": [
-                        "X",
-                        "y",
-                        "sample_weight"
-                    ],
                     "rules": [
                         {
                             "importance": "Critical",
                             "rule_name": "Sparse Data Is Incompatible With Centering",
                             "with_constructor_parameter": {
                                 "with_mean": {
-                                    "required": true,
-                                    "default": true
+                                    "required": true
                                 }
                             },
                             "inherits": "TMPLF008",
@@ -277,10 +255,6 @@
                 },
                 {
                     "endpoint": "transform",
-                    "parameters": [
-                        "X",
-                        "copy"
-                    ],
                     "rules": [
                         {
                             "inherits": "TMPLF011",
@@ -291,8 +265,7 @@
                             "rule_name": "Dense Output Warning",
                             "with_constructor_parameter": {
                                 "with_mean": {
-                                    "required": true,
-                                    "default": true
+                                    "required": true
                                 }
                             },
                             "inherits": "TMPLF008",

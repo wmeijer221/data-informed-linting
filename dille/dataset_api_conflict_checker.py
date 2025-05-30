@@ -40,7 +40,7 @@ class DatasetApiConflictCheckerConfig:
         __file__).parent.parent.joinpath("data").joinpath("state_storage")
     precomputed_properties_path: Path | None = None
     rule_definition_path: Path = Path(__file__).parent.joinpath(
-        "rules").joinpath("definitions2")
+        "rules").joinpath("definitions")
     guarantee_definition_path: Path = Path(__file__).parent.joinpath(
         "guarantees").joinpath("definitions")
 

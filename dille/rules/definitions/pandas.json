@@ -1,9 +1,6 @@
 {
     "template_rules": [
         {
-            "variables": {
-                "dataset": "data"
-            },
             "rules": [
                 {
                     "importance": "Critical",
@@ -22,26 +19,6 @@
             "rules": [
                 {
                     "endpoint": "get_dummies",
-                    "parameters": [
-                        "data",
-                        "prefix",
-                        "prefix_sep",
-                        "dummy_na",
-                        "columns",
-                        "sparse",
-                        "drop_first",
-                        "dtype"
-                    ],
-                    "variables": {
-                        "default_parameters": {
-                            "prefix": null,
-                            "prefix_sep": "_",
-                            "dummy_na": false,
-                            "sparse": false,
-                            "drop_first": false,
-                            "dtype": "bool"
-                        }
-                    },
                     "rules": [
                         {
                             "inherits": "TMPLF100",
