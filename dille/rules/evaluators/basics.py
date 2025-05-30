@@ -46,7 +46,7 @@ def no_multi_output_support(context: RuleEvaluationContext) -> bool:
 
 
 def no_missing_data(context: RuleEvaluationContext) -> bool:
-    source = context.kwargs.get('y')
+    source = context.kwargs.get('X')
     hasna = context.property_helper.get_property_unsafe(source, 'hasna')
     return not hasna
 

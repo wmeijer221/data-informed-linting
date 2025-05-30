@@ -1,14 +1,15 @@
 import astroid
 
 from dille.definitions.definition import Definition
-from dille.tracing.call_tracing.object_call_tracer import ObjectCallTracer
 from dille.definitions.prerequisites.parameter_prerequisite import ConstructorParameterPrerequisite
+from dille.tracing.call_tracer import CallTracer
+from dille.util.astroid.call_interface import extract_call_arguments_from_node
 
 
 def meets_constructor_requirement(
     definition: ConstructorParameterPrerequisite | Definition,
-    evaluated_ast_node: astroid.NodeNG,
-    call_tracer: ObjectCallTracer,
+    call_node: astroid.Call,
+    call_tracer: CallTracer,
 ) -> bool:
     """
     Evaluates whether the constructor prerequisite is met.
@@ -19,29 +20,22 @@ def meets_constructor_requirement(
     there is a requirement that cannot be verified, it automatically
     fails to meet it.
     """
-    if not isinstance(definition, ConstructorParameterPrerequisite) or definition.with_constructor_parameter is None:
+    if not isinstance(definition, ConstructorParameterPrerequisite):
         return True
-    required_keywords = definition.with_constructor_parameter
 
-    # TODO: Add option to 'meet the requirement' of the hyperparameter not being set.
-    # Verifies the requirement.
-    trace = call_tracer.get_trace_from_call(evaluated_ast_node)
-    # TODO: Generalize this such that we can use it for non-constructor parameters?
-    constructor = trace[0]
-    observed_keywords = {kw.arg: kw for kw in constructor.keywords}
+    constructor = call_tracer.get_constructor_of(call_node)
+    kwargs = extract_call_arguments_from_node(constructor)
 
-    for keyword, prerequisite in required_keywords.items():
-        if keyword in observed_keywords:
-            value = observed_keywords[keyword].value
-            # TODO: This only supports constants, making it a source of false negatives.
-            if isinstance(value, astroid.Const):
-                observed_value = value.value
-            else:
+    if definition.with_constructor_parameter is not None:
+        for keyword, prerequisite in definition.with_constructor_parameter.items():
+            value = kwargs.get_const(keyword)
+            if value != prerequisite:
                 return False
-        else:
-            observed_value = prerequisite.default
 
-        if observed_value != prerequisite.required:
-            return False
+    if definition.without_constructor_parameter is not None:
+        for keyword, prerequisite in definition.without_constructor_parameter.items():
+            value = kwargs.get_const(keyword)
+            if value == prerequisite:
+                return False
 
     return True

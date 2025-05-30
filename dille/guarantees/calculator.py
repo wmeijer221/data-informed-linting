@@ -7,7 +7,9 @@ from typing import Optional, Any, Tuple, TYPE_CHECKING
 
 import astroid
 
+from dille.definitions.prerequisites.evaluate import meets_constructor_requirement
 from dille.guarantees.guarantee import Guarantee
+from dille.tracing.call_tracer import CallTracer
 from dille.util.dynamic_imports import import_object
 from dille.util.astroid.call_name import get_function_id_from_call
 from dille.util.astroid.call_interface import extract_call_arguments_from_node
@@ -41,7 +43,8 @@ class GuaranteeCalculationContext(GuaranteeRequest):
 class GuaranteeCalculator:
     CalcMethod = Callable[[GuaranteeRequest], Any]
 
-    def __init__(self, guarantees: Mapping[str, Sequence[Guarantee]]):
+    def __init__(self, call_tracer: CallTracer, guarantees: Mapping[str, Sequence[Guarantee]]):
+        self._call_tracer = call_tracer
         self._guarantees = guarantees
 
     def calculate(self, request: GuaranteeRequest) -> Tuple[bool, Any]:
@@ -55,6 +58,8 @@ class GuaranteeCalculator:
         keys = ["*", request.property_name]
         guarantees = [guarantee for guarantee in guarantees
                       if any(key in guarantee.applies_to for key in keys)]
+        guarantees = [ele for ele in guarantees
+                      if meets_constructor_requirement(ele, request.call_node, self._call_tracer)]
         if len(guarantees) == 0:
             return False, None
         # TODO: We don't account for constructor / hyperparameter prerequisites yet.
@@ -71,20 +76,20 @@ class GuaranteeCalculator:
         # Return from calculated variable
         calculate: GuaranteeCalculator.CalcMethod = import_object(
             guarantee.calculator)
+        kwargs = extract_call_arguments_from_node(request.call_node)
+        context = GuaranteeCalculationContext(
+            request.call_node,
+            request.property_helper,
+            request.property_name,
+            request.output_idx,
+            request.target_column,
+            guarantee,
+            kwargs
+        )
         try:
-            kwargs = extract_call_arguments_from_node(request.call_node)
-            context = GuaranteeCalculationContext(
-                request.call_node,
-                request.property_helper,
-                request.property_name,
-                request.output_idx,
-                request.target_column,
-                guarantee,
-                kwargs
-            )
             prop = calculate(context)
-            return True, prop
         except Exception as e:
             logger.error(f"Could not calculate guarantee '{guarantee}' "
                          + f"for request {request}: {e}")
             return False, None
+        return True, prop

@@ -157,10 +157,7 @@
                         {
                             "importance": "Critical",
                             "with_constructor_parameter": {
-                                "kernel": {
-                                    "required": "precomputed",
-                                    "default": "rbf"
-                                }
+                                "kernel": "precomputed"
                             },
                             "rule_name": "Kernel Compatibility For Precomputed",
                             "evaluator_function": "dille.rules.evaluators.sklearn_svc.require_square_matrix",
@@ -182,7 +179,10 @@
                         {
                             "importance": "High",
                             "rule_name": "Performance Risk With High Dimensionality",
-                            "evaluator_function": "dille.rules.evaluators.sklearn_svc.high_dimensionality_requires_linear_kernel",
+                            "without_constructor_parameter": {
+                                "kernel": "rbf"
+                            },
+                            "evaluator_function": "dille.rules.evaluators.basics.no_high_cardinality",
                             "threshold": 30,
                             "description": "Kernel choice significantly impacts performance: 'linear' for speed, 'rbf' for complex boundaries, 'poly' for polynomial relationships.",
                             "id": "SKSVP005"
@@ -227,9 +227,7 @@
                             "importance": "Critical",
                             "rule_name": "Sparse Data Is Incompatible With Centering",
                             "with_constructor_parameter": {
-                                "with_mean": {
-                                    "required": true
-                                }
+                                "with_mean": true
                             },
                             "inherits": "TMPLF008",
                             "description": "Centering (with_mean=True) is incompatible with sparse matrices. Sparse input will automatically set with_mean=False to prevent implicit densification.",
@@ -264,9 +262,7 @@
                             "importance": "Low",
                             "rule_name": "Dense Output Warning",
                             "with_constructor_parameter": {
-                                "with_mean": {
-                                    "required": true
-                                }
+                                "with_mean": true
                             },
                             "inherits": "TMPLF008",
                             "description": "Transforming sparse matrices with with_mean=True forces dense output. Use with_mean=False to maintain sparsity at the cost of true standardization.",

@@ -177,22 +177,8 @@ class DefinitionLoader:
                     if self._inherits_key in complete_definition:
                         del complete_definition[self._inherits_key]
 
-                    self._parse_prerequisites_to_objects(complete_definition)
-
                     new_definition = self._definition_type(
                         **complete_definition)
                     loaded_definitions.append(new_definition)
 
         return loaded_definitions
-
-    def _parse_prerequisites_to_objects(self, complete_definition: Mapping[str, Any]):
-        # TODO: This is too tightly coupled with `ConstructorParameterPrerequisite`
-        con_key = "with_constructor_parameter"
-        if (
-            not issubclass(self._definition_type,
-                           ConstructorParameterPrerequisite)
-            or con_key not in complete_definition
-        ):
-            return
-        param = complete_definition[con_key]
-        complete_definition[con_key] = deepcopy(param)

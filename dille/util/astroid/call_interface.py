@@ -114,7 +114,7 @@ def extract_call_arguments(call_node: astroid.Call, interface: FunctionInterface
     return kwargs
 
 
-def extract_call_arguments_from_node(node: astroid.Call) -> Dict[str, astroid.NodeNG]:
+def extract_call_arguments_from_node(node: astroid.Call) -> Kwargs:
     assert isinstance(node, astroid.Call), \
         f"Expected astroid.Call, got {type(node)}"
     func_id = get_function_id_from_call(node)
@@ -122,3 +122,32 @@ def extract_call_arguments_from_node(node: astroid.Call) -> Dict[str, astroid.No
     func_interface = get_function_interface(func)
     kwargs = extract_call_arguments(node, func_interface)
     return kwargs
+
+
+def is_constructor_call(call_node: astroid.Call) -> bool:
+    """
+    Returns True if `call_node` is a constructor call like `MyClass(...)`,
+    False if it is a method call like `obj.method(...)`.
+    """
+    if not isinstance(call_node, astroid.Call):
+        return False
+
+    con_key = "_dille_is_constructor"
+    if hasattr(call_node, con_key):
+        is_constr = getattr(call_node, con_key)
+        return is_constr
+
+    func = call_node.func
+
+    try:
+        inferred = func.infer()
+        inferred = next(inferred, None)
+    except astroid.InferenceError:
+        return False
+
+    if inferred is None:
+        return False
+
+    is_constr = isinstance(inferred, astroid.ClassDef)
+    setattr(call_node, "_dille_is_constructor", is_constr)
+    return is_constr

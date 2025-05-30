@@ -71,7 +71,8 @@ class DatasetApiConflictChecker(BaseChecker):
         guarantee_reader = JsonDirectoryReader(
             self._config.guarantee_definition_path)
         guarantees = GuaranteeLoader(guarantee_reader).load_per_api_endpoint()
-        self._guarantee_evaluator = GuaranteeCalculator(guarantees)
+        self._guarantee_evaluator = GuaranteeCalculator(
+            self._call_tracer, guarantees)
 
         self._property_helper = PropertyHelper(
             self._data_tracer, self._call_tracer, self._guarantee_evaluator)

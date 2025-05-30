@@ -2,6 +2,7 @@ from typing import Any
 
 import pandas
 import numpy
+from scipy import sparse
 
 from dille.data_loading.rapid_csv import get_loader_from_key
 from dille.util.astroid.call_name import get_function_id_from_call
@@ -43,6 +44,8 @@ def calculate_properties_with_shadow(context: GuaranteeCalculationContext) -> An
                 prop = shadow_dataset.columns
             case "dtypes":
                 prop = shadow_dataset.dtypes
+            case 'issparse':
+                prop = sparse.issparse(shadow_dataset)
             case _:
                 raise ValueError(
                     f"Cannot calculate property '{context.property_name}' for shadow dataset")
