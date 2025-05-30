@@ -5,7 +5,6 @@ import logging
 from typing import Optional, Any, Tuple
 
 import astroid
-import astroid.const
 
 from dille.guarantees.calculator import GuaranteeCalculator, GuaranteeRequest
 from dille.tracing.data_tracer import DataTracer, DataTrace
@@ -189,7 +188,8 @@ class PropertyHelper:
         elif isinstance(subscript_node.slice, astroid.Const):
             column = subscript_node.slice.value
         elif context.property_name is 'columns' and context.column_name is None and isinstance(subscript_node.slice, astroid.List):
-            assert all(isinstance(ele, astroid.Const) for ele in subscript_node.slice.elts)
+            assert all(isinstance(ele, astroid.Const)
+                       for ele in subscript_node.slice.elts)
             # TODO: I'm not sure if adding this edge-case is the right thing to do.
             columns = [ele.value for ele in subscript_node.slice.elts]
             return columns

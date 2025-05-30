@@ -72,10 +72,12 @@ def no_unequal_scales(context: RuleEvaluationContext) -> bool:
 
         mn = min(mn, l2_norm)
         mx = max(mx, l2_norm)
+        if mn == 0:
+            return False
         ratio = mx / mn
 
         # Checks if the ratio is within the threshold.
-        scale_inequality_is_low_enough = ratio < l2_scale_threshold
+        scale_inequality_is_low_enough = ratio >= l2_scale_threshold
         if not scale_inequality_is_low_enough:
             return False
 
