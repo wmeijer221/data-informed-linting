@@ -20,7 +20,7 @@ from tests.resources.data_generators.data_generator_decorator import (
 logger = logging.getLogger(__name__)
 
 
-DEFAULT_GENERATOR_PACKAGE = "dille.tests.resources.data_generators"
+DEFAULT_GENERATOR_PACKAGE = "tests.resources.data_generators"
 DEFAULT_RESOURCE_DIRECTORY = Path(__file__).parent.absolute()
 DEFAULT_GENERATED_DATASET_DIRECTORY = DEFAULT_RESOURCE_DIRECTORY.joinpath("data")
 DEFAULT_TEST_SCRIPT_DIRECTORY = DEFAULT_RESOURCE_DIRECTORY.joinpath("scripts")

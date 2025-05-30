@@ -70,8 +70,8 @@ def no_multiclass_support(context: RuleEvaluationContext) -> bool:
 def no_multi_output_support(context: RuleEvaluationContext) -> bool:
     source = context.kwargs.get('y')
     shape = context.property_helper.get_property_unsafe(source, 'shape')
-    is_multi_dimensional = len(shape) == 1 or (len(shape) > 1 and shape[1] > 1)
-    return not is_multi_dimensional
+    is_1d = len(shape) == 1 or (len(shape) > 1 and shape[1] > 1)
+    return is_1d
 
 
 def no_missing_data(context: RuleEvaluationContext) -> bool:
@@ -89,7 +89,8 @@ def no_high_cardinality(context: RuleEvaluationContext) -> bool:
     source = context.kwargs.get("X")
     cols = context.property_helper.get_property_unsafe(source, 'columns')
     for col in cols:
-        nunique = context.property_helper.get_property_unsafe(source, 'nunique', col)
+        nunique = context.property_helper.get_property_unsafe(
+            source, 'nunique', col)
         if nunique > context.rule.threshold:
             return False
     return True
