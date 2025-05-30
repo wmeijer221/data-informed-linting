@@ -32,21 +32,21 @@ def no_class_imbalance(context: RuleEvaluationContext) -> bool:
 
 
 def no_multiclass_support(context: RuleEvaluationContext) -> bool:
-    source = context.kwargs['y']
+    source = context.kwargs.get('y')
     nunique = context.property_helper.get_property_unsafe(source, 'nunique')
     is_multiclass = nunique > 2
     return not is_multiclass
 
 
 def no_multi_output_support(context: RuleEvaluationContext) -> bool:
-    source = context.kwargs['y']
+    source = context.kwargs.get('y')
     shape = context.property_helper.get_property_unsafe(source, 'shape')
     is_multi_dimensional = len(shape) == 1 or (len(shape) > 1 and shape[1] > 1)
     return not is_multi_dimensional
 
 
 def no_missing_data(context: RuleEvaluationContext) -> bool:
-    source = context.kwargs['y']
+    source = context.kwargs.get('y')
     hasna = context.property_helper.get_property_unsafe(source, 'hasna')
     return not hasna
 
@@ -56,7 +56,7 @@ def no_high_cardinality(context: RuleEvaluationContext) -> bool:
 
 
 def no_unequal_scales(context: RuleEvaluationContext) -> bool:
-    source = context.kwargs['X']
+    source = context.kwargs.get('X')
     cols = context.property_helper.get_property_unsafe(source, 'columns')
     mn = None
     mx = None
@@ -64,6 +64,11 @@ def no_unequal_scales(context: RuleEvaluationContext) -> bool:
     for col in cols:
         l2_norm = context.property_helper.get_property_unsafe(
             source, 'l2_norm', col)
+
+        if mn is None:
+            mn = l2_norm
+            mx = l2_norm
+            continue
 
         mn = min(mn, l2_norm)
         mx = max(mx, l2_norm)
@@ -78,7 +83,7 @@ def no_unequal_scales(context: RuleEvaluationContext) -> bool:
 
 
 def no_unequal_ranges(context: RuleEvaluationContext) -> bool:
-    source = context.kwargs['X']
+    source = context.kwargs.get('X')
     cols = context.property_helper.get_property_unsafe(source, 'columns')
     mn = None
     mx = None
@@ -100,13 +105,13 @@ def predict_data_cannot_be_sparse_when_fit_data_is_dense(context: RuleEvaluation
 
 
 def no_sparse_data(context: RuleEvaluationContext) -> bool:
-    source = context.kwargs['X']
+    source = context.kwargs.get('X')
     issparse = context.property_helper.get_property_unsafe(source, 'issparse')
     return not issparse
 
 
 def is_numeric_data(context: RuleEvaluationContext) -> bool:
-    source = context.kwargs['X']
+    source = context.kwargs.get('X')
     cols = context.property_helper.get_property_unsafe(source, 'columns')
     for col in cols:
         dtype = context.property_helper.get_property_unsafe(
@@ -117,14 +122,14 @@ def is_numeric_data(context: RuleEvaluationContext) -> bool:
 
 
 def input_must_be_matrix(context: RuleEvaluationContext) -> bool:
-    source = context.kwargs['X']
+    source = context.kwargs.get('X')
     shape = context.property_helper.get_property_unsafe(source, "shape")
     is_matrix = len(shape) == 2 and shape[0] == shape[1]
     return is_matrix
 
 
 def is_normally_distributed(context: RuleEvaluationContext) -> bool:
-    source = context.kwargs['X']
+    source = context.kwargs.get('X')
     cols = context.property_helper.get_property_unsafe(source, 'columns')
     pvalue_threshold = get_setting(ConfigKeys.PValue)
 

@@ -99,12 +99,21 @@
                             "id": "SKLEG000",
                             "applies_to": [
                                 "shape",
-                                "value_counts"
+                                "value_counts",
+                                "nunique"
                             ],
                             "variables": {
-                                "from_input": "X"
+                                "from_input": "y"
                             },
                             "inherits": "TMPLG100"
+                        },
+                        {
+                            "name": "no_hasna",
+                            "id": "SKLEG000",
+                            "applies_to": [
+                                "hasna"
+                            ],
+                            "value": false
                         }
                     ]
                 }

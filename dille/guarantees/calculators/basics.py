@@ -13,15 +13,15 @@ def train_test_split_inherit_all_features(context: GuaranteeCalculationContext) 
     input = context.kwargs.get('arrays')
     input = input[input_idx]
     prop = context.property_helper.get_property_unsafe(
-        input, context.property_name)
+        input, context.property_name, context.target_column)
     return prop
 
 
 def inherit_property(context: GuaranteeCalculationContext) -> Any:
     inherited_from = context.guarantee.variables['from_input']
-    context.kwargs.get(inherited_from)
+    inherited_from = context.kwargs.get(inherited_from)
     prop = context.property_helper.get_property_unsafe(
-        input, "value_counts", column_name=context.target_column)
+        inherited_from, context.property_name, column_name=context.target_column)
     return prop
 
 
@@ -58,6 +58,14 @@ def calculate_properties_with_shadow(context: GuaranteeCalculationContext) -> An
                 prop = numpy.linalg.norm(shadow_series)
             case 'dtype':
                 prop = shadow_series.dtype
+            case 'nunique':
+                prop = shadow_series.nunique()
+            case 'shape':
+                prop = shadow_series.shape
+            case 'min':
+                prop = shadow_series.min()
+            case 'max':
+                prop = shadow_series.max()
             case 'shapiro':
                 return None
             case 'anderson':

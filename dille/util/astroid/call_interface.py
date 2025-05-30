@@ -18,7 +18,7 @@ class Kwargs:
 
     def get(self, key: str) -> astroid.NodeNG | Sequence[astroid.NodeNG]:
         assert isinstance(key, str), "Passed key must be a string"
-        val = self._kwargs[key]
+        val = self._kwargs.get(key)
         assert is_astroid_kwarg_entry(val), \
             "Returned value is not an astroid object."
         return val
