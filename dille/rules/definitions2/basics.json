@@ -7,19 +7,10 @@
             "rules": [
                 {
                     "endpoint": "fit",
-                    "parameters": [],
-                    "variables": {
-                        "default_parameters": {
-                            "X": null,
-                            "y": null,
-                            "sample_weight": null
-                        }
-                    },
                     "rules": [
                         {
                             "id": "SKRFF000",
                             "importance": "Critical",
-                            "with_constructor_parameter": {},
                             "rule_name": "Target classes must be balanced",
                             "evaluator_function": "dille.rules.evaluators.basics.no_class_imbalance",
                             "description": "The predicted variable must have balanced classes."

@@ -7,24 +7,14 @@
             "endpoint_definitions": [
                 {
                     "endpoint": "read_csv",
-                    "parameters": [],
-                    "variables": {
-                        "dataset": "data",
-                        "default_parameters": {
-                            "filepath_or_buffer": null,
-                            "__note": "There are many more, but those are irrelevant for now."
-                        },
-                        "applies_to": [
-                            "*"
-                        ]
-                    },
+                    "applies_to": [
+                        "*"
+                    ],
                     "concrete_definitions": [
                         {
                             "id": "PDPDG000",
                             "name": "calculate_properties_with_shadow",
-                            "with_constructor_parameter": {},
-                            "calculator": "dille.guarantees.calculators.basics.calculate_properties_with_shadow",
-                            "applies_to": "return"
+                            "calculator": "dille.guarantees.calculators.basics.calculate_properties_with_shadow"
                         }
                     ]
                 }
@@ -36,37 +26,22 @@
             "endpoint_definitions": [
                 {
                     "endpoint": "fit_transform",
-                    "parameters": [],
-                    "with_constructor_parameter": {},
-                    "variables": {
-                        "default_parameters": {
-                            "y": null
-                        }
-                    },
                     "concrete_definitions": [
                         {
                             "id": "SKLEG000",
                             "name": "inherit_length",
-                            "variables": {
-                                "applies_to": [
-                                    "shape"
-                                ]
-                            },
-                            "with_constructor_parameter": {},
-                            "calculator": "dille.guarantees.calculators.basics.inherit_length",
-                            "applies_to": "return"
+                            "applies_to": [
+                                "shape"
+                            ],
+                            "calculator": "dille.guarantees.calculators.basics.inherit_length"
                         },
                         {
                             "id": "SKLEG002",
                             "name": "same_value_counts_as_input",
-                            "variables": {
-                                "applies_to": [
-                                    "value_counts"
-                                ]
-                            },
-                            "with_constructor_parameter": {},
-                            "calculator": "dille.guarantees.calculators.basics.same_value_counts_as_input",
-                            "applies_to": "return"
+                            "applies_to": [
+                                "value_counts"
+                            ],
+                            "calculator": "dille.guarantees.calculators.basics.same_value_counts_as_input"
                         }
                     ]
                 }
@@ -78,34 +53,13 @@
             "endpoint_definitions": [
                 {
                     "endpoint": "train_test_split",
-                    "parameters": [
-                        "arrays",
-                        "test_size",
-                        "train_size",
-                        "random_state",
-                        "shuffle",
-                        "stratify"
+                    "applies_to": [
+                        "*"
                     ],
-                    "with_constructor_parameter": {},
-                    "variables": {
-                        "default_parameters": {
-                            "test_size": null,
-                            "train_size": 0.25,
-                            "__random_state_note": "The default is the complement of train_size.",
-                            "random_state": 0.75,
-                            "shuffle": true,
-                            "stratify": null
-                        },
-                        "applies_to": [
-                            "*"
-                        ]
-                    },
                     "concrete_definitions": [
                         {
                             "name": "inherit_all_features",
-                            "with_constructor_parameter": {},
                             "calculator": "dille.guarantees.calculators.basics.train_test_split_inherit_all_features",
-                            "applies_to": "return",
                             "id": "SKTTG003"
                         }
                     ]

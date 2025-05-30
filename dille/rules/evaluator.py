@@ -14,15 +14,22 @@ from dille.util.astroid.call_name import get_function_id_from_call
 logger = logging.getLogger(__name__)
 
 
-class RuleEvaluator:
-    @dataclass
-    class RuleEvaluationContext:
-        property_helper: PropertyHelper
-        call_node: astroid.Call
-        rule: Rule
-        kwargs: Kwargs
+@dataclass
+class RuleEvaluationContext:
+    property_helper: PropertyHelper
+    call_node: astroid.Call
+    rule: Rule
+    kwargs: Kwargs
 
-    def __init__(self, data_tracer: DataTracer, call_tracer: CallTracer, property_helper: PropertyHelper, rules: Mapping[str, Sequence[Rule]]):
+
+class RuleEvaluator:
+    def __init__(
+            self,
+            data_tracer: DataTracer,
+            call_tracer: CallTracer,
+            property_helper: PropertyHelper,
+            rules: Mapping[str, Sequence[Rule]]
+    ):
         self._data_tracer = data_tracer
         self._call_tracer = call_tracer
         self._property_helper = property_helper
@@ -47,7 +54,7 @@ class RuleEvaluator:
     def evaluate(self, node: astroid.Call, rule: Rule) -> bool:
         eval_method = import_object(rule.evaluator_function)
         kwargs = extract_call_arguments_from_node(node)
-        context = RuleEvaluator.RuleEvaluationContext(
+        context = RuleEvaluationContext(
             self._property_helper, node, rule, kwargs)
         try:
             passed = eval_method(context)

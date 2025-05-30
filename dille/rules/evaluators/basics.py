@@ -1,10 +1,10 @@
 from scipy import stats
 
 from dille.config import get_setting, ConfigKeys
-from dille.rules.evaluator import RuleEvaluator
+from dille.rules.evaluator import RuleEvaluationContext
 
 
-def no_class_imbalance(context: RuleEvaluator.RuleEvaluationContext) -> bool:
+def no_class_imbalance(context: RuleEvaluationContext) -> bool:
     target_class = "y"
     target_input = context.kwargs.get(target_class)
     value_counts = context.property_helper.get_property_unsafe(
