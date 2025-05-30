@@ -1,4 +1,5 @@
 from scipy import stats
+from numbers import Number
 
 from dille.config import get_setting, ConfigKeys
 from dille.rules.evaluator import RuleEvaluationContext
@@ -28,3 +29,132 @@ def no_class_imbalance(context: RuleEvaluationContext) -> bool:
     correct_balance_consideration = uses_sample_weight == has_significant_difference
 
     return correct_balance_consideration
+
+
+def no_multiclass_support(context: RuleEvaluationContext) -> bool:
+    source = context.kwargs['y']
+    nunique = context.property_helper.get_property_unsafe(source, 'nunique')
+    is_multiclass = nunique > 2
+    return not is_multiclass
+
+
+def no_multi_output_support(context: RuleEvaluationContext) -> bool:
+    source = context.kwargs['y']
+    shape = context.property_helper.get_property_unsafe(source, 'shape')
+    is_multi_dimensional = len(shape) == 1 or (len(shape) > 1 and shape[1] > 1)
+    return not is_multi_dimensional
+
+
+def no_missing_data(context: RuleEvaluationContext) -> bool:
+    source = context.kwargs['y']
+    hasna = context.property_helper.get_property_unsafe(source, 'hasna')
+    return not hasna
+
+
+def no_high_cardinality(context: RuleEvaluationContext) -> bool:
+    return True
+
+
+def no_unequal_scales(context: RuleEvaluationContext) -> bool:
+    source = context.kwargs['X']
+    cols = context.property_helper.get_property_unsafe(source, 'columns')
+    mn = None
+    mx = None
+    l2_scale_threshold = context.rule.threshold if context.rule.threshold else 10
+    for col in cols:
+        l2_norm = context.property_helper.get_property_unsafe(
+            source, 'l2_norm', col)
+
+        mn = min(mn, l2_norm)
+        mx = max(mx, l2_norm)
+        ratio = mx / mn
+
+        # Checks if the ratio is within the threshold.
+        scale_inequality_is_low_enough = ratio < l2_scale_threshold
+        if not scale_inequality_is_low_enough:
+            return False
+
+    return True
+
+
+def no_unequal_ranges(context: RuleEvaluationContext) -> bool:
+    source = context.kwargs['X']
+    cols = context.property_helper.get_property_unsafe(source, 'columns')
+    mn = None
+    mx = None
+    for col in cols:
+        _mn = context.property_helper.get_property_unsafe(source, 'min', col)
+        _mx = context.property_helper.get_property_unsafe(source, 'max', col)
+
+        if mn is not None and (_mn != mn or _mx != mx):
+            return False
+
+        mn = _mn
+        mx = _mx
+
+    return True
+
+
+def predict_data_cannot_be_sparse_when_fit_data_is_dense(context: RuleEvaluationContext) -> bool:
+    return True
+
+
+def no_sparse_data(context: RuleEvaluationContext) -> bool:
+    source = context.kwargs['X']
+    issparse = context.property_helper.get_property_unsafe(source, 'issparse')
+    return not issparse
+
+
+def is_numeric_data(context: RuleEvaluationContext) -> bool:
+    source = context.kwargs['X']
+    cols = context.property_helper.get_property_unsafe(source, 'columns')
+    for col in cols:
+        dtype = context.property_helper.get_property_unsafe(
+            source, 'dtype', col)
+        if not dtype is Number:
+            return False
+    return True
+
+
+def input_must_be_matrix(context: RuleEvaluationContext) -> bool:
+    source = context.kwargs['X']
+    shape = context.property_helper.get_property_unsafe(source, "shape")
+    is_matrix = len(shape) == 2 and shape[0] == shape[1]
+    return is_matrix
+
+
+def is_normally_distributed(context: RuleEvaluationContext) -> bool:
+    source = context.kwargs['X']
+    cols = context.property_helper.get_property_unsafe(source, 'columns')
+    pvalue_threshold = get_setting(ConfigKeys.PValue)
+
+    for col in cols:
+        shapiro_stats = context.property_helper.get_property_unsafe(
+            source, 'shapiro', col
+        )
+        p_value = shapiro_stats[1]
+        is_normal = p_value <= pvalue_threshold
+        if not is_normal:
+            return False
+
+        anderson_stats = context.property_helper.get_property_unsafe(
+            source, 'anderson', col
+        )
+        p_value = get_pvalue_from_anderson_results(anderson_stats)
+        is_normal = p_value <= pvalue_threshold
+        if not is_normal:
+            return False
+
+    return True
+
+
+def get_pvalue_from_anderson_results(anderson_results) -> float:
+    """Returns the pvalue corresponding to the Anderson results."""
+    stat, critical_values, significance_level = anderson_results
+    best_pvalue = 100
+    for thresh, pvalue in zip(critical_values, significance_level):
+        if stat < thresh:
+            break
+        best_pvalue = pvalue
+    best_pvalue /= 100
+    return best_pvalue

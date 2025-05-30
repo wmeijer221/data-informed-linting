@@ -1,6 +1,7 @@
 from typing import Any
 
 import pandas
+import numpy
 
 from dille.data_loading.rapid_csv import get_loader_from_key
 from dille.util.astroid.call_name import get_function_id_from_call
@@ -46,12 +47,21 @@ def calculate_properties_with_shadow(context: GuaranteeCalculationContext) -> An
                 raise ValueError(
                     f"Cannot calculate property '{context.property_name}' for shadow dataset")
     else:
+        shadow_series = shadow_dataset[context.target_column]
         match(context.property_name):
             case "value_counts":
-                prop = shadow_dataset[context.target_column].value_counts()
+                prop = shadow_series.value_counts()
                 return prop
             case "mean":
-                prop = shadow_dataset[context.target_column].mean()
+                prop = shadow_series.mean()
+            case 'l2_norm':
+                prop = numpy.linalg.norm(shadow_series)
+            case 'dtype':
+                prop = shadow_series.dtype
+            case 'shapiro':
+                return None
+            case 'anderson':
+                return None
             case _:
                 raise ValueError(
                     f"Cannot calculate property '{context.property_name}' for shadow dataset")
