@@ -34,6 +34,7 @@ class GuaranteeRequest:
 
 @dataclass
 class GuaranteeCalculationContext(GuaranteeRequest):
+    guarantee: Guarantee
     kwargs: Mapping
 
 
@@ -53,7 +54,7 @@ class GuaranteeCalculator:
         # Find relevant guarantee
         keys = ["*", request.property_name]
         guarantees = [guarantee for guarantee in guarantees
-                      if any(key in guarantee.variables['applies_to'] for key in keys)]
+                      if any(key in guarantee.applies_to for key in keys)]
         if len(guarantees) == 0:
             return False, None
         # TODO: We don't account for constructor / hyperparameter prerequisites yet.
@@ -78,6 +79,7 @@ class GuaranteeCalculator:
                 request.property_name,
                 request.output_idx,
                 request.target_column,
+                guarantee,
                 kwargs
             )
             prop = calculate(context)

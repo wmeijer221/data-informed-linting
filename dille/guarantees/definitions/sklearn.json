@@ -1,4 +1,16 @@
 {
+    "template_definitions": [
+        {
+            "concrete_definitions": [
+                {
+                    "name": "inherit_property",
+                    "description": "When the property of the input data is inherited by the output variable.",
+                    "calculator": "dille.guarantees.calculators.basics.inherit_property",
+                    "id": "TMPLG100"
+                }
+            ]
+        }
+    ],
     "api_definitions": [
         {
             "version": "1.6.1",
@@ -6,109 +18,112 @@
             "endpoint_definitions": [
                 {
                     "endpoint": "transform",
-                    "parameters": [
-                        "X",
-                        "copy"
-                    ],
-                    "variables": {
-                        "dataset": "X"
-                    },
                     "concrete_definitions": [
                         {
                             "id": "SKRFG000",
                             "name": "mean",
                             "description": "The mean is transformed using the z-score transformation of the fitted data.",
-                            "calculator": "dille.guarantees.calculators.basics.mean_is_zscore_mean",
+                            "calculator": "dille.guarantees.calculators.sklearn.mean_is_zscore_mean",
                             "with_constructor_parameter": {
                                 "with_mean": {
-                                    "required": true,
-                                    "default": true
+                                    "required": true
                                 },
                                 "with_std": {
-                                    "required": true,
-                                    "default": true
+                                    "required": true
                                 }
-                            }
+                            },
+                            "applies_to": [
+                                "mean"
+                            ]
                         },
                         {
                             "id": "SKRFG002",
                             "name": "mean",
                             "description": "The mean is offset with respect to the fitted data (it's centering), but it's not scaled.",
-                            "calculator": "dille.guarantees.calculators.basics.mean_is_offset_mean",
+                            "calculator": "dille.guarantees.calculators.sklearn.mean_is_offset_mean",
                             "with_constructor_parameter": {
                                 "with_mean": {
-                                    "required": true,
-                                    "default": true
+                                    "required": true
                                 },
                                 "with_std": {
-                                    "required": false,
-                                    "default": true
+                                    "required": false
                                 }
-                            }
+                            },
+                            "applies_to": [
+                                "mean"
+                            ]
                         },
                         {
                             "id": "SKRFG001",
                             "name": "std",
                             "description": "The std is offset with respect to the fitted data's std.",
-                            "calculator": "dille.guarantees.calculators.basics.std_is_std_ratio",
+                            "calculator": "dille.guarantees.calculators.sklearn.std_is_std_ratio",
                             "with_constructor_parameter": {
                                 "with_std": {
-                                    "required": true,
-                                    "default": true
+                                    "required": true
                                 }
-                            }
+                            },
+                            "applies_to": [
+                                "std"
+                            ]
                         },
                         {
                             "id": "SKRFG003",
                             "name": "std",
                             "description": "The case where no transformation takes place.",
-                            "calculator": "dille.guarantees.calculators.basics.properties_are_identical",
+                            "calculator": "dille.guarantees.calculators.sklearn.properties_are_identical",
                             "with_constructor_parameter": {
                                 "with_mean": {
-                                    "required": false,
-                                    "default": true
+                                    "required": false
                                 },
                                 "with_std": {
-                                    "required": false,
-                                    "default": true
+                                    "required": false
                                 }
-                            }
+                            },
+                            "applies_to": [
+                                "std"
+                            ]
                         }
                     ]
                 }
             ]
         },
         {
+            "api": "sklearn.preprocessing.LabelEncoder",
             "version": "1.6.1",
+            "endpoint_definitions": [
+                {
+                    "endpoint": "fit_transform",
+                    "concrete_definitions": [
+                        {
+                            "id": "SKLEG000",
+                            "applies_to": [
+                                "shape",
+                                "value_counts"
+                            ],
+                            "variables": {
+                                "from_input": "X"
+                            },
+                            "inherits": "TMPLG100"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
             "api": "sklearn.model_selection",
+            "version": "1.6.1",
             "endpoint_definitions": [
                 {
                     "endpoint": "train_test_split",
-                    "parameters": [
-                        "arrays",
-                        "test_size",
-                        "train_size",
-                        "random_state",
-                        "shuffle",
-                        "stratify"
+                    "applies_to": [
+                        "*"
                     ],
-                    "variables": {
-                        "dataset": "data",
-                        "default_parameters": {
-                            "test_size": null,
-                            "train_size": 0.25,
-                            "__random_state_note": "The default is the complement of train_size.",
-                            "random_state": 0.75,
-                            "shuffle": true,
-                            "stratify": null
-                        }
-                    },
                     "concrete_definitions": [
                         {
                             "name": "inherit_all_features",
-                            "calculator": "dille.guarantees.calculators.pandas.train_test_split_inherit_all_features",
-                            "applies_to": "return",
-                            "id": "PDPDG003"
+                            "calculator": "dille.guarantees.calculators.basics.train_test_split_inherit_all_features",
+                            "id": "SKTTG003"
                         }
                     ]
                 }

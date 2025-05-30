@@ -16,15 +16,12 @@ def train_test_split_inherit_all_features(context: GuaranteeCalculationContext) 
     return prop
 
 
-def same_value_counts_as_input(context: GuaranteeCalculationContext) -> Any:
-    input = context.kwargs.get('y')
+def inherit_property(context: GuaranteeCalculationContext) -> Any:
+    inherited_from = context.guarantee.variables['from_input']
+    context.kwargs.get(inherited_from)
     prop = context.property_helper.get_property_unsafe(
         input, "value_counts", column_name=context.target_column)
     return prop
-
-
-def inherit_length(context: GuaranteeCalculationContext) -> Any:
-    return None
 
 
 def calculate_properties_with_shadow(context: GuaranteeCalculationContext) -> Any:

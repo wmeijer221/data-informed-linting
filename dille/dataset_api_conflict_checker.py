@@ -42,7 +42,7 @@ class DatasetApiConflictCheckerConfig:
     rule_definition_path: Path = Path(__file__).parent.joinpath(
         "rules").joinpath("definitions2")
     guarantee_definition_path: Path = Path(__file__).parent.joinpath(
-        "guarantees").joinpath("definitions2")
+        "guarantees").joinpath("definitions")
 
     def __post_init__(self):
         if self.data_backend == "precomputed":

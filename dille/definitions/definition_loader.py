@@ -5,10 +5,7 @@ from typing import TypeVar, Type, Any
 
 
 from dille.definitions.definition import Definition
-from dille.definitions.prerequisites.parameter_prerequisite import (
-    ConstructorParameterPrerequisite,
-    ParameterPrerequisite,
-)
+from dille.definitions.prerequisites.parameter_prerequisite import ConstructorParameterPrerequisite
 from dille.util.json_directory_reader import DirectoryReader
 from dille.util.safe_dict import SafeDict
 
@@ -117,22 +114,26 @@ class DefinitionLoader:
     def _parse_definitions(self, raw_definitions: Mapping[Mapping]) -> Sequence[TDefinition]:
         if self._template_key in raw_definitions:
             template_definitions: Sequence[Mapping] = raw_definitions[self._template_key]
-            template_definitions = self._load_template_definitions(template_definitions)
+            template_definitions = self._load_template_definitions(
+                template_definitions)
         else:
             template_definitions = dict()
 
         api_definitions: Sequence[Mapping] = raw_definitions[self._api_key]
-        endpoint_definitions = self._load_endpoint_definitions_from_api(api_definitions, template_definitions)
+        endpoint_definitions = self._load_endpoint_definitions_from_api(
+            api_definitions, template_definitions)
         return endpoint_definitions
 
     def _load_template_definitions(self, template_definitions: Sequence[Mapping]) -> Mapping[str, Mapping]:
         loaded_template_definitions = dict()
         for template in template_definitions:
-            base = {key: value for key, value in template.items() if key != self._concrete_key}
+            base = {key: value for key, value in template.items() if key !=
+                    self._concrete_key}
             for definition in template[self._concrete_key]:
                 definition = dict(deepcopy(definition))
                 definition.update(base)
-                loaded_template_definitions[definition[self._id_key]] = definition
+                loaded_template_definitions[definition[self._id_key]
+                                            ] = definition
         return loaded_template_definitions
 
     def _load_endpoint_definitions_from_api(
@@ -140,7 +141,8 @@ class DefinitionLoader:
     ) -> Sequence[TDefinition]:
         loaded_definitions = list()
         for api in raw_api_definitions:
-            api_params = {key: value for key, value in api.items() if key != self._endpoint_key}
+            api_params = {key: value for key,
+                          value in api.items() if key != self._endpoint_key}
 
             for endpoint_definitions in api[self._endpoint_key]:
                 endpoint_params = {
@@ -164,9 +166,11 @@ class DefinitionLoader:
                     if DEFAULT_VARIABLES_KEY in api_params:
                         variables.update(api_params[DEFAULT_VARIABLES_KEY])
                     if DEFAULT_VARIABLES_KEY in endpoint_params:
-                        variables.update(endpoint_params[DEFAULT_VARIABLES_KEY])
+                        variables.update(
+                            endpoint_params[DEFAULT_VARIABLES_KEY])
                     if DEFAULT_VARIABLES_KEY in concrete_definition:
-                        variables.update(concrete_definition[DEFAULT_VARIABLES_KEY])
+                        variables.update(
+                            concrete_definition[DEFAULT_VARIABLES_KEY])
                     if len(variables) > 0:
                         complete_definition[DEFAULT_VARIABLES_KEY] = variables
 
@@ -175,7 +179,8 @@ class DefinitionLoader:
 
                     self._parse_prerequisites_to_objects(complete_definition)
 
-                    new_definition = self._definition_type(**complete_definition)
+                    new_definition = self._definition_type(
+                        **complete_definition)
                     loaded_definitions.append(new_definition)
 
         return loaded_definitions
@@ -184,13 +189,10 @@ class DefinitionLoader:
         # TODO: This is too tightly coupled with `ConstructorParameterPrerequisite`
         con_key = "with_constructor_parameter"
         if (
-            not issubclass(self._definition_type, ConstructorParameterPrerequisite)
+            not issubclass(self._definition_type,
+                           ConstructorParameterPrerequisite)
             or con_key not in complete_definition
         ):
             return
         param = complete_definition[con_key]
-        new_constructor_parameters = dict()
-        for keyword, prerequisite in param.items():
-            real_prereq = ParameterPrerequisite(keyword=keyword, **prerequisite)
-            new_constructor_parameters[keyword] = real_prereq
-        complete_definition[con_key] = new_constructor_parameters
+        complete_definition[con_key] = deepcopy(param)

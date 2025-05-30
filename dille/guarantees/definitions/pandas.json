@@ -3,10 +3,10 @@
         {
             "concrete_definitions": [
                 {
-                    "name": "all_features_are_categorical",
-                    "description": "Used to indicate that all features in a dataset are categorical.",
-                    "value": true,
-                    "id": "TMPLF100"
+                    "name": "inherit_property",
+                    "description": "When the property of the input data is inherited by the output variable.",
+                    "calculator": "dille.guarantees.calculators.basics.inherit_property",
+                    "id": "TMPLG000"
                 }
             ]
         }
@@ -17,46 +17,40 @@
             "api": "pandas",
             "endpoint_definitions": [
                 {
-                    "endpoint": "get_dummies",
-                    "parameters": [
-                        "data",
-                        "prefix",
-                        "prefix_sep",
-                        "dummy_na",
-                        "columns",
-                        "sparse",
-                        "drop_first",
-                        "dtype"
+                    "endpoint": "read_csv",
+                    "applies_to": [
+                        "*"
                     ],
-                    "variables": {
-                        "dataset": "data",
-                        "default_parameters": {
-                            "prefix": null,
-                            "prefix_sep": "_",
-                            "dummy_na": false,
-                            "columns": null,
-                            "sparse": false,
-                            "drop_first": false,
-                            "dtype": "bool"
-                        }
-                    },
                     "concrete_definitions": [
                         {
                             "id": "PDPDG000",
-                            "inherits": "TMPLF100",
-                            "applies_to": "return"
+                            "name": "calculate_properties_with_shadow",
+                            "calculator": "dille.guarantees.calculators.basics.calculate_properties_with_shadow"
+                        }
+                    ]
+                },
+                {
+                    "endpoint": "get_dummies",
+                    "concrete_definitions": [
+                        {
+                            "name": "all_features_are_categorical",
+                            "description": "Used to indicate that all features in a dataset are categorical.",
+                            "value": true,
+                            "id": "PDPDG000",
+                            "applies_to": [
+                                "is_categorical"
+                            ]
                         },
                         {
-                            "name": "shape",
-                            "calculator": "dille.guarantees.calculators.pandas.calculate_get_dummies_output_shape",
-                            "applies_to": "return",
+                            "applies_to": [
+                                "shape",
+                                "nunique"
+                            ],
+                            "variables": {
+                                "from_input": "X"
+                            },
+                            "inherits": "TMPLG000",
                             "id": "PDPDG001"
-                        },
-                        {
-                            "name": "nunique",
-                            "calculator": "dille.guarantees.calculators.pandas.calculate_get_dummies_output_nunique",
-                            "applies_to": "return",
-                            "id": "PDPDG002"
                         }
                     ]
                 }
