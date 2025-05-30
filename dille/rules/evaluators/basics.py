@@ -3,6 +3,35 @@ from numbers import Number
 
 from dille.config import get_setting, ConfigKeys
 from dille.rules.evaluator import RuleEvaluationContext
+from dille.util.astroid.call_interface import extract_call_arguments_from_node
+
+
+def preserve_column_order(context: RuleEvaluationContext) -> bool:
+    """
+    Rule fails when the the columns in the data used in the input data the
+    current method doesn't match the one specified a previous call.
+    """
+
+    my_source = context.kwargs.get('X')
+    my_columns = context.property_helper.get_property_unsafe(
+        my_source, 'columns')
+
+    other_method = context.rule.variables['other']
+    other_call = context.call_tracer.get_last_call_of_type(
+        context.call_node, other_method)
+    other_kwargs = extract_call_arguments_from_node(other_call)
+    other_source = other_kwargs.get("X")
+    other_columns = context.property_helper.get_property_unsafe(
+        other_source, 'columns')
+
+    # Compares the two
+    if len(my_columns) != len(other_columns):
+        return False
+    for my, other in zip(my_columns, other_columns):
+        if my != other:
+            return False
+
+    return True
 
 
 def no_class_imbalance(context: RuleEvaluationContext) -> bool:
@@ -97,13 +126,10 @@ def no_unequal_ranges(context: RuleEvaluationContext) -> bool:
     for col in cols:
         _mn = context.property_helper.get_property_unsafe(source, 'min', col)
         _mx = context.property_helper.get_property_unsafe(source, 'max', col)
-
         if mn is not None and (_mn != mn or _mx != mx):
             return False
-
         mn = _mn
         mx = _mx
-
     return True
 
 

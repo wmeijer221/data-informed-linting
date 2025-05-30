@@ -82,9 +82,9 @@
                     "id": "TMPLF010"
                 },
                 {
-                    "rule_name": "Preserve Column Order Between Predict and Transform",
+                    "rule_name": "Preserve Column Order Between Calls",
                     "importance": "Critical",
-                    "evaluator_function": "dille.rules.evaluators.sklearn_standard_scaler.preserve_column_order_between_predict_and_transform",
+                    "evaluator_function": "dille.rules.evaluators.basics.preserve_column_order",
                     "description": "If input is a pandas DataFrame, feature names are preserved in output. Requires consistent column order between fit and transform calls.",
                     "id": "TMPLF011"
                 },
@@ -131,6 +131,18 @@
                         {
                             "id": "SKRFF004",
                             "inherits": "TMPLF004"
+                        }
+                    ]
+                },
+                {
+                    "endpoint": "predict",
+                    "rules": [
+                        {
+                            "inherits": "TMPLF011",
+                            "variables": {
+                                "other": "sklearn.ensemble.RandomForestClassifier.fit"
+                            },
+                            "id": "SKRFF005"
                         }
                     ]
                 },
@@ -263,6 +275,9 @@
                     "rules": [
                         {
                             "inherits": "TMPLF011",
+                            "variables": {
+                                "other": "sklearn.preprocessing.StandardScaler.fit"
+                            },
                             "id": "SKSSF006"
                         },
                         {
