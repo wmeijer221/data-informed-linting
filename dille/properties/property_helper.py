@@ -47,13 +47,13 @@ class PropertyHelper:
             return False, None
         return True, prop
 
-    def get_property_unsafe(self, node: astroid.NodeNG, prop_name: str, column_name: str | None = None) -> Any:
+    def get_property_unsafe(self, node: astroid.NodeNG, prop_name: str, column_name: str | None = None) -> Property:
         context = CalculatePropertyContext(
             prop_name, column_name=column_name)
         prop = self._property_resolver.call(node, context=context)
         return prop
 
-    def _resolve_property(self, node, context: CalculatePropertyContext):
+    def _resolve_property(self, node, context: CalculatePropertyContext) -> Property:
         """
         Helper method to calculate a property from some named object
         by _finding_ where it is assigned, and recursively calculating/resolving

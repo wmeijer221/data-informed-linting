@@ -3,7 +3,7 @@ from collections.abc import Sequence, Mapping, Callable
 from collections.abc import Mapping
 from dataclasses import dataclass
 import logging
-from typing import Optional, Any, Tuple
+from typing import Optional, Any, Tuple, TYPE_CHECKING
 
 import astroid
 
@@ -12,13 +12,18 @@ from dille.util.dynamic_imports import import_object
 from dille.util.astroid.call_name import get_function_id_from_call
 from dille.util.astroid.call_interface import extract_call_arguments_from_node
 
+if TYPE_CHECKING:
+    # NOTE: Importing like this is necessary as we have a cyclic
+    # dependency between `PropertyHelper` and `GuaranteeRequest`
+    from dille.properties.property_helper import PropertyHelper
+
 logger = logging.getLogger(__name__)
 
 
 @dataclass
 class GuaranteeRequest:
     call_node: astroid.Call
-    property_helper: Any
+    property_helper: "PropertyHelper"
     property_name: str
     output_idx: Optional[int]
     target_column: Optional[str]
