@@ -12,7 +12,7 @@
                     "id": "TMPLF021",
                     "importance": "Critical",
                     "rule_name": "Dimension must be 1D",
-                    "evaluator_function": "dille.rules.basics.require_shape",
+                    "evaluator_function": "dille.rules.evaluators.basics.require_shape",
                     "description": "Target vector must be 1-dimensional with shape.",
                     "variables": {
                         "expected_length": 1
@@ -22,7 +22,7 @@
                     "id": "TMPLF022",
                     "importance": "Critical",
                     "rule_name": "Dimension must be 2D",
-                    "evaluator_function": "dille.rules.basics.require_shape",
+                    "evaluator_function": "dille.rules.evaluators.basics.require_shape",
                     "description": "Target vector must be 2-dimensional with shape.",
                     "variables": {
                         "expected_length": 2
@@ -180,7 +180,7 @@
                             "id": "SKRFF028",
                             "importance": "Critical",
                             "rule_name": "Consistent Sample Size",
-                            "evaluator_function": "dille.rules.evaluators.sklearn_common.require_consistent_sample_size",
+                            "evaluator_function": "dille.rules.evaluators.basics.require_consistent_sample_size",
                             "description": "Number of samples in X (n_samples) must match length of target vector y."
                         },
                         {

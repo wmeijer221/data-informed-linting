@@ -4,8 +4,7 @@ import logging
 import astroid
 
 from dille.util.astroid.name import _resolve_named_object, get_timestamp_from
-from dille.util.astroid.call_name import get_function_id_from_call
-from dille.util.astroid.call_interface import is_constructor_call
+from dille.util.astroid.call_interface import is_constructor_call, get_function_id_from_call
 from dille.util.command_helper.astroid_command_helper import AstroidCommandHelper
 from dille.util.safe_dict import SafeDict
 
@@ -57,6 +56,8 @@ class CallTracer:
         return trace
 
     def get_constructor_of(self, call_node: astroid.Call) -> astroid.NodeNG | None:
+        if is_constructor_call(call_node):
+            return call_node
         trace = self.get_trace(call_node)
         last_constr = None
         final_t = get_timestamp_from(call_node)

@@ -55,6 +55,44 @@
                     ]
                 }
             ]
+        },
+        {
+            "version": "2.2.3",
+            "api": "pandas.DataFrame",
+            "endpoint_definitions": [
+                {
+                    "endpoint": "fillna",
+                    "concrete_definitions": [
+                        {
+                            "applies_to": [
+                                "hasna"
+                            ],
+                            "id": "PDPDG020",
+                            "name": "no_nan",
+                            "value": false
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "version": "2.2.3",
+            "api": "pandas.io.parsers.readers.TextFileReader",
+            "endpoint_definitions": [
+                {
+                    "endpoint": "fillna",
+                    "concrete_definitions": [
+                        {
+                            "applies_to": [
+                                "hasna"
+                            ],
+                            "id": "PDPDG021",
+                            "name": "no_nan",
+                            "value": false
+                        }
+                    ]
+                }
+            ]
         }
     ]
 }

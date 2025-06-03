@@ -5,7 +5,7 @@ import numpy
 from scipy import sparse
 
 from dille.data_loading.rapid_csv import get_loader_from_key
-from dille.util.astroid.call_name import get_function_id_from_call
+from dille.util.astroid.call_interface import get_function_id_from_call
 from dille.guarantees.calculator import GuaranteeCalculationContext
 
 

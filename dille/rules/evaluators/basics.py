@@ -238,13 +238,11 @@ def get_pvalue_from_anderson_results(anderson_results) -> float:
 
 
 def no_constructor_hyperparameter_incompatibility(context: RuleEvaluationContext) -> bool:
-    const_node = context.call_tracer.get_constructor_of(context.call_node)
-    const_kwargs = extract_call_arguments_from_node(const_node)
     expected_hyperparameters = context.rule.variables['expected_hyperparameters']
     assert isinstance(expected_hyperparameters,
                       Mapping), "expected_hyperparameters in `variables` is not a mapping."
     for key, expected in expected_hyperparameters.items():
-        got = const_kwargs.get_const(key)
+        got = context.kwargs.get_const(key)
         if isinstance(expected, Sequence):
             if got != expected:
                 return False

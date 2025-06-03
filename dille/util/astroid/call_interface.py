@@ -1,4 +1,4 @@
-from collections.abc import Sequence
+from collections.abc import Sequence, Mapping
 from dataclasses import dataclass, field
 import inspect
 from types import FunctionType, MethodType
@@ -6,19 +6,20 @@ from typing import Union, List, Optional, Dict, Any
 
 import astroid
 
-from dille.util.astroid.call_name import get_function_id_from_call
 from dille.util.dynamic_imports import import_object
 
 
 class Kwargs:
     def __init__(self, kwargs: dict):
         self._kwargs = kwargs
-        assert all(isinstance(key, str) for key in kwargs.keys()), "kwargs must be string indexed"
+        assert all(isinstance(key, str)
+                   for key in kwargs.keys()), "kwargs must be string indexed"
 
     def get(self, key: str) -> astroid.NodeNG | Sequence[astroid.NodeNG]:
         assert isinstance(key, str), "Passed key must be a string"
         val = self._kwargs.get(key)
-        assert is_astroid_kwarg_entry(val), "Returned value is not an astroid object."
+        assert is_astroid_kwarg_entry(
+            val), "Returned value is not an astroid object."
         return val
 
     def get_const(self, key: str) -> Any:
@@ -27,7 +28,8 @@ class Kwargs:
         if isinstance(val, astroid.Const):
             return val.value
         elif is_astroid_kwarg_entry(val):
-            raise NotImplementedError(f"Cannot resolve astroid object '{type(val)}'")
+            raise NotImplementedError(
+                f"Cannot resolve astroid object '{type(val)}'")
         else:
             return val
 
@@ -71,7 +73,8 @@ def get_function_interface(func: Union[FunctionType, MethodType]) -> FunctionInt
 
 def is_astroid_kwarg_entry(val):
     return isinstance(val, astroid.NodeNG) or (
-        isinstance(val, Sequence) and all(isinstance(ele, astroid.NodeNG) for ele in val)
+        isinstance(val, Sequence) and all(
+            isinstance(ele, astroid.NodeNG) for ele in val)
     )
 
 
@@ -109,7 +112,8 @@ def extract_call_arguments(call_node: astroid.Call, interface: FunctionInterface
 
 
 def extract_call_arguments_from_node(node: astroid.Call) -> Kwargs:
-    assert isinstance(node, astroid.Call), f"Expected astroid.Call, got {type(node)}"
+    assert isinstance(
+        node, astroid.Call), f"Expected astroid.Call, got {type(node)}"
     func_id = get_function_id_from_call(node)
     func = import_object(func_id)
     func_interface = get_function_interface(func)
@@ -144,3 +148,92 @@ def is_constructor_call(call_node: astroid.Call) -> bool:
     is_constr = isinstance(inferred, astroid.ClassDef)
     setattr(call_node, "_dille_is_constructor", is_constr)
     return is_constr
+
+
+def get_function_id_from_call(
+    call_node: astroid.Call,
+    _globals: "Mapping[str, Sequence[astroid.Expr]] | None" = None,
+    search_globals: bool = True,
+    cache_result: bool = True,
+) -> str:
+    """Retrieves the full name of a function."""
+    # TODO: Do something with imports in globals to resolve aliases.
+
+    if not isinstance(call_node, astroid.Call):
+        raise ValueError("The provided node is not an astroid.Call object.")
+
+    # Uses cached results if possible.
+    name_key = "_dille_full_name"
+    if cache_result:
+        full_name = getattr(call_node, name_key, None)
+        if full_name:
+            return full_name
+
+    func = call_node.func
+    if not isinstance(func, (astroid.Attribute, astroid.Name)):
+        raise ValueError(
+            "Provided astroid.Call.func object is not astroid.Attribute or astroid.Name")
+
+    # Resolves attributes until name is found.
+    parts = get_function_id_from_func(func)
+
+    # Loads globals if necessary/wanted
+    if _globals is None and search_globals:
+        module = get_expr_module(call_node)
+        # TODO: This should probably not be called globals, nor should it only consider globals
+        # (think about function scope etc.)
+        _globals = module.globals
+
+    # Resolves the root using globals (e.g., when its an imported call or a call on an object).
+    root = parts[0]
+    if _globals is not None and root in _globals:
+        # NOTE: I assume there's only one related global; not sure in what cases there would be multiple, though.
+        global_root = _globals[root][0]
+        # NOTE: I assume this is an assign with a call as the value, not an import. This is completely unreasonable.
+        if isinstance(global_root, astroid.AssignName):
+            global_root = global_root.parent.value
+            if is_constructor_call(global_root):
+                root_name = get_function_id_from_call(global_root, _globals)
+            elif isinstance(global_root, astroid.Call):
+                # HACK: This doesn't work properly because `astroid` type inference sucks.
+                # For example, when calling `fillna` on a `DataFrame` that was loaded using
+                # `pd.read_csv`, it will infer it's a `TextFileReader`, which is most commonly
+                # (always?) wrong.
+                inferred = global_root.inferred()
+                picked = None
+                for inferred_type in inferred:
+                    if not (isinstance(inferred_type, astroid.Const)
+                            and inferred_type.value is None) \
+                            and inferred_type != astroid.Uninferable:
+                        picked = inferred_type
+                        break
+                root_name = picked.qname()
+            else:
+                raise NotImplementedError()
+            parts = parts[1:]
+            parts.insert(0, root_name)
+
+    full_name = ".".join(parts)
+
+    if cache_result:
+        setattr(call_node, name_key, full_name)
+
+    return full_name
+
+
+def get_function_id_from_func(func: astroid.NodeNG) -> Sequence[str]:
+    parts = []
+    current = func
+    while isinstance(current, astroid.Attribute):
+        parts.insert(0, current.attrname)
+        current = current.expr
+    if isinstance(current, astroid.Name):
+        parts.insert(0, current.name)
+    return parts
+
+
+def get_expr_module(expr: astroid.Expr) -> astroid.Module:
+    current = expr
+    while not isinstance(current, astroid.Module):
+        current = current.parent
+    return current
