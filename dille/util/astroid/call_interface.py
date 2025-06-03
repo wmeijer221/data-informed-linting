@@ -13,14 +13,12 @@ from dille.util.dynamic_imports import import_object
 class Kwargs:
     def __init__(self, kwargs: dict):
         self._kwargs = kwargs
-        assert all(isinstance(key, str) for key in kwargs.keys()), \
-            "kwargs must be string indexed"
+        assert all(isinstance(key, str) for key in kwargs.keys()), "kwargs must be string indexed"
 
     def get(self, key: str) -> astroid.NodeNG | Sequence[astroid.NodeNG]:
         assert isinstance(key, str), "Passed key must be a string"
         val = self._kwargs.get(key)
-        assert is_astroid_kwarg_entry(val), \
-            "Returned value is not an astroid object."
+        assert is_astroid_kwarg_entry(val), "Returned value is not an astroid object."
         return val
 
     def get_const(self, key: str) -> Any:
@@ -50,7 +48,7 @@ def get_function_interface(func: Union[FunctionType, MethodType]) -> FunctionInt
     parameters = list(sig.parameters.items())
 
     # Detect if the function is a method defined in a class (by checking the qualname)
-    qualname_parts = getattr(func, '__qualname__', '').split('.')
+    qualname_parts = getattr(func, "__qualname__", "").split(".")
     if len(qualname_parts) > 1:
         # Likely a method defined inside a class -> skip the first parameter
         parameters = parameters[1:]
@@ -72,9 +70,9 @@ def get_function_interface(func: Union[FunctionType, MethodType]) -> FunctionInt
 
 
 def is_astroid_kwarg_entry(val):
-    return isinstance(val, astroid.NodeNG) \
-        or (isinstance(val, Sequence)
-            and all(isinstance(ele, astroid.NodeNG) for ele in val))
+    return isinstance(val, astroid.NodeNG) or (
+        isinstance(val, Sequence) and all(isinstance(ele, astroid.NodeNG) for ele in val)
+    )
 
 
 def extract_call_arguments(call_node: astroid.Call, interface: FunctionInterface) -> Kwargs:
@@ -84,26 +82,23 @@ def extract_call_arguments(call_node: astroid.Call, interface: FunctionInterface
     for i, arg_node in enumerate(call_node.args):
         if i < len(interface.args):
             result[interface.args[i]] = arg_node
-        else:
+        elif interface.varargs:
             # Could be part of *args
-            if interface.varargs:
-                result.setdefault(interface.varargs, []).append(arg_node)
-            else:
-                # Too many positional arguments
-                pass  # Optionally raise an error or warning
+            result.setdefault(interface.varargs, []).append(arg_node)
+        else:
+            # Too many positional arguments
+            pass  # Optionally raise an error or warning
 
     # Handle keyword arguments
     for keyword in call_node.keywords:
-        if keyword.arg is None:
+        if keyword.arg is None and interface.varkw:
             # This is a **kwargs usage: func(**some_dict)
-            if interface.varkw:
-                result.setdefault(interface.varkw, []).append(keyword.value)
+            result.setdefault(interface.varkw, []).append(keyword.value)
         elif keyword.arg in interface.kwonlyargs or keyword.arg in interface.args:
             result[keyword.arg] = keyword.value
-        else:
+        elif interface.varkw:
             # Possibly belongs to **kwargs
-            if interface.varkw:
-                result.setdefault(interface.varkw, []).append(keyword.value)
+            result.setdefault(interface.varkw, []).append(keyword.value)
 
     # Handle default arguments
     for keyword, value in interface.defaults.items():
@@ -117,8 +112,7 @@ def extract_call_arguments(call_node: astroid.Call, interface: FunctionInterface
 
 
 def extract_call_arguments_from_node(node: astroid.Call) -> Kwargs:
-    assert isinstance(node, astroid.Call), \
-        f"Expected astroid.Call, got {type(node)}"
+    assert isinstance(node, astroid.Call), f"Expected astroid.Call, got {type(node)}"
     func_id = get_function_id_from_call(node)
     func = import_object(func_id)
     func_interface = get_function_interface(func)

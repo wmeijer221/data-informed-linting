@@ -1,6 +1,4 @@
-
 from collections.abc import Sequence, Mapping, Callable
-from collections.abc import Mapping
 from dataclasses import dataclass
 import logging
 from typing import Optional, Any, Tuple, TYPE_CHECKING
@@ -31,7 +29,7 @@ class GuaranteeRequest:
     target_column: Optional[str]
 
     def __str__(self):
-        return f'{self.call_node.lineno}: {self.property_name} (idx={self.output_idx})'
+        return f"{self.call_node.lineno}: {self.property_name} (idx={self.output_idx})"
 
 
 @dataclass
@@ -56,16 +54,17 @@ class GuaranteeCalculator:
 
         # Find relevant guarantee
         keys = ["*", request.property_name]
-        guarantees = [guarantee for guarantee in guarantees
-                      if any(key in guarantee.applies_to for key in keys)]
-        guarantees = [ele for ele in guarantees
-                      if meets_constructor_requirement(ele, request.call_node, self._call_tracer)]
+        guarantees = [guarantee for guarantee in guarantees if any(key in guarantee.applies_to for key in keys)]
+        guarantees = [
+            ele for ele in guarantees if meets_constructor_requirement(ele, request.call_node, self._call_tracer)
+        ]
         if len(guarantees) == 0:
             return False, None
         # TODO: We don't account for constructor / hyperparameter prerequisites yet.
         if len(guarantees) > 1:
-            raise Exception(f"Function '{func_id}' has multiple guarantees "
-                            + f"addressing property '{request.property_name}'")
+            raise Exception(
+                f"Function '{func_id}' has multiple guarantees " + f"addressing property '{request.property_name}'"
+            )
         guarantee = guarantees[0]
 
         # Return from static variable.
@@ -74,8 +73,7 @@ class GuaranteeCalculator:
             return True, prop
 
         # Return from calculated variable
-        calculate: GuaranteeCalculator.CalcMethod = import_object(
-            guarantee.calculator)
+        calculate: GuaranteeCalculator.CalcMethod = import_object(guarantee.calculator)
         kwargs = extract_call_arguments_from_node(request.call_node)
         context = GuaranteeCalculationContext(
             request.call_node,
@@ -84,12 +82,11 @@ class GuaranteeCalculator:
             request.output_idx,
             request.target_column,
             guarantee,
-            kwargs
+            kwargs,
         )
         try:
             prop = calculate(context)
         except Exception as e:
-            logger.error(f"Could not calculate guarantee '{guarantee}' "
-                         + f"for request {request}: {e}")
+            logger.error(f"Could not calculate guarantee '{guarantee}' " + f"for request {request}: {e}")
             return False, None
         return True, prop

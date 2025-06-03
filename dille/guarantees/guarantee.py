@@ -16,10 +16,8 @@ class Guarantee(Definition, ConstructorParameterPrerequisite):
     value: Optional[Any] = None
 
     def __post_init__(self):
-        assert self.calculator is None or self.value is None, \
-            "Must define either calculator or value"
-        assert not (self.calculator is None and self.value is None), \
-            "Cannot define both value and calculator"
+        assert self.calculator is None or self.value is None, "Must define either calculator or value"
+        assert not (self.calculator is None and self.value is None), "Cannot define both value and calculator"
 
     def __str__(self):
-        return f'{self.name} ({self.id}): {self.calculator or self.value}'
+        return f"{self.name} ({self.id}): {self.calculator or self.value}"

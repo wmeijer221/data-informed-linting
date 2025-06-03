@@ -31,13 +31,11 @@ class TestTestDatasetRead:
         assert df.shape[1] == 100
 
     def test_pandas_read_csv_returned_shape(self):
-        pycode = load_data_based_script(
-            "pd_load_data", ["numeric_uniform_dataset"])
+        pycode = load_data_based_script("pd_load_data", ["numeric_uniform_dataset"])
         tree = astroid.parse(pycode)
         call = tree.body[1].value
         df = pandas_read_csv(call)
-        all_data_is_numeric = all(
-            pd.api.types.is_numeric_dtype(t) for t in df.dtypes)
+        all_data_is_numeric = all(pd.api.types.is_numeric_dtype(t) for t in df.dtypes)
         assert all_data_is_numeric
         margin_of_error = 10
         assert df.shape[0] >= 385 - margin_of_error

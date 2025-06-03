@@ -19,16 +19,14 @@ class TestSklearnRandomForest(pylint.testutils.CheckerTestCase):
     def test_non_violate_rf_class_imbalance(self):
         """Message should be added if there is a chain indexing on pandas dataframe."""
 
-        ast = load_data_based_script_as_ast(
-            "simple_rf", ["numeric_uniform_dataset", "binary_labels"])
+        ast = load_data_based_script_as_ast("simple_rf", ["numeric_uniform_dataset", "binary_labels"])
         self.walk(ast)
         assert_not_adds_messages_with_id(self, IMBALANCE_RULE_ID)
 
     def test_violate_rf_class_imbalance(self):
         """Message should be added if there is a chain indexing on pandas dataframe."""
 
-        ast = load_data_based_script_as_ast(
-            "simple_rf", ["numeric_uniform_dataset", "imbalanced_binary_labels"])
+        ast = load_data_based_script_as_ast("simple_rf", ["numeric_uniform_dataset", "imbalanced_binary_labels"])
         self.walk(ast)
 
         svc_call_node = ast.body[7].value

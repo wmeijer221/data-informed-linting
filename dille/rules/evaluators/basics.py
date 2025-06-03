@@ -12,17 +12,14 @@ def preserve_column_order(context: RuleEvaluationContext) -> bool:
     current method doesn't match the one specified a previous call.
     """
 
-    my_source = context.kwargs.get('X')
-    my_columns = context.property_helper.get_property_unsafe(
-        my_source, 'columns')
+    my_source = context.kwargs.get("X")
+    my_columns = context.property_helper.get_property_unsafe(my_source, "columns")
 
-    other_method = context.rule.variables['other']
-    other_call = context.call_tracer.get_last_call_of_type(
-        context.call_node, other_method)
+    other_method = context.rule.variables["other"]
+    other_call = context.call_tracer.get_last_call_of_type(context.call_node, other_method)
     other_kwargs = extract_call_arguments_from_node(other_call)
     other_source = other_kwargs.get("X")
-    other_columns = context.property_helper.get_property_unsafe(
-        other_source, 'columns')
+    other_columns = context.property_helper.get_property_unsafe(other_source, "columns")
 
     # Compares the two
     if len(my_columns) != len(other_columns):
@@ -37,8 +34,7 @@ def preserve_column_order(context: RuleEvaluationContext) -> bool:
 def no_class_imbalance(context: RuleEvaluationContext) -> bool:
     target_class = "y"
     target_input = context.kwargs.get(target_class)
-    value_counts = context.property_helper.get_property_unsafe(
-        target_input, 'value_counts')
+    value_counts = context.property_helper.get_property_unsafe(target_input, "value_counts")
 
     observed = list(value_counts)
     expected = [sum(observed) / len(observed)] * len(observed)
@@ -51,7 +47,7 @@ def no_class_imbalance(context: RuleEvaluationContext) -> bool:
             ratio = 1 / ratio
         has_significant_difference = ratio >= 1.65
 
-    uses_sample_weight = context.kwargs.get_const('sample_weight')
+    uses_sample_weight = context.kwargs.get_const("sample_weight")
     uses_sample_weight = uses_sample_weight is not None
 
     # Evaluates whether the imbalance is properly accounted for.
@@ -61,25 +57,24 @@ def no_class_imbalance(context: RuleEvaluationContext) -> bool:
 
 
 def no_multiclass_support(context: RuleEvaluationContext) -> bool:
-    source = context.kwargs.get('y')
-    nunique = context.property_helper.get_property_unsafe(source, 'nunique')
+    source = context.kwargs.get("y")
+    nunique = context.property_helper.get_property_unsafe(source, "nunique")
     is_multiclass = nunique > 2
     return not is_multiclass
 
 
 def no_multi_output_support(context: RuleEvaluationContext) -> bool:
-    source = context.kwargs.get('y')
-    shape = context.property_helper.get_property_unsafe(source, 'shape')
+    source = context.kwargs.get("y")
+    shape = context.property_helper.get_property_unsafe(source, "shape")
     is_1d = len(shape) == 1 or (len(shape) > 1 and shape[1] > 1)
     return is_1d
 
 
 def no_missing_data(context: RuleEvaluationContext) -> bool:
-    source = context.kwargs.get('X')
-    cols = context.property_helper.get_property_unsafe(source, 'columns')
+    source = context.kwargs.get("X")
+    cols = context.property_helper.get_property_unsafe(source, "columns")
     for col in cols:
-        hasna = context.property_helper.get_property_unsafe(
-            source, 'hasna', col)
+        hasna = context.property_helper.get_property_unsafe(source, "hasna", col)
         if hasna:
             return False
     return True
@@ -87,24 +82,22 @@ def no_missing_data(context: RuleEvaluationContext) -> bool:
 
 def no_high_cardinality(context: RuleEvaluationContext) -> bool:
     source = context.kwargs.get("X")
-    cols = context.property_helper.get_property_unsafe(source, 'columns')
+    cols = context.property_helper.get_property_unsafe(source, "columns")
     for col in cols:
-        nunique = context.property_helper.get_property_unsafe(
-            source, 'nunique', col)
+        nunique = context.property_helper.get_property_unsafe(source, "nunique", col)
         if nunique > context.rule.threshold:
             return False
     return True
 
 
 def no_unequal_scales(context: RuleEvaluationContext) -> bool:
-    source = context.kwargs.get('X')
-    cols = context.property_helper.get_property_unsafe(source, 'columns')
+    source = context.kwargs.get("X")
+    cols = context.property_helper.get_property_unsafe(source, "columns")
     mn = None
     mx = None
     l2_scale_threshold = context.rule.threshold if context.rule.threshold else 10
     for col in cols:
-        l2_norm = context.property_helper.get_property_unsafe(
-            source, 'l2_norm', col)
+        l2_norm = context.property_helper.get_property_unsafe(source, "l2_norm", col)
 
         if mn is None:
             mn = l2_norm
@@ -126,13 +119,13 @@ def no_unequal_scales(context: RuleEvaluationContext) -> bool:
 
 
 def no_unequal_ranges(context: RuleEvaluationContext) -> bool:
-    source = context.kwargs.get('X')
-    cols = context.property_helper.get_property_unsafe(source, 'columns')
+    source = context.kwargs.get("X")
+    cols = context.property_helper.get_property_unsafe(source, "columns")
     mn = None
     mx = None
     for col in cols:
-        _mn = context.property_helper.get_property_unsafe(source, 'min', col)
-        _mx = context.property_helper.get_property_unsafe(source, 'max', col)
+        _mn = context.property_helper.get_property_unsafe(source, "min", col)
+        _mx = context.property_helper.get_property_unsafe(source, "max", col)
         if mn is not None and (_mn != mn or _mx != mx):
             return False
         mn = _mn
@@ -145,45 +138,41 @@ def predict_data_cannot_be_sparse_when_fit_data_is_dense(context: RuleEvaluation
 
 
 def no_sparse_data(context: RuleEvaluationContext) -> bool:
-    source = context.kwargs.get('X')
-    issparse = context.property_helper.get_property_unsafe(source, 'issparse')
+    source = context.kwargs.get("X")
+    issparse = context.property_helper.get_property_unsafe(source, "issparse")
     return not issparse
 
+
 def is_numeric_data(context: RuleEvaluationContext) -> bool:
-    source = context.kwargs.get('X')
-    cols = context.property_helper.get_property_unsafe(source, 'columns')
+    source = context.kwargs.get("X")
+    cols = context.property_helper.get_property_unsafe(source, "columns")
     for col in cols:
-        dtype = context.property_helper.get_property_unsafe(
-            source, 'dtype', col)
+        dtype = context.property_helper.get_property_unsafe(source, "dtype", col)
         if not is_numeric_dtype(dtype):
             return False
     return True
 
 
 def input_must_be_matrix(context: RuleEvaluationContext) -> bool:
-    source = context.kwargs.get('X')
+    source = context.kwargs.get("X")
     shape = context.property_helper.get_property_unsafe(source, "shape")
     is_matrix = len(shape) == 2 and shape[0] == shape[1]
     return is_matrix
 
 
 def is_normally_distributed(context: RuleEvaluationContext) -> bool:
-    source = context.kwargs.get('X')
-    cols = context.property_helper.get_property_unsafe(source, 'columns')
+    source = context.kwargs.get("X")
+    cols = context.property_helper.get_property_unsafe(source, "columns")
     pvalue_threshold = get_setting(ConfigKeys.PValue)
 
     for col in cols:
-        shapiro_stats = context.property_helper.get_property_unsafe(
-            source, 'shapiro', col
-        )
+        shapiro_stats = context.property_helper.get_property_unsafe(source, "shapiro", col)
         p_value = shapiro_stats[1]
         is_normal = p_value <= pvalue_threshold
         if not is_normal:
             return False
 
-        anderson_stats = context.property_helper.get_property_unsafe(
-            source, 'anderson', col
-        )
+        anderson_stats = context.property_helper.get_property_unsafe(source, "anderson", col)
         p_value = get_pvalue_from_anderson_results(anderson_stats)
         is_normal = p_value <= pvalue_threshold
         if not is_normal:

@@ -38,4 +38,4 @@ class TestSklearnStandardScaler(pylint.testutils.CheckerTestCase):
             col_offset=svc_call_node.col_offset,
             end_col_offset=svc_call_node.end_col_offset,
         )
-        assert_adds_messages_strict(self,expected_msg)
+        assert_adds_messages_strict(self, expected_msg)

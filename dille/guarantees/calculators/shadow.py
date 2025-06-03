@@ -10,7 +10,7 @@ from dille.guarantees.calculator import GuaranteeCalculationContext
 
 
 def calculate_properties_with_shadow(context: GuaranteeCalculationContext) -> Any:
-    SHADOW_DS_KEY = '_dille_shadow_dataset'
+    SHADOW_DS_KEY = "_dille_shadow_dataset"
     if hasattr(context.call_node, SHADOW_DS_KEY):
         shadow_dataset = getattr(context.call_node, SHADOW_DS_KEY)
     else:
@@ -20,46 +20,44 @@ def calculate_properties_with_shadow(context: GuaranteeCalculationContext) -> An
         setattr(context.call_node, SHADOW_DS_KEY, shadow_dataset)
 
     if context.target_column is None:
-        match(context.property_name):
+        match (context.property_name):
             case "shape":
                 prop = shadow_dataset.shape
             case "columns":
                 prop = shadow_dataset.columns
             case "dtypes":
                 prop = shadow_dataset.dtypes
-            case 'issparse':
+            case "issparse":
                 prop = sparse.issparse(shadow_dataset)
             case _:
-                raise ValueError(
-                    f"Cannot calculate property '{context.property_name}' for shadow dataset")
+                raise ValueError(f"Cannot calculate property '{context.property_name}' for shadow dataset")
     else:
         shadow_series = shadow_dataset[context.target_column]
-        match(context.property_name):
+        match (context.property_name):
             case "value_counts":
                 prop = shadow_series.value_counts()
                 return prop
             case "mean":
                 prop = shadow_series.mean()
-            case 'l2_norm':
+            case "l2_norm":
                 prop = numpy.linalg.norm(shadow_series)
-            case 'dtype':
+            case "dtype":
                 prop = shadow_series.dtype
-            case 'nunique':
+            case "nunique":
                 prop = shadow_series.nunique()
-            case 'shape':
+            case "shape":
                 prop = shadow_series.shape
-            case 'min':
+            case "min":
                 prop = shadow_series.min()
-            case 'max':
+            case "max":
                 prop = shadow_series.max()
-            case 'hasna':
+            case "hasna":
                 prop = shadow_series.hasnans
-            case 'shapiro':
+            case "shapiro":
                 return None
-            case 'anderson':
+            case "anderson":
                 return None
             case _:
-                raise ValueError(
-                    f"Cannot calculate property '{context.property_name}' for shadow dataset")
+                raise ValueError(f"Cannot calculate property '{context.property_name}' for shadow dataset")
 
     return prop

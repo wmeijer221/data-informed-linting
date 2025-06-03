@@ -61,15 +61,13 @@ class TestTestDatasetRead:
         predict_call = self.body[3].value
         tracer.add_trace(predict_call)
 
-        call = tracer.get_last_call_of_type(
-            predict_call, 'sklearn.svm.SVC.predict')
+        call = tracer.get_last_call_of_type(predict_call, "sklearn.svm.SVC.predict")
         assert call is None
 
-        call = tracer.get_last_call_of_type(
-            predict_call, 'sklearn.svm.SVC.fit')
+        call = tracer.get_last_call_of_type(predict_call, "sklearn.svm.SVC.fit")
         assert call == fit_call
 
-        call = tracer.get_last_call_of_type(predict_call, 'sklearn.svm.SVC')
+        call = tracer.get_last_call_of_type(predict_call, "sklearn.svm.SVC")
         assert call == con_call.value
 
     def test_get_constructor_of(self):

@@ -2,11 +2,11 @@ import importlib
 
 
 def import_object(dotted_path: str):
-    parts = dotted_path.split('.')
+    parts = dotted_path.split(".")
 
     # Try progressively longer module names from left to right
     for i in range(len(parts), 0, -1):
-        module_path = '.'.join(parts[:i])
+        module_path = ".".join(parts[:i])
         try:
             module = importlib.import_module(module_path)
             attr_path = parts[i:]

@@ -9,21 +9,16 @@ def sklearn_svm_SVC_fit_multiclass_ovr(context: RuleEvaluationContext) -> bool:
 
     constructor = context.call_tracer.get_constructor_of(context.call_node)
     con_kwargs = extract_call_arguments_from_node(constructor)
-    tie_breaking = con_kwargs.get_const('break_ties')
-    shape = con_kwargs.get_const('decision_function_shape')
-    if not (tie_breaking and shape == 'ovr'):
+    tie_breaking = con_kwargs.get_const("break_ties")
+    shape = con_kwargs.get_const("decision_function_shape")
+    if not (tie_breaking and shape == "ovr"):
         return True
 
     # Checks if the fit was done on a multiclass problem.
-    fit_call = context.call_tracer.get_last_call_of_type(
-        context.call_node, 'sklearn.svm.SVC.fit')
+    fit_call = context.call_tracer.get_last_call_of_type(context.call_node, "sklearn.svm.SVC.fit")
     fit_kwargs = extract_call_arguments_from_node(fit_call)
     sub_context = RuleEvaluationContext(
-        context.property_helper,
-        fit_call,
-        context.call_tracer,
-        context.rule,
-        fit_kwargs
+        context.property_helper, fit_call, context.call_tracer, context.rule, fit_kwargs
     )
     result = no_multiclass_support(sub_context)
     return result
@@ -33,12 +28,12 @@ def increase_cache_size(context: RuleEvaluationContext) -> bool:
     """Fails when the estimated amount of required cache memory is larger than the set amount."""
     constructor = context.call_tracer.get_constructor_of(context.call_node)
     con_kwargs = extract_call_arguments_from_node(constructor)
-    set_cache = con_kwargs.get_const('cache_size')
+    set_cache = con_kwargs.get_const("cache_size")
 
-    source = context.kwargs.get('X')
+    source = context.kwargs.get("X")
     # shape = context.property_helper.get_property_unsafe(source, 'shape')
     # feature_count = shape[1]
-    cols = context.property_helper.get_property_unsafe(source, 'columns')
+    cols = context.property_helper.get_property_unsafe(source, "columns")
     feature_count = len(cols)
     # NOTE: This is a rough approximation.
     approx_memory_needed = (feature_count**2 * 8) / (1024**2)
@@ -47,7 +42,7 @@ def increase_cache_size(context: RuleEvaluationContext) -> bool:
 
 
 def require_square_matrix(context: RuleEvaluationContext) -> bool:
-    source = context.kwargs.get('X')
+    source = context.kwargs.get("X")
     shape = context.property_helper.get_property_unsafe(source, "shape")
     is_matrix = len(shape) == 2 and shape[0] == shape[1]
     return is_matrix

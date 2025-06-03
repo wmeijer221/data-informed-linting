@@ -7,24 +7,27 @@ import astroid
 SUBSCRIPT_NAME_FORMAT = "[{}]"
 
 
-def _resolve_named_object(node: astroid.Subscript | astroid.Name | astroid.AssignName | astroid.AssignAttr | astroid.Attribute) -> Tuple:
-    def __get_named_object(node: astroid.Subscript | astroid.Name | astroid.AssignName | astroid.AssignAttr | astroid.Attribute) -> Generator[str, None, None]:
-        match(type(node)):
+def _resolve_named_object(
+    node: astroid.Subscript | astroid.Name | astroid.AssignName | astroid.AssignAttr | astroid.Attribute,
+) -> Tuple:
+    def __get_named_object(
+        node: astroid.Subscript | astroid.Name | astroid.AssignName | astroid.AssignAttr | astroid.Attribute,
+    ) -> Generator[str, None, None]:
+        match (type(node)):
             case astroid.Subscript:
                 if not isinstance(node.slice, astroid.Const):
-                    raise ValueError(
-                        f"Cannot build name with slice {type(node.slice)}")
+                    raise ValueError(f"Cannot build name with slice {type(node.slice)}")
                 keys = _resolve_named_object(node.value)
                 yield from keys
                 yield SUBSCRIPT_NAME_FORMAT.format(node.slice.value)
-            case (astroid.Attribute | astroid.AssignAttr):
+            case astroid.Attribute | astroid.AssignAttr:
                 keys = _resolve_named_object(node.expr)
                 yield from keys
                 yield node.attrname
-            case (astroid.Name | astroid.AssignName):
+            case astroid.Name | astroid.AssignName:
                 yield node.name
             case _:
-                raise ValueError(f'Cannot build name with {type(node)}')
+                raise ValueError(f"Cannot build name with {type(node)}")
 
     name = __get_named_object(node)
     name = tuple(name)
