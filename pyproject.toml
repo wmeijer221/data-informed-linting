@@ -27,7 +27,7 @@ skip = 'scripts'
 
 [tool.poetry]
 name = "dille"
-version = "0.3.4"
+version = "0.4.0"
 description = "`dille` is a pylint plugin for linting data science and machine learning code using data-informed linting."
 
 license = "MIT License"
@@ -62,7 +62,7 @@ bumpver = "^2024.1130"
 # my-script = "my_package:main"
 
 [tool.bumpver]
-current_version = "0.3.4"
+current_version = "0.4.0"
 version_pattern = "MAJOR.MINOR.PATCH"
 commit_message = "bump version {old_version} -> {new_version}"
 tag_message = "{new_version}"

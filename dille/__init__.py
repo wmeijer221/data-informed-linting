@@ -9,7 +9,7 @@ from dille import plugin, config
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-__version__ = "0.3.4"
+__version__ = "0.4.0"
 
 logger.info(f"Initializing dille v{__version__}")
 
