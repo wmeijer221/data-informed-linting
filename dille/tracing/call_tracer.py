@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 import logging
 
 import astroid
@@ -50,7 +51,7 @@ class CallTracer:
         if not success:
             logger.warning(f'Could not add trace for {node}')
 
-    def get_trace(self, call_node: astroid.Call) -> astroid.NodeNG:
+    def get_trace(self, call_node: astroid.Call) -> Sequence[astroid.NodeNG]:
         source_node = get_function_id_from_call(
             call_node, search_globals=False, cache_result=False)
         obj_name = source_node.split(".")
