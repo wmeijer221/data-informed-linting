@@ -13,8 +13,6 @@ class TestSupported:
     def test_loads_ruleset(self):
         """Test if the ruleset is loaded correctly."""
 
-        # This will load the ruleset and check if it is valid.
-
         default_config = DatasetApiConflictCheckerConfig()
         reader = JsonDirectoryReader(default_config.rule_definition_path)
         rule_reader = RuleLoader(reader)

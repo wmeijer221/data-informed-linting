@@ -146,17 +146,19 @@ class DefinitionLoader:
                 for concrete_definition in endpoint_definitions[self._concrete_key]:
                     complete_definition = dict()
 
+                    variables = dict()
                     if self._inherits_key in concrete_definition:
                         parent_definition = concrete_definition[self._inherits_key]
                         template = template_definitions[parent_definition]
                         complete_definition.update(template)
+                        if DEFAULT_VARIABLES_KEY in template:
+                            variables.update(template[DEFAULT_VARIABLES_KEY])
                         del complete_definition[self._id_key]
 
                     complete_definition.update(api_params)
                     complete_definition.update(endpoint_params)
                     complete_definition.update(concrete_definition)
 
-                    variables = dict()
                     if DEFAULT_VARIABLES_KEY in api_params:
                         variables.update(api_params[DEFAULT_VARIABLES_KEY])
                     if DEFAULT_VARIABLES_KEY in endpoint_params:

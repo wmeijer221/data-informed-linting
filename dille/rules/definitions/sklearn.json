@@ -115,16 +115,25 @@
                     "rules": [
                         {
                             "inherits": "TMPLF000",
+                            "without_constructor_parameter": {
+                                "monotonic_cst": null
+                            },
                             "description": "Multiclass classification is not supported when using monotonic constraints (monotonic_cst). These require binary, single-output classification tasks and complete data.",
                             "id": "SKRFF000"
                         },
                         {
                             "inherits": "TMPLF001",
+                            "without_constructor_parameter": {
+                                "monotonic_cst": null
+                            },
                             "description": "Multi-output classification is not supported when using monotonic constraints (monotonic_cst). These require binary, single-output classification tasks and complete data.",
                             "id": "SKRFF001"
                         },
                         {
                             "inherits": "TMPLF010",
+                            "without_constructor_parameter": {
+                                "monotonic_cst": null
+                            },
                             "description": "Using data with missing values is not supported when using monotonic constraints (monotonic_cst).",
                             "id": "SKRFF002"
                         },

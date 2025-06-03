@@ -1,3 +1,4 @@
+from collections.abc import Mapping, Sequence
 from pandas.api.types import is_numeric_dtype
 from scipy import stats
 
@@ -13,13 +14,16 @@ def preserve_column_order(context: RuleEvaluationContext) -> bool:
     """
 
     my_source = context.kwargs.get("X")
-    my_columns = context.property_helper.get_property_unsafe(my_source, "columns")
+    my_columns = context.property_helper.get_property_unsafe(
+        my_source, "columns")
 
     other_method = context.rule.variables["other"]
-    other_call = context.call_tracer.get_last_call_of_type(context.call_node, other_method)
+    other_call = context.call_tracer.get_last_call_of_type(
+        context.call_node, other_method)
     other_kwargs = extract_call_arguments_from_node(other_call)
     other_source = other_kwargs.get("X")
-    other_columns = context.property_helper.get_property_unsafe(other_source, "columns")
+    other_columns = context.property_helper.get_property_unsafe(
+        other_source, "columns")
 
     # Compares the two
     if len(my_columns) != len(other_columns):
@@ -34,7 +38,8 @@ def preserve_column_order(context: RuleEvaluationContext) -> bool:
 def no_class_imbalance(context: RuleEvaluationContext) -> bool:
     target_class = "y"
     target_input = context.kwargs.get(target_class)
-    value_counts = context.property_helper.get_property_unsafe(target_input, "value_counts")
+    value_counts = context.property_helper.get_property_unsafe(
+        target_input, "value_counts")
 
     observed = list(value_counts)
     expected = [sum(observed) / len(observed)] * len(observed)
@@ -63,6 +68,13 @@ def no_multiclass_support(context: RuleEvaluationContext) -> bool:
     return not is_multiclass
 
 
+def more_than_one_label(context: RuleEvaluationContext) -> bool:
+    source = context.kwargs.get("y")
+    nunique = context.property_helper.get_property_unsafe(source, "nunique")
+    has_more_than_one_label = nunique > 1
+    return has_more_than_one_label
+
+
 def no_multi_output_support(context: RuleEvaluationContext) -> bool:
     source = context.kwargs.get("y")
     shape = context.property_helper.get_property_unsafe(source, "shape")
@@ -73,18 +85,45 @@ def no_multi_output_support(context: RuleEvaluationContext) -> bool:
 def no_missing_data(context: RuleEvaluationContext) -> bool:
     source = context.kwargs.get("X")
     cols = context.property_helper.get_property_unsafe(source, "columns")
+    # TODO:Input data must not contain NaN, infinity, or missing values. Logistic regression requires complete data.
+
     for col in cols:
-        hasna = context.property_helper.get_property_unsafe(source, "hasna", col)
+        hasna = context.property_helper.get_property_unsafe(
+            source, "hasna", col)
         if hasna:
             return False
     return True
+
+
+def require_shape(context: RuleEvaluationContext) -> bool:
+    target_var = context.rule.variables['target']
+    if not isinstance(target_var, Sequence):
+        target_var = [target_var]
+    for var in target_var:
+        var = context.kwargs.get(var)
+        shape = context.property_helper.get_property_unsafe(var, 'shape')
+        expected = context.rule.variables['length']
+        right_shape = len(shape) == expected
+        if not right_shape:
+            return False
+    return True
+
+
+def require_consistent_sample_size(context: RuleEvaluationContext) -> bool:
+    data = context.kwargs.get("X")
+    data_shape = context.property_helper.get_property_unsafe(data, 'shape')
+    labels = context.kwargs.get("y")
+    label_shape = context.property_helper.get_property_unsafe(labels, 'shape')
+    same_row_count = data_shape[0] == label_shape[0]
+    return same_row_count
 
 
 def no_high_cardinality(context: RuleEvaluationContext) -> bool:
     source = context.kwargs.get("X")
     cols = context.property_helper.get_property_unsafe(source, "columns")
     for col in cols:
-        nunique = context.property_helper.get_property_unsafe(source, "nunique", col)
+        nunique = context.property_helper.get_property_unsafe(
+            source, "nunique", col)
         if nunique > context.rule.threshold:
             return False
     return True
@@ -97,7 +136,8 @@ def no_unequal_scales(context: RuleEvaluationContext) -> bool:
     mx = None
     l2_scale_threshold = context.rule.threshold if context.rule.threshold else 10
     for col in cols:
-        l2_norm = context.property_helper.get_property_unsafe(source, "l2_norm", col)
+        l2_norm = context.property_helper.get_property_unsafe(
+            source, "l2_norm", col)
 
         if mn is None:
             mn = l2_norm
@@ -107,6 +147,7 @@ def no_unequal_scales(context: RuleEvaluationContext) -> bool:
         mn = min(mn, l2_norm)
         mx = max(mx, l2_norm)
         if mn == 0:
+            # This happens when the dataset has one unique element.
             return False
         ratio = mx / mn
 
@@ -147,7 +188,8 @@ def is_numeric_data(context: RuleEvaluationContext) -> bool:
     source = context.kwargs.get("X")
     cols = context.property_helper.get_property_unsafe(source, "columns")
     for col in cols:
-        dtype = context.property_helper.get_property_unsafe(source, "dtype", col)
+        dtype = context.property_helper.get_property_unsafe(
+            source, "dtype", col)
         if not is_numeric_dtype(dtype):
             return False
     return True
@@ -166,13 +208,15 @@ def is_normally_distributed(context: RuleEvaluationContext) -> bool:
     pvalue_threshold = get_setting(ConfigKeys.PValue)
 
     for col in cols:
-        shapiro_stats = context.property_helper.get_property_unsafe(source, "shapiro", col)
+        shapiro_stats = context.property_helper.get_property_unsafe(
+            source, "shapiro", col)
         p_value = shapiro_stats[1]
         is_normal = p_value <= pvalue_threshold
         if not is_normal:
             return False
 
-        anderson_stats = context.property_helper.get_property_unsafe(source, "anderson", col)
+        anderson_stats = context.property_helper.get_property_unsafe(
+            source, "anderson", col)
         p_value = get_pvalue_from_anderson_results(anderson_stats)
         is_normal = p_value <= pvalue_threshold
         if not is_normal:
@@ -191,3 +235,20 @@ def get_pvalue_from_anderson_results(anderson_results) -> float:
         best_pvalue = pvalue
     best_pvalue /= 100
     return best_pvalue
+
+
+def no_constructor_hyperparameter_incompatibility(context: RuleEvaluationContext) -> bool:
+    const_node = context.call_tracer.get_constructor_of(context.call_node)
+    const_kwargs = extract_call_arguments_from_node(const_node)
+    expected_hyperparameters = context.rule.variables['expected_hyperparameters']
+    assert isinstance(expected_hyperparameters,
+                      Mapping), "expected_hyperparameters in `variables` is not a mapping."
+    for key, expected in expected_hyperparameters.items():
+        got = const_kwargs.get_const(key)
+        if isinstance(expected, Sequence):
+            if got != expected:
+                return False
+        else:
+            if got not in expected:
+                return False
+    return True
