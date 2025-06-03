@@ -34,6 +34,7 @@ class GuaranteeRequest:
 
 @dataclass
 class GuaranteeCalculationContext(GuaranteeRequest):
+    call_tracer: CallTracer
     guarantee: Guarantee
     kwargs: Mapping
 
@@ -81,6 +82,7 @@ class GuaranteeCalculator:
             request.property_name,
             request.output_idx,
             request.target_column,
+            self._call_tracer,
             guarantee,
             kwargs,
         )

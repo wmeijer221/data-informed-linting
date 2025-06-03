@@ -85,9 +85,6 @@ def extract_call_arguments(call_node: astroid.Call, interface: FunctionInterface
         elif interface.varargs:
             # Could be part of *args
             result.setdefault(interface.varargs, []).append(arg_node)
-        else:
-            # Too many positional arguments
-            pass  # Optionally raise an error or warning
 
     # Handle keyword arguments
     for keyword in call_node.keywords:
