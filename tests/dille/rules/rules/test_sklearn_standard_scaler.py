@@ -5,8 +5,9 @@ import pylint.testutils
 from dille.dataset_api_conflict_checker import DatasetApiConflictChecker
 
 from tests.resources.resource_management import load_data_based_script_as_ast
+from tests.util.better_checker_test_case import assert_adds_messages_strict
 
-COLUMN_RULE_ID = "dille-skssf006-preserve-column-order-between-predict-and-transform"
+COLUMN_RULE_ID = "dille-skssf006-preserve-column-order-between-calls"
 
 
 class TestSklearnStandardScaler(pylint.testutils.CheckerTestCase):
@@ -19,10 +20,8 @@ class TestSklearnStandardScaler(pylint.testutils.CheckerTestCase):
 
         ast = load_data_based_script_as_ast("simple_standard_scaler", ["numeric_uniform_dataset"])
         self.walk(ast)
-
-        svc_call_node = ast.body[6].value
-        self.checker.visit_call(svc_call_node)
-        assert len(self.linter.release_messages()) == 0
+        got = self.linter.release_messages()
+        assert len(got) == 0
 
     def test_violation_column_names(self):
         """Message should be added if there is a chain indexing on pandas dataframe."""
@@ -39,8 +38,4 @@ class TestSklearnStandardScaler(pylint.testutils.CheckerTestCase):
             col_offset=svc_call_node.col_offset,
             end_col_offset=svc_call_node.end_col_offset,
         )
-        with self.assertAddsMessages(expected_msg):
-            self.checker.visit_call(svc_call_node)
-
-        self.checker.visit_call(svc_call_node)
-        assert len(self.linter.release_messages()) == 1
+        assert_adds_messages_strict(self,expected_msg)

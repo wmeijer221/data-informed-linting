@@ -5,6 +5,7 @@ import pylint.testutils
 from dille.dataset_api_conflict_checker import DatasetApiConflictChecker
 
 from tests.resources.resource_management import load_data_based_script_as_ast
+from tests.util.better_checker_test_case import assert_adds_messages
 
 RANGE_IS_EQUAL_RULE_ID = "dille-sksvf007-data-has-equal-ranges"
 SCALE_IS_EQUAL_RULE_ID = "dille-sksvf002-data-has-equal-scales"
@@ -20,7 +21,8 @@ class TestSklearnSVC(pylint.testutils.CheckerTestCase):
     def test_violate_svc_range_is_equal(self):
         """Message should be added if there is a chain indexing on pandas dataframe."""
 
-        ast = load_data_based_script_as_ast("simple_svm", ["numeric_unequally_scaled_dataset", "binary_labels"])
+        ast = load_data_based_script_as_ast(
+            "simple_svm", ["numeric_unequally_scaled_dataset", "binary_labels"])
         self.walk(ast)
 
         svc_call_node = ast.body[7].value
@@ -40,13 +42,13 @@ class TestSklearnSVC(pylint.testutils.CheckerTestCase):
             col_offset=svc_call_node.col_offset,
             end_col_offset=svc_call_node.end_col_offset,
         )
-        with self.assertAddsMessages(expected_msg_scale, expected_msg_range):
-            self.checker.visit_call(svc_call_node)
+        assert_adds_messages(self, expected_msg_scale, expected_msg_range)
 
     def test_violate_svc_class_imbalance(self):
         """Message should be added if there is a chain indexing on pandas dataframe."""
 
-        ast = load_data_based_script_as_ast("simple_svm", ["numeric_uniform_dataset", "imbalanced_binary_labels"])
+        ast = load_data_based_script_as_ast(
+            "simple_svm", ["numeric_uniform_dataset", "imbalanced_binary_labels"])
         self.walk(ast)
 
         svc_call_node = ast.body[7].value
@@ -58,12 +60,12 @@ class TestSklearnSVC(pylint.testutils.CheckerTestCase):
             col_offset=svc_call_node.col_offset,
             end_col_offset=svc_call_node.end_col_offset,
         )
-        with self.assertAddsMessages(expected_msg):
-            self.checker.visit_call(svc_call_node)
+        assert_adds_messages(self, expected_msg)
 
     def test_svm_predict(self):
         ast = load_data_based_script_as_ast(
-            "simple_svm_predict", ["numeric_uniform_dataset", "multiclass_labels"]
+            "simple_svm_predict", [
+                "numeric_uniform_dataset", "multiclass_labels"]
         )
         self.walk(ast)
 
@@ -76,5 +78,4 @@ class TestSklearnSVC(pylint.testutils.CheckerTestCase):
             col_offset=svc_call_node.col_offset,
             end_col_offset=svc_call_node.end_col_offset,
         )
-        with self.assertAddsMessages(expected_msg):
-            self.checker.visit_call(svc_call_node)
+        assert_adds_messages(self, expected_msg)

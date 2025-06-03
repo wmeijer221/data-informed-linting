@@ -196,8 +196,8 @@ class PropertyHelper:
                 columns = [ele.value for ele in subscript_node.slice.elts]
                 return columns
             raise NotImplementedError(
-                f"No support for prorty {context.property_name} when slice"
-                + "is astroid.List and column_name is not specified.")
+                f"No support for property `{context.property_name}` when slice"
+                + "is `astroid.List` and `column_name` is not specified.")
         else:
             logger.warning(
                 f'Cannot resolve subscript {subscript_node.slice} of type {type(subscript_node.slice)}')

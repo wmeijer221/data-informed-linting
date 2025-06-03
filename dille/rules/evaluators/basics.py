@@ -1,5 +1,5 @@
+from pandas.api.types import is_numeric_dtype
 from scipy import stats
-from numbers import Number
 
 from dille.config import get_setting, ConfigKeys
 from dille.rules.evaluator import RuleEvaluationContext
@@ -118,7 +118,7 @@ def no_unequal_scales(context: RuleEvaluationContext) -> bool:
         ratio = mx / mn
 
         # Checks if the ratio is within the threshold.
-        scale_inequality_is_low_enough = ratio >= l2_scale_threshold
+        scale_inequality_is_low_enough = ratio < l2_scale_threshold
         if not scale_inequality_is_low_enough:
             return False
 
@@ -149,14 +149,13 @@ def no_sparse_data(context: RuleEvaluationContext) -> bool:
     issparse = context.property_helper.get_property_unsafe(source, 'issparse')
     return not issparse
 
-
 def is_numeric_data(context: RuleEvaluationContext) -> bool:
     source = context.kwargs.get('X')
     cols = context.property_helper.get_property_unsafe(source, 'columns')
     for col in cols:
         dtype = context.property_helper.get_property_unsafe(
             source, 'dtype', col)
-        if not dtype is Number:
+        if not is_numeric_dtype(dtype):
             return False
     return True
 

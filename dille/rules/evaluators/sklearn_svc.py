@@ -13,7 +13,19 @@ def sklearn_svm_SVC_fit_multiclass_ovr(context: RuleEvaluationContext) -> bool:
     shape = con_kwargs.get_const('decision_function_shape')
     if not (tie_breaking and shape == 'ovr'):
         return True
-    result = no_multiclass_support(context)
+
+    # Checks if the fit was done on a multiclass problem.
+    fit_call = context.call_tracer.get_last_call_of_type(
+        context.call_node, 'sklearn.svm.SVC.fit')
+    fit_kwargs = extract_call_arguments_from_node(fit_call)
+    sub_context = RuleEvaluationContext(
+        context.property_helper,
+        fit_call,
+        context.call_tracer,
+        context.rule,
+        fit_kwargs
+    )
+    result = no_multiclass_support(sub_context)
     return result
 
 

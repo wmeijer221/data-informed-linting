@@ -1,5 +1,6 @@
 from collections.abc import Sequence, Mapping
 from dataclasses import dataclass
+from enum import Enum
 import logging
 
 import astroid
@@ -13,6 +14,12 @@ from dille.util.astroid.call_interface import Kwargs, extract_call_arguments_fro
 from dille.util.dynamic_imports import import_object
 from dille.util.astroid.call_name import get_function_id_from_call
 logger = logging.getLogger(__name__)
+
+
+class RuleEvalState(Enum):
+    Passed = 0
+    Failed = 1
+    Error = -1
 
 
 @dataclass
@@ -51,19 +58,20 @@ class RuleEvaluator:
                  if meets_constructor_requirement(rule, call_node, self._call_tracer)]
 
         failed_rules = [rule for rule in rules
-                        if not self.evaluate(call_node, rule)]
+                        if self.evaluate(call_node, rule) == RuleEvalState.Failed]
 
         return failed_rules
 
-    def evaluate(self, node: astroid.Call, rule: Rule) -> bool:
+    def evaluate(self, node: astroid.Call, rule: Rule) -> RuleEvalState:
         eval_method = import_object(rule.evaluator_function)
         kwargs = extract_call_arguments_from_node(node)
         context = RuleEvaluationContext(
             self._property_helper, node, self._call_tracer, rule, kwargs)
         try:
             passed = eval_method(context)
+            state = RuleEvalState.Passed if passed else RuleEvalState.Failed
         except Exception as e:
             logger.error(f"Failed evaluating rule '{rule}' "
                          + f"for line {node.lineno}: {e}")
-            passed = False
-        return passed
+            state = RuleEvalState.Error
+        return state
