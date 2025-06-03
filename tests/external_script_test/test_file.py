@@ -1,7 +1,7 @@
 """Class which test ChainIndexingPandasChecker."""
 
 import pylint.testutils
-import astroid
+# import astroid
 
 from dille.dataset_api_conflict_checker import DatasetApiConflictChecker
 
