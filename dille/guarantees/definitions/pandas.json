@@ -58,7 +58,10 @@
         },
         {
             "version": "2.2.3",
-            "api": "pandas.DataFrame",
+            "api": [
+                "pandas.DataFrame",
+                "pandas.core.frame.DataFrame"
+            ],
             "endpoint_definitions": [
                 {
                     "endpoint": "fillna",
@@ -70,38 +73,29 @@
                             "id": "PDPDG020",
                             "name": "no_nan",
                             "value": false
-                        }
-                    ]
-                }
-            ]
-        },
-        {
-            "version": "2.2.3",
-            "api": "pandas.io.parsers.readers.TextFileReader",
-            "endpoint_definitions": [
-                {
-                    "endpoint": "fillna",
-                    "concrete_definitions": [
+                        },
                         {
                             "applies_to": [
-                                "hasna"
-                            ],
-                            "id": "PDPDG021",
-                            "name": "no_nan",
-                            "value": false
-                        }
-                    ]
-                },
-                {
-                    "endpoint": "fillna",
-                    "concrete_definitions": [
-                        {
-                            "applies_to": [
-                                "hasna"
+                                "nunique"
                             ],
                             "id": "PDPDG020",
-                            "name": "no_nan",
-                            "value": false
+                            "name": "nunique",
+                            "calculator": "dille.guarantees.calculators.pandas.hasna_nunique",
+                            "variables": {
+                                "from_input": "self"
+                            }
+                        },
+                        {
+                            "applies_to": [
+                                "columns",
+                                "shape"
+                            ],
+                            "id": "PDPDG020",
+                            "name": "inherit_property",
+                            "calculator": "dille.guarantees.calculators.basics.inherit_property",
+                            "variables": {
+                                "from_input": "self"
+                            }
                         }
                     ]
                 }
@@ -138,7 +132,7 @@
                         {
                             "id": "PDPDG024",
                             "name": "hasna_with_invalid_input",
-                            "calculator": "dille.guarantees.calculators.pd_to_numeric.no_hasna_with_invalid_input",
+                            "calculator": "dille.guarantees.calculators.pandas.no_hasna_with_invalid_input",
                             "with_call_parameter": {
                                 "errors": "coerce"
                             },

@@ -209,7 +209,7 @@
                             "description": "Target vector y must contain at least 2 unique classes for classification. Single-class input is invalid."
                         },
                         {
-                            "id": "SKRFF028",
+                            "id": "SKRFF023",
                             "importance": "Critical",
                             "rule_name": "Consistent Sample Size",
                             "evaluator_function": "dille.rules.evaluators.basics.require_consistent_sample_size",

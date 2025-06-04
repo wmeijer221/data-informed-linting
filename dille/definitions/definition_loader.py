@@ -197,8 +197,23 @@ class DefinitionLoader:
                     if self._inherits_key in complete_definition:
                         del complete_definition[self._inherits_key]
 
-                    new_definition = self._definition_type(
-                        **complete_definition)
-                    loaded_definitions.append(new_definition)
+                    dropped_keys = [key for key in complete_definition.keys()
+                                    if key.startswith("_")]
+                    for key in dropped_keys:
+                        del complete_definition[key]
+
+                    apis = complete_definition['api']
+                    if isinstance(apis, str):
+                        apis = [apis]
+                    id = complete_definition['id']
+
+                    for idx, api in enumerate(apis):
+                        complete_definition['api'] = api
+                        suffix = chr(ord('a') + idx)
+                        complete_definition['id'] = f'{id}{suffix}'
+
+                        new_definition = self._definition_type(
+                            **complete_definition)
+                        loaded_definitions.append(new_definition)
 
         return loaded_definitions

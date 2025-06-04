@@ -9,7 +9,7 @@ from dille.definitions.prerequisites.evaluate import meets_constructor_requireme
 from dille.guarantees.guarantee import Guarantee
 from dille.tracing.call_tracer import CallTracer
 from dille.util.dynamic_imports import import_object
-from dille.util.astroid.call_interface import extract_call_arguments_from_node, get_function_id_from_call
+from dille.util.astroid.call_interface import extract_call_arguments_from_node, get_function_id_from_call, Kwargs
 
 if TYPE_CHECKING:
     # NOTE: Importing like this is necessary as we have a cyclic
@@ -35,7 +35,7 @@ class GuaranteeRequest:
 class GuaranteeCalculationContext(GuaranteeRequest):
     call_tracer: CallTracer
     guarantee: Guarantee
-    kwargs: Mapping
+    kwargs: Kwargs
 
 
 class GuaranteeCalculator:

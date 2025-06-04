@@ -1,6 +1,8 @@
 from collections.abc import Sequence, Mapping
 from dataclasses import dataclass, field
+import importlib
 import inspect
+import itertools
 from types import FunctionType, MethodType
 from typing import Union, List, Optional, Dict, Any
 
@@ -41,9 +43,10 @@ class FunctionInterface:
     varargs: Optional[str] = None
     varkw: Optional[str] = None
     defaults: Dict[str, Any] = field(default_factory=dict)
+    self: Optional[str] = None
 
 
-def get_function_interface(func: Union[FunctionType, MethodType]) -> FunctionInterface:
+def get_function_interface(func: Union[FunctionType, MethodType], node: astroid.Call) -> FunctionInterface:
     sig = inspect.signature(func)
     interface = FunctionInterface()
 
@@ -53,6 +56,8 @@ def get_function_interface(func: Union[FunctionType, MethodType]) -> FunctionInt
     qualname_parts = getattr(func, "__qualname__", "").split(".")
     if len(qualname_parts) > 1:
         # Likely a method defined inside a class -> skip the first parameter
+        # TODO: The alternative is that it's a function inside a function, but we'll ignore that for now.
+        interface.self = parameters[0][0]
         parameters = parameters[1:]
 
     for name, param in parameters:
@@ -106,17 +111,25 @@ def extract_call_arguments(call_node: astroid.Call, interface: FunctionInterface
             continue
         result[keyword] = value
 
+    # Set `self` keyword if there is one.
+    if interface.self is not None:
+        int_self = call_node.func
+        if not isinstance(int_self, astroid.Attribute):
+            raise NotImplementedError()
+        int_self = int_self.expr
+        result[interface.self] = int_self
+
     kwargs = Kwargs(result)
 
     return kwargs
 
 
 def extract_call_arguments_from_node(node: astroid.Call) -> Kwargs:
-    assert isinstance(
-        node, astroid.Call), f"Expected astroid.Call, got {type(node)}"
+    assert isinstance(node, astroid.Call), \
+        f"Expected astroid.Call, got {type(node)}"
     func_id = get_function_id_from_call(node)
     func = import_object(func_id)
-    func_interface = get_function_interface(func)
+    func_interface = get_function_interface(func, node)
     kwargs = extract_call_arguments(node, func_interface)
     return kwargs
 
@@ -195,21 +208,11 @@ def get_function_id_from_call(
             if is_constructor_call(global_root):
                 root_name = get_function_id_from_call(global_root, _globals)
             elif isinstance(global_root, astroid.Call):
-                # HACK: This doesn't work properly because `astroid` type inference sucks.
-                # For example, when calling `fillna` on a `DataFrame` that was loaded using
-                # `pd.read_csv`, it will infer it's a `TextFileReader`, which is most commonly
-                # (always?) wrong.
-                inferred = global_root.inferred()
-                picked = None
-                for inferred_type in inferred:
-                    if not (isinstance(inferred_type, astroid.Const)
-                            and inferred_type.value is None) \
-                            and inferred_type != astroid.Uninferable:
-                        picked = inferred_type
-                        break
-                root_name = picked.qname()
+                root_name = _transform_function_call_into_full_return_type_name(
+                    global_root)
             else:
                 raise NotImplementedError()
+
             parts = parts[1:]
             parts.insert(0, root_name)
 
@@ -237,3 +240,39 @@ def get_expr_module(expr: astroid.Expr) -> astroid.Module:
     while not isinstance(current, astroid.Module):
         current = current.parent
     return current
+
+
+def _transform_function_call_into_full_return_type_name(global_root: astroid.Call) -> str:
+    # TODO: Resolve whatever this is. This surely can't be right.
+    func_id = get_function_id_from_call(global_root)
+    splt = func_id.split(".")
+    modname = ".".join(splt[:-1])
+    fun_name = splt[-1]
+
+    # We import the function to get all its possible return types
+    # from its signature.
+    mod = importlib.import_module(modname)
+    fun = getattr(mod, fun_name)
+    ann = inspect.signature(fun)
+    ret_type = ann.return_annotation
+    opts = [ele.strip() for ele in ret_type.split("|")]
+
+    # We load the file associated with the function,
+    # and extract its imports.
+    file = inspect.getfile(fun)
+    with open(file, 'r') as import_file:
+        ast = astroid.parse(import_file.read())
+    imp_froms = [ele for ele in ast.body
+                 if isinstance(ele, (astroid.ImportFrom))]
+
+    # We find the imports that relate to ANY of the possible return types.
+    my_imp = [(ele, ele2) for ele, ele2 in itertools.product(imp_froms, opts)
+              if any(ele2 in ele3 for ele3 in ele.names)]
+
+    if len(my_imp) != 1:
+        raise NotImplementedError()
+
+    # If there is only one, we select that to construct the return type name.
+    my_imp = my_imp[0]
+    root_name = f'{my_imp[0].modname}.{my_imp[1]}'
+    return root_name

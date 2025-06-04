@@ -98,12 +98,19 @@ def no_missing_data(context: RuleEvaluationContext) -> bool:
 
 def require_shape(context: RuleEvaluationContext) -> bool:
     target_var = context.rule.variables['target']
+    expected = context.rule.variables['length']
+    if isinstance(expected, Sequence):
+        assert len(context.rule.variables['length']) in {1, 2}
     if not isinstance(target_var, Sequence):
         target_var = [target_var]
     for var in target_var:
         var = context.kwargs.get(var)
-        shape = context.property_helper.get_property_unsafe(var, 'shape')
-        expected = context.rule.variables['length']
+        columns = context.property_helper.get_property_unsafe(var, 'columns')
+        first_col = columns[0]
+        length = context.property_helper.get_property_unsafe(
+            var, 'shape', first_col)
+        shape = (length[0], len(columns))
+        # TODO: Generalize `shape` to work for complete datasets, not just series.
         right_shape = len(shape) == expected
         if not right_shape:
             return False
@@ -112,7 +119,10 @@ def require_shape(context: RuleEvaluationContext) -> bool:
 
 def require_consistent_sample_size(context: RuleEvaluationContext) -> bool:
     data = context.kwargs.get("X")
-    data_shape = context.property_helper.get_property_unsafe(data, 'shape')
+    columns = context.property_helper.get_property_unsafe(data, 'columns')
+    first_col = columns[0]
+    data_shape = context.property_helper.get_property_unsafe(
+        data, 'shape', first_col)
     labels = context.kwargs.get("y")
     label_shape = context.property_helper.get_property_unsafe(labels, 'shape')
     same_row_count = data_shape[0] == label_shape[0]
