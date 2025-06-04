@@ -14,14 +14,12 @@ from dille.util.dynamic_imports import import_object
 class Kwargs:
     def __init__(self, kwargs: dict):
         self._kwargs = kwargs
-        assert all(isinstance(key, str)
-                   for key in kwargs.keys()), "kwargs must be string indexed"
+        assert all(isinstance(key, str) for key in kwargs.keys()), "kwargs must be string indexed"
 
     def get(self, key: str) -> astroid.NodeNG | Sequence[astroid.NodeNG]:
         assert isinstance(key, str), "Passed key must be a string"
         val = self._kwargs.get(key)
-        assert is_astroid_kwarg_entry(
-            val), "Returned value is not an astroid object."
+        assert is_astroid_kwarg_entry(val), "Returned value is not an astroid object."
         return val
 
     def get_const(self, key: str) -> Any:
@@ -30,8 +28,7 @@ class Kwargs:
         if isinstance(val, astroid.Const):
             return val.value
         elif is_astroid_kwarg_entry(val):
-            raise NotImplementedError(
-                f"Cannot resolve astroid object '{type(val)}'")
+            raise NotImplementedError(f"Cannot resolve astroid object '{type(val)}'")
         else:
             return val
 
@@ -78,8 +75,7 @@ def get_function_interface(func: Union[FunctionType, MethodType], node: astroid.
 
 def is_astroid_kwarg_entry(val):
     return isinstance(val, astroid.NodeNG) or (
-        isinstance(val, Sequence) and all(
-            isinstance(ele, astroid.NodeNG) for ele in val)
+        isinstance(val, Sequence) and all(isinstance(ele, astroid.NodeNG) for ele in val)
     )
 
 
@@ -125,8 +121,7 @@ def extract_call_arguments(call_node: astroid.Call, interface: FunctionInterface
 
 
 def extract_call_arguments_from_node(node: astroid.Call) -> Kwargs:
-    assert isinstance(node, astroid.Call), \
-        f"Expected astroid.Call, got {type(node)}"
+    assert isinstance(node, astroid.Call), f"Expected astroid.Call, got {type(node)}"
     func_id = get_function_id_from_call(node)
     func = import_object(func_id)
     func_interface = get_function_interface(func, node)
@@ -184,8 +179,7 @@ def get_function_id_from_call(
 
     func = call_node.func
     if not isinstance(func, (astroid.Attribute, astroid.Name)):
-        raise ValueError(
-            "Provided astroid.Call.func object is not astroid.Attribute or astroid.Name")
+        raise ValueError("Provided astroid.Call.func object is not astroid.Attribute or astroid.Name")
 
     # Resolves attributes until name is found.
     parts = get_function_id_from_func(func)
@@ -208,8 +202,7 @@ def get_function_id_from_call(
             if is_constructor_call(global_root):
                 root_name = get_function_id_from_call(global_root, _globals)
             elif isinstance(global_root, astroid.Call):
-                root_name = _transform_function_call_into_full_return_type_name(
-                    global_root)
+                root_name = _transform_function_call_into_full_return_type_name(global_root)
             else:
                 raise NotImplementedError()
 
@@ -260,19 +253,19 @@ def _transform_function_call_into_full_return_type_name(global_root: astroid.Cal
     # We load the file associated with the function,
     # and extract its imports.
     file = inspect.getfile(fun)
-    with open(file, 'r') as import_file:
+    with open(file, "r") as import_file:
         ast = astroid.parse(import_file.read())
-    imp_froms = [ele for ele in ast.body
-                 if isinstance(ele, (astroid.ImportFrom))]
+    imp_froms = [ele for ele in ast.body if isinstance(ele, (astroid.ImportFrom))]
 
     # We find the imports that relate to ANY of the possible return types.
-    my_imp = [(ele, ele2) for ele, ele2 in itertools.product(imp_froms, opts)
-              if any(ele2 in ele3 for ele3 in ele.names)]
+    my_imp = [
+        (ele, ele2) for ele, ele2 in itertools.product(imp_froms, opts) if any(ele2 in ele3 for ele3 in ele.names)
+    ]
 
     if len(my_imp) != 1:
         raise NotImplementedError()
 
     # If there is only one, we select that to construct the return type name.
     my_imp = my_imp[0]
-    root_name = f'{my_imp[0].modname}.{my_imp[1]}'
+    root_name = f"{my_imp[0].modname}.{my_imp[1]}"
     return root_name

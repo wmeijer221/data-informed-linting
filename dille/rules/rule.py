@@ -3,7 +3,10 @@ from dataclasses import dataclass
 from typing import Optional, Any
 
 from dille.definitions.definition import Definition
-from dille.definitions.prerequisites.parameter_prerequisite import ConstructorParameterPrerequisite, CallParameterPrerequisite
+from dille.definitions.prerequisites.parameter_prerequisite import (
+    ConstructorParameterPrerequisite,
+    CallParameterPrerequisite,
+)
 
 
 @dataclass(frozen=True, kw_only=True)

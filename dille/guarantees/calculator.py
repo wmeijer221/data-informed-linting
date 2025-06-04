@@ -54,18 +54,16 @@ class GuaranteeCalculator:
 
         # Find relevant guarantee
         keys = ["*", request.property_name]
-        guarantees = [guarantee for guarantee in guarantees
-                      if any(key in guarantee.applies_to for key in keys)]
-        guarantees = [ele for ele in guarantees
-                      if meets_parameter_requirement(ele, request.call_node)]
-        guarantees = [ele for ele in guarantees
-                      if meets_constructor_requirement(ele, request.call_node, self._call_tracer)]
+        guarantees = [guarantee for guarantee in guarantees if any(key in guarantee.applies_to for key in keys)]
+        guarantees = [ele for ele in guarantees if meets_parameter_requirement(ele, request.call_node)]
+        guarantees = [
+            ele for ele in guarantees if meets_constructor_requirement(ele, request.call_node, self._call_tracer)
+        ]
         if len(guarantees) == 0:
             return False, None
         if len(guarantees) > 1:
             raise Exception(
-                f"Function '{func_id}' has multiple guarantees " +
-                f"addressing property '{request.property_name}'"
+                f"Function '{func_id}' has multiple guarantees " + f"addressing property '{request.property_name}'"
             )
         guarantee = guarantees[0]
 
@@ -75,8 +73,7 @@ class GuaranteeCalculator:
             return True, prop
 
         # Return from calculated variable
-        calculate: GuaranteeCalculator.CalcMethod = import_object(
-            guarantee.calculator)
+        calculate: GuaranteeCalculator.CalcMethod = import_object(guarantee.calculator)
         kwargs = extract_call_arguments_from_node(request.call_node)
         context = GuaranteeCalculationContext(
             request.call_node,
@@ -91,7 +88,6 @@ class GuaranteeCalculator:
         try:
             prop = calculate(context)
         except Exception as e:
-            logger.error(
-                f"Could not calculate guarantee '{guarantee}' " + f"for request {request}: {e}")
+            logger.error(f"Could not calculate guarantee '{guarantee}' " + f"for request {request}: {e}")
             return False, None
         return True, prop

@@ -1,9 +1,12 @@
-from collections.abc import Mapping,  Sequence
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 import astroid
 
-from dille.definitions.prerequisites.parameter_prerequisite import ConstructorParameterPrerequisite, CallParameterPrerequisite
+from dille.definitions.prerequisites.parameter_prerequisite import (
+    ConstructorParameterPrerequisite,
+    CallParameterPrerequisite,
+)
 from dille.tracing.call_tracer import CallTracer
 from dille.util.astroid.call_interface import extract_call_arguments_from_node, Kwargs
 
@@ -24,7 +27,7 @@ def meets_constructor_requirement(
     """
     if not isinstance(prereq, ConstructorParameterPrerequisite):
         return True
-    
+
     if prereq.with_constructor_parameter is None and prereq.without_constructor_parameter is None:
         return True
 
@@ -33,9 +36,8 @@ def meets_constructor_requirement(
         raise ValueError(f"Call {call_node} has no associated constructor")
 
     meets_req = _meets_parameter_requirement(
-        constructor,
-        prereq.with_constructor_parameter,
-        prereq.without_constructor_parameter)
+        constructor, prereq.with_constructor_parameter, prereq.without_constructor_parameter
+    )
     return meets_req
 
 
@@ -46,17 +48,12 @@ def meets_parameter_requirement(
     if not isinstance(prereq, CallParameterPrerequisite):
         return True
 
-    meets_req = _meets_parameter_requirement(
-        call_node,
-        prereq.with_call_parameter,
-        prereq.without_call_parameter)
+    meets_req = _meets_parameter_requirement(call_node, prereq.with_call_parameter, prereq.without_call_parameter)
     return meets_req
 
 
 def _meets_parameter_requirement(
-        call_node: astroid.Call,
-        with_parameter: Mapping[str, Any] | None,
-        without_parameter: Mapping[str, Any] | None
+    call_node: astroid.Call, with_parameter: Mapping[str, Any] | None, without_parameter: Mapping[str, Any] | None
 ) -> bool:
     kwargs = extract_call_arguments_from_node(call_node)
     if with_parameter is not None:
@@ -73,8 +70,7 @@ def _meets_parameter_requirement(
 
 def _meets_prerequisite(kwargs: Kwargs, keyword: str, prerequisite: Any):
     value = kwargs.get_const(keyword)
-    is_sequence = isinstance(
-        prerequisite, Sequence) and not isinstance(prerequisite, str)
+    is_sequence = isinstance(prerequisite, Sequence) and not isinstance(prerequisite, str)
     if is_sequence and value not in prerequisite:
         return False
     elif not is_sequence and value != prerequisite:

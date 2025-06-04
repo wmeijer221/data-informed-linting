@@ -14,7 +14,7 @@ class DirectoryReaderException(Exception):
         super().__init__(*args)
 
     def __str__(self):
-        return f'Could not load from {self.path}'
+        return f"Could not load from {self.path}"
 
 
 @dataclass
@@ -64,8 +64,7 @@ class JsonDirectoryReader(DirectoryReader):
 
     def load(self) -> Sequence[Tuple[Path, Mapping]]:
         if not (self._root.exists() and self._root.is_dir()):
-            raise NotADirectoryError(
-                f"Cannot find ruleset directory: {self._root}")
+            raise NotADirectoryError(f"Cannot find ruleset directory: {self._root}")
 
         j_data = self._iterate_through_files(self._root)
         j_data = ((path, list(self._parse_from_file(path))) for path in j_data)

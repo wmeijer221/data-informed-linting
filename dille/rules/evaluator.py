@@ -61,26 +61,21 @@ class RuleEvaluator:
 
         logger.info(f"Evaluating contract for '{func_id}'")
         rules = self._rules[func_id]
-        rules = [ele for ele in rules
-                 if meets_parameter_requirement(ele, call_node)]
-        rules = [rule for rule in rules
-                 if meets_constructor_requirement(rule, call_node, self._call_tracer)]
+        rules = [ele for ele in rules if meets_parameter_requirement(ele, call_node)]
+        rules = [rule for rule in rules if meets_constructor_requirement(rule, call_node, self._call_tracer)]
 
-        failed_rules = [rule for rule in rules if self.evaluate(
-            call_node, rule) == RuleEvalState.Failed]
+        failed_rules = [rule for rule in rules if self.evaluate(call_node, rule) == RuleEvalState.Failed]
 
         return failed_rules
 
     def evaluate(self, node: astroid.Call, rule: Rule) -> RuleEvalState:
         eval_method = import_object(rule.evaluator_function)
         kwargs = extract_call_arguments_from_node(node)
-        context = RuleEvaluationContext(
-            self._property_helper, node, self._call_tracer, rule, kwargs)
+        context = RuleEvaluationContext(self._property_helper, node, self._call_tracer, rule, kwargs)
         try:
             passed = eval_method(context)
             state = RuleEvalState.Passed if passed else RuleEvalState.Failed
         except Exception as e:
-            logger.error(
-                f"Failed evaluating rule '{rule}' " + f"for line {node.lineno}: {e}")
+            logger.error(f"Failed evaluating rule '{rule}' " + f"for line {node.lineno}: {e}")
             state = RuleEvalState.Error
         return state

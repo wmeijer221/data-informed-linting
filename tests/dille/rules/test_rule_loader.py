@@ -42,13 +42,12 @@ class TestRuleLoader:
             # Input parameter
             sig = inspect.signature(method)
             params = list(sig.parameters.values())
-            assert len(params) == 1, 'You can only have one parameter for an evaluation function.'
+            assert len(params) == 1, "You can only have one parameter for an evaluation function."
             param = params[0].name
             hints = get_type_hints(method)
             param_type = hints[param]
-            assert param_type is RuleEvaluationContext, 'Input parameter must be `RuleEvaluationContext`'
-            
-            # Return type
-            return_type = hints['return']
-            assert return_type is bool, 'Return type must be bool'
+            assert param_type is RuleEvaluationContext, "Input parameter must be `RuleEvaluationContext`"
 
+            # Return type
+            return_type = hints["return"]
+            assert return_type is bool, "Return type must be bool"

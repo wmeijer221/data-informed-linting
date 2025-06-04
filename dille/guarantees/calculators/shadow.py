@@ -60,7 +60,7 @@ def calculate_properties_with_shadow(context: GuaranteeCalculationContext) -> An
             case "anderson":
                 raise NotImplementedError()
             case "is_parseable_to_numeric":
-                return ~pandas.to_numeric(shadow_series, errors='coerce').isna().all()
+                return ~pandas.to_numeric(shadow_series, errors="coerce").isna().all()
             case _:
                 raise ValueError(f"Cannot calculate property '{context.property_name}' for shadow dataset")
 
