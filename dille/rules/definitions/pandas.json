@@ -8,6 +8,12 @@
                     "evaluator_function": "dille.rules.evaluators.basics.data_is_categorical",
                     "description": "The input data must be categorical",
                     "id": "TMPLF100"
+                },
+                {
+                    "id": "TMPLF020",
+                    "importance": "Critical",
+                    "rule_name": "Hyperparameter Compatibility",
+                    "evaluator_function": "dille.rules.evaluators.basics.no_constructor_hyperparameter_incompatibility"
                 }
             ]
         }
@@ -31,6 +37,38 @@
                             "threshold": 100,
                             "description": "The cardinality of the used input features is too large.",
                             "id": "PDPDF004"
+                        }
+                    ]
+                },
+                {
+                    "endpoint": "to_numeric",
+                    "rules": [
+                        {
+                            "id": "PDPDF021",
+                            "inherits": "TMPLF020",
+                            "description": "Solver must be in [ignore, raise, coerce].",
+                            "variables": {
+                                "expected_hyperparameters": {
+                                    "errors": [
+                                        "ignore",
+                                        "raise",
+                                        "coerce"
+                                    ]
+                                }
+                            }
+                        },
+                        {
+                            "id": "PDPDG022",
+                            "inherits": "TMPLF020",
+                            "description": "Dtype_backend must be in [numpy_nullable, pyarrow].",
+                            "variables": {
+                                "expected_hyperparameters": {
+                                    "errors": [
+                                        "numpy_nullable",
+                                        "pyarrow"
+                                    ]
+                                }
+                            }
                         }
                     ]
                 }

@@ -17,3 +17,4 @@ class DefinitionLoaderPerAPIEndpoint(DefinitionLoader):
             rules_per_endpoint[key].append(rule)
         rules_per_endpoint = dict(rules_per_endpoint)
         return rules_per_endpoint
+    

@@ -21,8 +21,6 @@ class RuleLoader(DefinitionLoaderPerAPIEndpoint):
         )
 
     def load_per_api_endpoint(self) -> Mapping[str, Sequence[Rule]]:
-        logger.info(f"Loading ruleset from '{str(self._directory_reader)}'")
-        rules: Sequence[Rule] = super().load()
         rules: Mapping[str, Rule] = super().load_per_api_endpoint()
         rules = ReadOnlyDict(rules)
         return rules

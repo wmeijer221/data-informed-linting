@@ -47,6 +47,38 @@
                     "endpoint": "LogisticRegression",
                     "rules": [
                         {
+                            "id": "SKRFF027",
+                            "inherits": "TMPLF020",
+                            "description": "Solver must be in [lbfgs, liblinear, newton-cg,newton-cholesky, sga, saga].",
+                            "variables": {
+                                "expected_hyperparameters": {
+                                    "solver": [
+                                        "lbfgs",
+                                        "liblinear",
+                                        "newton-cg",
+                                        "newton-cholesky",
+                                        "sga",
+                                        "saga"
+                                    ]
+                                }
+                            }
+                        },
+                        {
+                            "id": "SKRFF028",
+                            "inherits": "TMPLF020",
+                            "description": "Penalty must be in [None, l2, l1, elasticnet].",
+                            "variables": {
+                                "expected_hyperparameters": {
+                                    "penalty": [
+                                        null,
+                                        "l2",
+                                        "l1",
+                                        "elasticnet"
+                                    ]
+                                }
+                            }
+                        },
+                        {
                             "id": "SKRFF020",
                             "inherits": "TMPLF020",
                             "with_constructor_parameter": {

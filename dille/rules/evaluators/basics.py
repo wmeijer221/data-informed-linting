@@ -175,7 +175,13 @@ def no_unequal_ranges(context: RuleEvaluationContext) -> bool:
 
 
 def predict_data_cannot_be_sparse_when_fit_data_is_dense(context: RuleEvaluationContext) -> bool:
-    return True
+    # TODO: Implement this.
+    raise NotImplementedError()
+
+
+def data_is_categorical(context: RuleEvaluationContext) -> bool:
+    # TODO: Implement this.
+    raise NotImplementedError()
 
 
 def no_sparse_data(context: RuleEvaluationContext) -> bool:

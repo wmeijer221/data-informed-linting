@@ -43,3 +43,8 @@ def std_is_std_ratio(context: GuaranteeCalculationContext) -> float:
 
     new_std = transform_std / fit_std
     return new_std
+
+
+def properties_are_identical(context: GuaranteeCalculationContext):
+    # TODO: This.
+    raise NotImplementedError()

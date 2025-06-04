@@ -93,6 +93,28 @@
                     ]
                 }
             ]
+        },
+        {
+            "api": "pandas",
+            "version": "2.2.3",
+            "endpoint_definitions": [
+                {
+                    "endpoint": "to_numeric",
+                    "concrete_definitions": [
+                        {
+                            "id": "PDPDG022",
+                            "with_constructor_parameter": {
+                                "errors": "raise"
+                            },
+                            "applies_to": [
+                                "hasna"
+                            ],
+                            "value": false,
+                            "name": "no_nan"
+                        }
+                    ]
+                }
+            ]
         }
     ]
 }
