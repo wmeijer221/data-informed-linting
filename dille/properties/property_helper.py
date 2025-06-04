@@ -114,6 +114,10 @@ class PropertyHelper:
             parent = subscript_node.value
             if not isinstance(parent, astroid.Name):
                 raise NotImplementedError(f"No support for {type(parent)}")
+            if context.column_name is None and not isinstance(subscript_node.slice, astroid.Const):
+                raise NotImplementedError()
+            if context.column_name is None:
+                context.column_name = subscript_node.slice.value
             prop = self._resolve_property(parent, context)
         else:
             # If it has its own properties, we either get them from

@@ -15,7 +15,7 @@
                     "evaluator_function": "dille.rules.evaluators.basics.require_shape",
                     "description": "Target vector must be 1-dimensional with shape.",
                     "variables": {
-                        "expected_length": 1
+                        "length": 1
                     }
                 },
                 {
@@ -25,7 +25,7 @@
                     "evaluator_function": "dille.rules.evaluators.basics.require_shape",
                     "description": "Target vector must be 2-dimensional with shape.",
                     "variables": {
-                        "expected_length": 2
+                        "length": 2
                     }
                 },
                 {

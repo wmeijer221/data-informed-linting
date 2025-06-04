@@ -3,11 +3,11 @@ from typing import Optional, Any
 from collections.abc import Sequence
 
 from dille.definitions.definition import Definition
-from dille.definitions.prerequisites.parameter_prerequisite import ConstructorParameterPrerequisite
+from dille.definitions.prerequisites.parameter_prerequisite import ConstructorParameterPrerequisite, CallParameterPrerequisite
 
 
 @dataclass(frozen=True, kw_only=True)
-class Guarantee(Definition, ConstructorParameterPrerequisite):
+class Guarantee(Definition, ConstructorParameterPrerequisite, CallParameterPrerequisite):
     name: str
     description: str = None
     applies_to: Sequence[str]

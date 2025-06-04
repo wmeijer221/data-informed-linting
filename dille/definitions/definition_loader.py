@@ -119,10 +119,13 @@ class DefinitionLoader:
 
     def _load(self) -> Sequence[TDefinition]:
         loaded_definitions = list()
-        for _, raw_definitions in self._directory_reader.load():
-            for raw_def in raw_definitions:
-                new_defs = self._parse_definitions(raw_def)
-                loaded_definitions.extend(new_defs)
+        for def_path, raw_definitions in self._directory_reader.load():
+            try:
+                for raw_def in raw_definitions:
+                    new_defs = self._parse_definitions(raw_def)
+                    loaded_definitions.extend(new_defs)
+            except:
+                raise DefinitionLoaderException(def_path)
         logger.info(f'{type(self)} loaded {len(loaded_definitions)} entries.')
         return loaded_definitions
 

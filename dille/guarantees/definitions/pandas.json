@@ -91,6 +91,19 @@
                             "value": false
                         }
                     ]
+                },
+                {
+                    "endpoint": "fillna",
+                    "concrete_definitions": [
+                        {
+                            "applies_to": [
+                                "hasna"
+                            ],
+                            "id": "PDPDG020",
+                            "name": "no_nan",
+                            "value": false
+                        }
+                    ]
                 }
             ]
         },
@@ -103,7 +116,7 @@
                     "concrete_definitions": [
                         {
                             "id": "PDPDG022",
-                            "with_constructor_parameter": {
+                            "with_call_parameter": {
                                 "errors": "raise"
                             },
                             "applies_to": [
@@ -111,6 +124,27 @@
                             ],
                             "value": false,
                             "name": "no_nan"
+                        },
+                        {
+                            "id": "PDPDG023",
+                            "inherits": "TMPLG000",
+                            "with_call_parameter": {
+                                "errors": "ignore"
+                            },
+                            "applies_to": [
+                                "hasna"
+                            ]
+                        },
+                        {
+                            "id": "PDPDG024",
+                            "name": "hasna_with_invalid_input",
+                            "calculator": "dille.guarantees.calculators.pd_to_numeric.no_hasna_with_invalid_input",
+                            "with_call_parameter": {
+                                "errors": "coerce"
+                            },
+                            "applies_to": [
+                                "hasna"
+                            ]
                         }
                     ]
                 }

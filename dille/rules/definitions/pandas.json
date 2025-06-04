@@ -12,8 +12,24 @@
                 {
                     "id": "TMPLF020",
                     "importance": "Critical",
-                    "rule_name": "Hyperparameter Compatibility",
+                    "rule_name": "Constructor Hyperparameter Compatibility",
                     "evaluator_function": "dille.rules.evaluators.basics.no_constructor_hyperparameter_incompatibility"
+                },
+                {
+                    "id": "TMPLF022",
+                    "importance": "Critical",
+                    "rule_name": "Hyperparameter Compatibility",
+                    "evaluator_function": "dille.rules.evaluators.basics.no_hyperparameter_incompatibility"
+                },
+                {
+                    "id": "TMPLF021",
+                    "importance": "Critical",
+                    "rule_name": "Dimension must be 1D",
+                    "evaluator_function": "dille.rules.evaluators.basics.require_shape",
+                    "description": "Target vector must be 1-dimensional with shape.",
+                    "variables": {
+                        "length": 1
+                    }
                 }
             ]
         }
@@ -44,8 +60,9 @@
                     "endpoint": "to_numeric",
                     "rules": [
                         {
-                            "id": "PDPDF021",
-                            "inherits": "TMPLF020",
+                            "id": "PDTNF000",
+                            "inherits": "TMPLF022",
+                            "importance": "Critical",
                             "description": "Solver must be in [ignore, raise, coerce].",
                             "variables": {
                                 "expected_hyperparameters": {
@@ -58,14 +75,56 @@
                             }
                         },
                         {
-                            "id": "PDPDG022",
-                            "inherits": "TMPLF020",
+                            "id": "PDTNF001",
+                            "inherits": "TMPLF022",
+                            "importance": "Critical",
                             "description": "Dtype_backend must be in [numpy_nullable, pyarrow].",
                             "variables": {
                                 "expected_hyperparameters": {
                                     "errors": [
                                         "numpy_nullable",
                                         "pyarrow"
+                                    ]
+                                }
+                            }
+                        },
+                        {
+                            "id": "PDTNF002",
+                            "inherits": "TMPLF021",
+                            "variables": {
+                                "target": ["arg"]
+                            }
+                        },
+                        {
+                            "id": "PDTNF003",
+                            "importance": "Critical",
+                            "with_call_parameter": {
+                                "downcast": [
+                                    "integer",
+                                    "signed",
+                                    "unsigned"
+                                ]
+                            },
+                            "rule_name": "IntegerRangeCompatibility",
+                            "evaluator_function": "dille.rules.evaluators.basics.require_within_integer_range",
+                            "description": "When downcasting to integer types, all values must be within the representable range of the target integer type (±9.2e18 for int64).",
+                            "variables": {
+                                "argument": "arg",
+                                "min_value": -9223372036854775808,
+                                "max_value": 9223372036854775807
+                            }
+                        },
+                        {
+                            "id": "PDTNF004",
+                            "inherits": "TMPLF022",
+                            "description": "Downcast must be in [integer, float, unsigned].",
+                            "variables": {
+                                "expected_hyperparameters": {
+                                    "downcast": [
+                                        null,
+                                        "integer",
+                                        "float",
+                                        "unsigned"
                                     ]
                                 }
                             }

@@ -7,7 +7,7 @@ import astroid
 
 from dille.rules.rule import Rule
 from dille.properties.property_helper import PropertyHelper
-from dille.definitions.prerequisites.evaluate import meets_constructor_requirement
+from dille.definitions.prerequisites.evaluate import meets_constructor_requirement, meets_parameter_requirement
 from dille.tracing.call_tracer import CallTracer
 from dille.tracing.data_tracer import DataTracer
 from dille.util.astroid.call_interface import Kwargs, extract_call_arguments_from_node, get_function_id_from_call
@@ -61,8 +61,10 @@ class RuleEvaluator:
 
         logger.info(f"Evaluating contract for '{func_id}'")
         rules = self._rules[func_id]
-        rules = [rule for rule in rules if meets_constructor_requirement(
-            rule, call_node, self._call_tracer)]
+        rules = [ele for ele in rules
+                 if meets_parameter_requirement(ele, call_node)]
+        rules = [rule for rule in rules
+                 if meets_constructor_requirement(rule, call_node, self._call_tracer)]
 
         failed_rules = [rule for rule in rules if self.evaluate(
             call_node, rule) == RuleEvalState.Failed]

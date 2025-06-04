@@ -1,0 +1,121 @@
+[
+    {
+        "id": "PDTN001",
+        "api": "pandas",
+        "endpoint": "to_numeric",
+        "version": "2.1.0",
+        "importance": "Critical",
+        "rule_name": "InputDimensionRequirement",
+        "evaluator_function": "dille.rules.evaluators.pandas.require_1d_input",
+        "description": "Input must be 1-dimensional array-like (list, tuple, Series). Higher-dimensional inputs like DataFrames require explicit conversion.",
+        "variables": {
+            "max_dimensions": 1
+        }
+    },
+    {
+        "id": "PDTN002",
+        "api": "pandas",
+        "endpoint": "to_numeric",
+        "version": "2.1.0",
+        "importance": "Critical",
+        "with_constructor_parameter": {
+            "errors": "raise"
+        },
+        "rule_name": "NoNonConvertibleValues",
+        "evaluator_function": "dille.rules.evaluators.pandas.require_convertible_values",
+        "description": "When errors='raise', all values must be convertible to numeric types. Non-convertible values (e.g., alphabetic strings) will cause exceptions."
+    },
+    {
+        "id": "PDTN003",
+        "api": "pandas",
+        "endpoint": "to_numeric",
+        "version": "2.1.0",
+        "importance": "Critical",
+        "with_constructor_parameter": {
+            "downcast": ["integer", "signed", "unsigned"]
+        },
+        "rule_name": "IntegerRangeCompatibility",
+        "evaluator_function": "dille.rules.evaluators.pandas.require_within_integer_range",
+        "description": "When downcasting to integer types, all values must be within the representable range of the target integer type (±9.2e18 for int64).",
+        "threshold": {
+            "min_value": -9223372036854775808,
+            "max_value": 9223372036854775807
+        }
+    },
+    {
+        "id": "PDTN004",
+        "api": "pandas",
+        "endpoint": "to_numeric",
+        "version": "2.1.0",
+        "importance": "Critical",
+        "rule_name": "NoNestedStructures",
+        "evaluator_function": "dille.rules.evaluators.pandas.require_flat_structure",
+        "description": "Input must not contain nested collections or hierarchical structures. to_numeric operates element-wise and cannot process complex containers."
+    },
+    {
+        "id": "PDTN005",
+        "api": "pandas",
+        "endpoint": "to_numeric",
+        "version": "2.1.0",
+        "importance": "Recommended",
+        "with_constructor_parameter": {
+            "downcast": "float"
+        },
+        "rule_name": "FloatPrecisionWarning",
+        "evaluator_function": "dille.rules.evaluators.pandas.warn_float_precision_loss",
+        "description": "Downcasting to float32 may cause precision loss for values with >7 significant digits or beyond ±3.4e38 range. Verify precision requirements.",
+        "threshold": {
+            "significant_digits": 7,
+            "abs_range": 3.4e38
+        }
+    },
+    {
+        "id": "PDTN006",
+        "api": "pandas",
+        "endpoint": "to_numeric",
+        "version": "2.1.0",
+        "importance": "Recommended",
+        "rule_name": "MixedTypeWarning",
+        "evaluator_function": "dille.rules.evaluators.pandas.warn_mixed_types",
+        "description": "Input with mixed types (e.g., numbers and strings) may cause inconsistent conversion. Best practice is to clean data before conversion.",
+        "variables": {
+            "allowed_type_variance": 1
+        }
+    },
+    {
+        "id": "PDTN007",
+        "api": "pandas",
+        "endpoint": "to_numeric",
+        "version": "2.1.0",
+        "importance": "Critical",
+        "with_constructor_parameter": {
+            "errors": "coerce"
+        },
+        "rule_name": "NaNAwareness",
+        "evaluator_function": "dille.rules.evaluators.pandas.warn_coerced_nan",
+        "description": "When errors='coerce', non-convertible values become NaN. Verify downstream operations can handle missing values appropriately."
+    },
+    {
+        "id": "PDTN008",
+        "api": "pandas",
+        "endpoint": "to_numeric",
+        "version": "2.1.0",
+        "importance": "Critical",
+        "rule_name": "NoComplexNumbers",
+        "evaluator_function": "dille.rules.evaluators.pandas.require_no_complex_types",
+        "description": "Complex numbers cannot be converted to real numeric types. They must be separated into real/imaginary components before conversion."
+    },
+    {
+        "id": "PDTN009",
+        "api": "pandas",
+        "endpoint": "to_numeric",
+        "version": "2.1.0",
+        "importance": "Recommended",
+        "with_constructor_parameter": {
+            "downcast": ["integer", "signed", "unsigned"]
+        },
+        "rule_name": "FloatToIntegerWarning",
+        "evaluator_function": "dille.rules.evaluators.pandas.warn_float_truncation",
+        "description": "Downcasting floats to integers truncates fractional parts. Verify decimal precision loss is acceptable for your use case."
+    }
+]

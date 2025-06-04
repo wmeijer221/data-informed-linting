@@ -1,3 +1,4 @@
+import astroid
 from collections.abc import Mapping, Sequence
 from pandas.api.types import is_numeric_dtype
 from scipy import stats
@@ -244,11 +245,23 @@ def get_pvalue_from_anderson_results(anderson_results) -> float:
 
 
 def no_constructor_hyperparameter_incompatibility(context: RuleEvaluationContext) -> bool:
+    con_call = context.call_tracer.get_constructor_of(context.call_node)
+    is_compatible = _has_expected_parameters(con_call, context)
+    return is_compatible
+
+
+def no_hyperparameter_incompatibility(context: RuleEvaluationContext) -> bool:
+    is_compatible = _has_expected_parameters(context.call_node, context)
+    return is_compatible
+
+
+def _has_expected_parameters(call_node: astroid.Call, context: RuleEvaluationContext) -> bool:
     expected_hyperparameters = context.rule.variables['expected_hyperparameters']
-    assert isinstance(expected_hyperparameters,
-                      Mapping), "expected_hyperparameters in `variables` is not a mapping."
+    kwargs = extract_call_arguments_from_node(call_node)
+    assert isinstance(expected_hyperparameters, Mapping), \
+        "expected_hyperparameters in `variables` is not a mapping."
     for key, expected in expected_hyperparameters.items():
-        got = context.kwargs.get_const(key)
+        got = kwargs.get_const(key)
         if isinstance(expected, Sequence):
             if got != expected:
                 return False
@@ -256,3 +269,12 @@ def no_constructor_hyperparameter_incompatibility(context: RuleEvaluationContext
             if got not in expected:
                 return False
     return True
+
+
+def require_within_integer_range(context: RuleEvaluationContext) -> bool:
+    arg = context.kwargs.get(context.rule.variables['argument'])
+    _mn = context.property_helper.get_property_unsafe(arg, 'min')
+    _mx = context.property_helper.get_property_unsafe(arg, 'max')
+    if _mn >= context.rule.variables['min_value'] and _mx <= context.rule.variables['max_value']:
+        return True
+    return False

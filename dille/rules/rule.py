@@ -3,11 +3,11 @@ from dataclasses import dataclass
 from typing import Optional, Any
 
 from dille.definitions.definition import Definition
-from dille.definitions.prerequisites.parameter_prerequisite import ConstructorParameterPrerequisite
+from dille.definitions.prerequisites.parameter_prerequisite import ConstructorParameterPrerequisite, CallParameterPrerequisite
 
 
 @dataclass(frozen=True, kw_only=True)
-class Rule(ConstructorParameterPrerequisite, Definition):
+class Rule(Definition, ConstructorParameterPrerequisite, CallParameterPrerequisite):
     version: str
     importance: str
     rule_name: str
