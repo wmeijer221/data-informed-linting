@@ -8,7 +8,7 @@ from tests.resources.resource_management import load_data_based_script_as_ast
 from tests.util.better_checker_test_case import assert_adds_messages, assert_not_adds_messages_with_id
 
 
-IMBALANCE_RULE_ID = "dille-skrff004-target-classes-must-be-balanced"
+IMBALANCE_RULE_ID = "dille-dilskrfif0012-target-classes-must-be-balanced"
 
 
 class TestSklearnRandomForest(pylint.testutils.CheckerTestCase):

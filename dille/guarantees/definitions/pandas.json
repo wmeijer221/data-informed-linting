@@ -23,7 +23,7 @@
                     ],
                     "concrete_definitions": [
                         {
-                            "id": "PDPDG000",
+                            "id": "DILPAREAG0000",
                             "name": "calculate_properties_with_shadow",
                             "calculator": "dille.guarantees.calculators.shadow.calculate_properties_with_shadow"
                         }
@@ -36,7 +36,7 @@
                             "name": "all_features_are_categorical",
                             "description": "Used to indicate that all features in a dataset are categorical.",
                             "value": true,
-                            "id": "PDPDG000",
+                            "id": "DILPAGETG0001",
                             "applies_to": [
                                 "is_categorical"
                             ]
@@ -50,7 +50,7 @@
                                 "from_input": "X"
                             },
                             "inherits": "TMPLG000",
-                            "id": "PDPDG001"
+                            "id": "DILPAGETG0002"
                         }
                     ]
                 }
@@ -70,7 +70,7 @@
                             "applies_to": [
                                 "hasna"
                             ],
-                            "id": "PDPDG020",
+                            "id": "DILPADFIG0003",
                             "name": "no_nan",
                             "value": false
                         },
@@ -79,7 +79,7 @@
                                 "columns",
                                 "shape"
                             ],
-                            "id": "PDPDG020",
+                            "id": "DILPADFIG0004",
                             "name": "inherit_property",
                             "calculator": "dille.guarantees.calculators.basics.inherit_property",
                             "variables": {
@@ -94,7 +94,7 @@
                                 "min",
                                 "max"
                             ],
-                            "id": "PDPDG020",
+                            "id": "DILPADFIG0005",
                             "name": "hasna_property",
                             "calculator": "dille.guarantees.calculators.pandas.calculate_hasna_property",
                             "variables": {
@@ -113,7 +113,7 @@
                     "endpoint": "to_numeric",
                     "concrete_definitions": [
                         {
-                            "id": "PDPDG022",
+                            "id": "DILPATONG0009",
                             "with_call_parameter": {
                                 "errors": "raise"
                             },
@@ -124,7 +124,7 @@
                             "name": "no_nan"
                         },
                         {
-                            "id": "PDPDG023",
+                            "id": "DILPATONG0010",
                             "inherits": "TMPLG000",
                             "with_call_parameter": {
                                 "errors": "ignore"
@@ -134,7 +134,7 @@
                             ]
                         },
                         {
-                            "id": "PDPDG024",
+                            "id": "DILPATONG0011",
                             "name": "hasna_with_invalid_input",
                             "calculator": "dille.guarantees.calculators.pandas.no_hasna_when_input_is_invalid",
                             "with_call_parameter": {
@@ -150,7 +150,7 @@
                                 "min",
                                 "max"
                             ],
-                            "id": "PDPDG025",
+                            "id": "DILPATONG0012",
                             "name": "inherit_property",
                             "calculator": "dille.guarantees.calculators.basics.inherit_property",
                             "variables": {

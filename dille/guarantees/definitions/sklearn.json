@@ -20,7 +20,7 @@
                     "endpoint": "transform",
                     "concrete_definitions": [
                         {
-                            "id": "SKRFG000",
+                            "id": "DILSKSTRG0013",
                             "name": "mean",
                             "description": "The mean is transformed using the z-score transformation of the fitted data.",
                             "calculator": "dille.guarantees.calculators.sklearn.mean_is_zscore_mean",
@@ -37,7 +37,7 @@
                             ]
                         },
                         {
-                            "id": "SKRFG002",
+                            "id": "DILSKSTRG0014",
                             "name": "mean",
                             "description": "The mean is offset with respect to the fitted data (it's centering), but it's not scaled.",
                             "calculator": "dille.guarantees.calculators.sklearn.mean_is_offset_mean",
@@ -54,7 +54,7 @@
                             ]
                         },
                         {
-                            "id": "SKRFG001",
+                            "id": "DILSKSTRG0015",
                             "name": "std",
                             "description": "The std is offset with respect to the fitted data's std.",
                             "calculator": "dille.guarantees.calculators.sklearn.std_is_std_ratio",
@@ -68,7 +68,7 @@
                             ]
                         },
                         {
-                            "id": "SKRFG003",
+                            "id": "DILSKSTRG0016",
                             "name": "std",
                             "description": "The case where no transformation takes place.",
                             "calculator": "dille.guarantees.calculators.sklearn.properties_are_identical",
@@ -96,7 +96,7 @@
                     "endpoint": "fit_transform",
                     "concrete_definitions": [
                         {
-                            "id": "SKLEG000",
+                            "id": "DILSKLFIG0017",
                             "applies_to": [
                                 "shape",
                                 "value_counts",
@@ -109,7 +109,7 @@
                         },
                         {
                             "name": "no_hasna",
-                            "id": "SKLEG000",
+                            "id": "DILSKLFIG0018",
                             "applies_to": [
                                 "hasna"
                             ],
@@ -132,7 +132,7 @@
                         {
                             "name": "inherit_all_features",
                             "calculator": "dille.guarantees.calculators.basics.train_test_split_inherit_all_features",
-                            "id": "SKTTG003"
+                            "id": "DILSKTRAG0019"
                         }
                     ]
                 }

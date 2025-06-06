@@ -7,7 +7,7 @@ from dille.dataset_api_conflict_checker import DatasetApiConflictChecker
 from tests.resources.resource_management import load_data_based_script_as_ast
 from tests.util.better_checker_test_case import assert_adds_messages_strict
 
-COLUMN_RULE_ID = "dille-skssf006-preserve-column-order-between-calls"
+COLUMN_RULE_ID = "dille-dilskstrf0028-preserve-column-order-between-calls"
 
 
 class TestSklearnStandardScaler(pylint.testutils.CheckerTestCase):

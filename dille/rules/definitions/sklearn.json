@@ -119,7 +119,7 @@
                                 "monotonic_cst": null
                             },
                             "description": "Multiclass classification is not supported when using monotonic constraints (monotonic_cst). These require binary, single-output classification tasks and complete data.",
-                            "id": "SKRFF000"
+                            "id": "DILSKRFIF0009"
                         },
                         {
                             "inherits": "TMPLF001",
@@ -127,7 +127,7 @@
                                 "monotonic_cst": null
                             },
                             "description": "Multi-output classification is not supported when using monotonic constraints (monotonic_cst). These require binary, single-output classification tasks and complete data.",
-                            "id": "SKRFF001"
+                            "id": "DILSKRFIF0010"
                         },
                         {
                             "inherits": "TMPLF010",
@@ -135,10 +135,10 @@
                                 "monotonic_cst": null
                             },
                             "description": "Using data with missing values is not supported when using monotonic constraints (monotonic_cst).",
-                            "id": "SKRFF002"
+                            "id": "DILSKRFIF0011"
                         },
                         {
-                            "id": "SKRFF004",
+                            "id": "DILSKRFIF0012",
                             "inherits": "TMPLF004"
                         }
                     ]
@@ -151,7 +151,7 @@
                             "variables": {
                                 "other": "sklearn.ensemble.RandomForestClassifier.fit"
                             },
-                            "id": "SKRFF005"
+                            "id": "DILSKRPRF0013"
                         }
                     ]
                 },
@@ -162,7 +162,7 @@
                             "rule_name": "High Cardinality Sensitivity of Gini Impurity",
                             "description": "Impurity-based feature importance (feature_importances_) may be biased toward high-cardinality features. Use permutation importance for more reliable metrics.",
                             "inherits": "TMPLF003",
-                            "id": "SKRFF003"
+                            "id": "DILSKRFEF0014"
                         }
                     ]
                 }
@@ -183,18 +183,18 @@
                             "rule_name": "Kernel Compatibility For Precomputed",
                             "evaluator_function": "dille.rules.evaluators.sklearn_svc.require_square_matrix",
                             "description": "For kernel='precomputed', input X must be a square matrix matching (n_samples, n_samples). Other kernels require (n_samples, n_features).",
-                            "id": "SKSVF000"
+                            "id": "DILSKSFIF0015"
                         },
                         {
-                            "id": "SKSVF001",
+                            "id": "DILSKSFIF0016",
                             "inherits": "TMPLF004"
                         },
                         {
-                            "id": "SKSVF002",
+                            "id": "DILSKSFIF0017",
                             "inherits": "TMPLF005"
                         },
                         {
-                            "id": "SKSVF007",
+                            "id": "DILSKSFIF0018",
                             "inherits": "TMPLF007"
                         },
                         {
@@ -206,7 +206,7 @@
                             "evaluator_function": "dille.rules.evaluators.basics.no_high_cardinality",
                             "threshold": 30,
                             "description": "Kernel choice significantly impacts performance: 'linear' for speed, 'rbf' for complex boundaries, 'poly' for polynomial relationships.",
-                            "id": "SKSVP005"
+                            "id": "DILSKSFIP0019"
                         },
                         {
                             "importance": "Medium",
@@ -221,7 +221,7 @@
                             },
                             "threshold": 10000,
                             "description": "Larger cache_size improves performance by storing kernel computations, but requires sufficient memory.",
-                            "id": "SKSVP006"
+                            "id": "DILSKSFIP0020"
                         }
                     ]
                 },
@@ -234,10 +234,10 @@
                             "evaluator_function": "dille.rules.evaluators.sklearn_svc.sklearn_svm_SVC_fit_multiclass_ovr",
                             "threshold": null,
                             "description": "For multiclass, decision_function_shape='ovr' converts OVO to OVR decision values. Tie-breaking adds computational cost.",
-                            "id": "SKSVP003"
+                            "id": "DILSKSPRP0021"
                         },
                         {
-                            "id": "SKSVF004",
+                            "id": "DILSKSPRF0022",
                             "inherits": "TMPLF006"
                         }
                     ]
@@ -259,23 +259,23 @@
                             },
                             "inherits": "TMPLF008",
                             "description": "Centering (with_mean=True) is incompatible with sparse matrices. Sparse input will automatically set with_mean=False to prevent implicit densification.",
-                            "id": "SKSSF001"
+                            "id": "DILSKSFIF0023"
                         },
                         {
                             "inherits": "TMPLF009",
-                            "id": "SKSSF002"
+                            "id": "DILSKSFIF0024"
                         },
                         {
                             "inherits": "TMPLF010",
-                            "id": "SKSSF003"
+                            "id": "DILSKSFIF0025"
                         },
                         {
                             "inherits": "TMPLF012",
-                            "id": "SKSSF004"
+                            "id": "DILSKSFIF0026"
                         },
                         {
                             "inherits": "TMPLF013",
-                            "id": "SKSSF007"
+                            "id": "DILSKSFIF0027"
                         }
                     ]
                 },
@@ -287,7 +287,7 @@
                             "variables": {
                                 "other": "sklearn.preprocessing.StandardScaler.fit"
                             },
-                            "id": "SKSSF006"
+                            "id": "DILSKSTRF0028"
                         },
                         {
                             "importance": "Low",
@@ -297,14 +297,14 @@
                             },
                             "inherits": "TMPLF008",
                             "description": "Transforming sparse matrices with with_mean=True forces dense output. Use with_mean=False to maintain sparsity at the cost of true standardization.",
-                            "id": "SKSSP005"
+                            "id": "DILSKSTRP0029"
                         },
                         {
                             "inherits": "TMPLF013",
-                            "id": "SKSSF008"
+                            "id": "DILSKSTRF0030"
                         },
                         {
-                            "id": "SKSSP009",
+                            "id": "DILSKSTRP0031",
                             "rule_name": "Input Distribution Must Me Similar",
                             "importance": "High",
                             "description": "The input data of the fit and predict methods must have a similar distribution (mean and variance/standard deviation).",

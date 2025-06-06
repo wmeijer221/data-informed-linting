@@ -7,10 +7,10 @@ from dille.dataset_api_conflict_checker import DatasetApiConflictChecker
 from tests.resources.resource_management import load_data_based_script_as_ast
 from tests.util.better_checker_test_case import assert_adds_messages
 
-RANGE_IS_EQUAL_RULE_ID = "dille-sksvf007-data-has-equal-ranges"
-SCALE_IS_EQUAL_RULE_ID = "dille-sksvf002-data-has-equal-scales"
-IMBALANCE_RULE_ID = "dille-sksvf001-target-classes-must-be-balanced"
-FUNCTION_SHAPE_RULE_ID = "dille-sksvp003-decision-function-shape-configuration"
+RANGE_IS_EQUAL_RULE_ID = "dille-dilsksfif0018-data-has-equal-ranges"
+SCALE_IS_EQUAL_RULE_ID = "dille-dilsksfif0017-data-has-equal-scales"
+IMBALANCE_RULE_ID = "dille-dilsksfif0016-target-classes-must-be-balanced"
+FUNCTION_SHAPE_RULE_ID = "dille-dilsksprp0021-decision-function-shape-configuration"
 
 
 class TestSklearnSVC(pylint.testutils.CheckerTestCase):

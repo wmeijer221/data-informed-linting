@@ -47,7 +47,7 @@
                     "endpoint": "LogisticRegression",
                     "rules": [
                         {
-                            "id": "SKRFF027",
+                            "id": "DILSKLOGF0032",
                             "inherits": "TMPLF020",
                             "description": "Solver must be in [lbfgs, liblinear, newton-cg,newton-cholesky, sga, saga].",
                             "variables": {
@@ -64,7 +64,7 @@
                             }
                         },
                         {
-                            "id": "SKRFF028",
+                            "id": "DILSKLOGF0033",
                             "inherits": "TMPLF020",
                             "description": "Penalty must be in [None, l2, l1, elasticnet].",
                             "variables": {
@@ -79,7 +79,7 @@
                             }
                         },
                         {
-                            "id": "SKRFF020",
+                            "id": "DILSKLOGF0034",
                             "inherits": "TMPLF020",
                             "with_constructor_parameter": {
                                 "penalty": "l1"
@@ -95,7 +95,7 @@
                             }
                         },
                         {
-                            "id": "SKRFF021",
+                            "id": "DILSKLOGF0035",
                             "inherits": "TMPLF020",
                             "with_constructor_parameter": {
                                 "penalty": "elasticnet"
@@ -108,7 +108,7 @@
                             }
                         },
                         {
-                            "id": "SKRFF022",
+                            "id": "DILSKLOGF0036",
                             "inherits": "TMPLF020",
                             "with_constructor_parameter": {
                                 "penalty": null
@@ -126,7 +126,7 @@
                             }
                         },
                         {
-                            "id": "SKRFF023",
+                            "id": "DILSKLOGF0037",
                             "inherits": "TMPLF020",
                             "with_constructor_parameter": {
                                 "multi_class": "multinomial"
@@ -144,7 +144,7 @@
                             }
                         },
                         {
-                            "id": "SKRFF024",
+                            "id": "DILSKLOGF0038",
                             "inherits": "TMPLF020",
                             "with_constructor_parameter": {
                                 "dual": true
@@ -179,10 +179,10 @@
                             "rule_name": "No Multiclass",
                             "evaluator_function": "dille.rules.evaluators.basics.no_multiclass_support",
                             "description": "Multiclass classification is not supported when solver=[liblinear, newton-cholesky], use [newton-cg, sag, saga, lbfgs].",
-                            "id": "SKRFF025"
+                            "id": "DILSKLFIF0039"
                         },
                         {
-                            "id": "SKRFF033",
+                            "id": "DILSKLFIF0040",
                             "importance": "Medium",
                             "with_constructor_parameter": {
                                 "solver": [
@@ -195,42 +195,42 @@
                             "description": "Solvers 'liblinear' and 'saga' are sensitive to feature scales."
                         },
                         {
-                            "id": "SKRFF026",
+                            "id": "DILSKLFIF0041",
                             "importance": "Critical",
                             "rule_name": "No Missing Values",
                             "evaluator_function": "dille.rules.evaluators.basics.no_missing_data",
                             "description": "Input data (X and y) must not contain NaN, infinity, or missing values. Logistic regression requires complete data."
                         },
                         {
-                            "id": "SKRFF027",
+                            "id": "DILSKLFIF0042",
                             "importance": "Critical",
                             "rule_name": "Valid Target Classes",
                             "evaluator_function": "dille.rules.evaluators.basics.more_than_one_label",
                             "description": "Target vector y must contain at least 2 unique classes for classification. Single-class input is invalid."
                         },
                         {
-                            "id": "SKRFF023",
+                            "id": "DILSKLFIF0043",
                             "importance": "Critical",
                             "rule_name": "Consistent Sample Size",
                             "evaluator_function": "dille.rules.evaluators.basics.require_consistent_sample_size",
                             "description": "Number of samples in X (n_samples) must match length of target vector y."
                         },
                         {
-                            "id": "SKRFF029",
+                            "id": "DILSKLFIF0044",
                             "inherits": "TMPLF022",
                             "variables": {
                                 "target": "X"
                             }
                         },
                         {
-                            "id": "SKRFF030",
+                            "id": "DILSKLFIF0045",
                             "inherits": "TMPLF021",
                             "variables": {
                                 "target": "y"
                             }
                         },
                         {
-                            "id": "SKRFF031",
+                            "id": "DILSKLFIF0046",
                             "importance": "High",
                             "rule_name": "No High Correlation",
                             "evaluator_function": "dille.rules.evaluators.sklearn_logistic_regression.no_high_correlation",
@@ -238,7 +238,7 @@
                             "threshold": 30.0
                         },
                         {
-                            "id": "SKRFF032",
+                            "id": "DILSKLFIF0047",
                             "inherits": "TMPLF023"
                         }
                     ]

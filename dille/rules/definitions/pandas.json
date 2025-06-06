@@ -44,7 +44,7 @@
                     "rules": [
                         {
                             "inherits": "TMPLF100",
-                            "id": "PDPDF000"
+                            "id": "DILPAGETA0000"
                         },
                         {
                             "importance": "Medium",
@@ -52,7 +52,7 @@
                             "evaluator_function": "dille.rules.evaluators.basics.no_high_cardinality",
                             "threshold": 100,
                             "description": "The cardinality of the used input features is too large.",
-                            "id": "PDPDF004"
+                            "id": "DILPAGETA0001"
                         }
                     ]
                 },
@@ -60,7 +60,7 @@
                     "endpoint": "to_numeric",
                     "rules": [
                         {
-                            "id": "PDTNF000",
+                            "id": "DILPATONA0002",
                             "inherits": "TMPLF022",
                             "importance": "Critical",
                             "description": "Errors must be in [ignore, raise, coerce].",
@@ -75,7 +75,7 @@
                             }
                         },
                         {
-                            "id": "PDTNF001",
+                            "id": "DILPATONA0003",
                             "inherits": "TMPLF022",
                             "importance": "Critical",
                             "description": "Dtype_backend must be in [numpy_nullable, pyarrow].",
@@ -90,7 +90,7 @@
                             }
                         },
                         {
-                            "id": "PDTNF002",
+                            "id": "DILPATONA0004",
                             "inherits": "TMPLF021",
                             "variables": {
                                 "target": [
@@ -99,7 +99,7 @@
                             }
                         },
                         {
-                            "id": "PDTNF003",
+                            "id": "DILPATONA0005",
                             "importance": "Critical",
                             "with_call_parameter": {
                                 "downcast": [
@@ -118,7 +118,7 @@
                             }
                         },
                         {
-                            "id": "PDTNF004",
+                            "id": "DILPATONA0006",
                             "inherits": "TMPLF022",
                             "description": "Downcast must be in [integer, float, unsigned].",
                             "variables": {
@@ -151,7 +151,7 @@
                             "rule_name": "Must Have NaN",
                             "evaluator_function": "dille.rules.evaluators.basics.must_have_value",
                             "description": "The dataset does not contain NaN, but is preprocessed for them.",
-                            "id": "PDFIF030",
+                            "id": "DILPADFIF0007",
                             "variables": {
                                 "target": "self",
                                 "property": "hasna",
