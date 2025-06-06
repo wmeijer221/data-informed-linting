@@ -195,14 +195,18 @@ class DefinitionLoader:
                         del complete_definition[key]
 
                     apis = complete_definition["api"]
-                    if isinstance(apis, str):
+                    has_one_api = isinstance(apis, str)
+                    if has_one_api:
                         apis = [apis]
                     id = complete_definition["id"]
 
                     for idx, api in enumerate(apis):
                         complete_definition["api"] = api
-                        suffix = chr(ord("a") + idx)
-                        complete_definition["id"] = f"{id}{suffix}"
+                        used_id = id
+                        if not has_one_api:
+                            suffix = chr(ord("a") + idx)
+                            used_id = f"{used_id}{suffix}"
+                        complete_definition["id"] = used_id
 
                         new_definition = self._definition_type(**complete_definition)
                         loaded_definitions.append(new_definition)

@@ -76,23 +76,27 @@
                         },
                         {
                             "applies_to": [
-                                "nunique"
-                            ],
-                            "id": "PDPDG020",
-                            "name": "nunique",
-                            "calculator": "dille.guarantees.calculators.pandas.hasna_nunique",
-                            "variables": {
-                                "from_input": "self"
-                            }
-                        },
-                        {
-                            "applies_to": [
                                 "columns",
                                 "shape"
                             ],
                             "id": "PDPDG020",
                             "name": "inherit_property",
                             "calculator": "dille.guarantees.calculators.basics.inherit_property",
+                            "variables": {
+                                "from_input": "self"
+                            }
+                        },
+                        {
+                            "applies_to": [
+                                "value_counts",
+                                "l2_norm",
+                                "nunique",
+                                "min",
+                                "max"
+                            ],
+                            "id": "PDPDG020",
+                            "name": "hasna_property",
+                            "calculator": "dille.guarantees.calculators.pandas.calculate_hasna_property",
                             "variables": {
                                 "from_input": "self"
                             }
@@ -132,13 +136,26 @@
                         {
                             "id": "PDPDG024",
                             "name": "hasna_with_invalid_input",
-                            "calculator": "dille.guarantees.calculators.pandas.no_hasna_with_invalid_input",
+                            "calculator": "dille.guarantees.calculators.pandas.no_hasna_when_input_is_invalid",
                             "with_call_parameter": {
                                 "errors": "coerce"
                             },
                             "applies_to": [
                                 "hasna"
                             ]
+                        },
+                        {
+                            "applies_to": [
+                                "l2_norm",
+                                "min",
+                                "max"
+                            ],
+                            "id": "PDPDG025",
+                            "name": "inherit_property",
+                            "calculator": "dille.guarantees.calculators.basics.inherit_property",
+                            "variables": {
+                                "from_input": "arg"
+                            }
                         }
                     ]
                 }

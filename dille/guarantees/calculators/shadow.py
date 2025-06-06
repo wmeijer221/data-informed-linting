@@ -40,7 +40,7 @@ def calculate_properties_with_shadow(context: GuaranteeCalculationContext) -> An
             case "mean":
                 prop = shadow_series.mean()
             case "l2_norm":
-                prop = numpy.linalg.norm(shadow_series)
+                prop = numpy.linalg.norm(~numpy.isnan(shadow_series))
             case "dtype":
                 prop = shadow_series.dtype
             case "nunique":

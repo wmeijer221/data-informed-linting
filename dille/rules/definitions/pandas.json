@@ -63,7 +63,7 @@
                             "id": "PDTNF000",
                             "inherits": "TMPLF022",
                             "importance": "Critical",
-                            "description": "Solver must be in [ignore, raise, coerce].",
+                            "description": "Errors must be in [ignore, raise, coerce].",
                             "variables": {
                                 "expected_hyperparameters": {
                                     "errors": [
@@ -81,9 +81,10 @@
                             "description": "Dtype_backend must be in [numpy_nullable, pyarrow].",
                             "variables": {
                                 "expected_hyperparameters": {
-                                    "errors": [
+                                    "dtype_backend": [
                                         "numpy_nullable",
-                                        "pyarrow"
+                                        "pyarrow",
+                                        ["no_default", "NO_DEFAULT"]
                                     ]
                                 }
                             }
@@ -92,7 +93,9 @@
                             "id": "PDTNF002",
                             "inherits": "TMPLF021",
                             "variables": {
-                                "target": ["arg"]
+                                "target": [
+                                    "arg"
+                                ]
                             }
                         },
                         {
@@ -127,6 +130,32 @@
                                         "unsigned"
                                     ]
                                 }
+                            }
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "version": "2.2.3",
+            "api": [
+                "pandas.DataFrame",
+                "pandas.core.frame.DataFrame"
+            ],
+            "rules": [
+                {
+                    "endpoint": "fillna",
+                    "rules": [
+                        {
+                            "importance": "Low",
+                            "rule_name": "Must Have NaN",
+                            "evaluator_function": "dille.rules.evaluators.basics.must_have_value",
+                            "description": "The dataset does not contain NaN, but is preprocessed for them.",
+                            "id": "PDFIF030",
+                            "variables": {
+                                "target": "self",
+                                "property": "hasna",
+                                "required_value": true
                             }
                         }
                     ]
