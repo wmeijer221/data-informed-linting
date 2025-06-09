@@ -1,4 +1,5 @@
 from collections.abc import Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass
 import logging
 from typing import Optional, Any, Tuple
@@ -28,14 +29,35 @@ class CalculatePropertyContext:
     node_idx: Optional[int] = None
     column_name: Optional[str] = None
 
+    @contextmanager
+    def with_attributes(self, node_idx: Optional[int] = None, column_name: Optional[str] = None):
+        """
+        Context manager to temporarily set the node index and column name for property calculation.
+        """
+        if node_idx is not None:
+            old_node_idx = self.node_idx
+            self.node_idx = node_idx
+        if column_name is not None:
+            old_column_name = self.column_name
+            self.column_name = column_name
+        try:
+            yield
+        finally:
+            if node_idx is not None:
+                self.node_idx = old_node_idx
+            if column_name is not None:
+                self.column_name = old_column_name
+
 
 class PropertyHelper:
     def __init__(self, data_tracer: DataTracer, call_tracer: CallTracer, guarantee_calculator: GuaranteeCalculator):
         self._data_tracer = data_tracer
         self._call_tracer = call_tracer
         self._guarantee_calculator = guarantee_calculator
-        self._property_calculator = AstroidCommandHelper(self, command_prefix="_calculate_property_for_astroid_")
-        self._property_resolver = AstroidCommandHelper(self, command_prefix="_resolve_property_for_astroid_")
+        self._property_calculator = AstroidCommandHelper(
+            self, command_prefix="_calculate_property_for_astroid_")
+        self._property_resolver = AstroidCommandHelper(
+            self, command_prefix="_resolve_property_for_astroid_")
 
     def get_property(self, node: astroid.NodeNG, prop_name: str) -> Tuple[bool, Any]:
         context = CalculatePropertyContext(prop_name)
@@ -72,12 +94,14 @@ class PropertyHelper:
         if trace is None:
             return NoSuchProperty()
         if not isinstance(trace, DataTrace):
-            raise NotImplementedError(f"Received unsupported object of type {type(trace)}")
+            raise NotImplementedError(
+                f"Received unsupported object of type {type(trace)}")
         # Gets the properties
         properties = trace.get_properties_at(name_node)
         if properties is None:
             return NoSuchProperty()
-        prop_key = (context.column_name, context.node_idx, context.property_name)
+        prop_key = (context.column_name, context.node_idx,
+                    context.property_name)
         if prop_key in properties:
             # Gets cached properties
             prop = properties[prop_key]
@@ -91,7 +115,8 @@ class PropertyHelper:
         self, subscript_node: astroid.Subscript, context: CalculatePropertyContext
     ) -> Property:
         if not isinstance(subscript_node.slice, (astroid.Const, astroid.List)):
-            raise NotImplementedError(f"No support for Slice: {type(subscript_node.slice)}")
+            raise NotImplementedError(
+                f"No support for Slice: {type(subscript_node.slice)}")
 
         trace = self._data_tracer.get_trace(subscript_node)
         if trace is None:
@@ -122,7 +147,8 @@ class PropertyHelper:
         else:
             # If it has its own properties, we either get them from
             # cache, or we calculate them.
-            prop_key = (context.column_name, context.node_idx, context.property_name)
+            prop_key = (context.column_name, context.node_idx,
+                        context.property_name)
             if prop_key in properties:
                 prop = properties[prop_key]
             else:
@@ -154,10 +180,9 @@ class PropertyHelper:
             return NoSuchProperty()
 
         # Finds source call
-        context.node_idx = node_idx
-        success, prop = self._property_calculator.safe_call(assign_node.value, context=context)
-        # TODO: Resolve this weird open-close stuff. It's messy and error-prone.
-        context.node_idx = None
+        with context.with_attributes(node_idx=node_idx):
+            success, prop = self._property_calculator.safe_call(
+                assign_node.value, context=context)
         if not success:
             return NoSuchProperty()
         return prop
@@ -165,7 +190,8 @@ class PropertyHelper:
     def _calculate_property_for_astroid_call(
         self, call_node: astroid.Call, context: CalculatePropertyContext
     ) -> Property:
-        request = GuaranteeRequest(call_node, self, context.property_name, context.node_idx, context.column_name)
+        request = GuaranteeRequest(
+            call_node, self, context.property_name, context.node_idx, context.column_name)
         success, prop = self._guarantee_calculator.calculate(request)
         if not success:
             return NoSuchProperty()
@@ -187,7 +213,8 @@ class PropertyHelper:
         elif isinstance(subscript_node.slice, astroid.Const):
             column = subscript_node.slice.value
         elif context.column_name is None and isinstance(subscript_node.slice, astroid.List):
-            assert all(isinstance(ele, astroid.Const) for ele in subscript_node.slice.elts)
+            assert all(isinstance(ele, astroid.Const)
+                       for ele in subscript_node.slice.elts)
             # TODO: I'm not sure if adding edge-cases like is the right thing to do.
             # Limiting it to columns is probably alright as that's intrinsic to the astroid object.
             if context.property_name == "columns":
@@ -198,7 +225,8 @@ class PropertyHelper:
                 + "is `astroid.List` and `column_name` is not specified."
             )
         else:
-            logger.warning(f"Cannot resolve subscript {subscript_node.slice} of type {type(subscript_node.slice)}")
+            logger.warning(
+                f"Cannot resolve subscript {subscript_node.slice} of type {type(subscript_node.slice)}")
             return NoSuchProperty()
 
         base_key = _resolve_named_object(subscript_node.value)
@@ -206,11 +234,11 @@ class PropertyHelper:
         col_key = (*base_key, col_key)
         trace = self._data_tracer.get_trace_from_key(col_key)
         if trace is None:
-            logger.warning(f"Could not find trace for column '{col_key}' in subscript {subscript_node}")
+            logger.warning(
+                f"Could not find trace for column '{col_key}' in subscript {subscript_node}")
             return NoSuchProperty()
-        context.column_name = column
-        # last_props = trace.get_properties_at(subscript_node)
-        prop = self._resolve_property(subscript_node, context)
-        # TODO: Resolve this weird open-close stuff. It's messy and error-prone.
-        context.column_name = None
+        with context.with_attributes(column_name=column):
+            # We resolve the property from the subscript node.
+            # This is a bit of a hack, but it works for now.
+            prop = self._resolve_property(subscript_node, context)
         return prop
