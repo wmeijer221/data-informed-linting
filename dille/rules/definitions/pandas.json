@@ -44,7 +44,10 @@
                     "rules": [
                         {
                             "inherits": "TMPLF100",
-                            "id": "DILPAGETA0000"
+                            "id": "DILPAGETA0000",
+                            "variables": {
+                                "target": "data"
+                            }
                         },
                         {
                             "importance": "Medium",

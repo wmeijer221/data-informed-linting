@@ -2,7 +2,7 @@ from typing import Any
 
 import pandas
 import numpy
-from scipy import sparse
+from scipy import sparse, stats
 
 from dille.data_loading.rapid_csv import get_loader_from_key
 from dille.util.astroid.call_interface import get_function_id_from_call
@@ -56,9 +56,9 @@ def calculate_properties_with_shadow(context: GuaranteeCalculationContext) -> An
             case "columns":
                 prop = [context.target_column]
             case "shapiro":
-                raise NotImplementedError()
+                prop = stats.shapiro(shadow_series)
             case "anderson":
-                raise NotImplementedError()
+                prop = stats.anderson(shadow_series)
             case "is_parseable_to_numeric":
                 return ~pandas.to_numeric(shadow_series, errors="coerce").isna().all()
             case _:

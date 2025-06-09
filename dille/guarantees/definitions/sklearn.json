@@ -71,7 +71,7 @@
                             "id": "DILSKSTRG0016",
                             "name": "std",
                             "description": "The case where no transformation takes place.",
-                            "calculator": "dille.guarantees.calculators.sklearn.properties_are_identical",
+                            "calculator": "dille.guarantees.calculators.basics.inherit_property",
                             "with_constructor_parameter": {
                                 "with_mean": {
                                     "required": false
@@ -81,7 +81,7 @@
                                 }
                             },
                             "applies_to": [
-                                "std"
+                                "*"
                             ]
                         }
                     ]

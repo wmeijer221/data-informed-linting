@@ -1,3 +1,5 @@
+from numbers import Number
+from dille.util.rules import dataframe_rule
 from collections.abc import Mapping, Sequence
 from enum import Enum
 
@@ -143,49 +145,38 @@ def no_high_cardinality(context: RuleEvaluationContext) -> bool:
     return True
 
 
-def no_unequal_scales(context: RuleEvaluationContext) -> bool:
-    source = context.kwargs.get("X")
-    cols = context.property_helper.get_property_unsafe(source, "columns")
-    mn = None
-    mx = None
-    l2_scale_threshold = context.rule.threshold if context.rule.threshold else 10
-    for col in cols:
-        l2_norm = context.property_helper.get_property_unsafe(
-            source, "l2_norm", col)
-
-        if mn is None:
-            mn = l2_norm
-            mx = l2_norm
-            continue
-
-        mn = min(mn, l2_norm)
-        mx = max(mx, l2_norm)
-        if mn == 0:
-            # This happens when the dataset has one unique element.
-            return False
-        ratio = mx / mn
-
-        # Checks if the ratio is within the threshold.
-        scale_inequality_is_low_enough = ratio < l2_scale_threshold
-        if not scale_inequality_is_low_enough:
-            return False
-
-    return True
+@dataframe_rule(mn=None, mx=None)
+def no_unequal_scales(
+        context: RuleEvaluationContext,
+        node: astroid.NodeNG,
+        column: str,
+        mn: Number | None,
+        mx: Number | None
+):
+    l2_norm = context.property_helper.get_property_unsafe(
+        node, "l2_norm", column)
+    mn = l2_norm if mn is None else min(mn, l2_norm)
+    mx = l2_norm if mx is None else max(mx, l2_norm)
+    ratio = mx / mn if mn != 0 else float('inf')
+    threshold = context.rule.variables['threshold']
+    scale_inequality_is_low_enough = ratio < threshold
+    return scale_inequality_is_low_enough, mn, mx
 
 
-def no_unequal_ranges(context: RuleEvaluationContext) -> bool:
-    source = context.kwargs.get("X")
-    cols = context.property_helper.get_property_unsafe(source, "columns")
-    mn = None
-    mx = None
-    for col in cols:
-        _mn = context.property_helper.get_property_unsafe(source, "min", col)
-        _mx = context.property_helper.get_property_unsafe(source, "max", col)
-        if mn is not None and (_mn != mn or _mx != mx):
-            return False
-        mn = _mn
-        mx = _mx
-    return True
+@dataframe_rule(mn=None, mx=None)
+def no_unequal_ranges(
+        context: RuleEvaluationContext,
+        node: astroid.NodeNG,
+        column: str,
+        mn: Number | None,
+        mx: Number | None
+):
+    _mn = context.property_helper.get_property_unsafe(node, "min", column)
+    _mx = context.property_helper.get_property_unsafe(node, "max", column)
+    has_unequal_ranges = mn is not None and (_mn != mn or _mx != mx)
+    mn = _mn if mn is None else min(_mn, mn)
+    mx = _mx if mx is None else min(_mx, mx)
+    return has_unequal_ranges, mn, mx
 
 
 def predict_data_cannot_be_sparse_when_fit_data_is_dense(context: RuleEvaluationContext) -> bool:
@@ -193,9 +184,11 @@ def predict_data_cannot_be_sparse_when_fit_data_is_dense(context: RuleEvaluation
     raise NotImplementedError()
 
 
-def data_is_categorical(context: RuleEvaluationContext) -> bool:
-    # TODO: Implement this.
-    raise NotImplementedError()
+@dataframe_rule()
+def data_is_categorical(context: RuleEvaluationContext, node: astroid.NodeNG, column: str) -> bool:
+    dtype = context.property_helper.get_property_unsafe(node, "dtype", column)
+    is_numeric = is_numeric_dtype(dtype)
+    return not is_numeric
 
 
 def no_sparse_data(context: RuleEvaluationContext) -> bool:
@@ -204,15 +197,12 @@ def no_sparse_data(context: RuleEvaluationContext) -> bool:
     return not issparse
 
 
-def is_numeric_data(context: RuleEvaluationContext) -> bool:
-    source = context.kwargs.get("X")
-    cols = context.property_helper.get_property_unsafe(source, "columns")
-    for col in cols:
-        dtype = context.property_helper.get_property_unsafe(
-            source, "dtype", col)
-        if not is_numeric_dtype(dtype):
-            return False
-    return True
+@dataframe_rule()
+def is_numeric_data(context: RuleEvaluationContext, node: astroid.NodeNG, column: str) -> bool:
+    dtype = context.property_helper.get_property_unsafe(
+        node, "dtype", column)
+    is_numeric = is_numeric_dtype(dtype)
+    return is_numeric
 
 
 def input_must_be_matrix(context: RuleEvaluationContext) -> bool:
@@ -222,30 +212,24 @@ def input_must_be_matrix(context: RuleEvaluationContext) -> bool:
     return is_matrix
 
 
-def is_normally_distributed(context: RuleEvaluationContext) -> bool:
-    source = context.kwargs.get("X")
-    cols = context.property_helper.get_property_unsafe(source, "columns")
-    pvalue_threshold = get_setting(ConfigKeys.PValue)
-
-    for col in cols:
-        shapiro_stats = context.property_helper.get_property_unsafe(
-            source, "shapiro", col)
-        p_value = shapiro_stats[1]
-        is_normal = p_value <= pvalue_threshold
-        if not is_normal:
-            return False
-
+@dataframe_rule()
+def is_normally_distributed(context: RuleEvaluationContext, node: astroid.NodeNG, column: str) -> bool:
+    # First check using Shapiro-Wilk test.
+    shapiro_stats = context.property_helper.get_property_unsafe(
+        node, "shapiro", column)
+    p_value = shapiro_stats[1]
+    is_normal = p_value <= pvalue_threshold
+    if is_normal:
+        # Second check using Anderson-Darling test.
         anderson_stats = context.property_helper.get_property_unsafe(
-            source, "anderson", col)
-        p_value = get_pvalue_from_anderson_results(anderson_stats)
+            node, "anderson", column)
+        p_value = _get_pvalue_from_anderson_results(anderson_stats)
+        pvalue_threshold = get_setting(ConfigKeys.PValue)
         is_normal = p_value <= pvalue_threshold
-        if not is_normal:
-            return False
-
-    return True
+    return is_normal
 
 
-def get_pvalue_from_anderson_results(anderson_results) -> float:
+def _get_pvalue_from_anderson_results(anderson_results) -> float:
     """Returns the pvalue corresponding to the Anderson results."""
     stat, critical_values, significance_level = anderson_results
     best_pvalue = 100

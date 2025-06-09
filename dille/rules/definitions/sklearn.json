@@ -43,7 +43,9 @@
                     "rule_name": "Data Has Equal Scales",
                     "evaluator_function": "dille.rules.evaluators.basics.no_unequal_scales",
                     "description": "The data must have equal scales for all features. The fit method will fail if this is not satisfied.",
-                    "threshold": 10,
+                    "variables": {
+                        "threshold": 10
+                    },
                     "id": "TMPLF005"
                 },
                 {
@@ -51,7 +53,10 @@
                     "rule_name": "Data Has Equal Ranges",
                     "evaluator_function": "dille.rules.evaluators.basics.no_unequal_ranges",
                     "description": "The data must have equal ranges for all features. The fit method will fail if this is not satisfied.",
-                    "id": "TMPLF007"
+                    "id": "TMPLF007",
+                    "variables": {
+                        "target": "X"
+                    }
                 },
                 {
                     "rule_name": "Unsupported Sparse Predict Data",
@@ -174,6 +179,9 @@
             "rules": [
                 {
                     "endpoint": "fit",
+                    "variables": {
+                        "target": "X"
+                    },
                     "rules": [
                         {
                             "importance": "Critical",
@@ -250,6 +258,9 @@
             "rules": [
                 {
                     "endpoint": "fit",
+                    "variables": {
+                        "target": "X"
+                    },
                     "rules": [
                         {
                             "importance": "Critical",
