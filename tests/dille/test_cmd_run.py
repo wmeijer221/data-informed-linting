@@ -33,6 +33,6 @@ class TestSklearnRandomForest:
 
         assert result.returncode < 32, "Pylint process terminated with 'Usage error' flag."
 
-        expr = re.compile(r"dille-[a-z]{5}\d{3}(?:-[a-z]+)+")
+        expr = re.compile(r"dille-[a-z]{9}\d{4}(?:-[a-z]+)+")
         res = re.findall(expr, result.stdout)
         assert len(res) > 0, "There must be at least one violated rule."
