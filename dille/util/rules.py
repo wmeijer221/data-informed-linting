@@ -34,8 +34,12 @@ def dataframe_rule(*args, **kwargs) -> Callable[[RuleEvaluationContext], bool]:
                     columns = context.property_helper.get_property_unsafe(
                         df2, 'columns')
                     for column in columns:
-                        passed, *new_kwargs = rule_method(
-                            context, df2, column, **kwargs)
+                        if len(kwargs) == 0:
+                            passed = rule_method(context, df2, column)
+                            new_kwargs = []
+                        else:
+                            passed, *new_kwargs = rule_method(
+                                context, df2, column, **kwargs)
                         if not passed:
                             return False
                         for key, value in zip(kwargs.keys(), new_kwargs):

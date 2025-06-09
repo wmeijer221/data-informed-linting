@@ -1,6 +1,5 @@
-from numbers import Number
-from dille.util.rules import dataframe_rule
 from collections.abc import Mapping, Sequence
+from numbers import Number
 from enum import Enum
 
 import astroid
@@ -10,6 +9,7 @@ from scipy import stats
 from dille.config import get_setting, ConfigKeys
 from dille.rules.evaluator import RuleEvaluationContext
 from dille.util.astroid.call_interface import extract_call_arguments_from_node
+from dille.util.rules import dataframe_rule
 
 
 def preserve_column_order(context: RuleEvaluationContext) -> bool:
@@ -49,13 +49,14 @@ def no_class_imbalance(context: RuleEvaluationContext) -> bool:
     observed = list(value_counts)
     expected = [sum(observed) / len(observed)] * len(observed)
     _, p_value = stats.chisquare(observed, f_exp=expected)
-    max_p_value = get_setting(ConfigKeys.PValue)
+    max_p_value = context.rule.variables["max_p_value"]
     has_significant_difference = p_value < max_p_value
     if has_significant_difference:
         ratio = value_counts[0] / value_counts[1]
         if ratio < 1:
             ratio = 1 / ratio
-        has_significant_difference = ratio >= 1.65
+        max_imbalance_ratio = context.rule.variables["max_imbalance_ratio"]
+        has_significant_difference = ratio >= max_imbalance_ratio
 
     uses_sample_weight = context.kwargs.get_const("sample_weight")
     uses_sample_weight = uses_sample_weight is not None
@@ -114,7 +115,7 @@ def require_shape(context: RuleEvaluationContext) -> bool:
         length = context.property_helper.get_property_unsafe(
             var, "shape", first_col)
         shape = (length[0], len(columns))
-        shape = (ele for ele in shape if shape != 1)
+        shape = [ele for ele in shape if shape != 1]
         # TODO: Generalize `shape` to work for complete datasets, not just series.
         right_shape = len(shape) == expected
         if not right_shape:
@@ -137,10 +138,11 @@ def require_consistent_sample_size(context: RuleEvaluationContext) -> bool:
 def no_high_cardinality(context: RuleEvaluationContext) -> bool:
     source = context.kwargs.get("X")
     cols = context.property_helper.get_property_unsafe(source, "columns")
+    max_cardinality = context.rule.variables["max_cardinality"]
     for col in cols:
         nunique = context.property_helper.get_property_unsafe(
             source, "nunique", col)
-        if nunique > context.rule.threshold:
+        if nunique > max_cardinality:
             return False
     return True
 

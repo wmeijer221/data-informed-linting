@@ -24,7 +24,11 @@
                     "rule_name": "Target classes must be balanced",
                     "evaluator_function": "dille.rules.evaluators.basics.no_class_imbalance",
                     "description": "The predicted variable must have balanced classes.",
-                    "id": "TMPLF004"
+                    "id": "TMPLF004",
+                    "variables": {
+                        "max_p_value": 0.05,
+                        "max_imbalance_ratio": 1.65
+                    }
                 }
             ]
         },
@@ -34,9 +38,11 @@
                     "importance": "Medium",
                     "rule_name": "Sensitivity To High Cardinality",
                     "evaluator_function": "dille.rules.evaluators.basics.no_high_cardinality",
-                    "threshold": 15,
                     "description": "The cardinality of the used input features is too large.",
-                    "id": "TMPLF003"
+                    "id": "TMPLF003",
+                    "variables": {
+                        "max_cardinality": 15
+                    }
                 },
                 {
                     "importance": "Critical",
@@ -105,6 +111,9 @@
                     "rule_name": "Input Data Must Have Normal Distribution",
                     "evaluator_function": "dille.rules.evaluators.basics.is_normally_distributed",
                     "description": "The input features must be approximately normally distributed.",
+                    "variables": {
+                        "max_p_value": 0.05
+                    },
                     "id": "TMPLF013"
                 }
             ]
@@ -212,9 +221,11 @@
                                 "kernel": "linear"
                             },
                             "evaluator_function": "dille.rules.evaluators.basics.no_high_cardinality",
-                            "threshold": 30,
                             "description": "Kernel choice significantly impacts performance: 'linear' for speed, 'rbf' for complex boundaries, 'poly' for polynomial relationships.",
-                            "id": "DILSKSFIP0019"
+                            "id": "DILSKSFIP0019",
+                            "variables": {
+                                "max_cardinality": 30
+                            }
                         },
                         {
                             "importance": "Medium",
@@ -227,7 +238,9 @@
                                     "sigmoid"
                                 ]
                             },
-                            "threshold": 10000,
+                            "variables": {
+                                "min_cache_size": 10000
+                            },
                             "description": "Larger cache_size improves performance by storing kernel computations, but requires sufficient memory.",
                             "id": "DILSKSFIP0020"
                         }
@@ -240,7 +253,6 @@
                             "importance": "Medium",
                             "rule_name": "Decision Function Shape Configuration",
                             "evaluator_function": "dille.rules.evaluators.sklearn_svc.sklearn_svm_SVC_fit_multiclass_ovr",
-                            "threshold": null,
                             "description": "For multiclass, decision_function_shape='ovr' converts OVO to OVR decision values. Tie-breaking adds computational cost.",
                             "id": "DILSKSPRP0021"
                         },

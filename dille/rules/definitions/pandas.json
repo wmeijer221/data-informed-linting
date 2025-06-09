@@ -53,9 +53,11 @@
                             "importance": "Medium",
                             "rule_name": "Sensitivity To High Cardinality",
                             "evaluator_function": "dille.rules.evaluators.basics.no_high_cardinality",
-                            "threshold": 100,
                             "description": "The cardinality of the used input features is too large.",
-                            "id": "DILPAGETA0001"
+                            "id": "DILPAGETA0001",
+                            "variables": {
+                                "max_cardinality": 100
+                            }
                         }
                     ]
                 },

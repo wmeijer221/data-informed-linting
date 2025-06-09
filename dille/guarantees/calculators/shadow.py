@@ -59,6 +59,18 @@ def calculate_properties_with_shadow(context: GuaranteeCalculationContext) -> An
                 prop = stats.shapiro(shadow_series)
             case "anderson":
                 prop = stats.anderson(shadow_series)
+            case 'pearson':
+                prop = dict()
+                for col in shadow_dataset.columns:
+                    prop[col] = shadow_series.corr(shadow_dataset[col], method='pearson')
+            case 'spearman':
+                prop = dict()
+                for col in shadow_dataset.columns:
+                    prop[col] = shadow_series.corr(shadow_dataset[col], method='spearman')
+            case 'kendall':
+                prop = dict()
+                for col in shadow_dataset.columns:
+                    prop[col] = shadow_series.corr(shadow_dataset[col], method='kendall')
             case "is_parseable_to_numeric":
                 return ~pandas.to_numeric(shadow_series, errors="coerce").isna().all()
             case _:

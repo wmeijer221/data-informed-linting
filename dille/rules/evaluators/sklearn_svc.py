@@ -29,6 +29,7 @@ def increase_cache_size(context: RuleEvaluationContext) -> bool:
     constructor = context.call_tracer.get_constructor_of(context.call_node)
     con_kwargs = extract_call_arguments_from_node(constructor)
     set_cache = con_kwargs.get_const("cache_size")
+    # TODO: the rule definition specifies a limit; is this used?
 
     source = context.kwargs.get("X")
     # shape = context.property_helper.get_property_unsafe(source, 'shape')

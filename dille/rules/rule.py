@@ -16,7 +16,6 @@ class Rule(Definition, ConstructorParameterPrerequisite, CallParameterPrerequisi
     rule_name: str
     evaluator_function: str
     description: str
-    threshold: Optional[Any] = None
     variables: Optional[Mapping[str, Any]] = None
 
     def __str__(self):

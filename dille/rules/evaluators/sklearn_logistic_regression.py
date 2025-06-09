@@ -1,6 +1,15 @@
+import astroid
+
 from dille.rules.evaluator import RuleEvaluationContext
+from dille.util.rules import dataframe_rule
 
 
-def no_high_correlation(context: RuleEvaluationContext) -> bool:
-    # TODO: This
+@dataframe_rule()
+def no_high_correlation(context: RuleEvaluationContext, node: astroid.NodeNG, column: str) -> bool:
+    spearman = context.property_helper.get_property_unsafe(
+        node, 'spearman', column)
+    max_correlation = context.rule.variables['max_correlation']
+    for ele in spearman:
+        if abs(spearman[ele]) > max_correlation:
+            return False
     return True
