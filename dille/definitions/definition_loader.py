@@ -145,8 +145,10 @@ class DefinitionLoader:
         for template in template_definitions:
             base = {key: value for key, value in template.items() if key != self._concrete_key}
             for definition in template[self._concrete_key]:
-                definition = dict(deepcopy(definition))
-                definition.update(base)
+                full_def = deepcopy(base)
+                full_def.update(definition)
+                if DEFAULT_VARIABLES_KEY in full_def and DEFAULT_VARIABLES_KEY in base:
+                    full_def[DEFAULT_VARIABLES_KEY].update(base[DEFAULT_VARIABLES_KEY])
                 loaded_template_definitions[definition[self._id_key]] = definition
         return loaded_template_definitions
 

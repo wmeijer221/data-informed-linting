@@ -175,10 +175,10 @@ def no_unequal_ranges(
 ):
     _mn = context.property_helper.get_property_unsafe(node, "min", column)
     _mx = context.property_helper.get_property_unsafe(node, "max", column)
-    has_unequal_ranges = mn is not None and (_mn != mn or _mx != mx)
+    has_equal_ranges = (mn is None or mx is None) or (_mn == mn and _mx == mx)
     mn = _mn if mn is None else min(_mn, mn)
     mx = _mx if mx is None else min(_mx, mx)
-    return has_unequal_ranges, mn, mx
+    return has_equal_ranges, mn, mx
 
 
 def predict_data_cannot_be_sparse_when_fit_data_is_dense(context: RuleEvaluationContext) -> bool:
