@@ -3,6 +3,7 @@ from numbers import Number
 from enum import Enum
 
 import astroid
+import numpy
 from pandas.api.types import is_numeric_dtype
 from scipy import stats
 
@@ -20,6 +21,8 @@ def preserve_column_order(context: RuleEvaluationContext) -> bool:
     my_source = context.kwargs.get("X")
     my_columns = context.property_helper.get_property_unsafe(
         my_source, "columns")
+    if not isinstance(my_columns, Sequence):
+        my_columns = my_columns.values
 
     other_method = context.rule.variables["other"]
     other_call = context.call_tracer.get_last_call_of_type(
@@ -28,6 +31,8 @@ def preserve_column_order(context: RuleEvaluationContext) -> bool:
     other_source = other_kwargs.get("X")
     other_columns = context.property_helper.get_property_unsafe(
         other_source, "columns")
+    if not isinstance(other_columns, Sequence): 
+        other_columns = other_columns.values
 
     # Compares the two
     if len(my_columns) != len(other_columns):
@@ -45,13 +50,14 @@ def no_class_imbalance(context: RuleEvaluationContext) -> bool:
     value_counts = context.property_helper.get_property_unsafe(
         target_input, "value_counts")
 
-    observed = list(value_counts)
+    observed = list(value_counts.values)
     expected = [sum(observed) / len(observed)] * len(observed)
     _, p_value = stats.chisquare(observed, f_exp=expected)
     max_p_value = context.rule.variables["max_p_value"]
     has_significant_difference = p_value < max_p_value
     if has_significant_difference:
-        ratio = value_counts[0] / value_counts[1]
+        # TODO: This does not generalize to multiclass issues.
+        ratio = observed[0] / observed[1]
         if ratio < 1:
             ratio = 1 / ratio
         max_imbalance_ratio = context.rule.variables["max_imbalance_ratio"]
@@ -200,8 +206,8 @@ def no_sparse_data(context: RuleEvaluationContext) -> bool:
 
 @dataframe_rule()
 def is_numeric_data(context: RuleEvaluationContext, node: astroid.NodeNG, column: str) -> bool:
-    dtype = context.property_helper.get_property_unsafe(
-        node, "dtype", column)
+    dtype = context.property_helper.get_property_unsafe(node, "dtype", column)
+    dtype = numpy.dtype(dtype)
     is_numeric = is_numeric_dtype(dtype)
     return is_numeric
 

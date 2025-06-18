@@ -9,7 +9,7 @@ def no_high_correlation(context: RuleEvaluationContext, node: astroid.NodeNG, co
     spearman = context.property_helper.get_property_unsafe(
         node, 'spearman', column)
     max_correlation = context.rule.variables['max_correlation']
-    for ele in spearman:
+    for ele in spearman.keys():
         if abs(spearman[ele]) > max_correlation:
             return False
     return True

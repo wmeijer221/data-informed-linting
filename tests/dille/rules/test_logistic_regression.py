@@ -10,12 +10,12 @@ from tests.util.better_checker_test_case import assert_adds_messages
 NO_HIGH_CORRELATION_RULE_ID = "dille-dilsklfif0046-no-high-correlation"
 
 
-class TestSklearnSVC(pylint.testutils.CheckerTestCase):
+class TestSklearnLogisticRegression(pylint.testutils.CheckerTestCase):
     """Class which test ChainIndexingPandasChecker."""
 
     CHECKER_CLASS = DatasetApiConflictChecker
 
-    def test_violate_svc_range_is_equal(self):
+    def test_violate_high_correlation(self):
         """Message should be added if there is a chain indexing on pandas dataframe."""
 
         ast = load_data_based_script_as_ast(
