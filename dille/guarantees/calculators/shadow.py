@@ -25,8 +25,6 @@ def calculate_properties_with_shadow(context: GuaranteeCalculationContext) -> An
                 prop = shadow_dataset.shape
             case "columns":
                 prop = shadow_dataset.columns
-            case "dtypes":
-                prop = shadow_dataset.dtypes
             case "issparse":
                 prop = sparse.issparse(shadow_dataset)
             case _:

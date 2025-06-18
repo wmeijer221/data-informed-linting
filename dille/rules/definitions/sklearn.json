@@ -304,6 +304,9 @@
                 },
                 {
                     "endpoint": "transform",
+                    "variables": {
+                        "target": "X"
+                    },
                     "rules": [
                         {
                             "inherits": "TMPLF011",

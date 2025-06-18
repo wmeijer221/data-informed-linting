@@ -6,7 +6,6 @@ import astroid
 from pandas.api.types import is_numeric_dtype
 from scipy import stats
 
-from dille.config import get_setting, ConfigKeys
 from dille.rules.evaluator import RuleEvaluationContext
 from dille.util.astroid.call_interface import extract_call_arguments_from_node
 from dille.util.rules import dataframe_rule
@@ -209,7 +208,10 @@ def is_numeric_data(context: RuleEvaluationContext, node: astroid.NodeNG, column
 
 def input_must_be_matrix(context: RuleEvaluationContext) -> bool:
     source = context.kwargs.get("X")
-    shape = context.property_helper.get_property_unsafe(source, "shape")
+    columns = context.property_helper.get_property_unsafe(source, "columns")
+    first = columns[0]
+    first_shape = context.property_helper.get_property_unsafe(source, "shape", first)
+    shape = (first_shape[0], len(columns))
     is_matrix = len(shape) == 2 and shape[0] == shape[1]
     return is_matrix
 
@@ -220,14 +222,14 @@ def is_normally_distributed(context: RuleEvaluationContext, node: astroid.NodeNG
     shapiro_stats = context.property_helper.get_property_unsafe(
         node, "shapiro", column)
     p_value = shapiro_stats[1]
-    is_normal = p_value <= pvalue_threshold
+    max_p_value = context.rule.variables['max_p_value']
+    is_normal = p_value <= max_p_value
     if is_normal:
         # Second check using Anderson-Darling test.
         anderson_stats = context.property_helper.get_property_unsafe(
             node, "anderson", column)
         p_value = _get_pvalue_from_anderson_results(anderson_stats)
-        pvalue_threshold = get_setting(ConfigKeys.PValue)
-        is_normal = p_value <= pvalue_threshold
+        is_normal = p_value <= max_p_value
     return is_normal
 
 

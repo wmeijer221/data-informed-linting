@@ -60,6 +60,9 @@ class GuaranteeCalculator:
             ele for ele in guarantees if meets_constructor_requirement(ele, request.call_node, self._call_tracer)
         ]
         if len(guarantees) == 0:
+            logger.warning(
+                f"Could not find guarantee for function '{func_id}' " + f"addressing property '{request.property_name}'"
+            )
             return False, None
         if len(guarantees) > 1:
             raise Exception(
