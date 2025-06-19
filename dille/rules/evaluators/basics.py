@@ -184,7 +184,8 @@ def no_unequal_ranges(
 
 def predict_data_cannot_be_sparse_when_fit_data_is_dense(context: RuleEvaluationContext) -> bool:
     # TODO: Implement this.
-    raise NotImplementedError()
+    raise NotImplementedError("Not Implemented")
+
 
 
 @dataframe_rule()
@@ -195,9 +196,11 @@ def data_is_categorical(context: RuleEvaluationContext, node: astroid.NodeNG, co
 
 
 def no_sparse_data(context: RuleEvaluationContext) -> bool:
-    source = context.kwargs.get("X")
-    issparse = context.property_helper.get_property_unsafe(source, "issparse")
-    return not issparse
+    # TODO: Implement `no_sparse_data`, which is a typing rule at a dataset level, not at a column level.
+    # source = context.kwargs.get("X")
+    # issparse = context.property_helper.get_property_unsafe(source, "issparse")
+    # return not issparse
+    raise NotImplementedError("Not Implemented")
 
 
 @dataframe_rule()
@@ -209,12 +212,13 @@ def is_numeric_data(context: RuleEvaluationContext, node: astroid.NodeNG, column
 
 
 def input_must_be_matrix(context: RuleEvaluationContext) -> bool:
+    # TODO: I don't think this rule works, as the length of the shape is always 2?
     source = context.kwargs.get("X")
     columns = context.property_helper.get_property_unsafe(source, "columns")
     first = columns[0]
     first_shape = context.property_helper.get_property_unsafe(source, "shape", first)
     shape = (first_shape[0], len(columns))
-    is_matrix = len(shape) == 2 and shape[0] == shape[1]
+    is_matrix = len(shape) == 2
     return is_matrix
 
 

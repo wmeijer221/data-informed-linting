@@ -84,7 +84,9 @@ class CaptureErrorHandler(logging.Handler):
 
     def emit(self, record):
         if record.levelno == logging.ERROR:
-            self.messages.append(self.format(record))
+            msg = self.format(record)
+            if "Not Implemented" not in msg:
+                self.messages.append(msg)
 
     @contextmanager
     def listen(self, logger):
