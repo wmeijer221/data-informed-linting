@@ -7,7 +7,7 @@ from scipy import sparse, stats
 
 from dille.data_loading.rapid_csv import get_loader_from_key
 from dille.util.astroid.call_interface import get_function_id_from_call
-from dille.util.util import is_primitive
+from dille.util.util import is_standard_object
 from dille.util.serialization.object_proxy import ObjectProxy
 from dille.util.serialization.pandas_object_proxy import PandasSeriesObjectProxy
 from dille.guarantees.calculator import GuaranteeCalculationContext
@@ -34,7 +34,7 @@ def calculate_properties_with_shadow(context: GuaranteeCalculationContext) -> An
                 prop = shadow_dataset.shape
             case "columns":
                 prop = shadow_dataset.columns
-                prop = PandasSeriesObjectProxy(obj=prop)
+                prop = list(prop.values)
             case "issparse":
                 prop = sparse.issparse(shadow_dataset)
             case _:
@@ -49,6 +49,8 @@ def calculate_properties_with_shadow(context: GuaranteeCalculationContext) -> An
                 return prop
             case "mean":
                 prop = shadow_series.mean()
+            case "std":
+                prop = shadow_series.std()
             case "l2_norm":
                 prop = numpy.linalg.norm(shadow_series.dropna())
             case "dtype":
@@ -90,7 +92,7 @@ def calculate_properties_with_shadow(context: GuaranteeCalculationContext) -> An
                 raise ValueError(
                     f"Cannot calculate property '{context.property_name}' for shadow dataset")
 
-    if not is_primitive(prop) and not isinstance(prop, ObjectProxy):
+    if not is_standard_object(prop) and not isinstance(prop, ObjectProxy):
         try:
             prop = ObjectProxy(obj=prop)
         except Exception as e:

@@ -17,7 +17,6 @@ class DirectoryReaderException(Exception):
         return f"Could not load from {self.path}"
 
 
-@dataclass
 class DirectoryReader:
     def __init__(self, root: Path | str, is_nested: bool = False):
         if isinstance(root, str):
@@ -25,14 +24,12 @@ class DirectoryReader:
         self._root = root
         self._is_nested = is_nested
 
-    def load(self) -> Sequence[Tuple[Path, Mapping]]:
-        raise NotImplementedError()
-
-
-class JsonDirectoryReader(DirectoryReader):
-    def __init__(self, root: Path | str, is_nested: bool = False, is_jsonl: bool = False):
-        super().__init__(root, is_nested)
-        self._is_jsonl = is_jsonl
+    def load(self) -> Sequence[Path, Mapping]:
+        if not (self._root.exists() and self._root.is_dir()):
+            raise NotADirectoryError(
+                f"Cannot find ruleset directory: {self._root}")
+        files = self._iterate_through_files(self._root)
+        return files
 
     def _iterate_through_files(self, path: Path) -> Generator[Mapping, None, None]:
         for entry in path.iterdir():
@@ -40,6 +37,12 @@ class JsonDirectoryReader(DirectoryReader):
                 yield entry
             elif self._is_nested and entry.is_dir():
                 yield from self._iterate_through_files(entry)
+
+
+class JsonDirectoryReader(DirectoryReader):
+    def __init__(self, root: Path | str, is_nested: bool = False, is_jsonl: bool = False):
+        super().__init__(root, is_nested)
+        self._is_jsonl = is_jsonl
 
     def _parse_from_file(self, path: Path) -> Generator[Mapping, None, None]:
         if self._is_jsonl:
@@ -63,10 +66,7 @@ class JsonDirectoryReader(DirectoryReader):
                 yield j_data
 
     def load(self) -> Sequence[Tuple[Path, Mapping]]:
-        if not (self._root.exists() and self._root.is_dir()):
-            raise NotADirectoryError(f"Cannot find ruleset directory: {self._root}")
-
-        j_data = self._iterate_through_files(self._root)
+        j_data = super().load()
         j_data = ((path, list(self._parse_from_file(path))) for path in j_data)
         j_data = list(j_data)
 

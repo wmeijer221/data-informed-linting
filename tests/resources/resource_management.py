@@ -22,9 +22,11 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_GENERATOR_PACKAGE = "tests.resources.data_generators"
 DEFAULT_RESOURCE_DIRECTORY = Path(__file__).parent.absolute()
-DEFAULT_GENERATED_DATASET_DIRECTORY = DEFAULT_RESOURCE_DIRECTORY.joinpath("data")
+DEFAULT_GENERATED_DATASET_DIRECTORY = DEFAULT_RESOURCE_DIRECTORY.joinpath(
+    "data")
 DEFAULT_TEST_SCRIPT_DIRECTORY = DEFAULT_RESOURCE_DIRECTORY.joinpath("scripts")
-DEFAULT_PRECOMPUTED_DIRECTORY = DEFAULT_RESOURCE_DIRECTORY.joinpath("precomputed_properties")
+DEFAULT_PRECOMPUTED_DIRECTORY = DEFAULT_RESOURCE_DIRECTORY.joinpath(
+    "precomputed_properties")
 
 
 _GENERATORS: Mapping[str, "DataGenerator"] | None = None
@@ -73,7 +75,8 @@ def _load_data_generators(subpackage_name: str, file_root: Path) -> dict[str, st
             entry = DataGenerator(name, dataset_path, func)
 
             if entry.name in generators:
-                raise ValueError(f"Duplicate data generator name: '{entry.name}'")
+                raise ValueError(
+                    f"Duplicate data generator name: '{entry.name}'")
 
             generators[entry.name] = entry
 
@@ -88,8 +91,10 @@ def _load_singleton_generators(generator_package: str, dataset_directory: Path) 
         if dataset_directory.exists() and dataset_directory.is_dir():
             shutil.rmtree(dataset_directory)
 
-        logger.info(f"Initializing data generators with {generator_package=}, {dataset_directory=}")
-        _GENERATORS = _load_data_generators(generator_package, dataset_directory)
+        logger.info(
+            f"Initializing data generators with {generator_package=}, {dataset_directory=}")
+        _GENERATORS = _load_data_generators(
+            generator_package, dataset_directory)
         logger.info(f"Loaded {len(_GENERATORS)} data generators.")
     return _GENERATORS
 
@@ -117,7 +122,8 @@ def get_dataset_path(
     generator_package: str = DEFAULT_GENERATOR_PACKAGE,
     dataset_directory: Path = DEFAULT_GENERATED_DATASET_DIRECTORY,
 ) -> Path:
-    generators = _load_singleton_generators(generator_package, dataset_directory)
+    generators = _load_singleton_generators(
+        generator_package, dataset_directory)
 
     generator = generators[dataset_key]
     _soft_generate_dataset(generator)
@@ -171,7 +177,8 @@ def load_data_based_script(
         A string containing the fully loaded and processed script with all dataset
         placeholders replaced with real file paths.
     """
-    generators = _load_singleton_generators(generator_package, dataset_directory)
+    generators = _load_singleton_generators(
+        generator_package, dataset_directory)
 
     script_path = script_directory.joinpath(script_key).with_suffix(".py")
     # Some basic validation.
@@ -179,7 +186,8 @@ def load_data_based_script(
         raise FileNotFoundError(f"Script path '{script_path}' does not exist.")
     for key in dataset_keys:
         if key not in generators:
-            raise ValueError(f"Dataset key '{key}' does not exist in the generators.")
+            raise ValueError(
+                f"Dataset key '{key}' does not exist in the generators.")
 
     dataset_generators = [generators[key] for key in dataset_keys]
 
@@ -189,7 +197,8 @@ def load_data_based_script(
 
     # Standardizes and formats dataset specifications.
     if not isinstance(dataset_keys, Mapping):
-        dataset_keys = {f"data_path_{i}": generator.file_path for i, generator in enumerate(dataset_generators)}
+        dataset_keys = {f"data_path_{i}": generator.file_path for i,
+                        generator in enumerate(dataset_generators)}
     dataset_keys = {key: str(value) for key, value in dataset_keys.items()}
 
     # Formats the script with the right data paths.
@@ -200,14 +209,14 @@ def load_data_based_script(
     return formatted_script
 
 
-def load_data_based_script_as_ast(script_path: Path, data_paths: Sequence[Path] | Mapping[str, Path]) -> astroid.Module:
-    script = load_data_based_script(script_path, data_paths)
+def load_data_based_script_as_ast(script_key: str, dataset_keys: Sequence[str] | Mapping[str, str]) -> astroid.Module:
+    script = load_data_based_script(script_key, dataset_keys)
     body = astroid.parse(script)
     return body
 
 
 def load_data_based_script_as_ast_body(
-    script_path: Path, data_paths: Sequence[Path] | Mapping[str, Path]
+    script_key: str, dataset_keys: Sequence[str] | Mapping[str, str]
 ) -> Sequence[astroid.NodeNG]:
     """
     Load a script that references configurable dataset paths.
@@ -248,7 +257,7 @@ def load_data_based_script_as_ast_body(
     astroid.NodeNG
         The body of the parsed script as an AST (Abstract Syntax Tree).
     """
-    script = load_data_based_script(script_path, data_paths)
+    script = load_data_based_script(script_key, dataset_keys)
     body = astroid.parse(script).body
     return body
 

@@ -12,6 +12,8 @@ logger = logging.getLogger(__name__)
 
 
 def _is_private(name: str) -> bool:
+    if not isinstance(name, str):
+        return False
     is_priv = name.startswith("_")
     return is_priv
 
@@ -31,10 +33,7 @@ class ObjectProxy:
         self._depth = _depth
         self._setup()
         if obj is not None:
-            if isinstance(obj, dict):
-                self._data = obj
-            else:
-                self._data = self._serialize(obj)
+            self._data = self._serialize(obj)
         else:
             self._data = self._wrap_dict(data)
 

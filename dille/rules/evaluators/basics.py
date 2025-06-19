@@ -21,8 +21,6 @@ def preserve_column_order(context: RuleEvaluationContext) -> bool:
     my_source = context.kwargs.get("X")
     my_columns = context.property_helper.get_property_unsafe(
         my_source, "columns")
-    if not isinstance(my_columns, Sequence):
-        my_columns = my_columns.values
 
     other_method = context.rule.variables["other"]
     other_call = context.call_tracer.get_last_call_of_type(
@@ -31,8 +29,6 @@ def preserve_column_order(context: RuleEvaluationContext) -> bool:
     other_source = other_kwargs.get("X")
     other_columns = context.property_helper.get_property_unsafe(
         other_source, "columns")
-    if not isinstance(other_columns, Sequence): 
-        other_columns = other_columns.values
 
     # Compares the two
     if len(my_columns) != len(other_columns):
