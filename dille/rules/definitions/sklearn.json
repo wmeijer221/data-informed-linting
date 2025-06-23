@@ -311,7 +311,7 @@
                         {
                             "inherits": "TMPLF011",
                             "variables": {
-                                "other": "sklearn.preprocessing.StandardScaler.fit"
+                                "other": ["sklearn.preprocessing.StandardScaler.fit", "sklearn.preprocessing.StandardScaler.fit_transform"]
                             },
                             "id": "DILSKSTRF0028"
                         },
@@ -336,7 +336,7 @@
                             "description": "The input data of the fit and predict methods must have a similar distribution (mean and variance/standard deviation).",
                             "evaluator_function": "dille.rules.evaluators.sklearn_standard_scaler.mean_and_variance_are_similar",
                             "variables": {
-                                "other": "sklearn.preprocessing.StandardScaler.fit",
+                                "other": ["sklearn.preprocessing.StandardScaler.fit", "sklearn.preprocessing.StandardScaler.fit_transform"],
                                 "other_target": "X",
                                 "min_p_value": 0.05
                             }

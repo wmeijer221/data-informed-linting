@@ -146,9 +146,10 @@
                         },
                         {
                             "applies_to": [
-                                "l2_norm",
-                                "min",
-                                "max"
+                                "*"
+                            ],
+                            "applies_not_to": [
+                                "hasna"
                             ],
                             "id": "DILPATONG0012",
                             "name": "inherit_property",

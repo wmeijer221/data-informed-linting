@@ -1,5 +1,6 @@
 from collections.abc import Mapping, Sequence
 from copy import deepcopy
+import itertools
 import logging
 from typing import TypeVar, Type
 
@@ -200,12 +201,21 @@ class DefinitionLoader:
                     has_one_api = isinstance(apis, str)
                     if has_one_api:
                         apis = [apis]
+                    
+                    endpoints = complete_definition["endpoint"]
+                    has_one_endpoint = isinstance(endpoints, str)
+                    if has_one_endpoint:
+                        endpoints = [endpoints]
+
+                    has_multiple_definitions = not (has_one_api and has_one_endpoint)
+                    
                     id = complete_definition["id"]
 
-                    for idx, api in enumerate(apis):
+                    for idx, (api, endpoint) in enumerate(itertools.product(apis, endpoints)):
                         complete_definition["api"] = api
+                        complete_definition['endpoint'] = endpoint
                         used_id = id
-                        if not has_one_api:
+                        if has_multiple_definitions:
                             suffix = chr(ord("a") + idx)
                             used_id = f"{used_id}{suffix}"
                         complete_definition["id"] = used_id

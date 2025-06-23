@@ -22,7 +22,7 @@ def preserve_column_order(context: RuleEvaluationContext) -> bool:
     my_columns = context.property_helper.get_property_unsafe(
         my_source, "columns")
 
-    other_method = context.rule.variables["other"]
+    other_method = context.rule.get_variable('other')
     other_call = context.call_tracer.get_last_call_of_type(
         context.call_node, other_method)
     other_kwargs = extract_call_arguments_from_node(other_call)
@@ -49,14 +49,14 @@ def no_class_imbalance(context: RuleEvaluationContext) -> bool:
     observed = list(value_counts.values)
     expected = [sum(observed) / len(observed)] * len(observed)
     _, p_value = stats.chisquare(observed, f_exp=expected)
-    max_p_value = context.rule.variables["max_p_value"]
+    max_p_value = context.rule.get_variable("max_p_value")
     has_significant_difference = p_value < max_p_value
     if has_significant_difference:
         # TODO: This does not generalize to multiclass issues.
         ratio = observed[0] / observed[1]
         if ratio < 1:
             ratio = 1 / ratio
-        max_imbalance_ratio = context.rule.variables["max_imbalance_ratio"]
+        max_imbalance_ratio = context.rule.get_variable("max_imbalance_ratio")
         has_significant_difference = ratio >= max_imbalance_ratio
 
     uses_sample_weight = context.kwargs.get_const("sample_weight")
@@ -103,10 +103,10 @@ def no_missing_data(context: RuleEvaluationContext) -> bool:
 
 
 def require_shape(context: RuleEvaluationContext) -> bool:
-    target_var = context.rule.variables["target"]
-    expected = context.rule.variables["length"]
-    if isinstance(expected, Sequence):
-        assert len(context.rule.variables["length"]) in {1, 2}
+    target_var = context.rule.get_variable("target")
+    expected_length = context.rule.get_variable('length')
+    if isinstance(expected_length, Sequence):
+        assert len(expected_length) in {1, 2}
     if not isinstance(target_var, Sequence):
         target_var = [target_var]
     for var in target_var:
@@ -118,7 +118,7 @@ def require_shape(context: RuleEvaluationContext) -> bool:
         shape = (length[0], len(columns))
         shape = [ele for ele in shape if shape != 1]
         # TODO: Generalize `shape` to work for complete datasets, not just series.
-        right_shape = len(shape) == expected
+        right_shape = len(shape) == expected_length
         if not right_shape:
             return False
     return True
@@ -139,7 +139,7 @@ def require_consistent_sample_size(context: RuleEvaluationContext) -> bool:
 def no_high_cardinality(context: RuleEvaluationContext) -> bool:
     source = context.kwargs.get("X")
     cols = context.property_helper.get_property_unsafe(source, "columns")
-    max_cardinality = context.rule.variables["max_cardinality"]
+    max_cardinality = context.rule.get_variable("max_cardinality")
     for col in cols:
         nunique = context.property_helper.get_property_unsafe(
             source, "nunique", col)
@@ -161,7 +161,7 @@ def no_unequal_scales(
     mn = l2_norm if mn is None else min(mn, l2_norm)
     mx = l2_norm if mx is None else max(mx, l2_norm)
     ratio = mx / mn if mn != 0 else float('inf')
-    threshold = context.rule.variables['threshold']
+    threshold = context.rule.get_variable('threshold')
     scale_inequality_is_low_enough = ratio < threshold
     return scale_inequality_is_low_enough, mn, mx
 
@@ -228,7 +228,7 @@ def is_normally_distributed(context: RuleEvaluationContext, node: astroid.NodeNG
     shapiro_stats = context.property_helper.get_property_unsafe(
         node, "shapiro", column)
     p_value = shapiro_stats[1]
-    max_p_value = context.rule.variables['max_p_value']
+    max_p_value = context.rule.get_variable('max_p_value')
     is_normal = p_value <= max_p_value
     if is_normal:
         # Second check using Anderson-Darling test.
@@ -263,7 +263,7 @@ def no_hyperparameter_incompatibility(context: RuleEvaluationContext) -> bool:
 
 
 def _has_expected_parameters(call_node: astroid.Call, context: RuleEvaluationContext) -> bool:
-    expected_hyperparameters = context.rule.variables["expected_hyperparameters"]
+    expected_hyperparameters = context.rule.get_variable("expected_hyperparameters")
     kwargs = extract_call_arguments_from_node(call_node)
     assert isinstance(expected_hyperparameters,
                       Mapping), "expected_hyperparameters in `variables` is not a mapping."
@@ -282,19 +282,22 @@ def _has_expected_parameters(call_node: astroid.Call, context: RuleEvaluationCon
 
 
 def require_within_integer_range(context: RuleEvaluationContext) -> bool:
-    arg = context.kwargs.get(context.rule.variables["argument"])
+    arg_key = context.rule.get_variable("argument")
+    arg = context.kwargs.get(arg_key)
     _mn = context.property_helper.get_property_unsafe(arg, "min")
     _mx = context.property_helper.get_property_unsafe(arg, "max")
-    if _mn >= context.rule.variables["min_value"] and _mx <= context.rule.variables["max_value"]:
+    mn_val = context.rule.get_variable('min_value')
+    mx_value = context.rule.get_variable('max_value')
+    if _mn >= mn_val and _mx <= mx_value:
         return True
     return False
 
 
 def must_have_value(context: RuleEvaluationContext) -> bool:
-    targ = context.rule.variables['target']
+    targ = context.rule.get_variable('target')
     targ = context.kwargs.get(targ)
-    target_prop = context.rule.variables['property']
-    required_value = context.rule.variables['required_value']
+    target_prop = context.rule.get_variable('property')
+    required_value = context.rule.get_variable('required_value')
     cols = context.property_helper.get_property_unsafe(targ, "columns")
     for col in cols:
         value = context.property_helper.get_property_unsafe(

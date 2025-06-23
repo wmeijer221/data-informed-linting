@@ -16,8 +16,8 @@ logger = logging.getLogger(__name__)
 
 
 class NoSuchProperty:
-    def __init__(self):
-        pass
+    def __init__(self, msg: str | None = None):
+        self._msg = msg
 
 
 Property = Any | NoSuchProperty
@@ -92,14 +92,14 @@ class PropertyHelper:
         # Gets the trace
         trace = self._data_tracer.get_trace(name_node)
         if trace is None:
-            return NoSuchProperty()
+            return NoSuchProperty(f"No trace for {name_node}")
         if not isinstance(trace, DataTrace):
             raise NotImplementedError(
                 f"Received unsupported object of type {type(trace)}")
         # Gets the properties
         properties = trace.get_properties_at(name_node)
         if properties is None:
-            return NoSuchProperty()
+            return NoSuchProperty(f'No properties for {name_node}')
         prop_key = (context.column_name, context.node_idx,
                     context.property_name)
         if prop_key in properties:
@@ -120,7 +120,7 @@ class PropertyHelper:
 
         trace = self._data_tracer.get_trace(subscript_node)
         if trace is None:
-            return NoSuchProperty()
+            return NoSuchProperty(f'No trace for {subscript_node}')
 
         # Finds the trace that's relevant to this node.
         if isinstance(trace, Mapping):
@@ -130,7 +130,7 @@ class PropertyHelper:
             key = SUBSCRIPT_NAME_FORMAT.format(context.column_name)
             key = (*base_key, key)
             if key not in trace:
-                return NoSuchProperty()
+                return NoSuchProperty(f'No trace from key for {subscript_node}, {key}')
             trace = trace[key]
 
         properties = trace.get_properties_at(subscript_node)
@@ -170,21 +170,21 @@ class PropertyHelper:
         # Finds the source
         last_prop = trace.get_properties_at(node)
         if last_prop is None:
-            return NoSuchProperty()
+            return NoSuchProperty(f'No properties for {node}')
         assign_node = last_prop._node.parent
         node_idx = -1
         if isinstance(assign_node, astroid.Tuple):
             node_idx = assign_node.elts.index(last_prop._node)
             assign_node = assign_node.parent
         if not isinstance(assign_node, (astroid.Assign, astroid.AssignName, astroid.AssignAttr)):
-            return NoSuchProperty()
+            return NoSuchProperty(f'Not an assignment {node}')
 
         # Finds source call
         with context.with_attributes(node_idx=node_idx):
             success, prop = self._property_calculator.safe_call(
                 assign_node.value, context=context)
         if not success:
-            return NoSuchProperty()
+            return NoSuchProperty(f'Failed property calculation for {assign_node} and {context}')
         return prop
 
     def _calculate_property_for_astroid_call(
@@ -194,18 +194,18 @@ class PropertyHelper:
             call_node, self, context.property_name, context.node_idx, context.column_name)
         success, prop = self._guarantee_calculator.calculate(request)
         if not success:
-            return NoSuchProperty()
+            return NoSuchProperty(f'Failed property calculation for {call_node} and {request}')
         return prop
 
     def _calculate_property_for_astroid_subscript(
         self, subscript_node: astroid.Subscript, context: CalculatePropertyContext
     ) -> Property:
         if not isinstance(subscript_node.slice, (astroid.Const, astroid.List)):
-            return NoSuchProperty()
+            return NoSuchProperty(f'Slice is not an instance of List/Const {subscript_node}')
 
         if isinstance(subscript_node.slice, astroid.List) and context.column_name is not None:
             if not all(isinstance(ele, astroid.Const) for ele in subscript_node.slice.elts):
-                raise NotImplementedError()
+                raise NotImplementedError(f'Slice element is not Const {subscript_node}')
             assert any(
                 context.column_name == ele.value for ele in subscript_node.slice.elts
             ), "Specified column is not present in slice."
@@ -227,7 +227,7 @@ class PropertyHelper:
         else:
             logger.warning(
                 f"Cannot resolve subscript {subscript_node.slice} of type {type(subscript_node.slice)}")
-            return NoSuchProperty()
+            return NoSuchProperty(f'Unsupported subscript slice {subscript_node.slice}')
 
         base_key = _resolve_named_object(subscript_node.value)
         col_key = SUBSCRIPT_NAME_FORMAT.format(column)
@@ -236,7 +236,7 @@ class PropertyHelper:
         if trace is None:
             logger.warning(
                 f"Could not find trace for column '{col_key}' in subscript {subscript_node}")
-            return NoSuchProperty()
+            return NoSuchProperty(f'No trace for column {col_key}')
         with context.with_attributes(column_name=column):
             # We resolve the property from the subscript node.
             # This is a bit of a hack, but it works for now.

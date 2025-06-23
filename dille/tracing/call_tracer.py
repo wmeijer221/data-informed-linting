@@ -14,11 +14,13 @@ logger = logging.getLogger(__name__)
 class CallTracer:
     def __init__(self):
         self._call_trace = SafeDict(default_value=list)
-        self._add_trace = AstroidCommandHelper(self, command_prefix="_add_trace_for_")
+        self._add_trace = AstroidCommandHelper(
+            self, command_prefix="_add_trace_for_")
 
     def _add_trace_for_call(self, call_node: astroid.Call):
         try:
-            source_node = get_function_id_from_call(call_node, search_globals=False, cache_result=False)
+            source_node = get_function_id_from_call(
+                call_node, search_globals=False, cache_result=False)
         except ValueError as e:
             logger.error(f"Failed tracing call {call_node}: {e}")
         obj_name = source_node.split(".")
@@ -49,7 +51,8 @@ class CallTracer:
             logger.warning(f"Could not add trace for {node}")
 
     def get_trace(self, call_node: astroid.Call) -> Sequence[astroid.NodeNG]:
-        source_node = get_function_id_from_call(call_node, search_globals=False, cache_result=False)
+        source_node = get_function_id_from_call(
+            call_node, search_globals=False, cache_result=False)
         obj_name = source_node.split(".")
         key = (*obj_name[:-1],)
         trace = self._call_trace[key]
@@ -70,7 +73,11 @@ class CallTracer:
                 last_constr = ele
         return last_constr
 
-    def get_last_call_of_type(self, call_node: astroid.Call, method_name: str) -> astroid.NodeNG | None:
+    def get_last_call_of_type(self, call_node: astroid.Call, method_name: str | Sequence[str]) -> astroid.NodeNG | None:
+        if isinstance(method_name, str):
+            method_name = set((method_name,))
+        else:
+            method_name = set(method_name)
         trace = self.get_trace(call_node)
         final_t = get_timestamp_from(call_node)
         last_constr = None
@@ -81,6 +88,9 @@ class CallTracer:
             if not isinstance(ele, astroid.Call):
                 continue
             func_name = get_function_id_from_call(ele)
-            if func_name == method_name:
+            if func_name in method_name:
                 last_constr = ele
+        if last_constr is None:
+            logger.warning(
+                f'Could not find "last call" of type "{method_name}"')
         return last_constr

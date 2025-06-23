@@ -76,7 +76,8 @@ class RapidCsvSampler:
         """
 
         if csv_path.suffix != ".csv":
-            raise ValueError(f"Invalid file name '{csv_path}'. It should be an existing .csv file.")
+            raise ValueError(
+                f"Invalid file name '{csv_path}'. It should be an existing .csv file.")
         if not csv_path.exists():
             raise FileNotFoundError(csv_path)
         if adjusted_sample_multiplier <= 0:
@@ -95,6 +96,11 @@ class RapidCsvSampler:
         self._header: "Sequence[Any] | None" = None
         self._rows: "int | None" = None
         self._row_size: "int | None" = None
+
+    def get_estimated_rows(self) -> int:
+        if self._rows is None:
+            self.estimate_rows_and_rowsize()
+        return self._rows
 
     def sample_csv(
         self,
@@ -157,7 +163,7 @@ class RapidCsvSampler:
         if sample_less_if_necessary:
             sample_size = min(self._rows, sample_size)
 
-        if sample_size >= self._rows:
+        if sample_size > self._rows:
             raise ValueError(
                 f"Specified sample size is greater than estimated row count {sample_size=}, {self._rows=}, {self._path=}."
             )
@@ -259,7 +265,8 @@ class RapidCsvSampler:
             for start_byte in sample:
                 # Reads more than necessary to ensure there's a row in the read data.
                 adjusted_start_byte = max(0, start_byte - self._row_size)
-                adjusted_length = int(self._row_size * self._adjusted_sample_multiplier)
+                adjusted_length = int(
+                    self._row_size * self._adjusted_sample_multiplier)
 
                 # Reads random bytes
                 csv_file.seek(adjusted_start_byte, 0)
@@ -275,7 +282,8 @@ class RapidCsvSampler:
                 my_row = random.choice(my_row)
                 yield my_row
             if failed_finds > 0:
-                logger.warning(f"Failed at finding a row {failed_finds} times.")
+                logger.warning(
+                    f"Failed at finding a row {failed_finds} times.")
 
     def __parse_sample(self, sample: Sequence[str]) -> Generator[Sequence[Any]]:
         csv_reader = csv.reader(sample, **self._csv_reader_kwargs)

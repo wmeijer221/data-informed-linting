@@ -15,6 +15,11 @@ from dille.guarantees.calculator import GuaranteeCalculationContext
 logger = logging.getLogger(__name__)
 
 
+class ShadowDatasetLoaderException(Exception):
+    def __init__(self, *args):
+        super().__init__(*args)
+
+
 def calculate_properties_with_shadow(context: GuaranteeCalculationContext) -> Any:
     SHADOW_DS_KEY = "_dille_shadow_dataset"
     if hasattr(context.call_node, SHADOW_DS_KEY):
@@ -22,7 +27,11 @@ def calculate_properties_with_shadow(context: GuaranteeCalculationContext) -> An
     else:
         func_id = get_function_id_from_call(context.call_node)
         loader = get_loader_from_key(func_id)
-        shadow_dataset: pandas.DataFrame = loader(context.call_node)
+        try:
+            shadow_dataset: pandas.DataFrame = loader(context.call_node)
+        except Exception as e:
+            raise ShadowDatasetLoaderException(
+                f'Loading shadow dataset failed with "{func_id}"', e)
         setattr(context.call_node, SHADOW_DS_KEY, shadow_dataset)
 
     if context.target_column is None:
@@ -51,6 +60,8 @@ def calculate_properties_with_shadow(context: GuaranteeCalculationContext) -> An
                 prop = shadow_series.mean()
             case "std":
                 prop = shadow_series.std()
+            case 'sum':
+                prop = shadow_series.sum()
             case "l2_norm":
                 prop = numpy.linalg.norm(shadow_series.dropna())
             case "dtype":
