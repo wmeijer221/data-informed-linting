@@ -25,8 +25,7 @@ class ObjectProxy:
     """
 
     def __init__(self, *, obj: object | None = None, data: Mapping | None = None, max_depth: int = -1, _depth: int = 0):
-        assert (obj is None) != (
-            data is None), 'You must set either one of `obj` and `data`.'
+        assert (obj is None) != (data is None), "You must set either one of `obj` and `data`."
         if max_depth <= 0:
             max_depth = sys.getrecursionlimit()
         self._max_depth = max_depth
@@ -43,8 +42,8 @@ class ObjectProxy:
     def _serialize(self, obj):
         result = {}
         obj_type = obj.__class__
-        result[_DATA_TYPE_KEY] = f'{obj_type.__module__}.{obj_type.__qualname__}'
-        result[_PROXY_TYPE_KEY] = f'{self.__class__.__module__}.{self.__class__.__qualname__}'
+        result[_DATA_TYPE_KEY] = f"{obj_type.__module__}.{obj_type.__qualname__}"
+        result[_PROXY_TYPE_KEY] = f"{self.__class__.__module__}.{self.__class__.__qualname__}"
         if self._depth >= self._max_depth:
             # We need to limit recursion as it generally doesn't add anything,
             # and causes breaks when dealing with nested attributes/properties.
@@ -75,9 +74,9 @@ class ObjectProxy:
     def _wrap(self, value):
         ObjectProxyType = self.__class__
         if isinstance(value, dict) and _DATA_TYPE_KEY in value:
-            return ObjectProxyType(data=value, max_depth=self._max_depth, _depth=self._depth+1)
-        elif hasattr(value, '__dict__'):
-            return ObjectProxyType(obj=value, max_depth=self._max_depth, _depth=self._depth+1)
+            return ObjectProxyType(data=value, max_depth=self._max_depth, _depth=self._depth + 1)
+        elif hasattr(value, "__dict__"):
+            return ObjectProxyType(obj=value, max_depth=self._max_depth, _depth=self._depth + 1)
         return value
 
     def _wrap_dict(self, data):
@@ -92,15 +91,13 @@ class ObjectProxy:
 
     def __getattr__(self, name):
         if _is_private(name):
-            raise AttributeError(
-                f"Access to private attribute '{name}' is not allowed.")
+            raise AttributeError(f"Access to private attribute '{name}' is not allowed.")
         try:
             return self._data[name]
         except KeyError:
             # Raising the key error would be confusing and incompatible with
             # the semantics of the __getattr__ method.
-            raise AttributeError(
-                f"'{self.__class__.__name__}' object has no attribute '{name}'")
+            raise AttributeError(f"'{self.__class__.__name__}' object has no attribute '{name}'")
 
     def __getitem__(self, key: str):
         if _is_private(key):
@@ -118,8 +115,7 @@ class ObjectProxy:
 
     def keys(self):
         # TODO: add other standard dictionary methods?
-        keys = [key for key in self._data.keys()
-                if not _is_private(key)]
+        keys = [key for key in self._data.keys() if not _is_private(key)]
         return keys
 
 
@@ -130,8 +126,7 @@ class FilteredObjectProxy(ObjectProxy):
 
     def _handle_attribute(self, obj, attr, result):
         if not isinstance(self._blacklist, Set):
-            raise ValueError(
-                "_blacklist must be set. Forgot to set it in subclass?")
+            raise ValueError("_blacklist must be set. Forgot to set it in subclass?")
         if attr in self._blacklist:
             return
         return super()._handle_attribute(obj, attr, result)

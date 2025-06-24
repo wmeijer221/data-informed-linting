@@ -1,40 +1,11 @@
-from dille.guarantees.loading import GuaranteeLoader
-import regex as re
-from dille.util.safe_dict import SafeDict
-from dille.rules.rule import Rule
-from dille.rules.loading import RuleLoader
 from typing import Sequence
 
-from dille.dataset_api_conflict_checker import DatasetApiConflictCheckerConfig
+import regex as re
+
 from dille.rules.loading import RuleLoader
 from dille.rules.rule import Rule
 from dille.util.json_directory_reader import JsonDirectoryReader
-
-
-def has_capital(word: str) -> bool:
-    return any(c.isupper() for c in word)
-
-
-def to_acr(word: str) -> str:
-    word = word.upper()
-    return word
-
-
-def generate_id(api: str) -> str:
-    parts = api.split(".")
-
-    module = to_acr(parts[0])
-    endpoint = to_acr(parts[-1])
-    if len(parts) > 2:
-        cls = parts[-2]
-        if has_capital(cls):
-            cls = to_acr(cls)
-            endpoint = "".join((cls[0], endpoint[:2]))
-    padding = "XXXXX"
-    key = "".join((module[:2], endpoint[:3]))
-    key = "".join((key, padding[len(key):]))
-    print(key)
-    return key
+from dille.util.safe_dict import SafeDict
 
 
 def has_capital(word: str) -> bool:

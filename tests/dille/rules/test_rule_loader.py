@@ -37,14 +37,12 @@ class TestRuleLoader:
 
             # Method is callable
             method = import_object(rule.evaluator_function)
-            assert isinstance(
-                method, Callable), "The evaluator must be a method"
+            assert isinstance(method, Callable), "The evaluator must be a method"
 
             # Input parameter
             sig = inspect.signature(method)
             params = list(sig.parameters.values())
-            assert len(
-                params) == 1, "You can only have one parameter for an evaluation function."
+            assert len(params) == 1, "You can only have one parameter for an evaluation function."
             param = params[0].name
             hints = get_type_hints(method)
             param_type = hints[param]
@@ -58,6 +56,5 @@ class TestRuleLoader:
         rules: Sequence[Rule] = self.rule_reader.load()
         passed = set()
         for rule in rules:
-            assert rule.id not in passed, \
-                f"Rule ID '{rule.id}' is used twice"
+            assert rule.id not in passed, f"Rule ID '{rule.id}' is used twice"
             passed.add(rule.id)

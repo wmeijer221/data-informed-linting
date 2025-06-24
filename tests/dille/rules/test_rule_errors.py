@@ -28,23 +28,29 @@ class TestErrorOutput(pylint.testutils.CheckerTestCase):
     def _collect_test_args(self):
         """Scan all functions in this module to collect unique load_data_based_script_as_ast calls."""
 
-        path = Path(r'tests/dille/rules')
+        path = Path(r"tests/dille/rules")
         reader = DirectoryReader(path)
         for file_path in reader.load():
-            with open(file_path, 'r') as py_path:
+            with open(file_path, "r") as py_path:
                 py_code = py_path.read()
             tree = astroid.parse(py_code)
             calls = tree.nodes_of_class(astroid.Call)
             for call in calls:
-                if not hasattr(call.func, "name") or call.func.name not in {"load_data_based_script", "load_data_based_script_as_ast", "load_data_based_script_as_ast_body"}:
+                if not hasattr(call.func, "name") or call.func.name not in {
+                    "load_data_based_script",
+                    "load_data_based_script_as_ast",
+                    "load_data_based_script_as_ast_body",
+                }:
                     continue
 
                 script = call.args[0]
                 datasets = call.args[1]
 
-                if not isinstance(script, astroid.Const) \
-                        or not isinstance(datasets, (astroid.List, astroid.Tuple))\
-                        or any(not isinstance(ele, astroid.Const) for ele in datasets.elts):
+                if (
+                    not isinstance(script, astroid.Const)
+                    or not isinstance(datasets, (astroid.List, astroid.Tuple))
+                    or any(not isinstance(ele, astroid.Const) for ele in datasets.elts)
+                ):
                     continue
 
                 script = script.value
@@ -53,7 +59,7 @@ class TestErrorOutput(pylint.testutils.CheckerTestCase):
                 self._collected_args.add((file_path, script, datasets))
 
     def test_no_errors_in_rule_evaluation(self):
-        rule_eval_file = 'dille.rules.evaluator'
+        rule_eval_file = "dille.rules.evaluator"
         logger = logging.getLogger(rule_eval_file)
 
         results = list()
@@ -71,9 +77,10 @@ class TestErrorOutput(pylint.testutils.CheckerTestCase):
             if len(errors) == 0:
                 continue
             has_error = True
-            msg += f'Script "{script}" with datasets "{", ".join(datasets)}" from "{str(path)}" ' \
-                + 'has failing evaluations {}\n\n'.format(
-                    ", ".join([f"\n'{error}'" for error in errors]))
+            msg += (
+                f'Script "{script}" with datasets "{", ".join(datasets)}" from "{str(path)}" '
+                + "has failing evaluations {}\n\n".format(", ".join([f"\n'{error}'" for error in errors]))
+            )
         assert not has_error, msg
 
 

@@ -18,8 +18,7 @@ class TestSklearnLogisticRegression(pylint.testutils.CheckerTestCase):
     def test_violate_high_correlation(self):
         """Message should be added if there is a chain indexing on pandas dataframe."""
 
-        ast = load_data_based_script_as_ast(
-            "simple_logit", ["spearman_correlated_data"])
+        ast = load_data_based_script_as_ast("simple_logit", ["spearman_correlated_data"])
         self.walk(ast)
 
         fit_node = ast.body[9].value

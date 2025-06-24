@@ -27,8 +27,7 @@ class TestGuaranteeLoader:
         assert len(contracts) > 0
         assert isinstance(contracts, dict)
         assert all(isinstance(v, list) for v in contracts.values())
-        assert all(isinstance(r, Guarantee)
-                   for v in contracts.values() for r in v)
+        assert all(isinstance(r, Guarantee) for v in contracts.values() for r in v)
 
     def test_guarantee_endpoints(self):
         guarantees: Sequence[Guarantee] = self.guarantee_reader.load()
@@ -38,14 +37,12 @@ class TestGuaranteeLoader:
 
             # Method is callable
             method = import_object(guarantee.calculator)
-            assert isinstance(
-                method, Callable), "The evaluator must be a method"
+            assert isinstance(method, Callable), "The evaluator must be a method"
 
             # Input parameter
             sig = inspect.signature(method)
             params = list(sig.parameters.values())
-            assert len(
-                params) == 1, "You can only have one parameter for an evaluation function."
+            assert len(params) == 1, "You can only have one parameter for an evaluation function."
             param = params[0].name
             hints = get_type_hints(method)
             param_type = hints[param]
@@ -55,6 +52,5 @@ class TestGuaranteeLoader:
         guarantees: Sequence[Guarantee] = self.guarantee_reader.load()
         passed = set()
         for guarantee in guarantees:
-            assert guarantee.id not in passed, \
-                f"Rule ID '{guarantee.id}' is used twice"
+            assert guarantee.id not in passed, f"Rule ID '{guarantee.id}' is used twice"
             passed.add(guarantee.id)

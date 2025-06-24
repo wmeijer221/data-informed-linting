@@ -79,8 +79,8 @@ def is_astroid_kwarg_entry(val):
     )
 
 
-def extract_call_arguments(call_node: astroid.Call, interface: FunctionInterface) -> Kwargs:
-    result = {}
+def extract_call_arguments(call_node: astroid.Call, interface: FunctionInterface) -> Kwargs:  # noqa: C901
+    result = dict()
 
     # Handle positional arguments
     for i, arg_node in enumerate(call_node.args):
@@ -158,7 +158,7 @@ def is_constructor_call(call_node: astroid.Call) -> bool:
     return is_constr
 
 
-def get_function_id_from_call(
+def get_function_id_from_call(  # noqa: C901
     call_node: astroid.Call,
     _globals: "Mapping[str, Sequence[astroid.Expr]] | None" = None,
     search_globals: bool = True,

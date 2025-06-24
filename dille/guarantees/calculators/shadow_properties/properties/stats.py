@@ -31,9 +31,8 @@ def anderson(data: Series):
 def pearson(data: Series, dataset: DataFrame):
     prop = dict()
     for col in dataset.columns:
-        other_data = preprocess_for_numerical_operation(
-            dataset[col])
-        prop[col] = data.corr(other_data, method='pearson')
+        other_data = preprocess_for_numerical_operation(dataset[col])
+        prop[col] = data.corr(other_data, method="pearson")
     return prop
 
 
@@ -41,9 +40,8 @@ def pearson(data: Series, dataset: DataFrame):
 def spearman(data: Series, dataset: DataFrame):
     prop = dict()
     for col in dataset.columns:
-        other_data = preprocess_for_numerical_operation(
-            dataset[col])
-        prop[col] = data.corr(other_data, method='spearman')
+        other_data = preprocess_for_numerical_operation(dataset[col])
+        prop[col] = data.corr(other_data, method="spearman")
     return prop
 
 
@@ -51,9 +49,8 @@ def spearman(data: Series, dataset: DataFrame):
 def kendall(data: Series, dataset: DataFrame):
     prop = dict()
     for col in dataset.columns:
-        other_data = preprocess_for_numerical_operation(
-            dataset[col])
-        prop[col] = data.corr(other_data, method='kendall')
+        other_data = preprocess_for_numerical_operation(dataset[col])
+        prop[col] = data.corr(other_data, method="kendall")
     return prop
 
 

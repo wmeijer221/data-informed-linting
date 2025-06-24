@@ -76,8 +76,7 @@ class RapidCsvSampler:
         """
 
         if csv_path.suffix != ".csv":
-            raise ValueError(
-                f"Invalid file name '{csv_path}'. It should be an existing .csv file.")
+            raise ValueError(f"Invalid file name '{csv_path}'. It should be an existing .csv file.")
         if not csv_path.exists():
             raise FileNotFoundError(csv_path)
         if adjusted_sample_multiplier <= 0:
@@ -265,8 +264,7 @@ class RapidCsvSampler:
             for start_byte in sample:
                 # Reads more than necessary to ensure there's a row in the read data.
                 adjusted_start_byte = max(0, start_byte - self._row_size)
-                adjusted_length = int(
-                    self._row_size * self._adjusted_sample_multiplier)
+                adjusted_length = int(self._row_size * self._adjusted_sample_multiplier)
 
                 # Reads random bytes
                 csv_file.seek(adjusted_start_byte, 0)
@@ -282,8 +280,7 @@ class RapidCsvSampler:
                 my_row = random.choice(my_row)
                 yield my_row
             if failed_finds > 0:
-                logger.warning(
-                    f"Failed at finding a row {failed_finds} times.")
+                logger.warning(f"Failed at finding a row {failed_finds} times.")
 
     def __parse_sample(self, sample: Sequence[str]) -> Generator[Sequence[Any]]:
         csv_reader = csv.reader(sample, **self._csv_reader_kwargs)

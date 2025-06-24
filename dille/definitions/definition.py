@@ -16,8 +16,7 @@ class Definition:
 
     def get_variable(self, key: str) -> T:
         if self.variables is None or key not in self.variables:
-            raise KeyError(
-                f'Variable "{key}" is not defined in rule {self.__class__.__name__} {self.id}')
+            raise KeyError(f'Variable "{key}" is not defined in rule {self.__class__.__name__} {self.id}')
         var = self.variables[key]
         return var
 

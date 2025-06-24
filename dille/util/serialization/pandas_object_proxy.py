@@ -8,7 +8,7 @@ class PandasDataFrameObjectProxy(FilteredObjectProxy):
     """
 
     def _setup(self):
-        self._blacklist = {"T",  "at", 'iat', 'array', 'data', 'parents'}
+        self._blacklist = {"T", "at", "iat", "array", "data", "parents"}
 
 
 class PandasSeriesObjectProxy(FilteredObjectProxy):
@@ -18,4 +18,4 @@ class PandasSeriesObjectProxy(FilteredObjectProxy):
     """
 
     def _setup(self):
-        self._blacklist = {"T", "at", 'iat'}
+        self._blacklist = {"T", "at", "iat"}

@@ -115,8 +115,8 @@ class DefinitionLoader:
     def load(self) -> Sequence[TDefinition]:
         try:
             return self._load()
-        except:
-            raise DefinitionLoaderException(self._directory_reader._root)
+        except Exception as ex:
+            raise DefinitionLoaderException(self._directory_reader._root, ex)
 
     def _load(self) -> Sequence[TDefinition]:
         loaded_definitions = list()
@@ -125,8 +125,8 @@ class DefinitionLoader:
                 for raw_def in raw_definitions:
                     new_defs = self._parse_definitions(raw_def)
                     loaded_definitions.extend(new_defs)
-            except:
-                raise DefinitionLoaderException(def_path)
+            except Exception as ex:
+                raise DefinitionLoaderException(def_path, ex)
         logger.info(f"{type(self)} loaded {len(loaded_definitions)} entries.")
         return loaded_definitions
 
@@ -153,7 +153,7 @@ class DefinitionLoader:
                 loaded_template_definitions[definition[self._id_key]] = definition
         return loaded_template_definitions
 
-    def _load_endpoint_definitions_from_api(
+    def _load_endpoint_definitions_from_api(  # noqa: C901
         self, raw_api_definitions: Sequence[Mapping], template_definitions: Mapping[str, Mapping]
     ) -> Sequence[TDefinition]:
         loaded_definitions = list()
@@ -201,19 +201,19 @@ class DefinitionLoader:
                     has_one_api = isinstance(apis, str)
                     if has_one_api:
                         apis = [apis]
-                    
+
                     endpoints = complete_definition["endpoint"]
                     has_one_endpoint = isinstance(endpoints, str)
                     if has_one_endpoint:
                         endpoints = [endpoints]
 
                     has_multiple_definitions = not (has_one_api and has_one_endpoint)
-                    
+
                     id = complete_definition["id"]
 
                     for idx, (api, endpoint) in enumerate(itertools.product(apis, endpoints)):
                         complete_definition["api"] = api
-                        complete_definition['endpoint'] = endpoint
+                        complete_definition["endpoint"] = endpoint
                         used_id = id
                         if has_multiple_definitions:
                             suffix = chr(ord("a") + idx)

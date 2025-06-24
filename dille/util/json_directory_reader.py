@@ -17,11 +17,7 @@ class DirectoryReaderException(Exception):
 
 
 class DirectoryReader:
-    def __init__(
-        self, root: Path | str,
-        path_filter: Optional[Callable[[Path], bool]] = None,
-        is_nested: bool = False
-    ):
+    def __init__(self, root: Path | str, path_filter: Optional[Callable[[Path], bool]] = None, is_nested: bool = False):
         if isinstance(root, str):
             root = Path(root)
         self._root = root
@@ -30,8 +26,7 @@ class DirectoryReader:
 
     def load(self) -> Sequence[Path, Mapping]:
         if not (self._root.exists() and self._root.is_dir()):
-            raise NotADirectoryError(
-                f"Cannot find ruleset directory: {self._root}")
+            raise NotADirectoryError(f"Cannot find ruleset directory: {self._root}")
         files = self._iterate_through_files(self._root)
         return files
 
@@ -50,7 +45,7 @@ class JsonDirectoryReader(DirectoryReader):
         root: Path | str,
         path_filter: Optional[Callable[[Path], bool]] = None,
         is_nested: bool = False,
-        is_jsonl: bool = False
+        is_jsonl: bool = False,
     ):
         super().__init__(root, path_filter, is_nested)
         self._is_jsonl = is_jsonl
@@ -62,8 +57,8 @@ class JsonDirectoryReader(DirectoryReader):
             parse = self._parse_json_from_file
         try:
             return parse(path)
-        except:
-            raise DirectoryReaderException(path)
+        except Exception as ex:
+            raise DirectoryReaderException(path, ex)
 
     def _parse_json_from_file(self, path: Path) -> Generator[Mapping, None, None]:
         with open(path, "r", encoding="utf-8") as json_file:

@@ -43,7 +43,7 @@ def _load_property_calculators() -> dict[str, Callable]:
             if name in property_calculators:
                 raise ValueError(f"Duplicate data generator name: '{name}'")
             property_calculators[name] = func
-    logger.info(f'Loaded {len(property_calculators)} property calculators')
+    logger.info(f"Loaded {len(property_calculators)} property calculators")
     return property_calculators
 
 
@@ -56,8 +56,7 @@ def _get_shadow_dataset(context: GuaranteeCalculationContext):
         try:
             shadow_dataset: pandas.DataFrame = loader(context.call_node)
         except Exception as e:
-            raise ShadowPropertyException(
-                f'Loading shadow dataset failed with "{func_id}"', e)
+            raise ShadowPropertyException(f'Loading shadow dataset failed with "{func_id}"', e)
         setattr(context.call_node, SHADOW_DS_KEY, shadow_dataset)
     return shadow_dataset
 
@@ -65,8 +64,7 @@ def _get_shadow_dataset(context: GuaranteeCalculationContext):
 def calculate_properties_with_shadow(context: GuaranteeCalculationContext) -> Any:
     calculators = _load_property_calculators()
     if context.property_name not in calculators:
-        raise ShadowPropertyException(
-            f'Could not find property calculator for "{context.property_name}"')
+        raise ShadowPropertyException(f'Could not find property calculator for "{context.property_name}"')
     calculator = calculators[context.property_name]
     shadow_dataset = _get_shadow_dataset(context)
     try:
@@ -81,6 +79,6 @@ def calculate_properties_with_shadow(context: GuaranteeCalculationContext) -> An
             # `PandasDataFrameObjectProxy`. After that, idk.
             prop = ObjectProxy(obj=prop)
         except Exception as e:
-            msg = f'Failed wrapping property {context.property_name} into ObjectProxy'
+            msg = f"Failed wrapping property {context.property_name} into ObjectProxy"
             raise ShadowPropertyException(msg, e)
     return prop

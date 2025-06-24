@@ -1,5 +1,3 @@
-
-
 from collections.abc import Callable
 from enum import Enum
 from typing import TypeVar
@@ -11,7 +9,7 @@ from dille.guarantees.calculators.shadow_properties.helper import preprocess_for
 
 IS_PROP_CALCULATOR_FLAG = "_is_property_calculator"
 
-T = TypeVar('T')
+T = TypeVar("T")
 
 Data = pandas.Series | pandas.DataFrame
 PropertyCalculator = Callable[[Data], T]
@@ -27,19 +25,18 @@ def shadow_property(
     rule_type: CalculatorType = CalculatorType.Series,
     is_numerical: bool = False,
     with_context: bool = False,
-    with_dataset: bool = False
+    with_dataset: bool = False,
 ) -> PropertyCalculator:
-    assert not is_numerical or (is_numerical and rule_type == CalculatorType.Series), \
-        f"You cannot set {is_numerical=} when {rule_type=}"
+    assert not is_numerical or (
+        is_numerical and rule_type == CalculatorType.Series
+    ), f"You cannot set {is_numerical=} when {rule_type=}"
 
     def decorator(property_calculator: PropertyCalculator):
         def wrapper(context: GuaranteeCalculationContext, data: Data) -> bool:
             if rule_type == CalculatorType.DataFrame:
-                assert context.target_column is None, \
-                    f"When {rule_type=}, target column cannot be set"
+                assert context.target_column is None, f"When {rule_type=}, target column cannot be set"
             elif rule_type == CalculatorType.Series:
-                assert context.target_column is not None, \
-                    f"When {rule_type=}, target column must be set"
+                assert context.target_column is not None, f"When {rule_type=}, target column must be set"
             # Preprocessing
             dataset = data
             if rule_type == CalculatorType.Series and isinstance(data, pandas.DataFrame):
@@ -49,12 +46,14 @@ def shadow_property(
             # Calculation
             kwargs = dict()
             if with_context:
-                kwargs['context'] = context
+                kwargs["context"] = context
             if with_dataset:
-                kwargs['dataset'] = dataset
+                kwargs["dataset"] = dataset
             prop = property_calculator(data, **kwargs)
             return prop
+
         calculator = wrapper
         setattr(calculator, IS_PROP_CALCULATOR_FLAG, True)
         return calculator
+
     return decorator
