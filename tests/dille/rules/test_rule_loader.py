@@ -9,7 +9,7 @@ from dille.rules.evaluator import RuleEvaluationContext
 from dille.rules.loading import RuleLoader
 from dille.rules.rule import Rule
 from dille.util.dynamic_imports import import_object
-from dille.util.json_directory_reader import JsonDirectoryReader
+from dille.util.json_directory_reader import JsonDirectoryReader, filter_underscored_files
 
 
 class TestRuleLoader:
@@ -17,7 +17,7 @@ class TestRuleLoader:
 
     def setup_method(self):
         default_config = DatasetApiConflictCheckerConfig()
-        reader = JsonDirectoryReader(default_config.rule_definition_path)
+        reader = JsonDirectoryReader(default_config.rule_definition_path, path_filter=filter_underscored_files)
         self.rule_reader = RuleLoader(reader)
 
     def test_load_rules(self):
