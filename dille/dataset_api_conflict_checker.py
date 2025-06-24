@@ -44,6 +44,7 @@ class DatasetApiConflictCheckerConfig:
     def __post_init__(self):
         if self.data_backend == "precomputed":
             assert self.precomputed_properties_path is not None
+        logger.info(self)
 
 
 class DatasetApiConflictChecker(BaseChecker):

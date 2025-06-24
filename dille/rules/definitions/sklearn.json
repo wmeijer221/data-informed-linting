@@ -280,7 +280,10 @@
                             "rule_name": "Decision Function Shape Configuration",
                             "evaluator_function": "dille.rules.evaluators.sklearn_svc.sklearn_svm_SVC_fit_multiclass_ovr",
                             "description": "For multiclass, decision_function_shape='ovr' converts OVO to OVR decision values. Tie-breaking adds computational cost.",
-                            "id": "DILSKSPRP0021"
+                            "id": "DILSKSPRP0021",
+                            "variables": {
+                                "target": "y"
+                            }
                         },
                         {
                             "id": "DILSKSPRF0022",

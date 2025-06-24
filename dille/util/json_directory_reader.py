@@ -33,7 +33,7 @@ class DirectoryReader:
     def _iterate_through_files(self, path: Path) -> Generator[Mapping, None, None]:
         for entry in path.iterdir():
             if entry.is_file():
-                if self._path_filter and self._path_filter(entry):
+                if self._path_filter is None or (self._path_filter and self._path_filter(entry)):
                     yield entry
             elif self._is_nested and entry.is_dir():
                 yield from self._iterate_through_files(entry)
