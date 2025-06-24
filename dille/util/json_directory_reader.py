@@ -1,9 +1,8 @@
-from collections.abc import Mapping, Sequence, Generator
-from dataclasses import dataclass
+from collections.abc import Mapping, Sequence, Generator, Callable
 import json
 import logging
 from pathlib import Path
-from typing import Tuple
+from typing import Tuple, Optional
 
 logger = logging.getLogger(__name__)
 
@@ -18,10 +17,15 @@ class DirectoryReaderException(Exception):
 
 
 class DirectoryReader:
-    def __init__(self, root: Path | str, is_nested: bool = False):
+    def __init__(
+        self, root: Path | str,
+        path_filter: Optional[Callable[[Path], bool]] = None,
+        is_nested: bool = False
+    ):
         if isinstance(root, str):
             root = Path(root)
         self._root = root
+        self._path_filter = path_filter
         self._is_nested = is_nested
 
     def load(self) -> Sequence[Path, Mapping]:
@@ -34,14 +38,21 @@ class DirectoryReader:
     def _iterate_through_files(self, path: Path) -> Generator[Mapping, None, None]:
         for entry in path.iterdir():
             if entry.is_file():
-                yield entry
+                if self._path_filter and self._path_filter(entry):
+                    yield entry
             elif self._is_nested and entry.is_dir():
                 yield from self._iterate_through_files(entry)
 
 
 class JsonDirectoryReader(DirectoryReader):
-    def __init__(self, root: Path | str, is_nested: bool = False, is_jsonl: bool = False):
-        super().__init__(root, is_nested)
+    def __init__(
+        self,
+        root: Path | str,
+        path_filter: Optional[Callable[[Path], bool]] = None,
+        is_nested: bool = False,
+        is_jsonl: bool = False
+    ):
+        super().__init__(root, path_filter, is_nested)
         self._is_jsonl = is_jsonl
 
     def _parse_from_file(self, path: Path) -> Generator[Mapping, None, None]:
@@ -71,3 +82,8 @@ class JsonDirectoryReader(DirectoryReader):
         j_data = list(j_data)
 
         return j_data
+
+
+def filter_underscored_files(path: Path) -> bool:
+    is_kept = not path.name.startswith("_")
+    return is_kept

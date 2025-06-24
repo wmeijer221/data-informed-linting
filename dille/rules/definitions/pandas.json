@@ -38,16 +38,16 @@
         {
             "version": "2.2.3",
             "api": "pandas",
+            "variables": {
+                "target": "data"
+            },
             "rules": [
                 {
                     "endpoint": "get_dummies",
                     "rules": [
                         {
                             "inherits": "TMPLF100",
-                            "id": "DILPAGETA0000",
-                            "variables": {
-                                "target": "data"
-                            }
+                            "id": "DILPAGETA0000"
                         },
                         {
                             "importance": "Medium",

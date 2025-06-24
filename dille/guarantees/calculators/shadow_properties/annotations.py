@@ -44,7 +44,7 @@ def shadow_property(
             dataset = data
             if rule_type == CalculatorType.Series and isinstance(data, pandas.DataFrame):
                 data = data[context.target_column]
-            if is_numerical:
+            if rule_type == CalculatorType.Series and is_numerical:
                 data = preprocess_for_numerical_operation(data)
             # Calculation
             kwargs = dict()

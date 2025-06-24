@@ -2,7 +2,8 @@
     "template_rules": [
         {
             "variables": {
-                "labels": "y"
+                "labels": "y",
+                "target": "y"
             },
             "rules": [
                 {
@@ -59,10 +60,7 @@
                     "rule_name": "Data Has Equal Ranges",
                     "evaluator_function": "dille.rules.evaluators.basics.no_unequal_ranges",
                     "description": "The data must have equal ranges for all features. The fit method will fail if this is not satisfied.",
-                    "id": "TMPLF007",
-                    "variables": {
-                        "target": "X"
-                    }
+                    "id": "TMPLF007"
                 },
                 {
                     "rule_name": "Unsupported Sparse Predict Data",
@@ -122,10 +120,40 @@
     "concrete_rules": [
         {
             "version": "1.6.1",
+            "api": "sklearn.ensemble",
+            "rules": [
+                {
+                    "endpoint": "RandomForestClassifier",
+                    "rules": [
+                        {
+                            "id": "DILSKRFRF0001",
+                            "rule_name": "Hyperparameter Compatibility",
+                            "importance": "Critical",
+                            "description": "Criterion must be in [gini, entropy, log_loss].",
+                            "evaluator_function": "dille.rules.evaluators.basics.no_hyperparameter_incompatibility",
+                            "variables": {
+                                "expected_hyperparameters": {
+                                    "criterion": [
+                                        "gini",
+                                        "entropy",
+                                        "log_loss"
+                                    ]
+                                }
+                            }
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "version": "1.6.1",
             "api": "sklearn.ensemble.RandomForestClassifier",
             "rules": [
                 {
                     "endpoint": "fit",
+                    "variables": {
+                        "target": "X"
+                    },
                     "rules": [
                         {
                             "inherits": "TMPLF000",
@@ -153,12 +181,18 @@
                         },
                         {
                             "id": "DILSKRFIF0012",
-                            "inherits": "TMPLF004"
+                            "inherits": "TMPLF004",
+                            "variables": {
+                                "target": "y"
+                            }
                         }
                     ]
                 },
                 {
                     "endpoint": "predict",
+                    "variables": {
+                        "target": "X"
+                    },
                     "rules": [
                         {
                             "inherits": "TMPLF011",
@@ -166,17 +200,6 @@
                                 "other": "sklearn.ensemble.RandomForestClassifier.fit"
                             },
                             "id": "DILSKRPRF0013"
-                        }
-                    ]
-                },
-                {
-                    "endpoint": "feature_importances_",
-                    "rules": [
-                        {
-                            "rule_name": "High Cardinality Sensitivity of Gini Impurity",
-                            "description": "Impurity-based feature importance (feature_importances_) may be biased toward high-cardinality features. Use permutation importance for more reliable metrics.",
-                            "inherits": "TMPLF003",
-                            "id": "DILSKRFEF0014"
                         }
                     ]
                 }
@@ -204,7 +227,10 @@
                         },
                         {
                             "id": "DILSKSFIF0016",
-                            "inherits": "TMPLF004"
+                            "inherits": "TMPLF004",
+                            "variables": {
+                                "target": "y"
+                            }
                         },
                         {
                             "id": "DILSKSFIF0017",
@@ -311,7 +337,10 @@
                         {
                             "inherits": "TMPLF011",
                             "variables": {
-                                "other": ["sklearn.preprocessing.StandardScaler.fit", "sklearn.preprocessing.StandardScaler.fit_transform"]
+                                "other": [
+                                    "sklearn.preprocessing.StandardScaler.fit",
+                                    "sklearn.preprocessing.StandardScaler.fit_transform"
+                                ]
                             },
                             "id": "DILSKSTRF0028"
                         },
@@ -336,7 +365,10 @@
                             "description": "The input data of the fit and predict methods must have a similar distribution (mean and variance/standard deviation).",
                             "evaluator_function": "dille.rules.evaluators.sklearn_standard_scaler.mean_and_variance_are_similar",
                             "variables": {
-                                "other": ["sklearn.preprocessing.StandardScaler.fit", "sklearn.preprocessing.StandardScaler.fit_transform"],
+                                "other": [
+                                    "sklearn.preprocessing.StandardScaler.fit",
+                                    "sklearn.preprocessing.StandardScaler.fit_transform"
+                                ],
                                 "other_target": "X",
                                 "min_p_value": 0.05
                             }

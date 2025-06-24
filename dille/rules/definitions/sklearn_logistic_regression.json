@@ -168,6 +168,9 @@
         {
             "api": "sklearn.linear_model.LogisticRegression",
             "version": "1.6.1",
+            "variables": {
+                "target": "X"
+            },
             "rules": [
                 {
                     "endpoint": "fit",
@@ -183,7 +186,10 @@
                             "rule_name": "No Multiclass",
                             "evaluator_function": "dille.rules.evaluators.basics.no_multiclass_support",
                             "description": "Multiclass classification is not supported when solver=[liblinear, newton-cholesky], use [newton-cg, sag, saga, lbfgs].",
-                            "id": "DILSKLFIF0039"
+                            "id": "DILSKLFIF0039",
+                            "variables": {
+                                "target": "y"
+                            }
                         },
                         {
                             "id": "DILSKLFIF0040",
@@ -210,14 +216,20 @@
                             "importance": "Critical",
                             "rule_name": "Valid Target Classes",
                             "evaluator_function": "dille.rules.evaluators.basics.more_than_one_label",
-                            "description": "Target vector y must contain at least 2 unique classes for classification. Single-class input is invalid."
+                            "description": "Target vector y must contain at least 2 unique classes for classification. Single-class input is invalid.",
+                            "variables": {
+                                "target": "y"
+                            }
                         },
                         {
                             "id": "DILSKLFIF0043",
                             "importance": "Critical",
                             "rule_name": "Consistent Sample Size",
                             "evaluator_function": "dille.rules.evaluators.basics.require_consistent_sample_size",
-                            "description": "Number of samples in X (n_samples) must match length of target vector y."
+                            "description": "Number of samples in X (n_samples) must match length of target vector y.",
+                            "variables": {
+                                "other_target": "y"
+                            }
                         },
                         {
                             "id": "DILSKLFIF0044",
@@ -246,7 +258,10 @@
                         },
                         {
                             "id": "DILSKLFIF0047",
-                            "inherits": "TMPLF023"
+                            "inherits": "TMPLF023",
+                            "variables": {
+                                "target": "y"
+                            }
                         }
                     ]
                 }

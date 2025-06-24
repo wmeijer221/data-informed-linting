@@ -55,9 +55,10 @@ def generate_id(api: str) -> str:
         cls = parts[-2]
         if has_capital(cls):
             cls = to_acr(cls)
-            endpoint = "".join((cls[0], endpoint[:2]))
-    padding = "XXXXX"
-    key = "".join((module[:2], endpoint[:3]))
+            endpoint = "".join((cls[0:2], endpoint[:2]))
+    print(endpoint)
+    padding = "XXXXXXX"
+    key = "".join((module[:3], endpoint[:4]))
     key = "".join((key, padding[len(key):]))
     key = f"DIL{key}"
     return key
@@ -101,11 +102,12 @@ def generate_with(reader: JsonDirectoryReader, rule_reader: RuleLoader):
             print()
 
 
-default_config = DatasetApiConflictCheckerConfig()
-reader = JsonDirectoryReader(default_config.rule_definition_path)
-rule_reader = RuleLoader(reader)
-generate_with(reader, rule_reader)
+# default_config = DatasetApiConflictCheckerConfig()
+# reader = JsonDirectoryReader(default_config.rule_definition_path)
+# rule_reader = RuleLoader(reader)
+# generate_with(reader, rule_reader)
 
-reader = JsonDirectoryReader(default_config.guarantee_definition_path)
-guarantee_reader = GuaranteeLoader(reader)
-generate_with(reader, guarantee_reader)
+# reader = JsonDirectoryReader(default_config.guarantee_definition_path)
+# guarantee_reader = GuaranteeLoader(reader)
+# generate_with(reader, guarantee_reader)
+print(generate_id('sklearn.preprocessing.LabelEncoder.fit'))

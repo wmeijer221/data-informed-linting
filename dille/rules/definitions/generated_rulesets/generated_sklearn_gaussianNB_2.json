@@ -1,0 +1,70 @@
+[
+    {
+        "id": "SKGNB006",
+        "api": "sklearn.naive_bayes.GaussianNB",
+        "endpoint": "fit",
+        "version": "1.6.1",
+        "importance": "Recommended",
+        "rule_name": "SevereSkewWarning",
+        "evaluator_function": "dille.rules.evaluators.sklearn_nb.warn_feature_skew",
+        "description": "Severely skewed features (|skewness| > 2) violate Gaussian distribution assumption. Consider transformation (log, Box-Cox) or different model.",
+        "threshold": 2.0
+    },
+    {
+        "id": "SKGNB008",
+        "api": "sklearn.naive_bayes.GaussianNB",
+        "endpoint": "fit",
+        "version": "1.6.1",
+        "importance": "Recommended",
+        "rule_name": "MultimodalFeatureWarning",
+        "evaluator_function": "dille.rules.evaluators.sklearn_nb.warn_multimodal_features",
+        "description": "Features with strong multimodality (≥3 distinct peaks) violate single-Gaussian assumption. Consider feature engineering or different model.",
+        "threshold": 3
+    },
+    {
+        "id": "SKGNB010",
+        "api": "sklearn.naive_bayes.GaussianNB",
+        "endpoint": "fit",
+        "version": "1.6.1",
+        "importance": "Recommended",
+        "rule_name": "OutlierSensitivityWarning",
+        "evaluator_function": "dille.rules.evaluators.sklearn_nb.warn_outlier_sensitivity",
+        "description": "GaussianNB is highly sensitive to outliers as they disproportionately affect mean/variance estimates. Verify using robust methods.",
+        "threshold": {
+            "z_score": 3.0
+        }
+    },
+    {
+        "id": "SKGNB011",
+        "api": "sklearn.naive_bayes.GaussianNB",
+        "endpoint": "fit",
+        "version": "1.6.1",
+        "importance": "Recommended",
+        "rule_name": "KurtosisWarning",
+        "evaluator_function": "dille.rules.evaluators.sklearn_nb.warn_kurtosis",
+        "description": "High kurtosis (>5) indicates heavy-tailed distributions violating Gaussian assumption. Consider transformation or different model.",
+        "threshold": 5.0
+    },
+    {
+        "id": "SKGNB012",
+        "api": "sklearn.naive_bayes.GaussianNB",
+        "endpoint": "fit",
+        "version": "1.6.1",
+        "importance": "Critical",
+        "rule_name": "VarianceFloorRequirement",
+        "evaluator_function": "dille.rules.evaluators.sklearn_nb.require_min_feature_variance",
+        "description": "Features must have variance > 1e-9 to avoid division-by-zero in probability calculations. Near-constant features are invalid.",
+        "threshold": 1e-9
+    },
+    {
+        "id": "SKGNB013",
+        "api": "sklearn.naive_bayes.GaussianNB",
+        "endpoint": "fit",
+        "version": "1.6.1",
+        "importance": "Recommended",
+        "rule_name": "CorrelationIgnoranceWarning",
+        "evaluator_function": "dille.rules.evaluators.sklearn_nb.warn_high_feature_correlation",
+        "description": "Feature correlations >0.7 violate naive independence assumption. Consider feature selection or different model.",
+        "threshold": 0.7
+    }
+]

@@ -1,0 +1,62 @@
+{
+    "concrete_rules": [
+        {
+            "version": "1.7.0",
+            "api": "sklearn.preprocessing.LabelEncoder",
+            "rules": [
+                {
+                    "endpoint": [
+                        "fit",
+                        "fit_transform"
+                    ],
+                    "variables": {
+                        "target": "y"
+                    },
+                    "rules": [
+                        {
+                            "id": "DILSKLLAFI0001",
+                            "importance": "Critical",
+                            "rule_name": "Dimension must be 1D",
+                            "evaluator_function": "dille.rules.evaluators.basics.require_shape",
+                            "description": "Target vector must be 1-dimensional with shape.",
+                            "variables": {
+                                "length": 1
+                            }
+                        },
+                        {
+                            "id": "DILSKLLAFI0002",
+                            "importance": "Critical",
+                            "rule_name": "No Missing Values",
+                            "evaluator_function": "dille.rules.evaluators.basics.no_missing_data",
+                            "description": "Input data must not contain NaN, infinity, or missing values."
+                        },
+                        {
+                            "importance": "Critical",
+                            "rule_name": "Data Is Categorical",
+                            "evaluator_function": "dille.rules.evaluators.basics.data_is_categorical",
+                            "description": "The input data must be categorical",
+                            "id": "DILSKLLAFI0003"
+                        },
+                        {
+                            "id": "DILSKLLAFI0004",
+                            "importance": "Low",
+                            "rule_name": "Encoding One Class",
+                            "evaluator_function": "dille.rules.evaluators.basics.more_than_one_label",
+                            "description": "Input y must contain at least 1 unique class. Empty inputs or all-identical values are invalid."
+                        },
+                        {
+                            "importance": "Medium",
+                            "rule_name": "Sensitivity To High Cardinality",
+                            "evaluator_function": "dille.rules.evaluators.basics.no_high_cardinality",
+                            "description": "The cardinality of the used input features is too large.",
+                            "id": "DILSKLLAFI0005",
+                            "variables": {
+                                "max_cardinality": 100
+                            }
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

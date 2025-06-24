@@ -1,0 +1,154 @@
+{
+    "concrete_rules": [
+        {
+            "version": "2.2.3",
+            "api": "sklearn.naive_bayes.GaussianNB",
+            "rules": [
+                {
+                    "endpoint": [
+                        "fit",
+                        "partial_fit"
+                    ],
+                    "rules": [
+                        {
+                            "importance": "Critical",
+                            "rule_name": "Input Must Be A Matrix",
+                            "evaluator_function": "dille.rules.evaluators.basics.input_must_be_matrix",
+                            "description": "Input must be 2D array-like of shape (n_samples, n_features). Single-feature data requires reshape to (n_samples, 1).",
+                            "id": "DILSKLGAU0001",
+                            "variables": {
+                                "target": "X"
+                            }
+                        },
+                        {
+                            "id": "DILSKLGAU0002",
+                            "importance": "Critical",
+                            "rule_name": "No Missing Values",
+                            "evaluator_function": "dille.rules.evaluators.basics.no_missing_data",
+                            "description": "Input data (X and y) must not contain NaN, infinity, or missing values. GaussianNB requires complete data.",
+                            "variables": {
+                                "target": [
+                                    "X",
+                                    "y"
+                                ]
+                            }
+                        },
+                        {
+                            "id": "DILSKLGAU0003",
+                            "importance": "Critical",
+                            "rule_name": "Valid Target Classes",
+                            "evaluator_function": "dille.rules.evaluators.basics.more_than_one_label",
+                            "description": "Target vector y must contain at least 2 unique classes for classification. Single-class input is invalid.",
+                            "variables": {
+                                "target": "y"
+                            }
+                        },
+                        {
+                            "id": "DILSKLFIF004",
+                            "importance": "Critical",
+                            "rule_name": "Consistent Sample Size",
+                            "evaluator_function": "dille.rules.evaluators.basics.require_consistent_sample_size",
+                            "description": "Number of samples in X (n_samples) must match length of target vector y.",
+                            "variables": {
+                                "target": "X",
+                                "other_target": "y"
+                            }
+                        },
+                        {
+                            "id": "DILSKLFIF005",
+                            "importance": "Low",
+                            "rule_name": "Low Feature Variance",
+                            "evaluator_function": "dille.rules.evaluators.basics.require_greater_than",
+                            "description": "Constant features (variance ≈ 0) provide no discriminative information and may cause numerical instability. Consider removing them.",
+                            "variables": {
+                                "target": "X",
+                                "property": "variance",
+                                "threshold": 1e-8
+                            }
+                        },
+                        {
+                            "id": "DILSKLFIF006",
+                            "importance": "High",
+                            "rule_name": "Low Skew",
+                            "evaluator_function": "dille.rules.evaluators.basics.require_less_than",
+                            "description": "Severely skewed features (|skewness| > 2) violate Gaussian assumption. Consider transformation (log, Box-Cox) or different model.",
+                            "variables": {
+                                "target": "X",
+                                "property": "skew",
+                                "threshold": 2
+                            }
+                        },
+                        {
+                            "rule_name": "Requires Numeric Data",
+                            "importance": "Critical",
+                            "description": "Input data must be numeric.",
+                            "evaluator_function": "dille.rules.evaluators.basics.is_numeric_data",
+                            "id": "DILSKLFIF007",
+                            "variables": {
+                                "target": "X"
+                            }
+                        },
+                        {
+                            "importance": "High",
+                            "rule_name": "Input Data Must Have Normal Distribution",
+                            "evaluator_function": "dille.rules.evaluators.basics.is_normally_distributed",
+                            "description": "The input features must be approximately normally distributed.",
+                            "variables": {
+                                "target": "X",
+                                "max_p_value": 0.05
+                            },
+                            "id": "DILSKLFIF008"
+                        },
+                        {
+                            "importance": "Critical",
+                            "rule_name": "Target classes must be balanced",
+                            "evaluator_function": "dille.rules.evaluators.basics.no_class_imbalance",
+                            "description": "The predicted variable must have balanced classes.",
+                            "id": "DILSKLFIF009",
+                            "variables": {
+                                "max_p_value": 0.05,
+                                "max_imbalance_ratio": 1.65,
+                                "target": "y"
+                            }
+                        },
+                        {
+                            "importance": "Medium",
+                            "id": "DILSKLFIF010",
+                            "rule_name": "Outlier Sensitivity",
+                            "evaluator_function": "dille.rules.evaluators.basics.require_less_than",
+                            "description": "GaussianNB is sensitive to outliers as they affect mean/variance estimates. Check for outliers using IQR or Z-score methods.",
+                            "variables": {
+                                "target": "X",
+                                "property": "max_z_score",
+                                "threshold": 3.0
+                            }
+                        },
+                        {
+                            "id": "DILSKLFIF011",
+                            "importance": "High",
+                            "rule_name": "Low Kurtosis",
+                            "evaluator_function": "dille.rules.evaluators.basics.require_less_than",
+                            "description": "High kurtosis (>5) indicates heavy-tailed distributions violating Gaussian assumption. Consider transformation or different model.",
+                            "variables": {
+                                "target": "X",
+                                "property": "kurtosis",
+                                "threshold": 5
+                            }
+                        },
+                        {
+                            "id": "DILSKLFIF012",
+                            "importance": "High",
+                            "rule_name": "No High Correlation",
+                            "evaluator_function": "dille.rules.evaluators.sklearn_logistic_regression.no_high_correlation",
+                            "description": "Features should be linearly independent (no perfect multicollinearity). High correlation numbers may cause convergence issues. Remove correlated features or apply regularization.",
+                            "variables": {
+                                "max_correlation": 0.7,
+                                "target": "X"
+                            }
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

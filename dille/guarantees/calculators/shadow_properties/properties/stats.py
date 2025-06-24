@@ -30,7 +30,7 @@ def anderson(data: Series):
 @shadow_property(is_numerical=True, with_dataset=True)
 def pearson(data: Series, dataset: DataFrame):
     prop = dict()
-    for col in data.columns:
+    for col in dataset.columns:
         other_data = preprocess_for_numerical_operation(
             dataset[col])
         prop[col] = data.corr(other_data, method='pearson')
@@ -40,7 +40,7 @@ def pearson(data: Series, dataset: DataFrame):
 @shadow_property(is_numerical=True, with_dataset=True)
 def spearman(data: Series, dataset: DataFrame):
     prop = dict()
-    for col in data.columns:
+    for col in dataset.columns:
         other_data = preprocess_for_numerical_operation(
             dataset[col])
         prop[col] = data.corr(other_data, method='spearman')
@@ -50,8 +50,26 @@ def spearman(data: Series, dataset: DataFrame):
 @shadow_property(is_numerical=True, with_dataset=True)
 def kendall(data: Series, dataset: DataFrame):
     prop = dict()
-    for col in data.columns:
+    for col in dataset.columns:
         other_data = preprocess_for_numerical_operation(
             dataset[col])
         prop[col] = data.corr(other_data, method='kendall')
     return prop
+
+
+@shadow_property(is_numerical=True)
+def max_z_score(data: Series):
+    mn = data.mean()
+    _std = data.std()
+    if _std == 0:
+        max_z = 0
+    else:
+        z_scores = (data - mn) / _std
+        max_z = z_scores.abs().max()
+    return max_z
+
+
+@shadow_property(is_numerical=True)
+def kurtosis(data: Series):
+    kurt = stats.kurtosis(data)
+    return kurt

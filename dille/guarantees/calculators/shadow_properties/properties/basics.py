@@ -7,10 +7,10 @@ from dille.util.serialization.pandas_object_proxy import PandasSeriesObjectProxy
 
 @shadow_property(rule_type=CalculatorType.SeriesOrDataFrame, with_context=True)
 def columns(data: DataFrame | Series, context: GuaranteeCalculationContext):
-    if isinstance(data, DataFrame):
-        return data.columns
-    else:
+    if context.target_column is not None:
         return [context.target_column]
+    else:
+        return data.columns
 
 
 @shadow_property(rule_type=CalculatorType.SeriesOrDataFrame)

@@ -15,10 +15,7 @@ class Definition:
     variables: Optional[Mapping[str, T]] = None
 
     def get_variable(self, key: str) -> T:
-        if self.variables is None:
-            raise ValueError(
-                f"Variables are not defined in {self.__class__.__name__} {self.id}")
-        if key not in self.variables:
+        if self.variables is None or key not in self.variables:
             raise KeyError(
                 f'Variable "{key}" is not defined in rule {self.__class__.__name__} {self.id}')
         var = self.variables[key]

@@ -17,7 +17,7 @@ class TestSklearnRandomForest(pylint.testutils.CheckerTestCase):
     def test_evaluate_external_script(self):
         """Message should be added if there is a chain indexing on pandas dataframe."""
 
-        with open("data/ahmedabdullah77_notebook91329a57a8/code_preprocessed.py", "r") as file:
+        with open("data/script_2/abiyyusetrayana_prediksi-diabetes.py", "r") as file:
             script = file.read()
 
         module = astroid.parse(script)

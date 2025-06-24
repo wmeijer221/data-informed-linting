@@ -18,7 +18,8 @@ def preserve_column_order(context: RuleEvaluationContext) -> bool:
     current method doesn't match the one specified a previous call.
     """
 
-    my_source = context.kwargs.get("X")
+    target = context.rule.get_variable('target')
+    my_source = context.kwargs.get(target)
     my_columns = context.property_helper.get_property_unsafe(
         my_source, "columns")
 
@@ -41,7 +42,7 @@ def preserve_column_order(context: RuleEvaluationContext) -> bool:
 
 
 def no_class_imbalance(context: RuleEvaluationContext) -> bool:
-    target_class = "y"
+    target_class = context.rule.get_variable('target')
     target_input = context.kwargs.get(target_class)
     value_counts = context.property_helper.get_property_unsafe(
         target_input, "value_counts")
@@ -69,37 +70,39 @@ def no_class_imbalance(context: RuleEvaluationContext) -> bool:
 
 
 def no_multiclass_support(context: RuleEvaluationContext) -> bool:
-    source = context.kwargs.get("y")
+    target = context.rule.get_variable('target')
+    source = context.kwargs.get(target)
     nunique = context.property_helper.get_property_unsafe(source, "nunique")
     is_multiclass = nunique > 2
     return not is_multiclass
 
 
 def more_than_one_label(context: RuleEvaluationContext) -> bool:
-    source = context.kwargs.get("y")
+    target = context.rule.get_variable('target')
+    source = context.kwargs.get(target)
     nunique = context.property_helper.get_property_unsafe(source, "nunique")
     has_more_than_one_label = nunique > 1
     return has_more_than_one_label
 
 
 def no_multi_output_support(context: RuleEvaluationContext) -> bool:
-    source = context.kwargs.get("y")
+    target = context.rule.get_variable('target')
+    source = context.kwargs.get(target)
     shape = context.property_helper.get_property_unsafe(source, "shape")
     is_1d = len(shape) == 1 or (len(shape) > 1 and shape[1] > 1)
     return is_1d
 
 
-def no_missing_data(context: RuleEvaluationContext) -> bool:
-    source = context.kwargs.get("X")
-    cols = context.property_helper.get_property_unsafe(source, "columns")
+@dataframe_rule()
+def no_missing_data(
+        context: RuleEvaluationContext,
+        node: astroid.NodeNG,
+        column: str
+) -> bool:
     # TODO:Input data must not contain NaN, infinity, or missing values. Logistic regression requires complete data.
-
-    for col in cols:
-        hasna = context.property_helper.get_property_unsafe(
-            source, "hasna", col)
-        if hasna:
-            return False
-    return True
+    hasna = context.property_helper.get_property_unsafe(
+        node, "hasna", column)
+    return not hasna
 
 
 def require_shape(context: RuleEvaluationContext) -> bool:
@@ -125,27 +128,26 @@ def require_shape(context: RuleEvaluationContext) -> bool:
 
 
 def require_consistent_sample_size(context: RuleEvaluationContext) -> bool:
-    data = context.kwargs.get("X")
+    target = context.rule.get_variable('target')
+    data = context.kwargs.get(target)
     columns = context.property_helper.get_property_unsafe(data, "columns")
     first_col = columns[0]
     data_shape = context.property_helper.get_property_unsafe(
         data, "shape", first_col)
-    labels = context.kwargs.get("y")
+    other_target = context.rule.get_variable('other_target')
+    labels = context.kwargs.get(other_target)
     label_shape = context.property_helper.get_property_unsafe(labels, "shape")
     same_row_count = data_shape[0] == label_shape[0]
     return same_row_count
 
 
-def no_high_cardinality(context: RuleEvaluationContext) -> bool:
-    source = context.kwargs.get("X")
-    cols = context.property_helper.get_property_unsafe(source, "columns")
+@dataframe_rule()
+def no_high_cardinality(context: RuleEvaluationContext, source: astroid.NodeNG, column: str) -> bool:
     max_cardinality = context.rule.get_variable("max_cardinality")
-    for col in cols:
-        nunique = context.property_helper.get_property_unsafe(
-            source, "nunique", col)
-        if nunique > max_cardinality:
-            return False
-    return True
+    nunique = context.property_helper.get_property_unsafe(
+        source, "nunique", column)
+    is_small_enough = nunique <= max_cardinality
+    return is_small_enough
 
 
 @dataframe_rule(mn=None, mx=None)
@@ -187,7 +189,6 @@ def predict_data_cannot_be_sparse_when_fit_data_is_dense(context: RuleEvaluation
     raise NotImplementedError("Not Implemented")
 
 
-
 @dataframe_rule()
 def data_is_categorical(context: RuleEvaluationContext, node: astroid.NodeNG, column: str) -> bool:
     dtype = context.property_helper.get_property_unsafe(node, "dtype", column)
@@ -213,10 +214,12 @@ def is_numeric_data(context: RuleEvaluationContext, node: astroid.NodeNG, column
 
 def input_must_be_matrix(context: RuleEvaluationContext) -> bool:
     # TODO: I don't think this rule works, as the length of the shape is always 2?
-    source = context.kwargs.get("X")
+    target = context.rule.get_variable('target')
+    source = context.kwargs.get(target)
     columns = context.property_helper.get_property_unsafe(source, "columns")
     first = columns[0]
-    first_shape = context.property_helper.get_property_unsafe(source, "shape", first)
+    first_shape = context.property_helper.get_property_unsafe(
+        source, "shape", first)
     shape = (first_shape[0], len(columns))
     is_matrix = len(shape) == 2
     return is_matrix
@@ -263,7 +266,8 @@ def no_hyperparameter_incompatibility(context: RuleEvaluationContext) -> bool:
 
 
 def _has_expected_parameters(call_node: astroid.Call, context: RuleEvaluationContext) -> bool:
-    expected_hyperparameters = context.rule.get_variable("expected_hyperparameters")
+    expected_hyperparameters = context.rule.get_variable(
+        "expected_hyperparameters")
     kwargs = extract_call_arguments_from_node(call_node)
     assert isinstance(expected_hyperparameters,
                       Mapping), "expected_hyperparameters in `variables` is not a mapping."
@@ -293,15 +297,42 @@ def require_within_integer_range(context: RuleEvaluationContext) -> bool:
     return False
 
 
-def must_have_value(context: RuleEvaluationContext) -> bool:
-    targ = context.rule.get_variable('target')
-    targ = context.kwargs.get(targ)
+@dataframe_rule()
+def require_greater_than(context: RuleEvaluationContext, node: astroid.NodeNG, column: str) -> bool:
+    prop_key = context.rule.get_variable("property")
+    threshold = context.rule.get_variable('threshold')
+    prop = context.property_helper.get_property_unsafe(node, prop_key, column)
+    high_enough = prop > threshold
+    return high_enough
+
+
+@dataframe_rule()
+def require_less_than(context: RuleEvaluationContext, node: astroid.NodeNG, column: str) -> bool:
+    prop_key = context.rule.get_variable("property")
+    threshold = context.rule.get_variable('threshold')
+    prop = context.property_helper.get_property_unsafe(node, prop_key, column)
+    low_enough = prop < threshold
+    return low_enough
+
+
+@dataframe_rule()
+def require_between(context: RuleEvaluationContext, node: astroid.NodeNG, column: str) -> bool:
+    prop_key = context.rule.get_variable("property")
+    bounds = context.rule.get_variable('threshold')
+    assert len(bounds) == 2, \
+        "Variable threshold must specify lower and upper bound as an array."
+    lower, upper = bounds
+    prop = context.property_helper.get_property_unsafe(node, prop_key, column)
+    low_enough = prop > lower and prop < upper
+    return low_enough
+
+
+@dataframe_rule()
+def must_have_value(context: RuleEvaluationContext, target: astroid.NodeNG, column: str) -> bool:
+    # TODO: Check if this actually works.
     target_prop = context.rule.get_variable('property')
     required_value = context.rule.get_variable('required_value')
-    cols = context.property_helper.get_property_unsafe(targ, "columns")
-    for col in cols:
-        value = context.property_helper.get_property_unsafe(
-            targ, target_prop, col)
-        if not value == required_value:
-            return False
-    return True
+    value = context.property_helper.get_property_unsafe(
+        target, target_prop, column)
+    is_correct_value = value == required_value
+    return is_correct_value
