@@ -58,7 +58,6 @@ class TestErrorOutput(pylint.testutils.CheckerTestCase):
 
                 self._collected_args.add((file_path, script, datasets))
         assert len(self._collected_args) > 0, "Did not collect any test cases"
-        
 
     def test_no_errors_in_rule_evaluation(self):
         rule_eval_file = "dille.rules.evaluator"
