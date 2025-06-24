@@ -1,27 +1,53 @@
+import importlib
+from collections.abc import Callable
+import inspect
+import pkgutil
 import logging
 from typing import Any
 
+from functools import cache
 import pandas
-import numpy
-from scipy import sparse, stats
 
 from dille.data_loading.rapid_csv import get_loader_from_key
 from dille.util.astroid.call_interface import get_function_id_from_call
 from dille.util.util import is_standard_object
 from dille.util.serialization.object_proxy import ObjectProxy
-from dille.util.serialization.pandas_object_proxy import PandasSeriesObjectProxy
 from dille.guarantees.calculator import GuaranteeCalculationContext
+from dille.guarantees.calculators.shadow_properties.annotations import IS_PROP_CALCULATOR_FLAG
 
 logger = logging.getLogger(__name__)
 
+SHADOW_DS_KEY = "_dille_shadow_dataset"
+SUBPACKAGE_NAME = "dille.guarantees.calculators.shadow_properties.properties"
 
-class ShadowDatasetLoaderException(Exception):
+
+class ShadowPropertyException(Exception):
     def __init__(self, *args):
         super().__init__(*args)
 
 
-def calculate_properties_with_shadow(context: GuaranteeCalculationContext) -> Any:
-    SHADOW_DS_KEY = "_dille_shadow_dataset"
+@cache
+def _load_property_calculators() -> dict[str, Callable]:
+    """Loads all data generator methods."""
+    subpackage = importlib.import_module(SUBPACKAGE_NAME)
+    subpackage_path = subpackage.__path__
+
+    property_calculators = dict()
+    for module_info in pkgutil.iter_modules(subpackage_path):
+        module_name = f"{SUBPACKAGE_NAME}.{module_info.name}"
+        module = importlib.import_module(module_name)
+        for name, func in inspect.getmembers(module, inspect.isfunction):
+            is_generator = getattr(func, IS_PROP_CALCULATOR_FLAG, False)
+            if not is_generator:
+                continue
+            if name in property_calculators:
+                raise ValueError(f"Duplicate data generator name: '{name}'")
+            property_calculators[name] = func
+    logger.info(f'Loaded {len(property_calculators)} property calculators')
+    return property_calculators
+
+
+def _get_shadow_dataset(context: GuaranteeCalculationContext):
     if hasattr(context.call_node, SHADOW_DS_KEY):
         shadow_dataset = getattr(context.call_node, SHADOW_DS_KEY)
     else:
@@ -30,84 +56,31 @@ def calculate_properties_with_shadow(context: GuaranteeCalculationContext) -> An
         try:
             shadow_dataset: pandas.DataFrame = loader(context.call_node)
         except Exception as e:
-            raise ShadowDatasetLoaderException(
+            raise ShadowPropertyException(
                 f'Loading shadow dataset failed with "{func_id}"', e)
         setattr(context.call_node, SHADOW_DS_KEY, shadow_dataset)
+    return shadow_dataset
 
-    if context.target_column is None:
-        # NOTE Debugging tip: if it fails due to a recursion thing, just wrap
-        # the obj in a `PandasSeriesObjectProxy`, if that doesn't work in a
-        # `PandasDataFrameObjectProxy`. After that, idk.
-        match (context.property_name):
-            case "shape":
-                prop = shadow_dataset.shape
-            case "columns":
-                prop = shadow_dataset.columns
-                prop = list(prop.values)
-            case "issparse":
-                prop = sparse.issparse(shadow_dataset)
-            case _:
-                raise ValueError(
-                    f"Cannot calculate property '{context.property_name}' for shadow dataset")
-    else:
-        shadow_series = shadow_dataset[context.target_column]
-        match (context.property_name):
-            case "value_counts":
-                prop = shadow_series.value_counts()
-                prop = PandasSeriesObjectProxy(obj=prop)
-                return prop
-            case "mean":
-                prop = shadow_series.mean()
-            case "std":
-                prop = shadow_series.std()
-            case 'sum':
-                prop = shadow_series.sum()
-            case "l2_norm":
-                prop = numpy.linalg.norm(shadow_series.dropna())
-            case "dtype":
-                prop = shadow_series.dtype.name
-            case "nunique":
-                prop = shadow_series.nunique()
-            case "shape":
-                prop = shadow_series.shape
-            case "min":
-                prop = shadow_series.min()
-            case "max":
-                prop = shadow_series.max()
-            case "hasna":
-                prop = shadow_series.hasnans
-            case "columns":
-                prop = [context.target_column]
-            case "shapiro":
-                prop = stats.shapiro(shadow_series)
-            case "anderson":
-                prop = stats.anderson(shadow_series)
-            case 'pearson':
-                prop = dict()
-                for col in shadow_dataset.columns:
-                    prop[col] = shadow_series.corr(
-                        shadow_dataset[col], method='pearson')
-            case 'spearman':
-                prop = dict()
-                for col in shadow_dataset.columns:
-                    prop[col] = shadow_series.corr(
-                        shadow_dataset[col], method='spearman')
-            case 'kendall':
-                prop = dict()
-                for col in shadow_dataset.columns:
-                    prop[col] = shadow_series.corr(
-                        shadow_dataset[col], method='kendall')
-            case "is_parseable_to_numeric":
-                return ~pandas.to_numeric(shadow_series, errors="coerce").isna().all()
-            case _:
-                raise ValueError(
-                    f"Cannot calculate property '{context.property_name}' for shadow dataset")
 
+def calculate_properties_with_shadow(context: GuaranteeCalculationContext) -> Any:
+    calculators = _load_property_calculators()
+    if context.property_name not in calculators:
+        raise ShadowPropertyException(
+            f'Could not find property calculator for "{context.property_name}"')
+    calculator = calculators[context.property_name]
+    shadow_dataset = _get_shadow_dataset(context)
+    try:
+        prop = calculator(context, shadow_dataset)
+    except Exception as ex:
+        msg = f"Calculating shadow property with {context} failed."
+        raise ShadowPropertyException(msg, ex)
     if not is_standard_object(prop) and not isinstance(prop, ObjectProxy):
         try:
+            # NOTE Debugging tip: if it fails due to a recursion thing, just wrap
+            # the obj in a `PandasSeriesObjectProxy`, if that doesn't work in a
+            # `PandasDataFrameObjectProxy`. After that, idk.
             prop = ObjectProxy(obj=prop)
         except Exception as e:
-            logger.error(e)
-            raise e
-
+            msg = f'Failed wrapping property {context.property_name} into ObjectProxy'
+            raise ShadowPropertyException(msg, e)
     return prop
