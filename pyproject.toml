@@ -52,6 +52,7 @@ pyspark-stubs = { version = "~3.0.0.post3" }
 pandas = "^2.2.3"
 regex = "^2024.11.6"
 scipy = "^1.15.2"
+scikit-learn = "^1.7.0"
 
 [tool.poetry.group.dev.dependencies]
 pytest = "^6.2.5"
