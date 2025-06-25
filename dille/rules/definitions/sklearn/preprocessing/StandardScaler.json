@@ -1,0 +1,122 @@
+{
+    "concrete_rules": [
+        {
+            "version": "1.6.1",
+            "api": "sklearn.preprocessing.StandardScaler",
+            "rules": [
+                {
+                    "endpoint": [
+                        "fit",
+                        "partial_fit",
+                        "fit_transform"
+                    ],
+                    "variables": {
+                        "target": "X"
+                    },
+                    "rules": [
+                        {
+                            "importance": "Critical",
+                            "rule_name": "Sparse Data Is Incompatible With Centering",
+                            "with_constructor_parameter": {
+                                "with_mean": true
+                            },
+                            "evaluator_function": "dille.rules.evaluators.basics.no_sparse_data",
+                            "description": "Centering (with_mean=True) is incompatible with sparse matrices. Sparse input will automatically set with_mean=False to prevent implicit densification.",
+                            "id": "DILSKSFIF0023"
+                        },
+                        {
+                            "rule_name": "Requires Numeric Data",
+                            "importance": "Critical",
+                            "description": "Input data must be numeric.",
+                            "evaluator_function": "dille.rules.evaluators.basics.is_numeric_data",
+                            "id": "DILSKSFIF0024"
+                        },
+                        {
+                            "rule_name": "Cannot Handle NaN Data",
+                            "importance": "Critical",
+                            "description": "Input data must not contain NaN values. Missing values must be imputed prior to scaling using SimpleImputer or similar.",
+                            "evaluator_function": "dille.rules.evaluators.basics.no_missing_data",
+                            "id": "DILSKSFIF0025"
+                        },
+                        {
+                            "importance": "Critical",
+                            "rule_name": "Input Must Be A Matrix",
+                            "evaluator_function": "dille.rules.evaluators.basics.input_must_be_matrix",
+                            "description": "Input must be 2D array-like of shape (n_samples, n_features). Single-feature data requires reshape to (n_samples, 1).",
+                            "id": "DILSKSFIF0026"
+                        },
+                        {
+                            "importance": "High",
+                            "rule_name": "Input Data Must Have Normal Distribution",
+                            "evaluator_function": "dille.rules.evaluators.basics.is_normally_distributed",
+                            "description": "The input features must be approximately normally distributed.",
+                            "variables": {
+                                "max_p_value": 0.05
+                            },
+                            "id": "DILSKSFIF0027"
+                        }
+                    ]
+                },
+                {
+                    "endpoint": [
+                        "transform",
+                        "fit_transform"
+                    ],
+                    "variables": {
+                        "target": "X"
+                    },
+                    "rules": [
+                        {
+                            "rule_name": "Preserve Column Order Between Calls",
+                            "importance": "Critical",
+                            "evaluator_function": "dille.rules.evaluators.basics.preserve_column_order",
+                            "description": "If input is a pandas DataFrame, feature names are preserved in output. Requires consistent column order between fit and transform calls.",
+                            "variables": {
+                                "other": [
+                                    "sklearn.preprocessing.StandardScaler.fit",
+                                    "sklearn.preprocessing.StandardScaler.fit_transform"
+                                ]
+                            },
+                            "id": "DILSKSTRF0028"
+                        },
+                        {
+                            "importance": "Low",
+                            "rule_name": "Dense Output Warning",
+                            "with_constructor_parameter": {
+                                "with_mean": true
+                            },
+                            "evaluator_function": "dille.rules.evaluators.basics.no_sparse_data",
+                            "description": "Transforming sparse matrices with with_mean=True forces dense output. Use with_mean=False to maintain sparsity at the cost of true standardization.",
+                            "id": "DILSKSTRP0029"
+                        },
+                        {
+                            "importance": "High",
+                            "rule_name": "Input Data Must Have Normal Distribution",
+                            "evaluator_function": "dille.rules.evaluators.basics.is_normally_distributed",
+                            "description": "The input features must be approximately normally distributed.",
+                            "variables": {
+                                "max_p_value": 0.05
+                            },
+                            "id": "DILSKSTRF0030"
+                        },
+                        {
+                            "id": "DILSKSTRP0031",
+                            "rule_name": "Input Distribution Must Me Similar",
+                            "importance": "High",
+                            "description": "The input data of the fit and predict methods must have a similar distribution (mean and variance/standard deviation).",
+                            "evaluator_function": "dille.rules.evaluators.sklearn_standard_scaler.mean_and_variance_are_similar",
+                            "variables": {
+                                "other": [
+                                    "sklearn.preprocessing.StandardScaler.fit",
+                                    "sklearn.preprocessing.StandardScaler.fit_transform"
+                                ],
+                                "other_target": "X",
+                                "min_p_value": 0.05
+                            }
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

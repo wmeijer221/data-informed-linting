@@ -1,0 +1,118 @@
+{
+    "concrete_rules": [
+        {
+            "version": "1.6.1",
+            "api": "sklearn.ensemble",
+            "rules": [
+                {
+                    "endpoint": "RandomForestClassifier",
+                    "rules": [
+                        {
+                            "id": "DILSKRFRF0001",
+                            "rule_name": "Hyperparameter Compatibility",
+                            "importance": "Critical",
+                            "description": "Criterion must be in [gini, entropy, log_loss].",
+                            "evaluator_function": "dille.rules.evaluators.basics.no_hyperparameter_incompatibility",
+                            "variables": {
+                                "expected_hyperparameters": {
+                                    "criterion": [
+                                        "gini",
+                                        "entropy",
+                                        "log_loss"
+                                    ]
+                                }
+                            }
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "version": "1.6.1",
+            "api": "sklearn.ensemble.RandomForestClassifier",
+            "rules": [
+                {
+                    "endpoint": "fit",
+                    "variables": {
+                        "target": "y"
+                    },
+                    "rules": [
+                        {
+                            "importance": "High",
+                            "rule_name": "No Multiclass Support",
+                            "evaluator_function": "dille.rules.evaluators.basics.no_multiclass_support",
+                            "without_constructor_parameter": {
+                                "monotonic_cst": null
+                            },
+                            "description": "Multiclass classification is not supported when using monotonic constraints (monotonic_cst). These require binary, single-output classification tasks and complete data.",
+                            "id": "DILSKRFIF0009"
+                        },
+                        {
+                            "importance": "High",
+                            "rule_name": "No Multi-output Support",
+                            "evaluator_function": "dille.rules.evaluators.basics.no_multi_output_support",
+                            "without_constructor_parameter": {
+                                "monotonic_cst": null
+                            },
+                            "description": "Multi-output classification is not supported when using monotonic constraints (monotonic_cst). These require binary, single-output classification tasks and complete data.",
+                            "id": "DILSKRFIF0010"
+                        },
+                        {
+                            "importance": "Critical",
+                            "rule_name": "Target classes must be balanced",
+                            "evaluator_function": "dille.rules.evaluators.basics.no_class_imbalance",
+                            "description": "The predicted variable must have balanced classes.",
+                            "id": "DILSKRFIF0012",
+                            "variables": {
+                                "max_p_value": 0.05,
+                                "max_imbalance_ratio": 1.65
+                            }
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "version": "1.6.1",
+            "api": "sklearn.ensemble.RandomForestClassifier",
+            "rules": [
+                {
+                    "endpoint": "fit",
+                    "variables": {
+                        "target": "X"
+                    },
+                    "rules": [
+                        {
+                            "rule_name": "Cannot Handle NaN Data",
+                            "importance": "Critical",
+                            "evaluator_function": "dille.rules.evaluators.basics.no_missing_data",
+                            "without_constructor_parameter": {
+                                "monotonic_cst": null
+                            },
+                            "description": "Using data with missing values is not supported when using monotonic constraints (monotonic_cst).",
+                            "id": "DILSKRFIF0011"
+                        }
+                    ]
+                },
+                {
+                    "endpoint": "predict",
+                    "variables": {
+                        "target": "X"
+                    },
+                    "rules": [
+                        {
+                            "rule_name": "Preserve Column Order Between Calls",
+                            "importance": "Critical",
+                            "evaluator_function": "dille.rules.evaluators.basics.preserve_column_order",
+                            "description": "If input is a pandas DataFrame, feature names are preserved in output. Requires consistent column order between fit and transform calls.",
+                            "variables": {
+                                "other": "sklearn.ensemble.RandomForestClassifier.fit"
+                            },
+                            "id": "DILSKRPRF0013"
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

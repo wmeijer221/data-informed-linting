@@ -1,0 +1,30 @@
+{
+    "concrete_rules": [
+        {
+            "version": "2.2.3",
+            "api": [
+                "pandas.DataFrame",
+                "pandas.core.frame.DataFrame"
+            ],
+            "rules": [
+                {
+                    "endpoint": "fillna",
+                    "rules": [
+                        {
+                            "importance": "Low",
+                            "rule_name": "Must Have NaN",
+                            "evaluator_function": "dille.rules.evaluators.basics.must_have_value",
+                            "description": "The dataset does not contain NaN, but is preprocessed for them.",
+                            "id": "DILPADFIF0007",
+                            "variables": {
+                                "target": "self",
+                                "property": "hasna",
+                                "required_value": true
+                            }
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

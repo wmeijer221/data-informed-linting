@@ -1,0 +1,117 @@
+{
+    "concrete_rules": [
+        {
+            "version": "1.6.1",
+            "api": "sklearn.svm.SVC",
+            "rules": [
+                {
+                    "endpoint": "fit",
+                    "variables": {
+                        "target": "y"
+                    },
+                    "rules": [
+                        {
+                            "importance": "Critical",
+                            "rule_name": "Target classes must be balanced",
+                            "evaluator_function": "dille.rules.evaluators.basics.no_class_imbalance",
+                            "description": "The predicted variable must have balanced classes.",
+                            "id": "DILSKSFIF0016",
+                            "variables": {
+                                "target": "y",
+                                "max_p_value": 0.05,
+                                "max_imbalance_ratio": 1.65
+                            }
+                        }
+                    ]
+                },
+                {
+                    "endpoint": "fit",
+                    "variables": {
+                        "target": "X"
+                    },
+                    "rules": [
+                        {
+                            "importance": "Critical",
+                            "with_constructor_parameter": {
+                                "kernel": "precomputed"
+                            },
+                            "rule_name": "Kernel Compatibility For Precomputed",
+                            "evaluator_function": "dille.rules.evaluators.sklearn_svc.require_square_matrix",
+                            "description": "For kernel='precomputed', input X must be a square matrix matching (n_samples, n_samples). Other kernels require (n_samples, n_features).",
+                            "id": "DILSKSFIF0015"
+                        },
+                        {
+                            "importance": "Critical",
+                            "rule_name": "Data Has Equal Scales",
+                            "evaluator_function": "dille.rules.evaluators.basics.no_unequal_scales",
+                            "description": "The data must have equal scales for all features. The fit method will fail if this is not satisfied.",
+                            "variables": {
+                                "threshold": 10
+                            },
+                            "id": "DILSKSFIF0017"
+                        },
+                        {
+                            "id": "DILSKSFIF0018",
+                            "importance": "Critical",
+                            "rule_name": "Data Has Equal Ranges",
+                            "evaluator_function": "dille.rules.evaluators.basics.no_unequal_ranges",
+                            "description": "The data must have equal ranges for all features. The fit method will fail if this is not satisfied."
+                        },
+                        {
+                            "importance": "High",
+                            "rule_name": "Performance Risk With High Dimensionality",
+                            "without_constructor_parameter": {
+                                "kernel": "linear"
+                            },
+                            "evaluator_function": "dille.rules.evaluators.basics.no_high_cardinality",
+                            "description": "Kernel choice significantly impacts performance: 'linear' for speed, 'rbf' for complex boundaries, 'poly' for polynomial relationships.",
+                            "id": "DILSKSFIP0019",
+                            "variables": {
+                                "max_cardinality": 30
+                            }
+                        },
+                        {
+                            "importance": "Medium",
+                            "rule_name": "Cache Size Optimization",
+                            "evaluator_function": "dille.rules.evaluators.sklearn_svc.increase_cache_size",
+                            "with_constructor_parameter": {
+                                "kernel": [
+                                    "rbf",
+                                    "poly",
+                                    "sigmoid"
+                                ]
+                            },
+                            "variables": {
+                                "min_cache_size": 10000
+                            },
+                            "description": "Larger cache_size improves performance by storing kernel computations, but requires sufficient memory.",
+                            "id": "DILSKSFIP0020"
+                        }
+                    ]
+                },
+                {
+                    "endpoint": "predict",
+                    "rules": [
+                        {
+                            "importance": "Medium",
+                            "rule_name": "Decision Function Shape Configuration",
+                            "evaluator_function": "dille.rules.evaluators.sklearn_svc.sklearn_svm_SVC_fit_multiclass_ovr",
+                            "description": "For multiclass, decision_function_shape='ovr' converts OVO to OVR decision values. Tie-breaking adds computational cost.",
+                            "id": "DILSKSPRP0021",
+                            "variables": {
+                                "target": "y"
+                            }
+                        },
+                        {
+                            "id": "DILSKSPRF0022",
+                            "rule_name": "Unsupported Sparse Predict Data",
+                            "importance": "Critical",
+                            "evaluator_function": "dille.rules.evaluators.basics.predict_data_cannot_be_sparse_when_fit_data_is_dense",
+                            "description": "Sparse input data must retain the same format during training and prediction."
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

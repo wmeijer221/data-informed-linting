@@ -1,0 +1,35 @@
+{
+    "concrete_rules": [
+        {
+            "version": "2.2.3",
+            "api": "pandas",
+            "variables": {
+                "target": "data"
+            },
+            "rules": [
+                {
+                    "endpoint": "get_dummies",
+                    "rules": [
+                        {
+                            "importance": "Critical",
+                            "rule_name": "Data Is Categorical",
+                            "evaluator_function": "dille.rules.evaluators.basics.data_is_categorical",
+                            "description": "The input data must be categorical",
+                            "id": "DILPAGETA0000"
+                        },
+                        {
+                            "importance": "Medium",
+                            "rule_name": "Sensitivity To High Cardinality",
+                            "evaluator_function": "dille.rules.evaluators.basics.no_high_cardinality",
+                            "description": "The cardinality of the used input features is too large.",
+                            "id": "DILPAGETA0001",
+                            "variables": {
+                                "max_cardinality": 100
+                            }
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}
