@@ -252,6 +252,16 @@
                             }
                         }
                     ]
+                },
+                {
+                    "endpoint": [
+                        "predict",
+                        "score"
+                    ],
+                    "variables": {
+                        "target": "X"
+                    },
+                    "rules": []
                 }
             ]
         }

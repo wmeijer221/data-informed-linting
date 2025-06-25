@@ -29,6 +29,11 @@ def nunique(data: Series):
 
 
 @shadow_property()
+def unique(data: Series):
+    return data.unique()
+
+
+@shadow_property()
 def hasna(data: Series):
     return data.hasnans
 

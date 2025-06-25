@@ -20,13 +20,16 @@ def preserve_column_order(context: RuleEvaluationContext) -> bool:
 
     target = context.rule.get_variable("target")
     my_source = context.kwargs.get(target)
-    my_columns = context.property_helper.get_property_unsafe(my_source, "columns")
+    my_columns = context.property_helper.get_property_unsafe(
+        my_source, "columns")
 
     other_method = context.rule.get_variable("other")
-    other_call = context.call_tracer.get_last_call_of_type(context.call_node, other_method)
+    other_call = context.call_tracer.get_last_call_of_type(
+        context.call_node, other_method)
     other_kwargs = extract_call_arguments_from_node(other_call)
     other_source = other_kwargs.get("X")
-    other_columns = context.property_helper.get_property_unsafe(other_source, "columns")
+    other_columns = context.property_helper.get_property_unsafe(
+        other_source, "columns")
 
     # Compares the two
     if len(my_columns) != len(other_columns):
@@ -41,7 +44,8 @@ def preserve_column_order(context: RuleEvaluationContext) -> bool:
 def no_class_imbalance(context: RuleEvaluationContext) -> bool:
     target_class = context.rule.get_variable("target")
     target_input = context.kwargs.get(target_class)
-    value_counts = context.property_helper.get_property_unsafe(target_input, "value_counts")
+    value_counts = context.property_helper.get_property_unsafe(
+        target_input, "value_counts")
 
     observed = list(value_counts.values)
     expected = [sum(observed) / len(observed)] * len(observed)
@@ -107,7 +111,8 @@ def require_shape(context: RuleEvaluationContext) -> bool:
         var = context.kwargs.get(var)
         columns = context.property_helper.get_property_unsafe(var, "columns")
         first_col = columns[0]
-        length = context.property_helper.get_property_unsafe(var, "shape", first_col)
+        length = context.property_helper.get_property_unsafe(
+            var, "shape", first_col)
         shape = (length[0], len(columns))
         shape = [ele for ele in shape if shape != 1]
         # TODO: Generalize `shape` to work for complete datasets, not just series.
@@ -122,7 +127,8 @@ def require_consistent_sample_size(context: RuleEvaluationContext) -> bool:
     data = context.kwargs.get(target)
     columns = context.property_helper.get_property_unsafe(data, "columns")
     first_col = columns[0]
-    data_shape = context.property_helper.get_property_unsafe(data, "shape", first_col)
+    data_shape = context.property_helper.get_property_unsafe(
+        data, "shape", first_col)
     other_target = context.rule.get_variable("other_target")
     labels = context.kwargs.get(other_target)
     label_shape = context.property_helper.get_property_unsafe(labels, "shape")
@@ -133,7 +139,8 @@ def require_consistent_sample_size(context: RuleEvaluationContext) -> bool:
 @dataframe_rule()
 def no_high_cardinality(context: RuleEvaluationContext, source: astroid.NodeNG, column: str) -> bool:
     max_cardinality = context.rule.get_variable("max_cardinality")
-    nunique = context.property_helper.get_property_unsafe(source, "nunique", column)
+    nunique = context.property_helper.get_property_unsafe(
+        source, "nunique", column)
     is_small_enough = nunique <= max_cardinality
     return is_small_enough
 
@@ -142,7 +149,8 @@ def no_high_cardinality(context: RuleEvaluationContext, source: astroid.NodeNG, 
 def no_unequal_scales(
     context: RuleEvaluationContext, node: astroid.NodeNG, column: str, mn: Number | None, mx: Number | None
 ):
-    l2_norm = context.property_helper.get_property_unsafe(node, "l2_norm", column)
+    l2_norm = context.property_helper.get_property_unsafe(
+        node, "l2_norm", column)
     mn = l2_norm if mn is None else min(mn, l2_norm)
     mx = l2_norm if mx is None else max(mx, l2_norm)
     ratio = mx / mn if mn != 0 else float("inf")
@@ -197,7 +205,8 @@ def input_must_be_matrix(context: RuleEvaluationContext) -> bool:
     source = context.kwargs.get(target)
     columns = context.property_helper.get_property_unsafe(source, "columns")
     first = columns[0]
-    first_shape = context.property_helper.get_property_unsafe(source, "shape", first)
+    first_shape = context.property_helper.get_property_unsafe(
+        source, "shape", first)
     shape = (first_shape[0], len(columns))
     is_matrix = len(shape) == 2
     return is_matrix
@@ -206,13 +215,15 @@ def input_must_be_matrix(context: RuleEvaluationContext) -> bool:
 @dataframe_rule()
 def is_normally_distributed(context: RuleEvaluationContext, node: astroid.NodeNG, column: str) -> bool:
     # First check using Shapiro-Wilk test.
-    shapiro_stats = context.property_helper.get_property_unsafe(node, "shapiro", column)
+    shapiro_stats = context.property_helper.get_property_unsafe(
+        node, "shapiro", column)
     p_value = shapiro_stats[1]
     max_p_value = context.rule.get_variable("max_p_value")
     is_normal = p_value <= max_p_value
     if is_normal:
         # Second check using Anderson-Darling test.
-        anderson_stats = context.property_helper.get_property_unsafe(node, "anderson", column)
+        anderson_stats = context.property_helper.get_property_unsafe(
+            node, "anderson", column)
         p_value = _get_pvalue_from_anderson_results(anderson_stats)
         is_normal = p_value <= max_p_value
     return is_normal
@@ -242,9 +253,11 @@ def no_hyperparameter_incompatibility(context: RuleEvaluationContext) -> bool:
 
 
 def _has_expected_parameters(call_node: astroid.Call, context: RuleEvaluationContext) -> bool:
-    expected_hyperparameters = context.rule.get_variable("expected_hyperparameters")
+    expected_hyperparameters = context.rule.get_variable(
+        "expected_hyperparameters")
     kwargs = extract_call_arguments_from_node(call_node)
-    assert isinstance(expected_hyperparameters, Mapping), "expected_hyperparameters in `variables` is not a mapping."
+    assert isinstance(expected_hyperparameters,
+                      Mapping), "expected_hyperparameters in `variables` is not a mapping."
     for key, expected in expected_hyperparameters.items():
         got = kwargs.get_const(key)
         if isinstance(got, Enum):
@@ -293,7 +306,8 @@ def require_less_than(context: RuleEvaluationContext, node: astroid.NodeNG, colu
 def require_between(context: RuleEvaluationContext, node: astroid.NodeNG, column: str) -> bool:
     prop_key = context.rule.get_variable("property")
     bounds = context.rule.get_variable("threshold")
-    assert len(bounds) == 2, "Variable threshold must specify lower and upper bound as an array."
+    assert len(
+        bounds) == 2, "Variable threshold must specify lower and upper bound as an array."
     lower, upper = bounds
     prop = context.property_helper.get_property_unsafe(node, prop_key, column)
     low_enough = prop > lower and prop < upper
@@ -305,6 +319,25 @@ def must_have_value(context: RuleEvaluationContext, target: astroid.NodeNG, colu
     # TODO: Check if this actually works.
     target_prop = context.rule.get_variable("property")
     required_value = context.rule.get_variable("required_value")
-    value = context.property_helper.get_property_unsafe(target, target_prop, column)
+    value = context.property_helper.get_property_unsafe(
+        target, target_prop, column)
     is_correct_value = value == required_value
     return is_correct_value
+
+
+def no_unseen_classes(context: RuleEvaluationContext) -> bool:
+    target = context.rule.get_variable("target")
+    target = context.kwargs.get(target)
+    other = context.rule.get_variable("other")
+    other_call = context.call_tracer.get_last_call_of_type(
+        context.call_node, other)
+    other_kwargs = extract_call_arguments_from_node(other_call)
+    other_target = context.rule.get_variable("other_target")
+    other_target = other_kwargs.get(other_target)
+    my_unique = context.property_helper.get_property_unsafe(target, 'unique')
+    other_unique = context.property_helper.get_property_unsafe(
+        other_target, 'unique')
+    my_unique = set(my_unique)
+    sym_diff = my_unique.symmetric_difference(other_unique)
+    is_same = len(sym_diff) == 0
+    return is_same

@@ -36,10 +36,13 @@ class DatasetApiConflictCheckerConfig:
     store_final_state: bool = False
     store_intermediary_results: bool = False
 
-    data_state_storage_path: Path = Path(__file__).parent.parent.joinpath("data").joinpath("state_storage")
+    data_state_storage_path: Path = Path(
+        __file__).parent.parent.joinpath("data").joinpath("state_storage")
     precomputed_properties_path: Path | None = None
-    rule_definition_path: Path = Path(__file__).parent.joinpath("rules").joinpath("definitions")
-    guarantee_definition_path: Path = Path(__file__).parent.joinpath("guarantees").joinpath("definitions")
+    rule_definition_path: Path = Path(__file__).parent.joinpath(
+        "rules").joinpath("definitions")
+    guarantee_definition_path: Path = Path(__file__).parent.joinpath(
+        "guarantees").joinpath("definitions")
 
     def __post_init__(self):
         if self.data_backend == "precomputed":
@@ -67,17 +70,26 @@ class DatasetApiConflictChecker(BaseChecker):
         self._call_tracer = CallTracer()
 
         guarantee_reader = JsonDirectoryReader(
-            self._config.guarantee_definition_path, path_filter=filter_underscored_files
+            self._config.guarantee_definition_path,
+            path_filter=filter_underscored_files,
+            is_nested=True
         )
         guarantees = GuaranteeLoader(guarantee_reader).load_per_api_endpoint()
-        self._guarantee_evaluator = GuaranteeCalculator(self._call_tracer, guarantees)
+        self._guarantee_evaluator = GuaranteeCalculator(
+            self._call_tracer, guarantees)
 
-        self._property_helper = PropertyHelper(self._data_tracer, self._call_tracer, self._guarantee_evaluator)
+        self._property_helper = PropertyHelper(
+            self._data_tracer, self._call_tracer, self._guarantee_evaluator)
 
         # # TODO: Build the directory reader somewhere else and make it configurable.
-        rule_reader = JsonDirectoryReader(self._config.rule_definition_path, path_filter=filter_underscored_files)
+        rule_reader = JsonDirectoryReader(
+            self._config.rule_definition_path,
+            path_filter=filter_underscored_files,
+            is_nested=True
+        )
         self._rules = RuleLoader(rule_reader).load_per_api_endpoint()
-        self._rule_evaluator = RuleEvaluator(self._data_tracer, self._call_tracer, self._property_helper, self._rules)
+        self._rule_evaluator = RuleEvaluator(
+            self._data_tracer, self._call_tracer, self._property_helper, self._rules)
 
         self._set_rules_as_msgs()
         # # NOTE: `super` MUST be called after our initialization as it caches `msgs` etc.
@@ -134,7 +146,8 @@ class DatasetApiConflictChecker(BaseChecker):
         elif isinstance(subscript_node.slice, astroid.List):
             cols = subscript_node.slice.elts
         else:
-            logger.warning(f"Cannot resolve subscript {subscript_node.slice} of type {type(subscript_node.slice)}")
+            logger.warning(
+                f"Cannot resolve subscript {subscript_node.slice} of type {type(subscript_node.slice)}")
         base_key = _resolve_named_object(subscript_node.value)
         base_node = self._data_tracer.get_trace(subscript_node.value)._node
         for col in cols:

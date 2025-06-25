@@ -148,6 +148,90 @@
                             }
                         }
                     ]
+                },
+                {
+                    "endpoint": [
+                        "predict",
+                        "score"
+                    ],
+                    "variables": {
+                        "target": "X"
+                    },
+                    "rules": [
+                        {
+                            "rule_name": "Preserve Column Order Between Calls",
+                            "importance": "Critical",
+                            "evaluator_function": "dille.rules.evaluators.basics.preserve_column_order",
+                            "description": "If input is a pandas DataFrame, feature names are preserved in output. Requires consistent column order between fit and transform calls.",
+                            "variables": {
+                                "other": [
+                                    "sklearn.naive_bayes.GaussianNB.fit",
+                                    "sklearn.naive_bayes.GaussianNB.fit_transform"
+                                ]
+                            },
+                            "id": "DILSKSTRF0028"
+                        },
+                        {
+                            "importance": "Medium",
+                            "id": "DILSKSTRF0030",
+                            "rule_name": "Outlier Sensitivity",
+                            "evaluator_function": "dille.rules.evaluators.basics.require_less_than",
+                            "description": "GaussianNB is sensitive to outliers as they affect mean/variance estimates. Check for outliers using IQR or Z-score methods.",
+                            "variables": {
+                                "property": "max_z_score",
+                                "threshold": 4.0
+                            }
+                        },
+                        {
+                            "id": "DILSKSTRP0031",
+                            "rule_name": "Input Distribution Must Me Similar",
+                            "importance": "High",
+                            "description": "The input data of the fit and predict methods must have a similar distribution (mean and variance/standard deviation).",
+                            "evaluator_function": "dille.rules.evaluators.sklearn_standard_scaler.mean_and_variance_are_similar",
+                            "variables": {
+                                "other": [
+                                    "sklearn.naive_bayes.GaussianNB.fit",
+                                    "sklearn.naive_bayes.GaussianNB.fit_transform"
+                                ],
+                                "other_target": "X",
+                                "min_p_value": 0.05
+                            }
+                        },
+                        {
+                            "id": "DILSKSTRP0032",
+                            "importance": "Low",
+                            "rule_name": "Low Feature Variance",
+                            "evaluator_function": "dille.rules.evaluators.basics.require_greater_than",
+                            "description": "Constant features (variance ≈ 0) provide no discriminative information and may cause numerical instability. Consider removing them.",
+                            "variables": {
+                                "property": "variance",
+                                "threshold": 1e-8
+                            }
+                        }
+                    ]
+                },
+                {
+                    "endpoint": "score",
+                    "variables": {
+                        "target": "y"
+                    },
+                    "rules": [
+                        {
+                            "id": "DILSKSTRF0030",
+                            "importance": "Critical",
+                            "rule_name": "Unseen Class",
+                            "evaluator_function": "dille.rules.evaluators.basics.no_unseen_classes",
+                            "description": "GaussianNB cannot handle classes not seen during fit(). Returns ValueError if provided with labels not in training set.",
+                            "variables": {
+                                "other": [
+                                    "sklearn.naive_bayes.GaussianNB.fit",
+                                    "sklearn.naive_bayes.GaussianNB.partial_fit",
+                                    "sklearn.naive_bayes.GaussianNB.fit_transform"
+                                ],
+                                "other_target": "y"
+                            }
+                        }
+                    ]
                 }
             ]
         }

@@ -1,0 +1,79 @@
+[
+    {
+        "id": "SKGNB020",
+        "api": "sklearn.naive_bayes.GaussianNB",
+        "endpoint": "predict",
+        "version": "1.6.1",
+        "importance": "Critical",
+        "rule_name": "FeatureConsistencyCheck",
+        "evaluator_function": "dille.rules.evaluators.sklearn_nb.require_matching_feature_count",
+        "description": "Input X must have exactly the same number of features (n_features) as the training data. Mismatch indicates corrupt pipeline or missing feature preprocessing.",
+        "variables": {
+            "comparison": "exact"
+        }
+    },
+    {
+        "id": "SKGNB021",
+        "api": "sklearn.naive_bayes.GaussianNB",
+        "endpoint": "predict",
+        "version": "1.6.1",
+        "importance": "Critical",
+        "rule_name": "UnseenClassHandling",
+        "evaluator_function": "dille.rules.evaluators.sklearn_nb.block_unseen_classes",
+        "description": "GaussianNB cannot handle classes not seen during fit(). Returns ValueError if provided with labels not in training set.",
+        "variables": {
+            "handling": "raise"
+        }
+    },
+    {
+        "id": "SKGNB022",
+        "api": "sklearn.naive_bayes.GaussianNB",
+        "endpoint": "predict",
+        "version": "1.6.1",
+        "importance": "Recommended",
+        "rule_name": "ExtrapolationWarning",
+        "evaluator_function": "dille.rules.evaluators.sklearn_nb.warn_feature_extrapolation",
+        "description": "Features values outside ±4σ of training distribution per class may produce unreliable predictions. Verify if values are within expected ranges.",
+        "threshold": 4.0,
+        "variables": {
+            "per_class": true
+        }
+    },
+    {
+        "id": "SKGNB023",
+        "api": "sklearn.naive_bayes.GaussianNB",
+        "endpoint": "predict",
+        "version": "1.6.1",
+        "importance": "Critical",
+        "rule_name": "ZeroVarianceProtection",
+        "evaluator_function": "dille.rules.evaluators.sklearn_nb.prevent_zero_division",
+        "description": "Predictions will fail if any class-feature combination had zero variance during training. Ensures model was properly fitted.",
+        "variables": {
+            "check_fitted": true
+        }
+    },
+    {
+        "id": "SKGNB024",
+        "api": "sklearn.naive_bayes.GaussianNB",
+        "endpoint": "predict_proba",
+        "version": "1.6.1",
+        "importance": "Critical",
+        "rule_name": "UnderflowProtection",
+        "evaluator_function": "dille.rules.evaluators.sklearn_nb.check_underflow_risk",
+        "description": "Extreme feature values may cause probability underflow (treated as zero). Verify features are scaled comparably to training data.",
+        "variables": {
+            "threshold": 1e-100
+        }
+    },
+    {
+        "id": "SKGNB025",
+        "api": "sklearn.naive_bayes.GaussianNB",
+        "endpoint": "predict_proba",
+        "version": "1.6.1",
+        "importance": "Recommended",
+        "rule_name": "DecisionBoundaryWarning",
+        "evaluator_function": "dille.rules.evaluators.sklearn_nb.warn_ambiguous_predictions",
+        "description": "Warns when top two class probabilities differ by <5%, indicating low-confidence predictions where features don't strongly discriminate.",
+        "threshold": 0.05
+    }
+]
