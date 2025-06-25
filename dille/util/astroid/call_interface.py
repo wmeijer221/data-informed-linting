@@ -31,6 +31,12 @@ class Kwargs:
             raise NotImplementedError(f"Cannot resolve astroid object '{type(val)}'")
         else:
             return val
+        
+    def has(self, key: str):
+        assert isinstance(key, str), "Passed key must be a string"
+        has_key = key in self._kwargs
+        return has_key
+
 
 
 @dataclass
@@ -43,7 +49,7 @@ class FunctionInterface:
     self: Optional[str] = None
 
 
-def get_function_interface(func: Union[FunctionType, MethodType], node: astroid.Call) -> FunctionInterface:
+def get_function_interface(func: Union[FunctionType, MethodType]) -> FunctionInterface:
     sig = inspect.signature(func)
     interface = FunctionInterface()
 
@@ -79,7 +85,7 @@ def is_astroid_kwarg_entry(val):
     )
 
 
-def extract_call_arguments(call_node: astroid.Call, interface: FunctionInterface) -> Kwargs:  # noqa: C901
+def extract_call_arguments(call_node: astroid.Call, interface: FunctionInterface, set_defaults: bool) -> Kwargs:  # noqa: C901
     result = dict()
 
     # Handle positional arguments
@@ -102,10 +108,11 @@ def extract_call_arguments(call_node: astroid.Call, interface: FunctionInterface
             result.setdefault(interface.varkw, []).append(keyword.value)
 
     # Handle default arguments
-    for keyword, value in interface.defaults.items():
-        if keyword in result:
-            continue
-        result[keyword] = value
+    if set_defaults:
+        for keyword, value in interface.defaults.items():
+            if keyword in result:
+                continue
+            result[keyword] = value
 
     # Set `self` keyword if there is one.
     if interface.self is not None:
@@ -120,12 +127,12 @@ def extract_call_arguments(call_node: astroid.Call, interface: FunctionInterface
     return kwargs
 
 
-def extract_call_arguments_from_node(node: astroid.Call) -> Kwargs:
+def extract_call_arguments_from_node(node: astroid.Call, set_defaults: bool = True) -> Kwargs:
     assert isinstance(node, astroid.Call), f"Expected astroid.Call, got {type(node)}"
     func_id = get_function_id_from_call(node)
     func = import_object(func_id)
-    func_interface = get_function_interface(func, node)
-    kwargs = extract_call_arguments(node, func_interface)
+    func_interface = get_function_interface(func)
+    kwargs = extract_call_arguments(node, func_interface, set_defaults)
     return kwargs
 
 

@@ -287,9 +287,10 @@
                         {
                             "id": "DILSKLFIG0017",
                             "applies_to": [
-                                "shape",
-                                "value_counts",
-                                "nunique"
+                                "*"
+                            ],
+                            "applies_not_to": [
+                                "hasna"
                             ],
                             "variables": {
                                 "from_input": "y"

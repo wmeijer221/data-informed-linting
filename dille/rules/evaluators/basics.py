@@ -252,6 +252,39 @@ def no_hyperparameter_incompatibility(context: RuleEvaluationContext) -> bool:
     return is_compatible
 
 
+def hyperparameter_must_be_greater_than(context: RuleEvaluationContext) -> bool:
+    target = context.rule.get_variable("parameter")
+    setting = context.kwargs.get_const(target)
+    if not isinstance(setting, Number):
+        raise False
+    threshold = context.rule.get_variable("threshold")
+    high_enough = setting > threshold
+    return high_enough
+
+
+def hyperparameter_must_be_less_than(context: RuleEvaluationContext) -> bool:
+    target = context.rule.get_variable("parameter")
+    setting = context.kwargs.get_const(target)
+    if not isinstance(setting, Number):
+        raise False
+    threshold = context.rule.get_variable("threshold")
+    low_enough = setting < threshold
+    return low_enough
+
+
+def hyperparameter_must_be_between(context: RuleEvaluationContext) -> bool:
+    target = context.rule.get_variable("parameter")
+    setting = context.kwargs.get_const(target)
+    if not isinstance(setting, Number):
+        raise False
+    threshold = context.rule.get_variable("bounds")
+    assert isinstance(threshold, Sequence) and len(threshold) == 2, \
+        "Bounds must be a list of two elements specifying the lower and upper bound."
+    lower, upper = threshold
+    is_between = setting > lower and setting < upper
+    return is_between
+
+
 def _has_expected_parameters(call_node: astroid.Call, context: RuleEvaluationContext) -> bool:
     expected_hyperparameters = context.rule.get_variable(
         "expected_hyperparameters")

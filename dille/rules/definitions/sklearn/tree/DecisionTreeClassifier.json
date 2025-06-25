@@ -1,0 +1,29 @@
+{
+    "concrete_rules": [
+        {
+            "version": "1.6.1",
+            "api": "sklearn.tree",
+            "rules": [
+                {
+                    "endpoint": "DecisionTreeClassifier",
+                    "rules": [
+                        {
+                            "id": "SKDTC001",
+                            "api": "sklearn.tree.DecisionTreeClassifier",
+                            "importance": "Critical",
+                            "rule_name": "Max Depth Constraint",
+                            "evaluator_function": "dille.rules.evaluators.basics.hyperparameter_must_be_less_than",
+                            "description": "max_depth=None creates extremely deep trees that overfit. Recommended max_depth ≤ 30 for datasets with <100K samples.",
+                            "with_constructor_parameter": {
+                                "max_depth": null
+                            },
+                            "variables": {
+                                "threshold": 30
+                            }
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

@@ -5,7 +5,7 @@ from typing import Optional, Any, Tuple, TYPE_CHECKING
 
 import astroid
 
-from dille.definitions.prerequisites.evaluate import meets_constructor_requirement, meets_parameter_requirement
+from dille.definitions.prerequisites.evaluate import meets_constructor_set_to_requirement, meets_parameter_set_to_requirement
 from dille.guarantees.guarantee import Guarantee
 from dille.tracing.call_tracer import CallTracer
 from dille.util.dynamic_imports import import_object
@@ -61,9 +61,9 @@ class GuaranteeCalculator:
             for guarantee in guarantees
             if guarantee.applies_not_to is None or request.property_name not in guarantee.applies_not_to
         ]
-        guarantees = [ele for ele in guarantees if meets_parameter_requirement(ele, request.call_node)]
+        guarantees = [ele for ele in guarantees if meets_parameter_set_to_requirement(ele, request.call_node)]
         guarantees = [
-            ele for ele in guarantees if meets_constructor_requirement(ele, request.call_node, self._call_tracer)
+            ele for ele in guarantees if meets_constructor_set_to_requirement(ele, request.call_node, self._call_tracer)
         ]
         if len(guarantees) == 0:
             logger.warning(

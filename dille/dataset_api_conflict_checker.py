@@ -148,6 +148,7 @@ class DatasetApiConflictChecker(BaseChecker):
         else:
             logger.warning(
                 f"Cannot resolve subscript {subscript_node.slice} of type {type(subscript_node.slice)}")
+            raise NotImplementedError("Not Implemented")
         base_key = _resolve_named_object(subscript_node.value)
         base_node = self._data_tracer.get_trace(subscript_node.value)._node
         for col in cols:
