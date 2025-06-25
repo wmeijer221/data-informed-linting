@@ -12,7 +12,7 @@ from pathlib import Path
 class TestSklearnRandomForest:
     def test_cmd_run(self):
         script = load_data_based_script("simple_svm", ["numeric_unequally_scaled_dataset", "binary_labels"])
-        output_path = Path("dille/tests/resources").joinpath("tmp").joinpath("script.py").absolute()
+        output_path = Path("tests/resources").joinpath("tmp").joinpath("script.py").absolute()
         if not output_path.parent.exists():
             os.makedirs(output_path.parent, exist_ok=True)
         with open(output_path, "w+", encoding="utf-8") as output_file:

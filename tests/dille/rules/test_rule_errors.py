@@ -1,16 +1,15 @@
-from contextlib import contextmanager
 import logging
+from pathlib import Path
 from typing import Set, Tuple
 
+import astroid
 import pylint.testutils
 
 from dille.dataset_api_conflict_checker import DatasetApiConflictChecker
+from dille.util.json_directory_reader import DirectoryReader
 
 from tests.resources.resource_management import load_data_based_script_as_ast
-
-from pathlib import Path
-from dille.util.json_directory_reader import DirectoryReader
-import astroid
+from tests.util.capture_log_handler import CaptureErrorHandler
 
 
 class TestErrorOutput(pylint.testutils.CheckerTestCase):
@@ -65,7 +64,7 @@ class TestErrorOutput(pylint.testutils.CheckerTestCase):
 
         results = list()
         for _, script, datasets in self._collected_args:
-            tracer = CaptureErrorHandler()
+            tracer = CaptureErrorHandler(ignore_pattern="Not Implemented")
             with tracer.listen(logger):
                 super().setup_method()
                 tree = load_data_based_script_as_ast(script, list(datasets))
@@ -80,24 +79,7 @@ class TestErrorOutput(pylint.testutils.CheckerTestCase):
             has_error = True
             msg += (
                 f'Script "{script}" with datasets "{", ".join(datasets)}" from "{str(path)}" '
-                + "has failing evaluations {}\n\n".format(", ".join([f"\n'{error}'" for error in errors]))
+                + "has failing evaluations {}\n\n".format(
+                    ", ".join([f"\n'{error}'" for error in errors]))
             )
         assert not has_error, msg
-
-
-class CaptureErrorHandler(logging.Handler):
-    def __init__(self):
-        super().__init__()
-        self.messages = []
-
-    def emit(self, record):
-        if record.levelno == logging.ERROR:
-            msg = self.format(record)
-            if "Not Implemented" not in msg:
-                self.messages.append(msg)
-
-    @contextmanager
-    def listen(self, logger):
-        logger.addHandler(self)
-        yield
-        logger.removeHandler(self)
