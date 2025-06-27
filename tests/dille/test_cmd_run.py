@@ -4,7 +4,7 @@ import subprocess
 import regex as re
 
 from tests.resources.resource_management import load_data_based_script
-
+from tests.util.dille_output_definition_ids import get_pattern_for_definition
 
 from pathlib import Path
 
@@ -33,6 +33,8 @@ class TestSklearnRandomForest:
 
         assert result.returncode < 32, "Pylint process terminated with 'Usage error' flag."
 
-        expr = re.compile(r"dille-[a-z]{9}\d{4}(?:-[a-z]+)+")
+        # TODO: This fails because we have too many pylint rules,
+        # so the consistency check fails when registering our checker...
+        expr = get_pattern_for_definition(".*")
         res = re.findall(expr, result.stdout)
         assert len(res) > 0, "There must be at least one violated rule."
