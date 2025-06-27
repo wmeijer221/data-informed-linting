@@ -11,9 +11,24 @@
                             "importance": "High",
                             "rule_name": "Set Max Depth Constraint",
                             "evaluator_function": "dille.rules.evaluators.hyperparameters.parameter_must_be_specified",
-                            "description": "max_depth=None creates extremely deep trees that overfit. Recommended max_depth ≤ 30 for datasets with <100K samples.",
+                            "description": "Unconstrained trees (min_samples_leaf=1, max_depth=None) will overfit. Use pruning parameters or max_leaf_nodes to generalize.",
+                            "with_set_call_parameter": [
+                                "min_samples_leaf"
+                            ],
                             "variables": {
-                                "parameter": "depth"
+                                "parameter": "max_depth"
+                            }
+                        },
+                        {
+                            "importance": "High",
+                            "rule_name": "Set Max Depth Constraint",
+                            "evaluator_function": "dille.rules.evaluators.hyperparameters.parameter_must_be_specified",
+                            "description": "Unconstrained trees (min_samples_leaf=1, max_depth=None) will overfit. Use pruning parameters or max_leaf_nodes to generalize.",
+                            "with_set_call_parameter": [
+                                "max_depth"
+                            ],
+                            "variables": {
+                                "parameter": "min_samples_leafs"
                             }
                         },
                         {
@@ -27,6 +42,136 @@
                             "variables": {
                                 "parameter": "max_depth",
                                 "threshold": 30
+                            }
+                        },
+                        {
+                            "importance": "High",
+                            "rule_name": "Max Depth Constraint",
+                            "evaluator_function": "dille.rules.evaluators.hyperparameters.hyperparameter_must_be_less_than",
+                            "description": "Predictions from leaves with <5 samples may have unreliable probability estimates due to small sample size.",
+                            "with_set_call_parameter": [
+                                "min_samples_leafs"
+                            ],
+                            "variables": {
+                                "parameter": "min_samples_leafs",
+                                "threshold": 5
+                            }
+                        },
+                        {
+                            "importance": "High",
+                            "rule_name": "Min Samples Split Validation",
+                            "evaluator_function": "dille.rules.evaluators.hyperparameters.hyperparameter_must_be_greater_than",
+                            "description": "min_samples_split must be ≥2. Values <2 will prevent node splitting, creating degenerate trees.",
+                            "variables": {
+                                "parameter": "min_samples_split",
+                                "threshold": 1
+                            }
+                        },
+                        {
+                            "rule_name": "Hyperparameter Compatibility",
+                            "importance": "Critical",
+                            "description": "Criterion must be in [gini, entropy, log_loss].",
+                            "evaluator_function": "dille.rules.evaluators.hyperparameters.no_hyperparameter_incompatibility",
+                            "variables": {
+                                "expected_hyperparameters": {
+                                    "criterion": [
+                                        "gini",
+                                        "entropy",
+                                        "log_loss"
+                                    ]
+                                }
+                            }
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "version": "1.6.1",
+            "api": "sklearn.tree.DecisionTreeClassifier",
+            "rules": [
+                {
+                    "endpoint": "fit",
+                    "variables": {
+                        "target": "y"
+                    },
+                    "rules": [
+                        {
+                            "importance": "Critical",
+                            "rule_name": "Target classes must be balanced",
+                            "evaluator_function": "dille.rules.evaluators.basics.no_class_imbalance",
+                            "description": "The predicted variable must have balanced classes.",
+                            "variables": {
+                                "max_p_value": 0.05,
+                                "max_imbalance_ratio": 1.65
+                            }
+                        },
+                        {
+                            "rule_name": "Cannot Handle NaN Data",
+                            "importance": "Critical",
+                            "evaluator_function": "dille.rules.evaluators.basics.no_missing_data",
+                            "description": "Using data with missing values is not supported when using monotonic constraints (monotonic_cst)."
+                        },
+                        {
+                            "importance": "Critical",
+                            "rule_name": "Valid Target Classes",
+                            "evaluator_function": "dille.rules.evaluators.basics.more_than_one_label",
+                            "description": "Target vector y must contain at least 2 unique classes for classification. Single-class input is invalid."
+                        }
+                    ]
+                },
+                {
+                    "endpoint": "fit",
+                    "variables": {
+                        "target": "X"
+                    },
+                    "rules": [
+                        {
+                            "rule_name": "Cannot Handle NaN Data",
+                            "importance": "Critical",
+                            "evaluator_function": "dille.rules.evaluators.basics.no_missing_data",
+                            "description": "Using data with missing values is not supported when using monotonic constraints (monotonic_cst)."
+                        },
+                        {
+                            "importance": "Medium",
+                            "rule_name": "Sensitivity To High Cardinality",
+                            "evaluator_function": "dille.rules.evaluators.basics.no_high_cardinality",
+                            "description": "The cardinality of the used input features is too large.",
+                            "variables": {
+                                "max_cardinality": 10
+                            }
+                        },
+                        {
+                            "importance": "Low",
+                            "rule_name": "Low Feature Variance",
+                            "evaluator_function": "dille.rules.evaluators.basics.require_greater_than",
+                            "description": "Constant features (variance ≈ 0) provide no discriminative information and may cause numerical instability. Consider removing them.",
+                            "variables": {
+                                "property": "variance",
+                                "threshold": 1e-8
+                            }
+                        }
+                    ]
+                },
+                {
+                    "endpoint": [
+                        "predict",
+                        "score",
+                        "predict_log_proba",
+                        "predict_proba"
+                    ],
+                    "variables": {
+                        "target": "X"
+                    },
+                    "rules": [
+                        {
+                            "rule_name": "Preserve Column Order Between Calls",
+                            "importance": "Critical",
+                            "evaluator_function": "dille.rules.evaluators.basics.preserve_column_order",
+                            "description": "If input is a pandas DataFrame, feature names are preserved in output. Requires consistent column order between fit and transform calls.",
+                            "variables": {
+                                "other": "sklearn.tree.DecisionTreeClassifier.fit",
+                                "other_target": "X"
                             }
                         }
                     ]

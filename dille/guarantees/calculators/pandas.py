@@ -13,16 +13,26 @@ from dille.properties.property_helper import NoSuchProperty
 def no_hasna_when_input_is_invalid(context: GuaranteeCalculationContext) -> bool:
     """Returns false when the input data is not completely parseable to a number."""
     series = context.kwargs.get("arg")
-    is_parseable_to_numeric = context.property_helper.get_property_unsafe(series, "is_parseable_to_numeric")
+    is_parseable_to_numeric = context.property_helper.get_property_unsafe(
+        series, "is_parseable_to_numeric")
     if isinstance(is_parseable_to_numeric, NoSuchProperty):
         return False
     return not is_parseable_to_numeric
 
 
+def fillna_correlation(context: GuaranteeCalculationContext) -> Number:
+    raise NotImplementedError("Not Implemented")
+
+
+def fillna_variance(context: GuaranteeCalculationContext) -> Number:
+    raise NotImplementedError("Not Implemented")
+
+
 def calculate_hasna_property(context: GuaranteeCalculationContext) -> Any:
     prop = inherit_property(context)
     df_self = context.kwargs.get("self")
-    hasna = context.property_helper.get_property_unsafe(df_self, "hasna", context.target_column)
+    hasna = context.property_helper.get_property_unsafe(
+        df_self, "hasna", context.target_column)
     if not hasna:
         return prop
 
@@ -43,7 +53,8 @@ def calculate_hasna_property(context: GuaranteeCalculationContext) -> Any:
 
 def _hasna_nunique(df_self: astroid.NodeNG, nunique: int, context: GuaranteeCalculationContext) -> int:
     val = context.kwargs.get_const("value")
-    value_counts = context.property_helper.get_property_unsafe(df_self, "value_counts", context.target_column)
+    value_counts = context.property_helper.get_property_unsafe(
+        df_self, "value_counts", context.target_column)
     if val not in value_counts:
         nunique += 1
     return nunique
@@ -51,7 +62,8 @@ def _hasna_nunique(df_self: astroid.NodeNG, nunique: int, context: GuaranteeCalc
 
 def _hasna_value_counts(df_self: astroid.NodeNG, value_counts: Mapping, context: GuaranteeCalculationContext) -> int:
     val = context.kwargs.get_const("value")
-    shape = context.property_helper.get_property_unsafe(df_self, "shape", context.target_column)
+    shape = context.property_helper.get_property_unsafe(
+        df_self, "shape", context.target_column)
     not_na = sum(value_counts)
     na_count = shape[0] - not_na
     if val in value_counts:
@@ -63,7 +75,8 @@ def _hasna_value_counts(df_self: astroid.NodeNG, value_counts: Mapping, context:
 
 def _hasna_l2_norm(df_self: astroid.NodeNG, l2_norm: float, context: GuaranteeCalculationContext) -> float:
     val = context.kwargs.get_const("value")
-    value_counts = context.property_helper.get_property_unsafe(df_self, "value_counts", context.target_column)
+    value_counts = context.property_helper.get_property_unsafe(
+        df_self, "value_counts", context.target_column)
     not_na = sum(value_counts)
     new_l2_norm = numpy.sqrt(l2_norm + not_na * val**2)
     return new_l2_norm

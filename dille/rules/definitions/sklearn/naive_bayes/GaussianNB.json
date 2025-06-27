@@ -154,7 +154,8 @@
                                 "other": [
                                     "sklearn.naive_bayes.GaussianNB.fit",
                                     "sklearn.naive_bayes.GaussianNB.fit_transform"
-                                ]
+                                ],
+                                "other_target": "X"
                             }
                         },
                         {

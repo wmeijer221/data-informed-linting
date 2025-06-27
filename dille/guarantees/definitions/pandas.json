@@ -100,6 +100,28 @@
                             "variables": {
                                 "from_input": "self"
                             }
+                        },
+                        {
+                            "applies_to": [
+                                "spearman",
+                                "pearson",
+                                "kendall"
+                            ],
+                            "name": "hasna_property",
+                            "calculator": "dille.guarantees.calculators.pandas.fillna_correlation",
+                            "variables": {
+                                "from_input": "self"
+                            }
+                        },
+                        {
+                            "applies_to": [
+                                "variance"
+                            ],
+                            "name": "hasna_property",
+                            "calculator": "dille.guarantees.calculators.pandas.fillna_variance",
+                            "variables": {
+                                "from_input": "self"
+                            }
                         }
                     ]
                 }

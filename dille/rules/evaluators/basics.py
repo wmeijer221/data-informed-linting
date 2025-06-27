@@ -26,7 +26,8 @@ def preserve_column_order(context: RuleEvaluationContext) -> bool:
     other_call = context.call_tracer.get_last_call_of_type(
         context.call_node, other_method)
     other_kwargs = extract_call_arguments_from_node(other_call)
-    other_source = other_kwargs.get("X")
+    other_target = context.rule.get_variable("other_target")
+    other_source = other_kwargs.get(other_target)
     other_columns = context.property_helper.get_property_unsafe(
         other_source, "columns")
 

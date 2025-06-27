@@ -104,7 +104,8 @@
                             "evaluator_function": "dille.rules.evaluators.basics.preserve_column_order",
                             "description": "If input is a pandas DataFrame, feature names are preserved in output. Requires consistent column order between fit and transform calls.",
                             "variables": {
-                                "other": "sklearn.ensemble.RandomForestClassifier.fit"
+                                "other": "sklearn.ensemble.RandomForestClassifier.fit",
+                                "other_target": "X"
                             }
                         }
                     ]

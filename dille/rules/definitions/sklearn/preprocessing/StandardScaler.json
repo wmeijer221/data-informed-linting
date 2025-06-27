@@ -70,7 +70,8 @@
                                 "other": [
                                     "sklearn.preprocessing.StandardScaler.fit",
                                     "sklearn.preprocessing.StandardScaler.fit_transform"
-                                ]
+                                ],
+                                "other_target": "X"
                             }
                         },
                         {

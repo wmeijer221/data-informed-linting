@@ -41,7 +41,9 @@ class Kwargs:
     def get_const(self, key: str) -> Any:
         assert isinstance(key, str), "Passed key must be a string"
         kwarg = self._get_kwarg_as_value(key)
-        if isinstance(kwarg, astroid.Const):
+        if kwarg is None:
+            return kwarg
+        elif isinstance(kwarg, astroid.Const):
             return kwarg.value
         elif is_astroid_kwarg_entry(kwarg):
             raise NotImplementedError(

@@ -93,7 +93,7 @@ def meets_constructor_set_requirement(
     if constructor is None:
         raise ValueError(f"Call {call_node} has no associated constructor")
     meets_req = _meets_parameter_set_requirement(
-        constructor, prereq.with_constructor_parameter, prereq.without_constructor_parameter
+        constructor, prereq.with_set_constructor_parameter, prereq.without_set_constructor_parameter
     )
     return meets_req
 
@@ -105,7 +105,7 @@ def meets_parameter_set_requirement(
     if not isinstance(prereq, CallParameterPrerequisite):
         return True
     meets_req = _meets_parameter_set_requirement(
-        call_node, prereq.with_call_parameter, prereq.without_call_parameter)
+        call_node, prereq.with_set_call_parameter, prereq.without_set_call_parameter)
     return meets_req
 
 
@@ -117,10 +117,10 @@ def _meets_parameter_set_requirement(
     kwargs = extract_call_arguments_from_node(call_node, set_defaults=False)
     if with_parameter is not None:
         for key in with_parameter:
-            if kwargs.has(key) and not kwargs.is_default_kwarg(key):
+            if not kwargs.has(key) or kwargs.is_default_kwarg(key):
                 return False
     if without_parameter is not None:
         for key in without_parameter:
-            if not kwargs.has(key) or kwargs.is_default_kwarg(key):
+            if kwargs.has(key) and not kwargs.is_default_kwarg(key):
                 return False
     return True
