@@ -65,8 +65,8 @@ def _has_expected_parameters(call_node: astroid.Call, context: RuleEvaluationCon
     expected_hyperparameters = context.rule.get_variable(
         "expected_hyperparameters")
     kwargs = extract_call_arguments_from_node(call_node)
-    assert isinstance(expected_hyperparameters,
-                      Mapping), "expected_hyperparameters in `variables` is not a mapping."
+    assert isinstance(expected_hyperparameters, Mapping), \
+        "expected_hyperparameters in `variables` is not a mapping."
     for key, expected in expected_hyperparameters.items():
         got = kwargs.get_const(key)
         if isinstance(got, Enum):

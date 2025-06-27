@@ -25,6 +25,7 @@
                                 "max_depth"
                             ],
                             "variables": {
+                                "parameter": "max_depth",
                                 "threshold": 30
                             }
                         }

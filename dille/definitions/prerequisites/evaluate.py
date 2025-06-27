@@ -117,10 +117,10 @@ def _meets_parameter_set_requirement(
     kwargs = extract_call_arguments_from_node(call_node, set_defaults=False)
     if with_parameter is not None:
         for key in with_parameter:
-            if not kwargs.has(key):
+            if kwargs.has(key) and not kwargs.is_default_kwarg(key):
                 return False
     if without_parameter is not None:
         for key in without_parameter:
-            if kwargs.has(key):
+            if not kwargs.has(key) or kwargs.is_default_kwarg(key):
                 return False
     return True
