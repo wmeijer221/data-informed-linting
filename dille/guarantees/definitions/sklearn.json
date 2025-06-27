@@ -156,6 +156,14 @@
                     },
                     "concrete_definitions": [
                         {
+                            "name": "hasna",
+                            "description": "it doesn't output nan",
+                            "value": false,
+                            "applies_to": [
+                                "hasna"
+                            ]
+                        },
+                        {
                             "id": "DILSKSTRG0030",
                             "name": "mean",
                             "description": "The mean is transformed using the z-score transformation of the fitted data.",
@@ -194,7 +202,8 @@
                                 "with_std": true
                             },
                             "applies_to": [
-                                "std"
+                                "std",
+                                "variance"
                             ]
                         },
                         {

@@ -62,19 +62,6 @@
                     },
                     "rules": [
                         {
-                            "rule_name": "Preserve Column Order Between Calls",
-                            "importance": "Critical",
-                            "evaluator_function": "dille.rules.evaluators.basics.preserve_column_order",
-                            "description": "If input is a pandas DataFrame, feature names are preserved in output. Requires consistent column order between fit and transform calls.",
-                            "variables": {
-                                "other": [
-                                    "sklearn.preprocessing.StandardScaler.fit",
-                                    "sklearn.preprocessing.StandardScaler.fit_transform"
-                                ],
-                                "other_target": "X"
-                            }
-                        },
-                        {
                             "importance": "Low",
                             "rule_name": "Dense Output Warning",
                             "with_constructor_parameter": {
@@ -90,6 +77,27 @@
                             "description": "The input features must be approximately normally distributed.",
                             "variables": {
                                 "max_p_value": 0.05
+                            }
+                        }
+                    ]
+                },
+                {
+                    "endpoint": "transform",
+                    "variables": {
+                        "target": "X"
+                    },
+                    "rules": [
+                        {
+                            "rule_name": "Preserve Column Order Between Calls",
+                            "importance": "Critical",
+                            "evaluator_function": "dille.rules.evaluators.basics.preserve_column_order",
+                            "description": "If input is a pandas DataFrame, feature names are preserved in output. Requires consistent column order between fit and transform calls.",
+                            "variables": {
+                                "other": [
+                                    "sklearn.preprocessing.StandardScaler.fit",
+                                    "sklearn.preprocessing.StandardScaler.fit_transform"
+                                ],
+                                "other_target": "X"
                             }
                         },
                         {
