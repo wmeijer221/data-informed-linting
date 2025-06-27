@@ -1,0 +1,200 @@
+{
+    "concrete_rules": [
+        {
+            "api": "sklearn.neighbors",
+            "version": "1.6.1",
+            "rules": [
+                {
+                    "endpoint": "KNeighborsClassifier",
+                    "rules": [
+                        {
+                            "importance": "Critical",
+                            "rule_name": "Hyperparameter Compatibility",
+                            "evaluator_function": "dille.rules.evaluators.hyperparameters.no_constructor_hyperparameter_incompatibility",
+                            "description": ".",
+                            "__TODO": "the weight can also be callable",
+                            "variables": {
+                                "expected_hyperparameters": {
+                                    "weights": [
+                                        "uniform",
+                                        "distance"
+                                    ],
+                                    "algorithm": [
+                                        "auto",
+                                        "ball_tree",
+                                        "kd_tree",
+                                        "brute"
+                                    ],
+                                    "metric": [
+                                        "braycurtis",
+                                        "canberra",
+                                        "chebyshev",
+                                        "cityblock",
+                                        "correlation",
+                                        "cosine",
+                                        "euclidean",
+                                        "jensenshannon",
+                                        "mahalanobis",
+                                        "minkowski",
+                                        "seuclidean",
+                                        "sqeuclidean"
+                                    ]
+                                }
+                            }
+                        },
+                        {
+                            "importance": "High",
+                            "rule_name": "Min P",
+                            "evaluator_function": "dille.rules.evaluators.hyperparameters.hyperparameter_must_be_greater_than",
+                            "with_call_parameter": {
+                                "metric": "minkowski"
+                            },
+                            "description": ".",
+                            "variables": {
+                                "parameter": "p",
+                                "threshold": 0
+                            }
+                        },
+                        {
+                            "importance": "Critical",
+                            "rule_name": "Minkowski With P=1 is Manhattan",
+                            "with_call_parameter": {
+                                "metric": "minkowski",
+                                "P": 1
+                            },
+                            "evaluator_function": "dille.rules.evaluators.basics.always_fails",
+                            "description": "."
+                        },
+                        {
+                            "importance": "Critical",
+                            "rule_name": "Minkowski With P=2 is Euclidean",
+                            "with_call_parameter": {
+                                "metric": "minkowski",
+                                "P": 2
+                            },
+                            "evaluator_function": "dille.rules.evaluators.basics.always_fails",
+                            "description": "."
+                        },
+                        {
+                            "importance": "Critical",
+                            "rule_name": "Minimal Neighbors",
+                            "evaluator_function": "dille.rules.evaluators.hyperparameters.hyperparameter_must_be_greater_than",
+                            "description": "min_samples_split must be ≥2. Values <2 will prevent node splitting, creating degenerate trees.",
+                            "variables": {
+                                "parameter": "n_neighbors",
+                                "threshold": 0
+                            }
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "api": "sklearn.neighbors.KNeighborsClassifier",
+            "version": "1.6.1",
+            "rules": [
+                {
+                    "endpoint": "fit",
+                    "variables": {
+                        "target": "X"
+                    },
+                    "rules": [
+                        {
+                            "rule_name": "Cannot Handle NaN Data",
+                            "importance": "Critical",
+                            "evaluator_function": "dille.rules.evaluators.basics.no_missing_data",
+                            "description": "Using data with missing values is not supported when using monotonic constraints (monotonic_cst)."
+                        },
+                        {
+                            "rule_name": "Input Distribution Must Me Similar",
+                            "importance": "High",
+                            "description": "The input data of the fit and predict methods must have a similar distribution (mean and variance/standard deviation).",
+                            "evaluator_function": "dille.rules.evaluators.sklearn_standard_scaler.mean_and_variance_are_similar",
+                            "variables": {
+                                "other": [
+                                    "sklearn.naive_bayes.GaussianNB.fit",
+                                    "sklearn.naive_bayes.GaussianNB.fit_transform"
+                                ],
+                                "other_target": "X",
+                                "min_p_value": 0.05
+                            }
+                        },
+                        {
+                            "importance": "Critical",
+                            "rule_name": "Data Has Equal Ranges",
+                            "evaluator_function": "dille.rules.evaluators.basics.no_unequal_ranges",
+                            "description": "The data must have equal ranges for all features. The fit method will fail if this is not satisfied."
+                        },
+                        {
+                            "importance": "Critical",
+                            "rule_name": "Consistent Sample Size",
+                            "evaluator_function": "dille.rules.evaluators.basics.require_consistent_sample_size",
+                            "description": "Number of samples in X (n_samples) must match length of target vector y.",
+                            "variables": {
+                                "other_target": "y"
+                            }
+                        },
+                        {
+                            "importance": "High",
+                            "rule_name": "Curse Of Dimensionality",
+                            "evaluator_function": "dille.rules.evaluators.basics.warn_high_dimension_ratio",
+                            "description": "High feature-to-sample ratio (>0.1) reduces KNN effectiveness. Consider dimensionality reduction or feature selection.",
+                            "variables": {
+                                "threshold": 0.1
+                            }
+                        },
+                        {
+                            "importance": "Critical",
+                            "rule_name": "Metric Compatibility",
+                            "with_constructor_parameter": {
+                                "metric": [
+                                    "euclidean",
+                                    "manhattan",
+                                    "minkowski"
+                                ]
+                            },
+                            "evaluator_function": "dille.rules.evaluators.basics.is_numeric_data",
+                            "description": "Distance metrics [euclidean, manhattan, minkowski] requires continuous data. Mismatches cause computation errors."
+                        },
+                        {
+                            "importance": "Critical",
+                            "rule_name": "Metric Compatibility",
+                            "with_constructor_parameter": {
+                                "metric": [
+                                    "hamming",
+                                    "jaccard"
+                                ]
+                            },
+                            "evaluator_function": "dille.rules.evaluators.basics.data_is_categorical",
+                            "description": "Distance metrics [hamming, jaccard] requires categorical data. Mismatches cause computation errors."
+                        }
+                    ]
+                },
+                {
+                    "endpoint": "fit",
+                    "variables": {
+                        "target": "y"
+                    },
+                    "rules": [
+                        {
+                            "rule_name": "Cannot Handle NaN Data",
+                            "importance": "Critical",
+                            "evaluator_function": "dille.rules.evaluators.basics.no_missing_data",
+                            "description": "Using data with missing values is not supported when using monotonic constraints (monotonic_cst)."
+                        },
+                        {
+                            "importance": "Critical",
+                            "rule_name": "Neighbors Less Than Rows",
+                            "description": "n_neighbors must be ≤ number of samples and ≥1. Values outside this range will cause fitting errors",
+                            "evaluator_function": "dille.rules.evaluators.hyperparameters.property_less_than_constructor_hyperparameter",
+                            "variables": {
+                                "property": "row_count",
+                                "parameter": "n_neighbors"
+                            }
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

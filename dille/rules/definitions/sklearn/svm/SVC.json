@@ -112,7 +112,7 @@
                         },
                         {
                             "importance": "High",
-                            "rule_name": "Performance Risk With High Dimensionality",
+                            "rule_name": "Performance Risk With High Cardinality",
                             "without_constructor_parameter": {
                                 "kernel": "linear"
                             },

@@ -7,6 +7,8 @@ import astroid
 from dille.rules.evaluator import RuleEvaluationContext
 from dille.util.astroid.call_interface import extract_call_arguments_from_node
 
+from dille.util.rules import dataframe_rule
+
 
 def parameter_must_be_specified(context: RuleEvaluationContext) -> bool:
     target = context.rule.get_variable('parameter')
@@ -79,3 +81,17 @@ def _has_expected_parameters(call_node: astroid.Call, context: RuleEvaluationCon
             if got not in expected:
                 return False
     return True
+
+
+@dataframe_rule()
+def property_less_than_constructor_hyperparameter(context: RuleEvaluationContext, target: astroid.NodeNG, column: str) -> bool:
+    constr_call = context.call_tracer.get_constructor_of(context.call_node)
+    constr_kwargs = extract_call_arguments_from_node(constr_call)
+    target_parameter = context.rule.get_variable('parameter')
+    parameter = constr_kwargs.get_const(target_parameter)
+    target = context.rule.get_variable('target')
+    target = context.kwargs.get(target)
+    prop = context.rule.get_variable('property')
+    val = context.property_helper.get_property_unsafe(target, prop, column)
+    low_enough = val < parameter
+    return low_enough

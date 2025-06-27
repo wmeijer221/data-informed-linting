@@ -19,6 +19,12 @@ def shape(data: DataFrame | Series):
 
 
 @shadow_property()
+def row_count(data: Series):
+    # TODO: This is currently based on the sample, which is always lower than the actual amount.
+    return data.shape[0]
+
+
+@shadow_property()
 def dtype(data: Series):
     return data.dtype.name
 

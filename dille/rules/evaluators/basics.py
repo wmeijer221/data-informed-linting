@@ -145,6 +145,19 @@ def no_high_cardinality(context: RuleEvaluationContext, source: astroid.NodeNG, 
     return is_small_enough
 
 
+def no_high_dimensionality(context: RuleEvaluationContext) -> bool:
+    target = context.rule.get_variable('target')
+    target = context.kwargs.get(target)
+    cols = context.property_helper.get_property_unsafe(context.call_node, 'columns')
+    col_count = len(cols)
+    first_col = cols[0]
+    rows = context.property_helper.get_property_unsafe(context.call_node, 'row_count', first_col)
+    fts_ratio = col_count / rows
+    threshold = context.rule.get_variable('threshold')
+    is_low_enough = fts_ratio < threshold
+    return is_low_enough
+
+
 @dataframe_rule(mn=None, mx=None)
 def no_unequal_scales(
     context: RuleEvaluationContext, node: astroid.NodeNG, column: str, mn: Number | None, mx: Number | None
@@ -310,3 +323,7 @@ def no_unseen_classes(context: RuleEvaluationContext) -> bool:
     sym_diff = my_unique.symmetric_difference(other_unique)
     is_same = len(sym_diff) == 0
     return is_same
+
+
+def always_fails(_: RuleEvaluationContext) -> bool:
+    return False
