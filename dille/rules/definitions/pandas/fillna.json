@@ -15,7 +15,6 @@
                             "rule_name": "Must Have NaN",
                             "evaluator_function": "dille.rules.evaluators.basics.must_have_value",
                             "description": "The dataset does not contain NaN, but is preprocessed for them.",
-                            "id": "DILPADFIF0007",
                             "variables": {
                                 "target": "self",
                                 "property": "hasna",

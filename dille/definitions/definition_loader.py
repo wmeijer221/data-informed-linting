@@ -8,6 +8,7 @@ from typing import TypeVar, Type
 from dille.definitions.definition import Definition
 from dille.util.json_directory_reader import DirectoryReader
 from dille.util.safe_dict import SafeDict
+from dille.definitions.definition_id_builder import DefintionIDBuilder
 
 
 TDefinition = TypeVar("TDefinition", bound=Definition)
@@ -161,6 +162,8 @@ class DefinitionLoader:
     def _load_endpoint_definitions_from_api(  # noqa: C901
         self, raw_api_definitions: Sequence[Mapping], template_definitions: Mapping[str, Mapping]
     ) -> Sequence[TDefinition]:
+        id_class = str(self._definition_type.__qualname__).upper()[0]
+        id_builder = DefintionIDBuilder(id_class=id_class)
         loaded_definitions = list()
         for api in raw_api_definitions:
             api_params = {key: value for key,
@@ -219,7 +222,8 @@ class DefinitionLoader:
                     has_multiple_definitions = not (
                         has_one_api and has_one_endpoint)
 
-                    id = complete_definition["id"]
+                    raw_api_definition = f'{apis[0]}.{endpoints[0]}'
+                    id = id_builder.build_definition_id(raw_api_definition)
 
                     for idx, (api, endpoint) in enumerate(itertools.product(apis, endpoints)):
                         complete_definition["api"] = api

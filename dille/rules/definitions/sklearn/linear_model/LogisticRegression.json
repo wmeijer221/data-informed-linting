@@ -8,7 +8,6 @@
                     "endpoint": "LogisticRegression",
                     "rules": [
                         {
-                            "id": "DILSKLOGF0032",
                             "importance": "Critical",
                             "rule_name": "Hyperparameter Compatibility",
                             "evaluator_function": "dille.rules.evaluators.basics.no_constructor_hyperparameter_incompatibility",
@@ -27,7 +26,6 @@
                             }
                         },
                         {
-                            "id": "DILSKLOGF0033",
                             "importance": "Critical",
                             "rule_name": "Hyperparameter Compatibility",
                             "evaluator_function": "dille.rules.evaluators.basics.no_constructor_hyperparameter_incompatibility",
@@ -44,7 +42,6 @@
                             }
                         },
                         {
-                            "id": "DILSKLOGF0034",
                             "importance": "Critical",
                             "rule_name": "Hyperparameter Compatibility",
                             "evaluator_function": "dille.rules.evaluators.basics.no_constructor_hyperparameter_incompatibility",
@@ -62,7 +59,6 @@
                             }
                         },
                         {
-                            "id": "DILSKLOGF0035",
                             "importance": "Critical",
                             "rule_name": "Hyperparameter Compatibility",
                             "evaluator_function": "dille.rules.evaluators.basics.no_constructor_hyperparameter_incompatibility",
@@ -77,7 +73,6 @@
                             }
                         },
                         {
-                            "id": "DILSKLOGF0036",
                             "importance": "Critical",
                             "rule_name": "Hyperparameter Compatibility",
                             "evaluator_function": "dille.rules.evaluators.basics.no_constructor_hyperparameter_incompatibility",
@@ -97,7 +92,6 @@
                             }
                         },
                         {
-                            "id": "DILSKLOGF0037",
                             "importance": "Critical",
                             "rule_name": "Hyperparameter Compatibility",
                             "evaluator_function": "dille.rules.evaluators.basics.no_constructor_hyperparameter_incompatibility",
@@ -117,7 +111,6 @@
                             }
                         },
                         {
-                            "id": "DILSKLOGF0038",
                             "importance": "Critical",
                             "rule_name": "Hyperparameter Compatibility",
                             "evaluator_function": "dille.rules.evaluators.basics.no_constructor_hyperparameter_incompatibility",
@@ -156,18 +149,15 @@
                             },
                             "rule_name": "No Multiclass",
                             "evaluator_function": "dille.rules.evaluators.basics.no_multiclass_support",
-                            "description": "Multiclass classification is not supported when solver=[liblinear, newton-cholesky], use [newton-cg, sag, saga, lbfgs].",
-                            "id": "DILSKLFIF0039"
+                            "description": "Multiclass classification is not supported when solver=[liblinear, newton-cholesky], use [newton-cg, sag, saga, lbfgs]."
                         },
                         {
-                            "id": "DILSKLFIF0042",
                             "importance": "Critical",
                             "rule_name": "Valid Target Classes",
                             "evaluator_function": "dille.rules.evaluators.basics.more_than_one_label",
                             "description": "Target vector y must contain at least 2 unique classes for classification. Single-class input is invalid."
                         },
                         {
-                            "id": "DILSKLFIF0045",
                             "importance": "Critical",
                             "rule_name": "Dimension must be 1D",
                             "evaluator_function": "dille.rules.evaluators.basics.require_shape",
@@ -177,7 +167,6 @@
                             }
                         },
                         {
-                            "id": "DILSKLFIF0047",
                             "importance": "Critical",
                             "rule_name": "Target classes must be balanced",
                             "evaluator_function": "dille.rules.evaluators.basics.no_class_imbalance",
@@ -202,7 +191,6 @@
                     "endpoint": "fit",
                     "rules": [
                         {
-                            "id": "DILSKLFIF0040",
                             "importance": "Medium",
                             "with_constructor_parameter": {
                                 "solver": [
@@ -215,14 +203,12 @@
                             "description": "Solvers 'liblinear' and 'saga' are sensitive to feature scales."
                         },
                         {
-                            "id": "DILSKLFIF0041",
                             "importance": "Critical",
                             "rule_name": "No Missing Values",
                             "evaluator_function": "dille.rules.evaluators.basics.no_missing_data",
                             "description": "Input data (X and y) must not contain NaN, infinity, or missing values. Logistic regression requires complete data."
                         },
                         {
-                            "id": "DILSKLFIF0043",
                             "importance": "Critical",
                             "rule_name": "Consistent Sample Size",
                             "evaluator_function": "dille.rules.evaluators.basics.require_consistent_sample_size",
@@ -232,7 +218,6 @@
                             }
                         },
                         {
-                            "id": "DILSKLFIF0044",
                             "importance": "Critical",
                             "rule_name": "Dimension must be 2D",
                             "evaluator_function": "dille.rules.evaluators.basics.require_shape",
@@ -242,7 +227,6 @@
                             }
                         },
                         {
-                            "id": "DILSKLFIF0046",
                             "importance": "High",
                             "rule_name": "No High Correlation",
                             "evaluator_function": "dille.rules.evaluators.sklearn_logistic_regression.no_high_correlation",

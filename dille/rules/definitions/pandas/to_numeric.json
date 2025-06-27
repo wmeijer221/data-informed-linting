@@ -11,7 +11,6 @@
                     "endpoint": "to_numeric",
                     "rules": [
                         {
-                            "id": "DILPATONA0002",
                             "importance": "Critical",
                             "rule_name": "Hyperparameter Compatibility",
                             "evaluator_function": "dille.rules.evaluators.basics.no_hyperparameter_incompatibility",
@@ -27,7 +26,6 @@
                             }
                         },
                         {
-                            "id": "DILPATONA0003",
                             "rule_name": "Hyperparameter Compatibility",
                             "evaluator_function": "dille.rules.evaluators.basics.no_hyperparameter_incompatibility",
                             "importance": "Critical",
@@ -46,7 +44,6 @@
                             }
                         },
                         {
-                            "id": "DILPATONA0004",
                             "importance": "Critical",
                             "rule_name": "Dimension must be 1D",
                             "evaluator_function": "dille.rules.evaluators.basics.require_shape",
@@ -59,7 +56,6 @@
                             }
                         },
                         {
-                            "id": "DILPATONA0005",
                             "importance": "Critical",
                             "with_call_parameter": {
                                 "downcast": [
@@ -78,7 +74,6 @@
                             }
                         },
                         {
-                            "id": "DILPATONA0006",
                             "importance": "Critical",
                             "rule_name": "Hyperparameter Compatibility",
                             "evaluator_function": "dille.rules.evaluators.basics.no_hyperparameter_incompatibility",

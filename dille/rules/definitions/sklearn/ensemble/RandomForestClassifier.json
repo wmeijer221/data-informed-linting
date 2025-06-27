@@ -8,7 +8,6 @@
                     "endpoint": "RandomForestClassifier",
                     "rules": [
                         {
-                            "id": "DILSKRFRF0001",
                             "rule_name": "Hyperparameter Compatibility",
                             "importance": "Critical",
                             "description": "Criterion must be in [gini, entropy, log_loss].",
@@ -44,8 +43,7 @@
                             "without_constructor_parameter": {
                                 "monotonic_cst": null
                             },
-                            "description": "Multiclass classification is not supported when using monotonic constraints (monotonic_cst). These require binary, single-output classification tasks and complete data.",
-                            "id": "DILSKRFIF0009"
+                            "description": "Multiclass classification is not supported when using monotonic constraints (monotonic_cst). These require binary, single-output classification tasks and complete data."
                         },
                         {
                             "importance": "High",
@@ -54,15 +52,13 @@
                             "without_constructor_parameter": {
                                 "monotonic_cst": null
                             },
-                            "description": "Multi-output classification is not supported when using monotonic constraints (monotonic_cst). These require binary, single-output classification tasks and complete data.",
-                            "id": "DILSKRFIF0010"
+                            "description": "Multi-output classification is not supported when using monotonic constraints (monotonic_cst). These require binary, single-output classification tasks and complete data."
                         },
                         {
                             "importance": "Critical",
                             "rule_name": "Target classes must be balanced",
                             "evaluator_function": "dille.rules.evaluators.basics.no_class_imbalance",
                             "description": "The predicted variable must have balanced classes.",
-                            "id": "DILSKRFIF0012",
                             "variables": {
                                 "max_p_value": 0.05,
                                 "max_imbalance_ratio": 1.65
@@ -89,8 +85,7 @@
                             "without_constructor_parameter": {
                                 "monotonic_cst": null
                             },
-                            "description": "Using data with missing values is not supported when using monotonic constraints (monotonic_cst).",
-                            "id": "DILSKRFIF0011"
+                            "description": "Using data with missing values is not supported when using monotonic constraints (monotonic_cst)."
                         }
                     ]
                 },
@@ -110,8 +105,7 @@
                             "description": "If input is a pandas DataFrame, feature names are preserved in output. Requires consistent column order between fit and transform calls.",
                             "variables": {
                                 "other": "sklearn.ensemble.RandomForestClassifier.fit"
-                            },
-                            "id": "DILSKRPRF0013"
+                            }
                         }
                     ]
                 }

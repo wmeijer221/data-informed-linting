@@ -22,7 +22,6 @@
                     "rules": [
                         {
                             "inherits": "TMPLF100",
-                            "id": "DILPAGETA0000",
                             "variables": {
                                 "target": "data"
                             }
@@ -32,7 +31,6 @@
                             "rule_name": "Sensitivity To High Cardinality",
                             "evaluator_function": "dille.rules.evaluators.basics.no_high_cardinality",
                             "description": "The cardinality of the used input features is too large.",
-                            "id": "DILPAGETA0001",
                             "variables": {
                                 "max_cardinality": 100
                             }

@@ -8,7 +8,6 @@
                     "endpoint": "DecisionTreeClassifier",
                     "rules": [
                         {
-                            "id": "SKDTC001",
                             "api": "sklearn.tree.DecisionTreeClassifier",
                             "importance": "Critical",
                             "rule_name": "Max Depth Constraint",
