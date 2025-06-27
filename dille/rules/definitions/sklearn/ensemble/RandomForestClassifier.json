@@ -11,7 +11,7 @@
                             "rule_name": "Hyperparameter Compatibility",
                             "importance": "Critical",
                             "description": "Criterion must be in [gini, entropy, log_loss].",
-                            "evaluator_function": "dille.rules.evaluators.basics.no_hyperparameter_incompatibility",
+                            "evaluator_function": "dille.rules.evaluators.hyperparameters.no_hyperparameter_incompatibility",
                             "variables": {
                                 "expected_hyperparameters": {
                                     "criterion": [

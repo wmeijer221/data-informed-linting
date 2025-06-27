@@ -1,0 +1,81 @@
+from collections.abc import Mapping, Sequence
+from numbers import Number
+from enum import Enum
+
+import astroid
+
+from dille.rules.evaluator import RuleEvaluationContext
+from dille.util.astroid.call_interface import extract_call_arguments_from_node
+
+
+def parameter_must_be_specified(context: RuleEvaluationContext) -> bool:
+    target = context.rule.get_variable('parameter')
+    if isinstance(target, str):
+        target = [target]
+    kwargs = context.kwargs
+    are_specified = all(not kwargs.is_default_kwarg(ele) for ele in target)
+    return are_specified
+
+
+def no_constructor_hyperparameter_incompatibility(context: RuleEvaluationContext) -> bool:
+    con_call = context.call_tracer.get_constructor_of(context.call_node)
+    is_compatible = _has_expected_parameters(con_call, context)
+    return is_compatible
+
+
+def no_hyperparameter_incompatibility(context: RuleEvaluationContext) -> bool:
+    is_compatible = _has_expected_parameters(context.call_node, context)
+    return is_compatible
+
+
+def hyperparameter_must_be_greater_than(context: RuleEvaluationContext) -> bool:
+    target = context.rule.get_variable("parameter")
+    setting = context.kwargs.get_const(target)
+    if not isinstance(setting, Number):
+        raise False
+    threshold = context.rule.get_variable("threshold")
+    high_enough = setting > threshold
+    return high_enough
+
+
+def hyperparameter_must_be_less_than(context: RuleEvaluationContext) -> bool:
+    target = context.rule.get_variable("parameter")
+    setting = context.kwargs.get_const(target)
+    if not isinstance(setting, Number):
+        raise False
+    threshold = context.rule.get_variable("threshold")
+    low_enough = setting < threshold
+    return low_enough
+
+
+def hyperparameter_must_be_between(context: RuleEvaluationContext) -> bool:
+    target = context.rule.get_variable("parameter")
+    setting = context.kwargs.get_const(target)
+    if not isinstance(setting, Number):
+        raise False
+    threshold = context.rule.get_variable("bounds")
+    assert isinstance(threshold, Sequence) and len(threshold) == 2, \
+        "Bounds must be a list of two elements specifying the lower and upper bound."
+    lower, upper = threshold
+    is_between = setting > lower and setting < upper
+    return is_between
+
+
+def _has_expected_parameters(call_node: astroid.Call, context: RuleEvaluationContext) -> bool:
+    expected_hyperparameters = context.rule.get_variable(
+        "expected_hyperparameters")
+    kwargs = extract_call_arguments_from_node(call_node)
+    assert isinstance(expected_hyperparameters,
+                      Mapping), "expected_hyperparameters in `variables` is not a mapping."
+    for key, expected in expected_hyperparameters.items():
+        got = kwargs.get_const(key)
+        if isinstance(got, Enum):
+            # TODO: We don't support Enums hyperparameters right now.
+            continue
+        if isinstance(expected, str):
+            if got != expected:
+                return False
+        else:
+            if got not in expected:
+                return False
+    return True

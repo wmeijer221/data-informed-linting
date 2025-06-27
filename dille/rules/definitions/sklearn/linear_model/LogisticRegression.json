@@ -10,7 +10,7 @@
                         {
                             "importance": "Critical",
                             "rule_name": "Hyperparameter Compatibility",
-                            "evaluator_function": "dille.rules.evaluators.basics.no_constructor_hyperparameter_incompatibility",
+                            "evaluator_function": "dille.rules.evaluators.hyperparameters.no_constructor_hyperparameter_incompatibility",
                             "description": "Solver must be in [lbfgs, liblinear, newton-cg,newton-cholesky, sga, saga].",
                             "variables": {
                                 "expected_hyperparameters": {
@@ -28,7 +28,7 @@
                         {
                             "importance": "Critical",
                             "rule_name": "Hyperparameter Compatibility",
-                            "evaluator_function": "dille.rules.evaluators.basics.no_constructor_hyperparameter_incompatibility",
+                            "evaluator_function": "dille.rules.evaluators.hyperparameters.no_constructor_hyperparameter_incompatibility",
                             "description": "Penalty must be in [None, l2, l1, elasticnet].",
                             "variables": {
                                 "expected_hyperparameters": {
@@ -44,7 +44,7 @@
                         {
                             "importance": "Critical",
                             "rule_name": "Hyperparameter Compatibility",
-                            "evaluator_function": "dille.rules.evaluators.basics.no_constructor_hyperparameter_incompatibility",
+                            "evaluator_function": "dille.rules.evaluators.hyperparameters.no_constructor_hyperparameter_incompatibility",
                             "with_constructor_parameter": {
                                 "penalty": "l1"
                             },
@@ -61,7 +61,7 @@
                         {
                             "importance": "Critical",
                             "rule_name": "Hyperparameter Compatibility",
-                            "evaluator_function": "dille.rules.evaluators.basics.no_constructor_hyperparameter_incompatibility",
+                            "evaluator_function": "dille.rules.evaluators.hyperparameters.no_constructor_hyperparameter_incompatibility",
                             "with_constructor_parameter": {
                                 "penalty": "elasticnet"
                             },
@@ -75,7 +75,7 @@
                         {
                             "importance": "Critical",
                             "rule_name": "Hyperparameter Compatibility",
-                            "evaluator_function": "dille.rules.evaluators.basics.no_constructor_hyperparameter_incompatibility",
+                            "evaluator_function": "dille.rules.evaluators.hyperparameters.no_constructor_hyperparameter_incompatibility",
                             "with_constructor_parameter": {
                                 "penalty": null
                             },
@@ -94,7 +94,7 @@
                         {
                             "importance": "Critical",
                             "rule_name": "Hyperparameter Compatibility",
-                            "evaluator_function": "dille.rules.evaluators.basics.no_constructor_hyperparameter_incompatibility",
+                            "evaluator_function": "dille.rules.evaluators.hyperparameters.no_constructor_hyperparameter_incompatibility",
                             "with_constructor_parameter": {
                                 "multi_class": "multinomial"
                             },
@@ -113,7 +113,7 @@
                         {
                             "importance": "Critical",
                             "rule_name": "Hyperparameter Compatibility",
-                            "evaluator_function": "dille.rules.evaluators.basics.no_constructor_hyperparameter_incompatibility",
+                            "evaluator_function": "dille.rules.evaluators.hyperparameters.no_constructor_hyperparameter_incompatibility",
                             "with_constructor_parameter": {
                                 "dual": true
                             },

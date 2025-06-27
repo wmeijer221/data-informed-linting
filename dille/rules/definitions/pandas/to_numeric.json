@@ -13,7 +13,7 @@
                         {
                             "importance": "Critical",
                             "rule_name": "Hyperparameter Compatibility",
-                            "evaluator_function": "dille.rules.evaluators.basics.no_hyperparameter_incompatibility",
+                            "evaluator_function": "dille.rules.evaluators.hyperparameters.no_hyperparameter_incompatibility",
                             "description": "Errors must be in [ignore, raise, coerce].",
                             "variables": {
                                 "expected_hyperparameters": {
@@ -27,7 +27,7 @@
                         },
                         {
                             "rule_name": "Hyperparameter Compatibility",
-                            "evaluator_function": "dille.rules.evaluators.basics.no_hyperparameter_incompatibility",
+                            "evaluator_function": "dille.rules.evaluators.hyperparameters.no_hyperparameter_incompatibility",
                             "importance": "Critical",
                             "description": "Dtype_backend must be in [numpy_nullable, pyarrow].",
                             "variables": {
@@ -76,7 +76,7 @@
                         {
                             "importance": "Critical",
                             "rule_name": "Hyperparameter Compatibility",
-                            "evaluator_function": "dille.rules.evaluators.basics.no_hyperparameter_incompatibility",
+                            "evaluator_function": "dille.rules.evaluators.hyperparameters.no_hyperparameter_incompatibility",
                             "description": "Downcast must be in [integer, float, unsigned].",
                             "variables": {
                                 "expected_hyperparameters": {

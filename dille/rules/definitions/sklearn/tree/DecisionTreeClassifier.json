@@ -8,14 +8,22 @@
                     "endpoint": "DecisionTreeClassifier",
                     "rules": [
                         {
-                            "api": "sklearn.tree.DecisionTreeClassifier",
-                            "importance": "Critical",
-                            "rule_name": "Max Depth Constraint",
-                            "evaluator_function": "dille.rules.evaluators.basics.hyperparameter_must_be_less_than",
+                            "importance": "High",
+                            "rule_name": "Set Max Depth Constraint",
+                            "evaluator_function": "dille.rules.evaluators.hyperparameters.parameter_must_be_specified",
                             "description": "max_depth=None creates extremely deep trees that overfit. Recommended max_depth ≤ 30 for datasets with <100K samples.",
-                            "with_constructor_parameter": {
-                                "max_depth": null
-                            },
+                            "variables": {
+                                "parameter": "depth"
+                            }
+                        },
+                        {
+                            "importance": "High",
+                            "rule_name": "Max Depth Constraint",
+                            "evaluator_function": "dille.rules.evaluators.hyperparameters.hyperparameter_must_be_less_than",
+                            "description": "max_depth=None creates extremely deep trees that overfit. Recommended max_depth ≤ 30 for datasets with <100K samples.",
+                            "with_set_call_parameter": [
+                                "max_depth"
+                            ],
                             "variables": {
                                 "threshold": 30
                             }

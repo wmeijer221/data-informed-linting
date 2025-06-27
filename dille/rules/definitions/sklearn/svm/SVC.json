@@ -10,7 +10,7 @@
                         {
                             "importance": "Critical",
                             "rule_name": "Hyperparameter Compatibility",
-                            "evaluator_function": "dille.rules.evaluators.basics.no_constructor_hyperparameter_incompatibility",
+                            "evaluator_function": "dille.rules.evaluators.hyperparameters.no_constructor_hyperparameter_incompatibility",
                             "description": "Gamma must be in scale, auto].",
                             "__TODO": "`gamma` can also be a non-negative float; this about rule dependencies? i.e., 'if X holds, then (breaking) this rule does not matter.'",
                             "variables": {
@@ -25,7 +25,7 @@
                         {
                             "importance": "Critical",
                             "rule_name": "Hyperparameter Compatibility",
-                            "evaluator_function": "dille.rules.evaluators.basics.no_constructor_hyperparameter_incompatibility",
+                            "evaluator_function": "dille.rules.evaluators.hyperparameters.no_constructor_hyperparameter_incompatibility",
                             "description": "Kernel must be in [linear, poly, rbf, sigmoid, precomputed]",
                             "variables": {
                                 "expected_hyperparameters": {
@@ -42,7 +42,7 @@
                         {
                             "importance": "Critical",
                             "rule_name": "Hyperparameter Compatibility",
-                            "evaluator_function": "dille.rules.evaluators.basics.no_constructor_hyperparameter_incompatibility",
+                            "evaluator_function": "dille.rules.evaluators.hyperparameters.no_constructor_hyperparameter_incompatibility",
                             "description": "Decision_function_shape must be in [ovo, ovr]",
                             "variables": {
                                 "expected_hyperparameters": {

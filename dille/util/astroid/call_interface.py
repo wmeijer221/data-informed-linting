@@ -11,32 +11,53 @@ import astroid
 from dille.util.dynamic_imports import import_object
 
 
+@dataclass
+class Kwarg:
+    value: Any
+    is_default: bool = False
+
+
 class Kwargs:
-    def __init__(self, kwargs: dict):
+    def __init__(self, kwargs: Mapping[str, Kwarg | Sequence[Kwarg]]):
         self._kwargs = kwargs
-        assert all(isinstance(key, str) for key in kwargs.keys()), "kwargs must be string indexed"
+        assert all(isinstance(key, str)
+                   for key in kwargs.keys()), "kwargs must be string indexed"
+
+    def _get_kwarg_as_value(self, key: str) -> Kwarg:
+        kwarg = self._kwargs.get(key)
+        if isinstance(kwarg, Sequence):
+            kwarg = [ele.value for ele in kwarg]
+        else:
+            kwarg = kwarg.value
+        return kwarg
 
     def get(self, key: str) -> astroid.NodeNG | Sequence[astroid.NodeNG]:
         assert isinstance(key, str), "Passed key must be a string"
-        val = self._kwargs.get(key)
-        assert is_astroid_kwarg_entry(val), "Returned value is not an astroid object."
-        return val
+        kwarg = self._get_kwarg_as_value(key)
+        assert is_astroid_kwarg_entry(kwarg), \
+            "Returned value is not an astroid object."
+        return kwarg
 
     def get_const(self, key: str) -> Any:
         assert isinstance(key, str), "Passed key must be a string"
-        val = self._kwargs[key]
-        if isinstance(val, astroid.Const):
-            return val.value
-        elif is_astroid_kwarg_entry(val):
-            raise NotImplementedError(f"Cannot resolve astroid object '{type(val)}'")
+        kwarg = self._get_kwarg_as_value(key)
+        if isinstance(kwarg, astroid.Const):
+            return kwarg.value
+        elif is_astroid_kwarg_entry(kwarg):
+            raise NotImplementedError(
+                f"Cannot resolve astroid object '{type(kwarg)}'")
         else:
-            return val
-        
+            return kwarg
+
     def has(self, key: str):
-        assert isinstance(key, str), "Passed key must be a string"
+        assert isinstance(key, str), \
+            "Passed key must be a string"
         has_key = key in self._kwargs
         return has_key
 
+    def is_default_kwarg(self, key: str):
+        is_default = key not in self._kwargs or self._kwargs[key].is_default
+        return is_default
 
 
 @dataclass
@@ -81,7 +102,8 @@ def get_function_interface(func: Union[FunctionType, MethodType]) -> FunctionInt
 
 def is_astroid_kwarg_entry(val):
     return isinstance(val, astroid.NodeNG) or (
-        isinstance(val, Sequence) and all(isinstance(ele, astroid.NodeNG) for ele in val)
+        isinstance(val, Sequence) and all(
+            isinstance(ele, astroid.NodeNG) for ele in val)
     )
 
 
@@ -91,28 +113,28 @@ def extract_call_arguments(call_node: astroid.Call, interface: FunctionInterface
     # Handle positional arguments
     for i, arg_node in enumerate(call_node.args):
         if i < len(interface.args):
-            result[interface.args[i]] = arg_node
+            result[interface.args[i]] = Kwarg(arg_node)
         elif interface.varargs:
             # Could be part of *args
-            result.setdefault(interface.varargs, []).append(arg_node)
+            result.setdefault(interface.varargs, []).append(Kwarg(arg_node))
 
     # Handle keyword arguments
     for keyword in call_node.keywords:
         if keyword.arg is None and interface.varkw:
             # This is a **kwargs usage: func(**some_dict)
-            result.setdefault(interface.varkw, []).append(keyword.value)
+            result.setdefault(interface.varkw, []).append(Kwarg(keyword.value))
         elif keyword.arg in interface.kwonlyargs or keyword.arg in interface.args:
-            result[keyword.arg] = keyword.value
+            result[keyword.arg] = Kwarg(keyword.value)
         elif interface.varkw:
             # Possibly belongs to **kwargs
-            result.setdefault(interface.varkw, []).append(keyword.value)
+            result.setdefault(interface.varkw, []).append(Kwarg(keyword.value))
 
     # Handle default arguments
     if set_defaults:
         for keyword, value in interface.defaults.items():
             if keyword in result:
                 continue
-            result[keyword] = value
+            result[keyword] = Kwarg(value, is_default=True)
 
     # Set `self` keyword if there is one.
     if interface.self is not None:
@@ -120,7 +142,7 @@ def extract_call_arguments(call_node: astroid.Call, interface: FunctionInterface
         if not isinstance(int_self, astroid.Attribute):
             raise NotImplementedError()
         int_self = int_self.expr
-        result[interface.self] = int_self
+        result[interface.self] = Kwarg(int_self)
 
     kwargs = Kwargs(result)
 
@@ -128,7 +150,8 @@ def extract_call_arguments(call_node: astroid.Call, interface: FunctionInterface
 
 
 def extract_call_arguments_from_node(node: astroid.Call, set_defaults: bool = True) -> Kwargs:
-    assert isinstance(node, astroid.Call), f"Expected astroid.Call, got {type(node)}"
+    assert isinstance(
+        node, astroid.Call), f"Expected astroid.Call, got {type(node)}"
     func_id = get_function_id_from_call(node)
     func = import_object(func_id)
     func_interface = get_function_interface(func)
@@ -186,7 +209,8 @@ def get_function_id_from_call(  # noqa: C901
 
     func = call_node.func
     if not isinstance(func, (astroid.Attribute, astroid.Name)):
-        raise ValueError("Provided astroid.Call.func object is not astroid.Attribute or astroid.Name")
+        raise ValueError(
+            "Provided astroid.Call.func object is not astroid.Attribute or astroid.Name")
 
     # Resolves attributes until name is found.
     parts = get_function_id_from_func(func)
@@ -209,7 +233,8 @@ def get_function_id_from_call(  # noqa: C901
             if is_constructor_call(global_root):
                 root_name = get_function_id_from_call(global_root, _globals)
             elif isinstance(global_root, astroid.Call):
-                root_name = _transform_function_call_into_full_return_type_name(global_root)
+                root_name = _transform_function_call_into_full_return_type_name(
+                    global_root)
             else:
                 raise NotImplementedError()
 
@@ -262,7 +287,8 @@ def _transform_function_call_into_full_return_type_name(global_root: astroid.Cal
     file = inspect.getfile(fun)
     with open(file, "r") as import_file:
         ast = astroid.parse(import_file.read())
-    imp_froms = [ele for ele in ast.body if isinstance(ele, (astroid.ImportFrom))]
+    imp_froms = [ele for ele in ast.body if isinstance(
+        ele, (astroid.ImportFrom))]
 
     # We find the imports that relate to ANY of the possible return types.
     my_imp = [
