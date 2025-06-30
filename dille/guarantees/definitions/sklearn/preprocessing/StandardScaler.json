@@ -115,7 +115,6 @@
                     "description": "Transforms L2 norm using transformations that are unique to L2 + z-score.",
                     "concrete_definitions": [
                         {
-                            "description": "Transforms the original L2 according to the standard deviation an mean of the scaler.",
                             "calculator": "dille.guarantees.calculators.sklearn.transformed_l2_norm_from_fit_l2_norm",
                             "with_constructor_parameter": {
                                 "with_mean": true,
@@ -123,7 +122,6 @@
                             }
                         },
                         {
-                            "description": "The L2 norm is updated with respect to recentering but not scaling.",
                             "calculator": "dille.guarantees.calculators.sklearn.mean_centered_l2_norm",
                             "with_constructor_parameter": {
                                 "with_mean": true,
@@ -131,7 +129,6 @@
                             }
                         },
                         {
-                            "description": "The L2 norm is updated according to scaling but not the mean.",
                             "calculator": "dille.guarantees.calculators.sklearn.std_scaled_l2_norm",
                             "with_constructor_parameter": {
                                 "with_mean": false,
@@ -143,11 +140,15 @@
                 {
                     "endpoint": "transform",
                     "variables": {
-                        "from_input": "X"
+                        "from_previous": [
+                            "sklearn.preprocessing.StandardScaler.fit",
+                            "sklearn.preprocessing.StandardScaler.fit_transform"
+                        ],
+                        "previous_target": "X",
+                        "target": "X"
                     },
                     "concrete_definitions": [
                         {
-                            "description": "The std is offset with respect to the fitted data's std.",
                             "calculator": "dille.guarantees.calculators.sklearn.std_is_std_ratio",
                             "with_constructor_parameter": {
                                 "with_std": true
@@ -212,6 +213,33 @@
                             "applies_to": [
                                 "*"
                             ]
+                        }
+                    ]
+                },
+                {
+                    "endpoint": "fit_transform",
+                    "applies_to": [
+                        "min",
+                        "max"
+                    ],
+                    "variables": {
+                        "target": "X",
+                        "from_input": "X"
+                    },
+                    "concrete_definitions": [
+                        {
+                            "calculator": "dille.guarantees.calculators.sklearn.mean_is_zscore_mean",
+                            "with_constructor_parameter": {
+                                "with_mean": true,
+                                "with_std": true
+                            }
+                        },
+                        {
+                            "calculator": "dille.guarantees.calculators.sklearn.mean_is_offset_mean",
+                            "with_constructor_parameter": {
+                                "with_mean": true,
+                                "with_std": false
+                            }
                         }
                     ]
                 },

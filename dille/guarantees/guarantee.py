@@ -22,4 +22,4 @@ class Guarantee(Definition, ConstructorParameterPrerequisite, CallParameterPrere
         assert self.calculator is None or self.value is None, "Cannot define both value and calculator"
 
     def __str__(self):
-        return f"{self.name} ({self.id}): {self.calculator or self.value}"
+        return f"{self.get_full_endpoint()} ({self.id}): {self.calculator or self.value}"

@@ -22,6 +22,7 @@ def _get_target_from_previous_or_self(context: GuaranteeCalculationContext):
 def mean_is_zscore_mean(context: GuaranteeCalculationContext) -> float:
     fit_data = _get_target_from_previous_or_self(context)
     transform_data = context.guarantee.get_variable("target")
+    transform_data = context.kwargs.get(transform_data)
     transform_mean = context.property_helper.get_property_unsafe(
         transform_data, "mean", context.target_column)
     fit_mean = context.property_helper.get_property_unsafe(
@@ -36,6 +37,7 @@ def mean_is_zscore_mean(context: GuaranteeCalculationContext) -> float:
 def mean_is_offset_mean(context: GuaranteeCalculationContext) -> float:
     fit_data = _get_target_from_previous_or_self(context)
     transform_data = context.guarantee.get_variable("target")
+    transform_data = context.kwargs.get(transform_data)
     transform_mean = context.property_helper.get_property_unsafe(
         transform_data, "mean", context.target_column)
     fit_mean = context.property_helper.get_property_unsafe(
@@ -48,6 +50,7 @@ def mean_is_offset_mean(context: GuaranteeCalculationContext) -> float:
 def std_is_std_ratio(context: GuaranteeCalculationContext) -> float:
     fit_data = _get_target_from_previous_or_self(context)
     transform_data = context.guarantee.get_variable("target")
+    transform_data = context.kwargs.get(transform_data)
     transform_std = context.property_helper.get_property_unsafe(
         transform_data, "std", context.target_column)
     fit_std = context.property_helper.get_property_unsafe(

@@ -9,7 +9,7 @@ from dille.guarantees.calculator import GuaranteeCalculationContext
 from dille.guarantees.loading import GuaranteeLoader
 from dille.guarantees.guarantee import Guarantee
 from dille.util.dynamic_imports import import_object
-from dille.util.json_directory_reader import JsonDirectoryReader
+from dille.util.json_directory_reader import JsonDirectoryReader, filter_underscored_files
 
 
 class TestGuaranteeLoader:
@@ -17,7 +17,8 @@ class TestGuaranteeLoader:
 
     def setup_method(self):
         default_config = DatasetApiConflictCheckerConfig()
-        reader = JsonDirectoryReader(default_config.guarantee_definition_path)
+        reader = JsonDirectoryReader(
+            default_config.guarantee_definition_path, path_filter=filter_underscored_files, is_nested=True)
         self.guarantee_reader = GuaranteeLoader(reader)
 
     def test_load_guarantees(self):
@@ -27,7 +28,8 @@ class TestGuaranteeLoader:
         assert len(contracts) > 0
         assert isinstance(contracts, dict)
         assert all(isinstance(v, list) for v in contracts.values())
-        assert all(isinstance(r, Guarantee) for v in contracts.values() for r in v)
+        assert all(isinstance(r, Guarantee)
+                   for v in contracts.values() for r in v)
 
     def test_guarantee_endpoints(self):
         guarantees: Sequence[Guarantee] = self.guarantee_reader.load()
@@ -37,12 +39,14 @@ class TestGuaranteeLoader:
 
             # Method is callable
             method = import_object(guarantee.calculator)
-            assert isinstance(method, Callable), "The evaluator must be a method"
+            assert isinstance(
+                method, Callable), "The evaluator must be a method"
 
             # Input parameter
             sig = inspect.signature(method)
             params = list(sig.parameters.values())
-            assert len(params) == 1, "You can only have one parameter for an evaluation function."
+            assert len(
+                params) == 1, "You can only have one parameter for an evaluation function."
             param = params[0].name
             hints = get_type_hints(method)
             param_type = hints[param]
