@@ -95,3 +95,10 @@ def property_less_than_constructor_hyperparameter(context: RuleEvaluationContext
     val = context.property_helper.get_property_unsafe(target, prop, column)
     low_enough = val < parameter
     return low_enough
+
+
+def hyperparameter_is_odd(context: RuleEvaluationContext) -> bool:
+    target_parameter = context.rule.get_variable('parameter')
+    parameter = context.kwargs.get_const(target_parameter)
+    is_odd = parameter % 2 == 1
+    return is_odd

@@ -84,6 +84,28 @@
                                 "parameter": "n_neighbors",
                                 "threshold": 0
                             }
+                        },
+                        {
+                            "importance": "Medium",
+                            "rule_name": "Optimal K Selection",
+                            "evaluator_function": "dille.rules.evaluators.hyperparameters.hyperparameter_must_be_between",
+                            "description": "n_neighbors should be odd for binary classification to avoid ties. Typical range is 3-15; values >20 may oversmooth.",
+                            "variables": {
+                                "parameter": "k",
+                                "bounds": [
+                                    2,
+                                    21
+                                ]
+                            }
+                        },
+                        {
+                            "importance": "Medium",
+                            "rule_name": "Optimal K Selection",
+                            "evaluator_function": "dille.rules.evaluators.hyperparameters.hyperparameter_is_odd",
+                            "description": "n_neighbors should be odd for binary classification to avoid ties. Typical range is 3-15; values >20 may oversmooth.",
+                            "threshold": {
+                                "parameter": "k"
+                            }
                         }
                     ]
                 }
@@ -167,6 +189,19 @@
                             },
                             "evaluator_function": "dille.rules.evaluators.basics.data_is_categorical",
                             "description": "Distance metrics [hamming, jaccard] requires categorical data. Mismatches cause computation errors."
+                        },
+                        {
+                            "importance": "Critical",
+                            "rule_name": "Sparse Data Compatibility",
+                            "without_constructor_parameter": {
+                                "metric": [
+                                    "euclidean",
+                                    "manhattan",
+                                    "cosine"
+                                ]
+                            },
+                            "evaluator_function": "dille.rules.evaluators.basics.no_sparse_data",
+                            "description": "Sparse input requires compatible metrics: 'manhattan', 'cosine', or 'euclidean' with scikit-learn >=1.3. Other metrics may convert to dense."
                         }
                     ]
                 },
@@ -190,6 +225,17 @@
                             "variables": {
                                 "property": "row_count",
                                 "parameter": "n_neighbors"
+                            }
+                        },
+                        {
+                            "importance": "Critical",
+                            "rule_name": "Target classes must be balanced",
+                            "evaluator_function": "dille.rules.evaluators.basics.no_class_imbalance",
+                            "description": "The predicted variable must have balanced classes.",
+                            "variables": {
+                                "target": "y",
+                                "max_p_value": 0.05,
+                                "max_imbalance_ratio": 1.1
                             }
                         }
                     ]
