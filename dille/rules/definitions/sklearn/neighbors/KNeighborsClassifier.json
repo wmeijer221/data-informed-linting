@@ -103,7 +103,7 @@
                             "rule_name": "Optimal K Selection",
                             "evaluator_function": "dille.rules.evaluators.hyperparameters.hyperparameter_is_odd",
                             "description": "n_neighbors should be odd for binary classification to avoid ties. Typical range is 3-15; values >20 may oversmooth.",
-                            "threshold": {
+                            "variables": {
                                 "parameter": "k"
                             }
                         }
@@ -159,7 +159,7 @@
                         {
                             "importance": "High",
                             "rule_name": "Curse Of Dimensionality",
-                            "evaluator_function": "dille.rules.evaluators.basics.warn_high_dimension_ratio",
+                            "evaluator_function": "dille.rules.evaluators.basics.no_high_dimensionality",
                             "description": "High feature-to-sample ratio (>0.1) reduces KNN effectiveness. Consider dimensionality reduction or feature selection.",
                             "variables": {
                                 "threshold": 0.1
