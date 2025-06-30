@@ -56,6 +56,8 @@ class TestRuleLoader:
                 "Input parameter must be `RuleEvaluationContext`"
 
             # Return type
+            assert 'return' in hints, \
+                f"Evaluator {rule.evaluator_function} does not specify its return type."
             return_type = hints["return"]
             assert return_type is bool, "Return type must be bool"
 

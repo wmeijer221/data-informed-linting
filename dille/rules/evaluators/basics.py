@@ -50,7 +50,7 @@ def no_class_imbalance(context: RuleEvaluationContext) -> bool:
     return correct_balance_consideration
 
 
-def no_class_imbalance_without_mitigation(context: RuleEvaluationContext):
+def no_class_imbalance_without_mitigation(context: RuleEvaluationContext) -> bool:
     target_class = context.rule.get_variable("target")
     target_input = context.kwargs.get(target_class)
     value_counts = context.property_helper.get_property_unsafe(
