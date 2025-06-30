@@ -60,7 +60,7 @@
                             "rule_name": "Minkowski With P=1 is Manhattan",
                             "with_call_parameter": {
                                 "metric": "minkowski",
-                                "P": 1
+                                "p": 1
                             },
                             "evaluator_function": "dille.rules.evaluators.basics.always_fails",
                             "description": "."
@@ -70,7 +70,7 @@
                             "rule_name": "Minkowski With P=2 is Euclidean",
                             "with_call_parameter": {
                                 "metric": "minkowski",
-                                "P": 2
+                                "p": 2
                             },
                             "evaluator_function": "dille.rules.evaluators.basics.always_fails",
                             "description": "."
@@ -91,7 +91,7 @@
                             "evaluator_function": "dille.rules.evaluators.hyperparameters.hyperparameter_must_be_between",
                             "description": "n_neighbors should be odd for binary classification to avoid ties. Typical range is 3-15; values >20 may oversmooth.",
                             "variables": {
-                                "parameter": "k",
+                                "parameter": "n_neighbors",
                                 "bounds": [
                                     2,
                                     21
@@ -104,7 +104,7 @@
                             "evaluator_function": "dille.rules.evaluators.hyperparameters.hyperparameter_is_odd",
                             "description": "n_neighbors should be odd for binary classification to avoid ties. Typical range is 3-15; values >20 may oversmooth.",
                             "variables": {
-                                "parameter": "k"
+                                "parameter": "n_neighbors"
                             }
                         }
                     ]
