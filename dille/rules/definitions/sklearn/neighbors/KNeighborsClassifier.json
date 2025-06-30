@@ -128,20 +128,6 @@
                             "description": "Using data with missing values is not supported when using monotonic constraints (monotonic_cst)."
                         },
                         {
-                            "rule_name": "Input Distribution Must Me Similar",
-                            "importance": "High",
-                            "description": "The input data of the fit and predict methods must have a similar distribution (mean and variance/standard deviation).",
-                            "evaluator_function": "dille.rules.evaluators.sklearn_standard_scaler.mean_and_variance_are_similar",
-                            "variables": {
-                                "other": [
-                                    "sklearn.naive_bayes.GaussianNB.fit",
-                                    "sklearn.naive_bayes.GaussianNB.fit_transform"
-                                ],
-                                "other_target": "X",
-                                "min_p_value": 0.05
-                            }
-                        },
-                        {
                             "importance": "Critical",
                             "rule_name": "Data Has Equal Ranges",
                             "evaluator_function": "dille.rules.evaluators.basics.no_unequal_ranges",
@@ -230,12 +216,40 @@
                         {
                             "importance": "Critical",
                             "rule_name": "Target classes must be balanced",
-                            "evaluator_function": "dille.rules.evaluators.basics.no_class_imbalance",
+                            "evaluator_function": "dille.rules.evaluators.basics.no_class_imbalance_without_mitigation",
                             "description": "The predicted variable must have balanced classes.",
                             "variables": {
                                 "target": "y",
                                 "max_p_value": 0.05,
                                 "max_imbalance_ratio": 1.1
+                            }
+                        }
+                    ]
+                },
+                {
+                    "endpoint": [
+                        "kneighbors_graph",
+                        "kneighbors",
+                        "predict_proba",
+                        "predict",
+                        "score"
+                    ],
+                    "variables": {
+                        "target": "X"
+                    },
+                    "rules": [
+                        {
+                            "rule_name": "Input Distribution Must Me Similar",
+                            "importance": "High",
+                            "description": "The input data of the fit and predict methods must have a similar distribution (mean and variance/standard deviation).",
+                            "evaluator_function": "dille.rules.evaluators.sklearn_standard_scaler.mean_and_variance_are_similar",
+                            "variables": {
+                                "other": [
+                                    "sklearn.neighbors.KNeighborsClassifier.fit",
+                                    "sklearn.neighbors.KNeighborsClassifier.fit_transform"
+                                ],
+                                "other_target": "X",
+                                "min_p_value": 0.05
                             }
                         }
                     ]

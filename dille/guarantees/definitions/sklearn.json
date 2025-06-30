@@ -92,7 +92,8 @@
                             "description": "Columns is always inherited.",
                             "calculator": "dille.guarantees.calculators.basics.inherit_property",
                             "applies_to": [
-                                "columns"
+                                "columns",
+                                "shape"
                             ],
                             "variables": {
                                 "from_input": "X"
@@ -216,7 +217,8 @@
                                 "with_std": false
                             },
                             "applies_not_to": [
-                                "columns"
+                                "columns",
+                                "shape"
                             ],
                             "applies_to": [
                                 "*"
@@ -227,12 +229,25 @@
                             "name": "columns",
                             "description": "Columns is always inherited.",
                             "calculator": "dille.guarantees.calculators.basics.inherit_property",
+                            "applies_not_to": [
+                                "dtype"
+                            ],
                             "applies_to": [
-                                "columns"
+                                "columns",
+                                "shape"
                             ],
                             "variables": {
                                 "from_input": "X"
                             }
+                        },
+                        {
+                            "id": "DILSKSTRG0034",
+                            "name": "columns",
+                            "description": "Columns is always inherited.",
+                            "applies_to": [
+                                "dtype"
+                            ],
+                            "value": "float64"
                         },
                         {
                             "id": "DILSKSTRG0035",

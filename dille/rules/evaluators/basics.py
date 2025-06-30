@@ -42,11 +42,19 @@ def preserve_column_order(context: RuleEvaluationContext) -> bool:
 
 
 def no_class_imbalance(context: RuleEvaluationContext) -> bool:
+    has_significant_difference = no_class_imbalance_without_mitigation(context)
+    uses_sample_weight = context.kwargs.get_const("sample_weight")
+    uses_sample_weight = uses_sample_weight is not None
+    # Evaluates whether the imbalance is properly accounted for.
+    correct_balance_consideration = uses_sample_weight == has_significant_difference
+    return correct_balance_consideration
+
+
+def no_class_imbalance_without_mitigation(context: RuleEvaluationContext):
     target_class = context.rule.get_variable("target")
     target_input = context.kwargs.get(target_class)
     value_counts = context.property_helper.get_property_unsafe(
         target_input, "value_counts")
-
     observed = list(value_counts.values)
     expected = [sum(observed) / len(observed)] * len(observed)
     _, p_value = stats.chisquare(observed, f_exp=expected)
@@ -59,14 +67,8 @@ def no_class_imbalance(context: RuleEvaluationContext) -> bool:
             ratio = 1 / ratio
         max_imbalance_ratio = context.rule.get_variable("max_imbalance_ratio")
         has_significant_difference = ratio >= max_imbalance_ratio
-
-    uses_sample_weight = context.kwargs.get_const("sample_weight")
-    uses_sample_weight = uses_sample_weight is not None
-
-    # Evaluates whether the imbalance is properly accounted for.
-    correct_balance_consideration = uses_sample_weight == has_significant_difference
-
-    return correct_balance_consideration
+        return has_significant_difference
+    return False
 
 
 def no_multiclass_support(context: RuleEvaluationContext) -> bool:
@@ -125,10 +127,8 @@ def require_shape(context: RuleEvaluationContext) -> bool:
 def require_consistent_sample_size(context: RuleEvaluationContext) -> bool:
     target = context.rule.get_variable("target")
     data = context.kwargs.get(target)
-    columns = context.property_helper.get_property_unsafe(data, "columns")
-    first_col = columns[0]
-    data_shape = context.property_helper.get_property_unsafe(
-        data, "shape", first_col)
+    data_shape = context.property_helper.get_property_unsafe_from_any_column(
+        data, 'shape')
     other_target = context.rule.get_variable("other_target")
     labels = context.kwargs.get(other_target)
     label_shape = context.property_helper.get_property_unsafe(labels, "shape")
@@ -148,10 +148,11 @@ def no_high_cardinality(context: RuleEvaluationContext, source: astroid.NodeNG, 
 def no_high_dimensionality(context: RuleEvaluationContext) -> bool:
     target = context.rule.get_variable('target')
     target = context.kwargs.get(target)
-    cols = context.property_helper.get_property_unsafe(context.call_node, 'columns')
+    cols = context.property_helper.get_property_unsafe(target, 'columns')
     col_count = len(cols)
-    first_col = cols[0]
-    rows = context.property_helper.get_property_unsafe(context.call_node, 'row_count', first_col)
+    shape = context.property_helper.get_property_unsafe_from_any_column(
+        target, 'shape')
+    rows = shape[0]
     fts_ratio = col_count / rows
     threshold = context.rule.get_variable('threshold')
     is_low_enough = fts_ratio < threshold
