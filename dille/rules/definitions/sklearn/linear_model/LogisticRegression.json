@@ -45,7 +45,7 @@
                             "importance": "Critical",
                             "rule_name": "Hyperparameter Compatibility",
                             "evaluator_function": "dille.rules.evaluators.hyperparameters.no_constructor_hyperparameter_incompatibility",
-                            "with_constructor_parameter": {
+                            "with_call_parameter": {
                                 "penalty": "l1"
                             },
                             "description": "When penalty='l1', the solver must be either 'liblinear' or 'saga'.",
@@ -62,7 +62,7 @@
                             "importance": "Critical",
                             "rule_name": "Hyperparameter Compatibility",
                             "evaluator_function": "dille.rules.evaluators.hyperparameters.no_constructor_hyperparameter_incompatibility",
-                            "with_constructor_parameter": {
+                            "with_call_parameter": {
                                 "penalty": "elasticnet"
                             },
                             "description": "When penalty='elasticnet', the solver must be 'saga'.",
@@ -76,7 +76,7 @@
                             "importance": "Critical",
                             "rule_name": "Hyperparameter Compatibility",
                             "evaluator_function": "dille.rules.evaluators.hyperparameters.no_constructor_hyperparameter_incompatibility",
-                            "with_constructor_parameter": {
+                            "with_call_parameter": {
                                 "penalty": null
                             },
                             "description": "When penalty='none', the solver must be one of ['newton-cg', 'lbfgs', 'sag', 'saga'].",
@@ -95,7 +95,7 @@
                             "importance": "Critical",
                             "rule_name": "Hyperparameter Compatibility",
                             "evaluator_function": "dille.rules.evaluators.hyperparameters.no_constructor_hyperparameter_incompatibility",
-                            "with_constructor_parameter": {
+                            "with_call_parameter": {
                                 "multi_class": "multinomial"
                             },
                             "description": "When multi_class='multinomial', the solver must be one of ['lbfgs', 'newton-cg', 'sag', 'saga'].",
@@ -114,7 +114,7 @@
                             "importance": "Critical",
                             "rule_name": "Hyperparameter Compatibility",
                             "evaluator_function": "dille.rules.evaluators.hyperparameters.no_constructor_hyperparameter_incompatibility",
-                            "with_constructor_parameter": {
+                            "with_call_parameter": {
                                 "dual": true
                             },
                             "description": "Dual formulation (dual=True) requires penalty='l2' and solver='liblinear'. Incompatible with other configurations.",

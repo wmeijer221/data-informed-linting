@@ -4,12 +4,15 @@ from collections.abc import Sequence, Callable
 import inspect
 from typing import get_type_hints
 
+import astroid
+
 from dille.dataset_api_conflict_checker import DatasetApiConflictCheckerConfig
 from dille.rules.evaluator import RuleEvaluationContext
 from dille.rules.loading import RuleLoader
 from dille.rules.rule import Rule
 from dille.util.dynamic_imports import import_object
 from dille.util.json_directory_reader import JsonDirectoryReader, filter_underscored_files
+from dille.util.astroid.call_interface import extract_call_arguments, get_function_interface
 
 
 class TestRuleLoader:
@@ -38,18 +41,19 @@ class TestRuleLoader:
 
             # Method is callable
             method = import_object(rule.evaluator_function)
-            assert isinstance(
-                method, Callable), "The evaluator must be a method"
+            assert isinstance(method, Callable), \
+                "The evaluator must be a method"
 
             # Input parameter
             sig = inspect.signature(method)
             params = list(sig.parameters.values())
-            assert len(
-                params) == 1, "You can only have one parameter for an evaluation function."
+            assert len(params) == 1, \
+                "You can only have one parameter for an evaluation function."
             param = params[0].name
             hints = get_type_hints(method)
             param_type = hints[param]
-            assert param_type is RuleEvaluationContext, "Input parameter must be `RuleEvaluationContext`"
+            assert param_type is RuleEvaluationContext, \
+                "Input parameter must be `RuleEvaluationContext`"
 
             # Return type
             return_type = hints["return"]
@@ -61,3 +65,61 @@ class TestRuleLoader:
         for rule in rules:
             assert rule.id not in passed, f"Rule ID '{rule.id}' is used twice"
             passed.add(rule.id)
+
+    def test_rule_parameter_constraints(self):
+        rules: Sequence[Rule] = self.rule_reader.load()
+        for rule in rules:
+            keys = set()
+            if rule.with_set_call_parameter:
+                keys.update(rule.with_set_call_parameter)
+            if rule.without_set_call_parameter:
+                keys.update(rule.without_set_call_parameter)
+            if rule.with_call_parameter:
+                keys.update(rule.with_call_parameter)
+            if rule.without_call_parameter:
+                keys.update(rule.without_call_parameter)
+            if len(keys) == 0:
+                continue
+
+            endpoint = rule.get_full_endpoint()
+            obj = import_object(endpoint)
+            assert isinstance(obj, Callable), \
+                f"Target API \"{endpoint}\" must be callable"
+            interface = get_function_interface(obj)
+            py_code = f'{endpoint}()'
+            ast = astroid.parse(py_code)
+            call = ast.body[0].value
+            kwargs = extract_call_arguments(call, interface, set_defaults=True)
+
+            for key in keys:
+                assert kwargs.has(key), \
+                    f"Rule {str(rule)} specifies parameter \"{key}\", which could not be found."
+
+    def test_rule_constructor_parameter_constraints(self):
+        rules: Sequence[Rule] = self.rule_reader.load()
+        for rule in rules:
+            keys = set()
+            if rule.with_set_constructor_parameter:
+                keys.update(rule.with_set_constructor_parameter)
+            if rule.without_set_constructor_parameter:
+                keys.update(rule.without_set_constructor_parameter)
+            if rule.with_constructor_parameter:
+                keys.update(rule.with_constructor_parameter)
+            if rule.without_constructor_parameter:
+                keys.update(rule.without_constructor_parameter)
+            if len(keys) == 0:
+                continue
+
+            constructor = rule.api
+            obj = import_object(constructor)
+            assert isinstance(obj, Callable), \
+                f"Target API \"{constructor}\" must be callable"
+            interface = get_function_interface(obj)
+            py_code = f'{constructor}()'
+            ast = astroid.parse(py_code)
+            call = ast.body[0].value
+            kwargs = extract_call_arguments(call, interface, set_defaults=True)
+
+            for key in keys:
+                assert kwargs.has(key), \
+                    f"Rule {str(rule)} specifies constructor parameter \"{key}\", which could not be found."

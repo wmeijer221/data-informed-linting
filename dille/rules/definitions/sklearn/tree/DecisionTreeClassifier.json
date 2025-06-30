@@ -28,7 +28,7 @@
                                 "max_depth"
                             ],
                             "variables": {
-                                "parameter": "min_samples_leafs"
+                                "parameter": "min_samples_leaf"
                             }
                         },
                         {
@@ -50,10 +50,10 @@
                             "evaluator_function": "dille.rules.evaluators.hyperparameters.hyperparameter_must_be_less_than",
                             "description": "Predictions from leaves with <5 samples may have unreliable probability estimates due to small sample size.",
                             "with_set_call_parameter": [
-                                "min_samples_leafs"
+                                "min_samples_leaf"
                             ],
                             "variables": {
-                                "parameter": "min_samples_leafs",
+                                "parameter": "min_samples_leaf",
                                 "threshold": 5
                             }
                         },
