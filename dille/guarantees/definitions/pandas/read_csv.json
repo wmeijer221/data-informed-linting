@@ -1,0 +1,22 @@
+{
+    "api_definitions": [
+        {
+            "version": "2.2.3",
+            "api": "pandas",
+            "endpoint_definitions": [
+                {
+                    "endpoint": "read_csv",
+                    "applies_to": [
+                        "*"
+                    ],
+                    "description": "Calculates properties with the shadow dataset",
+                    "concrete_definitions": [
+                        {
+                            "calculator": "dille.guarantees.calculators.shadow.calculate_properties_with_shadow"
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

@@ -1,0 +1,32 @@
+{
+    "api_definitions": [
+        {
+            "version": "2.2.3",
+            "api": "pandas",
+            "endpoint_definitions": [
+                {
+                    "endpoint": "get_dummies",
+                    "concrete_definitions": [
+                        {
+                            "description": "Used to indicate that all features in a dataset are categorical.",
+                            "value": true,
+                            "applies_to": [
+                                "is_categorical"
+                            ]
+                        },
+                        {
+                            "applies_to": [
+                                "shape",
+                                "nunique"
+                            ],
+                            "variables": {
+                                "from_input": "X"
+                            },
+                            "calculator": "dille.guarantees.calculators.basics.inherit_property"
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

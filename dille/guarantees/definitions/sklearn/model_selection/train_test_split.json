@@ -1,0 +1,22 @@
+{
+    "api_definitions": [
+        {
+            "api": "sklearn.model_selection",
+            "version": "1.6.1",
+            "endpoint_definitions": [
+                {
+                    "endpoint": "train_test_split",
+                    "applies_to": [
+                        "*"
+                    ],
+                    "description": "All properties are inherited.",
+                    "concrete_definitions": [
+                        {
+                            "calculator": "dille.guarantees.calculators.basics.train_test_split_inherit_all_features"
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

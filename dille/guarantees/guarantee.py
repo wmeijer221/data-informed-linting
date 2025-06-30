@@ -11,14 +11,11 @@ from dille.definitions.prerequisites.parameter_prerequisite import (
 
 @dataclass(frozen=True, kw_only=True)
 class Guarantee(Definition, ConstructorParameterPrerequisite, CallParameterPrerequisite):
-    # TODO: Remove `name`. It's useless.
-    name: Optional[str] = None
-    description: str = None
     applies_to: Sequence[str]
     applies_not_to: Optional[Sequence[str]] = None
-    target_parameter_name: Optional[str] = None
     calculator: Optional[str] = None
     value: Optional[Any] = None
+    description: Optional[str] = None
 
     def __post_init__(self):
         assert not (self.calculator is None and self.value is None), "Must define either calculator or value"

@@ -1,0 +1,33 @@
+{
+    "api_definitions": [
+        {
+            "api": "sklearn.preprocessing.LabelEncoder",
+            "version": "1.6.1",
+            "endpoint_definitions": [
+                {
+                    "endpoint": "fit_transform",
+                    "concrete_definitions": [
+                        {
+                            "applies_to": [
+                                "hasna"
+                            ],
+                            "value": false
+                        },
+                        {
+                            "calculator": "dille.guarantees.calculators.basics.inherit_property",
+                            "applies_to": [
+                                "*"
+                            ],
+                            "applies_not_to": [
+                                "hasna"
+                            ],
+                            "variables": {
+                                "from_input": "y"
+                            }
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

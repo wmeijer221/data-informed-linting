@@ -1,0 +1,255 @@
+{
+    "api_definitions": [
+        {
+            "version": "1.6.1",
+            "api": "sklearn.preprocessing.StandardScaler",
+            "endpoint_definitions": [
+                {
+                    "endpoint": [
+                        "transform",
+                        "fit_transform"
+                    ],
+                    "concrete_definitions": [
+                        {
+                            "value": false,
+                            "applies_to": [
+                                "hasna"
+                            ]
+                        },
+                        {
+                            "value": "float64",
+                            "applies_to": [
+                                "dtype"
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "version": "1.6.1",
+            "api": "sklearn.preprocessing.StandardScaler",
+            "endpoint_definitions": [
+                {
+                    "endpoint": "transform",
+                    "variables": {
+                        "__TODO": "Change this to 'target'",
+                        "from_input": "X"
+                    },
+                    "concrete_definitions": [
+                        {
+                            "calculator": "dille.guarantees.calculators.basics.inherit_property",
+                            "applies_to": [
+                                "columns",
+                                "shape",
+                                "nunique"
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "endpoint": "transform",
+                    "concrete_definitions": [
+                        {
+                            "description": "When both mean and std are disabled, all properties are inherited.",
+                            "calculator": "dille.guarantees.calculators.basics.inherit_property",
+                            "with_constructor_parameter": {
+                                "with_mean": false,
+                                "with_std": false
+                            },
+                            "applies_not_to": [
+                                "columns",
+                                "shape",
+                                "nunique"
+                            ],
+                            "applies_to": [
+                                "*"
+                            ],
+                            "variables": {
+                                "from_input": "X"
+                            }
+                        }
+                    ]
+                },
+                {
+                    "endpoint": "transform",
+                    "variables": {
+                        "target": "X",
+                        "previous_target": "X",
+                        "from_previous": [
+                            "sklearn.preprocessing.StandardScaler.fit",
+                            "sklearn.preprocessing.StandardScaler.fit_transform"
+                        ]
+                    },
+                    "applies_to": [
+                        "mean",
+                        "min",
+                        "max"
+                    ],
+                    "description": "Pseudo datapoints (like mean, median etc.) are updated using z-score transformation.",
+                    "concrete_definitions": [
+                        {
+                            "calculator": "dille.guarantees.calculators.sklearn.mean_is_zscore_mean",
+                            "with_constructor_parameter": {
+                                "with_mean": true,
+                                "with_std": true
+                            }
+                        },
+                        {
+                            "calculator": "dille.guarantees.calculators.sklearn.mean_is_offset_mean",
+                            "with_constructor_parameter": {
+                                "with_mean": true,
+                                "with_std": false
+                            }
+                        }
+                    ]
+                },
+                {
+                    "endpoint": "transform",
+                    "variables": {
+                        "from_input": "X"
+                    },
+                    "applies_to": [
+                        "l2_norm"
+                    ],
+                    "description": "Transforms L2 norm using transformations that are unique to L2 + z-score.",
+                    "concrete_definitions": [
+                        {
+                            "description": "Transforms the original L2 according to the standard deviation an mean of the scaler.",
+                            "calculator": "dille.guarantees.calculators.sklearn.transformed_l2_norm_from_fit_l2_norm",
+                            "with_constructor_parameter": {
+                                "with_mean": true,
+                                "with_std": true
+                            }
+                        },
+                        {
+                            "description": "The L2 norm is updated with respect to recentering but not scaling.",
+                            "calculator": "dille.guarantees.calculators.sklearn.mean_centered_l2_norm",
+                            "with_constructor_parameter": {
+                                "with_mean": true,
+                                "with_std": false
+                            }
+                        },
+                        {
+                            "description": "The L2 norm is updated according to scaling but not the mean.",
+                            "calculator": "dille.guarantees.calculators.sklearn.std_scaled_l2_norm",
+                            "with_constructor_parameter": {
+                                "with_mean": false,
+                                "with_std": true
+                            }
+                        }
+                    ]
+                },
+                {
+                    "endpoint": "transform",
+                    "variables": {
+                        "from_input": "X"
+                    },
+                    "concrete_definitions": [
+                        {
+                            "description": "The std is offset with respect to the fitted data's std.",
+                            "calculator": "dille.guarantees.calculators.sklearn.std_is_std_ratio",
+                            "with_constructor_parameter": {
+                                "with_std": true
+                            },
+                            "applies_to": [
+                                "std"
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "version": "1.6.1",
+            "api": "sklearn.preprocessing.StandardScaler",
+            "endpoint_definitions": [
+                {
+                    "endpoint": "fit_transform",
+                    "variables": {
+                        "target": "X",
+                        "from_input": "X"
+                    },
+                    "concrete_definitions": [
+                        {
+                            "value": 0,
+                            "with_constructor_parameter": {
+                                "with_mean": true
+                            },
+                            "applies_to": [
+                                "mean"
+                            ]
+                        },
+                        {
+                            "value": 1,
+                            "with_constructor_parameter": {
+                                "with_std": true
+                            },
+                            "applies_to": [
+                                "std",
+                                "variance"
+                            ]
+                        },
+                        {
+                            "calculator": "dille.guarantees.calculators.basics.inherit_property",
+                            "applies_to": [
+                                "columns",
+                                "shape",
+                                "nunique"
+                            ]
+                        },
+                        {
+                            "with_constructor_parameter": {
+                                "with_mean": false,
+                                "with_std": false
+                            },
+                            "calculator": "dille.guarantees.calculators.basics.inherit_property",
+                            "applies_not_to": [
+                                "columns",
+                                "shape",
+                                "nunique"
+                            ],
+                            "applies_to": [
+                                "*"
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "description": "Transforms L2 norm using transformations that are unique to L2 + z-score.",
+                    "endpoint": "fit_transform",
+                    "variables": {
+                        "target": "X",
+                        "from_input": "X"
+                    },
+                    "applies_to": [
+                        "l2_norm"
+                    ],
+                    "concrete_definitions": [
+                        {
+                            "calculator": "dille.guarantees.calculators.sklearn.transformed_l2_norm_from_fit_l2_norm",
+                            "with_constructor_parameter": {
+                                "with_mean": true,
+                                "with_std": true
+                            }
+                        },
+                        {
+                            "calculator": "dille.guarantees.calculators.sklearn.mean_centered_l2_norm",
+                            "with_constructor_parameter": {
+                                "with_mean": true,
+                                "with_std": false
+                            }
+                        },
+                        {
+                            "calculator": "dille.guarantees.calculators.sklearn.std_scaled_l2_norm",
+                            "with_constructor_parameter": {
+                                "with_mean": false,
+                                "with_std": true
+                            }
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

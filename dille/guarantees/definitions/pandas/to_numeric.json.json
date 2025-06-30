@@ -1,0 +1,55 @@
+{
+    "api_definitions": [
+        {
+            "api": "pandas",
+            "version": "2.2.3",
+            "endpoint_definitions": [
+                {
+                    "endpoint": "to_numeric",
+                    "concrete_definitions": [
+                        {
+                            "with_call_parameter": {
+                                "errors": "raise"
+                            },
+                            "applies_to": [
+                                "hasna"
+                            ],
+                            "value": false
+                        },
+                        {
+                            "calculator": "dille.guarantees.calculators.basics.inherit_property",
+                            "with_call_parameter": {
+                                "errors": "ignore"
+                            },
+                            "applies_to": [
+                                "hasna"
+                            ]
+                        },
+                        {
+                            "calculator": "dille.guarantees.calculators.pandas.no_hasna_when_input_is_valid",
+                            "with_call_parameter": {
+                                "errors": "coerce"
+                            },
+                            "applies_to": [
+                                "hasna"
+                            ]
+                        },
+                        {
+                            "applies_to": [
+                                "*"
+                            ],
+                            "applies_not_to": [
+                                "hasna"
+                            ],
+                            "description": "Because this is just a parsing method, all other properties can be inherited.",
+                            "calculator": "dille.guarantees.calculators.basics.inherit_property",
+                            "variables": {
+                                "from_input": "arg"
+                            }
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

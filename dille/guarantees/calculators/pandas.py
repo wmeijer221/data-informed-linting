@@ -10,14 +10,13 @@ from dille.guarantees.calculators.basics import inherit_property
 from dille.properties.property_helper import NoSuchProperty
 
 
-def no_hasna_when_input_is_invalid(context: GuaranteeCalculationContext) -> bool:
+def no_hasna_when_input_is_valid(context: GuaranteeCalculationContext) -> bool:
     """Returns false when the input data is not completely parseable to a number."""
     series = context.kwargs.get("arg")
     is_parseable_to_numeric = context.property_helper.get_property_unsafe(
         series, "is_parseable_to_numeric")
-    if isinstance(is_parseable_to_numeric, NoSuchProperty):
-        return False
-    return not is_parseable_to_numeric
+    has_na = not is_parseable_to_numeric
+    return has_na
 
 
 def fillna_correlation(context: GuaranteeCalculationContext) -> Number:

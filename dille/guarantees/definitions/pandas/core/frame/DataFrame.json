@@ -1,0 +1,67 @@
+{
+    "api_definitions": [
+        {
+            "version": "2.2.3",
+            "api": [
+                "pandas.DataFrame",
+                "pandas.core.frame.DataFrame"
+            ],
+            "endpoint_definitions": [
+                {
+                    "endpoint": "fillna",
+                    "concrete_definitions": [
+                        {
+                            "applies_to": [
+                                "hasna"
+                            ],
+                            "value": false
+                        },
+                        {
+                            "applies_to": [
+                                "columns",
+                                "shape"
+                            ],
+                            "calculator": "dille.guarantees.calculators.basics.inherit_property",
+                            "variables": {
+                                "from_input": "self"
+                            }
+                        },
+                        {
+                            "applies_to": [
+                                "value_counts",
+                                "l2_norm",
+                                "nunique",
+                                "min",
+                                "max"
+                            ],
+                            "calculator": "dille.guarantees.calculators.pandas.calculate_hasna_property",
+                            "variables": {
+                                "from_input": "self"
+                            }
+                        },
+                        {
+                            "applies_to": [
+                                "spearman",
+                                "pearson",
+                                "kendall"
+                            ],
+                            "calculator": "dille.guarantees.calculators.pandas.fillna_correlation",
+                            "variables": {
+                                "from_input": "self"
+                            }
+                        },
+                        {
+                            "applies_to": [
+                                "variance"
+                            ],
+                            "calculator": "dille.guarantees.calculators.pandas.fillna_variance",
+                            "variables": {
+                                "from_input": "self"
+                            }
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}
