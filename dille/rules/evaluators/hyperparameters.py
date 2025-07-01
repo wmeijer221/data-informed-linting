@@ -36,7 +36,10 @@ def hyperparameter_must_be_greater_than(context: RuleEvaluationContext) -> bool:
     if not isinstance(setting, Number):
         raise False
     threshold = context.rule.get_variable("threshold")
-    high_enough = setting > threshold
+    if context.rule.safe_get_variable('inclusive', False):
+        high_enough = setting >= threshold
+    else:
+        high_enough = setting > threshold
     return high_enough
 
 
@@ -46,7 +49,11 @@ def hyperparameter_must_be_less_than(context: RuleEvaluationContext) -> bool:
     if not isinstance(setting, Number):
         raise False
     threshold = context.rule.get_variable("threshold")
-    low_enough = setting < threshold
+
+    if context.rule.safe_get_variable('inclusive', False):
+        low_enough = setting <= threshold
+    else:
+        low_enough = setting < threshold
     return low_enough
 
 
@@ -59,7 +66,10 @@ def hyperparameter_must_be_between(context: RuleEvaluationContext) -> bool:
     assert isinstance(threshold, Sequence) and len(threshold) == 2, \
         "Bounds must be a list of two elements specifying the lower and upper bound."
     lower, upper = threshold
-    is_between = setting > lower and setting < upper
+    if context.rule.safe_get_variable('inclusive', False):
+        is_between = setting >= lower and setting <= upper
+    else:
+        is_between = setting > lower and setting < upper
     return is_between
 
 
@@ -93,8 +103,28 @@ def property_less_than_constructor_hyperparameter(context: RuleEvaluationContext
     target = context.kwargs.get(target)
     prop = context.rule.get_variable('property')
     val = context.property_helper.get_property_unsafe(target, prop, column)
-    low_enough = val < parameter
+    if context.rule.safe_get_variable("inclusive", False):
+        low_enough = val <= parameter
+    else:
+        low_enough = val < parameter
     return low_enough
+
+
+@dataframe_rule()
+def property_greater_than_constructor_hyperparameter(context: RuleEvaluationContext, target: astroid.NodeNG, column: str) -> bool:
+    constr_call = context.call_tracer.get_constructor_of(context.call_node)
+    constr_kwargs = extract_call_arguments_from_node(constr_call)
+    target_parameter = context.rule.get_variable('parameter')
+    parameter = constr_kwargs.get_const(target_parameter)
+    target = context.rule.get_variable('target')
+    target = context.kwargs.get(target)
+    prop = context.rule.get_variable('property')
+    val = context.property_helper.get_property_unsafe(target, prop, column)
+    if context.rule.safe_get_variable("inclusive", False):
+        high_enough = val >= parameter
+    else:
+        high_enough = val > parameter
+    return high_enough
 
 
 def hyperparameter_is_odd(context: RuleEvaluationContext) -> bool:

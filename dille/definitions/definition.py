@@ -23,6 +23,12 @@ class Definition:
         var = self.variables[key]
         return var
 
+    def safe_get_variable(self, key: str, default: T) -> T:
+        if self.variables is None or key not in self.variables:
+            return default
+        var = self.variables[key]
+        return var
+
     def has_variable(self, key: str) -> bool:
         if self.variables is None:
             return False

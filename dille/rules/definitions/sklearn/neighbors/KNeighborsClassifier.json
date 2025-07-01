@@ -210,7 +210,8 @@
                             "evaluator_function": "dille.rules.evaluators.hyperparameters.property_less_than_constructor_hyperparameter",
                             "variables": {
                                 "property": "row_count",
-                                "parameter": "n_neighbors"
+                                "parameter": "n_neighbors",
+                                "evaluate_one_shot": true
                             }
                         },
                         {

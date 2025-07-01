@@ -25,6 +25,11 @@ def row_count(data: Series):
 
 
 @shadow_property()
+def column_count(data: Series):
+    return data.shape[1]
+
+
+@shadow_property()
 def dtype(data: Series):
     return data.dtype.name
 

@@ -46,7 +46,7 @@
                         },
                         {
                             "importance": "High",
-                            "rule_name": "Max Depth Constraint",
+                            "rule_name": "Min Samples Per Leaf Constraints",
                             "evaluator_function": "dille.rules.evaluators.hyperparameters.hyperparameter_must_be_less_than",
                             "description": "Predictions from leaves with <5 samples may have unreliable probability estimates due to small sample size.",
                             "with_set_call_parameter": [

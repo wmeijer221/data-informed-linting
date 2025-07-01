@@ -1,0 +1,136 @@
+{
+    "concrete_rules": [
+        {
+            "version": "1.6.1",
+            "api": "sklearn.ensemble",
+            "rules": [
+                {
+                    "endpoint": "ExtraTreesClassifier",
+                    "rules": [
+                        {
+                            "rule_name": "Hyperparameter Compatibility",
+                            "importance": "Critical",
+                            "description": "Criterion must be in [gini, entropy, log_loss].",
+                            "evaluator_function": "dille.rules.evaluators.hyperparameters.no_hyperparameter_incompatibility",
+                            "__TODO": "class_weight can be dict or list of dicts as well.",
+                            "variables": {
+                                "expected_hyperparameters": {
+                                    "criterion": [
+                                        "gini",
+                                        "entropy",
+                                        "log_loss"
+                                    ],
+                                    "max_features": [
+                                        "sqrt",
+                                        "log2",
+                                        null
+                                    ],
+                                    "class_weight": [
+                                        "balanced",
+                                        "balanced_subsample"
+                                    ]
+                                }
+                            }
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "version": "1.6.1",
+            "api": "sklearn.ensemble.ExtraTreesClassifier",
+            "variables": {
+                "target": "y"
+            },
+            "rules": [
+                {
+                    "endpoint": "fit",
+                    "rules": [
+                        {
+                            "importance": "High",
+                            "rule_name": "No Multiclass Support",
+                            "evaluator_function": "dille.rules.evaluators.basics.no_multiclass_support",
+                            "without_constructor_parameter": {
+                                "monotonic_cst": null
+                            },
+                            "description": "Multiclass classification is not supported when using monotonic constraints (monotonic_cst). These require binary, single-output classification tasks and complete data."
+                        },
+                        {
+                            "importance": "High",
+                            "rule_name": "No Multi-output Support",
+                            "evaluator_function": "dille.rules.evaluators.basics.no_multi_output_support",
+                            "without_constructor_parameter": {
+                                "monotonic_cst": null
+                            },
+                            "description": "Multi-output classification is not supported when using monotonic constraints (monotonic_cst). These require binary, single-output classification tasks and complete data."
+                        },
+                        {
+                            "importance": "Critical",
+                            "rule_name": "Valid Target Classes",
+                            "evaluator_function": "dille.rules.evaluators.basics.more_than_one_label",
+                            "description": "Target vector y must contain at least 2 unique classes for classification. Single-class input is invalid."
+                        },
+                        {
+                            "importance": "Critical",
+                            "rule_name": "Target classes must be balanced",
+                            "evaluator_function": "dille.rules.evaluators.basics.no_class_imbalance",
+                            "without_constructor_parameter": {
+                                "class_weight": "balanced_subsample"
+                            },
+                            "description": "The predicted variable must have balanced classes.",
+                            "variables": {
+                                "max_p_value": 0.05,
+                                "max_imbalance_ratio": 1.65
+                            }
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "version": "1.6.1",
+            "api": "sklearn.ensemble.ExtraTreesClassifier",
+            "variables": {
+                "target": "X"
+            },
+            "rules": [
+                {
+                    "endpoint": "fit",
+                    "rules": [
+                        {
+                            "rule_name": "Cannot Handle NaN Data",
+                            "importance": "Critical",
+                            "evaluator_function": "dille.rules.evaluators.basics.no_missing_data",
+                            "without_constructor_parameter": {
+                                "monotonic_cst": null
+                            },
+                            "description": "Using data with missing values is not supported when using monotonic constraints (monotonic_cst)."
+                        },
+                        {
+                            "importance": "Critical",
+                            "rule_name": "Feature Sampling Compatibility",
+                            "evaluator_function": "dille.rules.evaluators.hyperparameters.property_less_than_constructor_hyperparameter",
+                            "description": "max_features must be ≤ total features and ≥1. Values like 'sqrt' and 'log2' are automatically computed, but numeric values must be within valid range",
+                            "variables": {
+                                "parameter": "max_features",
+                                "property": "column_count",
+                                "inclusive": true,
+                                "ignore_dataset": true
+                            }
+                        },
+                        {
+                            "importance": "Critical",
+                            "rule_name": "Feature Sampling Compatibility",
+                            "evaluator_function": "dille.rules.evaluators.hyperparameters.hyperparameter_must_be_greater_than",
+                            "description": "max_features must be ≤ total features and ≥1. Values like 'sqrt' and 'log2' are automatically computed, but numeric values must be within valid range",
+                            "variables": {
+                                "parameter": "max_features",
+                                "threshold": 0
+                            }
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}
