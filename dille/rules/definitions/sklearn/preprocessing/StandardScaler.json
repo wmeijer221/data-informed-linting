@@ -2,6 +2,27 @@
     "concrete_rules": [
         {
             "version": "1.6.1",
+            "api": "sklearn.preprocessing",
+            "rules": [
+                {
+                    "endpoint": "StandardScaler",
+                    "rules": [
+                        {
+                            "rule_name": "Transform Has No Effect",
+                            "with_constructor_parameter": {
+                                "with_mean": false,
+                                "with_std": false
+                            },
+                            "importance": "Low",
+                            "evaluator_function": "dille.rules.evaluators.basics.always_fails",
+                            "description": "When you disable both mean and standard deviation, the standard scaler does nothing."
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "version": "1.6.1",
             "api": "sklearn.preprocessing.StandardScaler",
             "rules": [
                 {

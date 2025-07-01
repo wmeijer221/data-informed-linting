@@ -18,14 +18,14 @@ def shape(data: DataFrame | Series):
     return data.shape
 
 
-@shadow_property()
-def row_count(data: Series):
+@shadow_property(rule_type=CalculatorType.SeriesOrDataFrame)
+def row_count(data: DataFrame | Series):
     # TODO: This is currently based on the sample, which is always lower than the actual amount.
     return data.shape[0]
 
 
-@shadow_property()
-def column_count(data: Series):
+@shadow_property(rule_type=CalculatorType.SeriesOrDataFrame)
+def column_count(data: DataFrame | Series):
     return data.shape[1]
 
 

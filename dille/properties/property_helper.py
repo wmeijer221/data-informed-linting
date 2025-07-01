@@ -234,6 +234,9 @@ class PropertyHelper:
             if context.property_name == "columns":
                 columns = [ele.value for ele in subscript_node.slice.elts]
                 return columns
+            elif context.property_name == 'column_count':
+                column_count = len(subscript_node.slice.elts)
+                return column_count
             raise NotImplementedError(
                 f"No support for property `{context.property_name}` when slice"
                 + "is `astroid.List` and `column_name` is not specified."

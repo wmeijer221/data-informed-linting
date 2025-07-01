@@ -112,6 +112,7 @@ def property_less_than_constructor_hyperparameter(context: RuleEvaluationContext
 
 @dataframe_rule()
 def property_greater_than_constructor_hyperparameter(context: RuleEvaluationContext, target: astroid.NodeNG, column: str) -> bool:
+    # TODO: Replace these methods with operators, like we're doing in `_evaluate_comparison` for the prerequisites.
     constr_call = context.call_tracer.get_constructor_of(context.call_node)
     constr_kwargs = extract_call_arguments_from_node(constr_call)
     target_parameter = context.rule.get_variable('parameter')
