@@ -7,6 +7,7 @@ import pylint.testutils
 
 from dille.dataset_api_conflict_checker import DatasetApiConflictChecker
 from dille.util.json_directory_reader import DirectoryReader
+from dille.util.exceptions.dille_not_implemented import MSG_PREFIX as NOT_IMPLEMENTED_PREFIX
 
 from tests.resources.resource_management import load_data_based_script_as_ast
 from tests.util.capture_log_handler import CaptureErrorHandler
@@ -64,7 +65,7 @@ class TestErrorOutput(pylint.testutils.CheckerTestCase):
 
         results = list()
         for _, script, datasets in self._collected_args:
-            tracer = CaptureErrorHandler(ignore_pattern="Not Implemented")
+            tracer = CaptureErrorHandler(ignore_pattern=NOT_IMPLEMENTED_PREFIX)
             with tracer.listen(logger):
                 super().setup_method()
                 tree = load_data_based_script_as_ast(script, list(datasets))

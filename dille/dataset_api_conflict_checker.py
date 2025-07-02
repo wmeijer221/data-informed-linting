@@ -19,6 +19,7 @@ from dille.tracing.data_tracer import DataTracer
 from dille.util.astroid.name import _resolve_named_object, SUBSCRIPT_NAME_FORMAT
 from dille.util.json_directory_reader import JsonDirectoryReader, filter_underscored_files
 from dille.util.pylint_id_counter import PylintIDCounter
+from dille.util.exceptions.dille_not_implemented import DilleNotImplementedError
 
 
 # TODO: We could actively consider sklearn's pipelines somehow:
@@ -146,9 +147,9 @@ class DatasetApiConflictChecker(BaseChecker):
         elif isinstance(subscript_node.slice, astroid.List):
             cols = subscript_node.slice.elts
         else:
-            logger.warning(
-                f"Cannot resolve subscript {subscript_node.slice} of type {type(subscript_node.slice)}")
-            raise NotImplementedError("Not Implemented")
+            msg = f"Cannot resolve subscript {subscript_node.slice} " \
+                + f"of type {type(subscript_node.slice)}"
+            raise DilleNotImplementedError(msg)
         base_key = _resolve_named_object(subscript_node.value)
         base_node = self._data_tracer.get_trace(subscript_node.value)._node
         for col in cols:

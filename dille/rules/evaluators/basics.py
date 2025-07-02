@@ -9,6 +9,7 @@ from scipy import stats
 from dille.rules.evaluator import RuleEvaluationContext
 from dille.util.astroid.call_interface import extract_call_arguments_from_node
 from dille.util.rules import dataframe_rule
+from dille.util.exceptions.dille_not_implemented import DilleNotImplementedError
 
 
 def preserve_column_order(context: RuleEvaluationContext) -> bool:
@@ -187,7 +188,7 @@ def no_unequal_ranges(
 
 def predict_data_cannot_be_sparse_when_fit_data_is_dense(context: RuleEvaluationContext) -> bool:
     # TODO: Implement this.
-    raise NotImplementedError("Not Implemented")
+    raise DilleNotImplementedError("predict_data_cannot_be_sparse_when_fit_data_is_dense")
 
 
 @dataframe_rule()
@@ -202,7 +203,7 @@ def no_sparse_data(context: RuleEvaluationContext) -> bool:
     # source = context.kwargs.get("X")
     # issparse = context.property_helper.get_property_unsafe(source, "issparse")
     # return not issparse
-    raise NotImplementedError("Not Implemented")
+    raise DilleNotImplementedError("no_sparse_data")
 
 
 @dataframe_rule()

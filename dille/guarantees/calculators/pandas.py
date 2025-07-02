@@ -7,7 +7,7 @@ import numpy
 
 from dille.guarantees.calculator import GuaranteeCalculationContext
 from dille.guarantees.calculators.basics import inherit_property
-from dille.properties.property_helper import NoSuchProperty
+from dille.util.exceptions.dille_not_implemented import DilleNotImplementedError
 
 
 def no_hasna_when_input_is_valid(context: GuaranteeCalculationContext) -> bool:
@@ -20,11 +20,11 @@ def no_hasna_when_input_is_valid(context: GuaranteeCalculationContext) -> bool:
 
 
 def fillna_correlation(context: GuaranteeCalculationContext) -> Number:
-    raise NotImplementedError("Not Implemented")
+    raise DilleNotImplementedError("fillna_correlation")
 
 
 def fillna_variance(context: GuaranteeCalculationContext) -> Number:
-    raise NotImplementedError("Not Implemented")
+    raise DilleNotImplementedError("fillna_variance")
 
 
 def calculate_hasna_property(context: GuaranteeCalculationContext) -> Any:
@@ -47,7 +47,8 @@ def calculate_hasna_property(context: GuaranteeCalculationContext) -> Any:
         case "max":
             return _hasna_max(df_self, prop, context)
         case _:
-            raise NotImplementedError(context.property_name)
+            raise DilleNotImplementedError(
+                "hasna with " + context.property_name)
 
 
 def _hasna_nunique(df_self: astroid.NodeNG, nunique: int, context: GuaranteeCalculationContext) -> int:

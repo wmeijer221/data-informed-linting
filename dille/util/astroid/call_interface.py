@@ -9,6 +9,7 @@ from typing import Union, List, Optional, Dict, Any
 import astroid
 
 from dille.util.dynamic_imports import import_object
+from dille.util.exceptions.dille_not_implemented import DilleNotImplementedError
 
 
 @dataclass
@@ -46,7 +47,7 @@ class Kwargs:
         elif isinstance(kwarg, astroid.Const):
             return kwarg.value
         elif is_astroid_kwarg_entry(kwarg):
-            raise NotImplementedError(
+            raise DilleNotImplementedError(
                 f"Cannot resolve astroid object '{type(kwarg)}'")
         else:
             return kwarg
@@ -142,7 +143,8 @@ def extract_call_arguments(call_node: astroid.Call, interface: FunctionInterface
     if interface.self is not None:
         int_self = call_node.func
         if not isinstance(int_self, astroid.Attribute):
-            raise NotImplementedError()
+            raise DilleNotImplementedError(
+                f"Extract self argument from {int_self.__class__}")
         int_self = int_self.expr
         result[interface.self] = Kwarg(int_self)
 
@@ -238,8 +240,8 @@ def get_function_id_from_call(  # noqa: C901
                 root_name = _transform_function_call_into_full_return_type_name(
                     global_root)
             else:
-                raise NotImplementedError("Not implemented: extract " +
-                                          f"call name from {global_root.__class__}")
+                raise DilleNotImplementedError(
+                    f"Extract call name from {global_root.__class__}")
 
             parts = parts[1:]
             parts.insert(0, root_name)
@@ -295,11 +297,13 @@ def _transform_function_call_into_full_return_type_name(global_root: astroid.Cal
 
     # We find the imports that relate to ANY of the possible return types.
     my_imp = [
-        (ele, ele2) for ele, ele2 in itertools.product(imp_froms, opts) if any(ele2 in ele3 for ele3 in ele.names)
+        (ele, ele2) for ele, ele2 in itertools.product(imp_froms, opts)
+        if any(ele2 in ele3 for ele3 in ele.names)
     ]
 
     if len(my_imp) != 1:
-        raise NotImplementedError()
+        raise DilleNotImplementedError(
+            "Choose between multiple possible types when identifying return types.")
 
     # If there is only one, we select that to construct the return type name.
     my_imp = my_imp[0]

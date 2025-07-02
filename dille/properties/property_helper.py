@@ -11,6 +11,7 @@ from dille.tracing.data_tracer import DataTracer, DataTrace
 from dille.tracing.call_tracer import CallTracer
 from dille.util.astroid.name import _resolve_named_object, SUBSCRIPT_NAME_FORMAT
 from dille.util.command_helper.astroid_command_helper import AstroidCommandHelper
+from dille.util.exceptions.dille_not_implemented import DilleNotImplementedError
 
 logger = logging.getLogger(__name__)
 
@@ -112,7 +113,7 @@ class PropertyHelper:
         if trace is None:
             return NoSuchProperty(f"No trace for {name_node}")
         if not isinstance(trace, DataTrace):
-            raise NotImplementedError(
+            raise DilleNotImplementedError(
                 f"Received unsupported object of type {type(trace)}")
         # Gets the properties
         properties = trace.get_properties_at(name_node)
@@ -133,7 +134,7 @@ class PropertyHelper:
         self, subscript_node: astroid.Subscript, context: CalculatePropertyContext
     ) -> Property:
         if not isinstance(subscript_node.slice, (astroid.Const, astroid.List)):
-            raise NotImplementedError(
+            raise DilleNotImplementedError(
                 f"No support for Slice: {type(subscript_node.slice)}")
 
         trace = self._data_tracer.get_trace(subscript_node)
@@ -156,9 +157,11 @@ class PropertyHelper:
             # If it doesn't have properties, it's parent object might.
             parent = subscript_node.value
             if not isinstance(parent, astroid.Name):
-                raise NotImplementedError(f"No support for {type(parent)}")
+                raise DilleNotImplementedError(
+                    f"No support for {type(parent)}")
             if context.column_name is None and not isinstance(subscript_node.slice, astroid.Const):
-                raise NotImplementedError()
+                raise DilleNotImplementedError(f"No support for unspecified column "
+                                               + f"when slice is {subscript_node.slice.__class__}")
             if context.column_name is None:
                 context.column_name = subscript_node.slice.value
             prop = self._resolve_property(parent, context)
@@ -223,7 +226,7 @@ class PropertyHelper:
 
         if isinstance(subscript_node.slice, astroid.List) and context.column_name is not None:
             if not all(isinstance(ele, astroid.Const) for ele in subscript_node.slice.elts):
-                raise NotImplementedError(
+                raise DilleNotImplementedError(
                     f"Slice element is not Const {subscript_node}")
             assert any(
                 context.column_name == ele.value for ele in subscript_node.slice.elts
@@ -242,7 +245,7 @@ class PropertyHelper:
             elif context.property_name == 'column_count':
                 column_count = len(subscript_node.slice.elts)
                 return column_count
-            raise NotImplementedError(
+            raise DilleNotImplementedError(
                 f"No support for property `{context.property_name}` when slice"
                 + "is `astroid.List` and `column_name` is not specified."
             )

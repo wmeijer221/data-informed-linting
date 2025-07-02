@@ -49,7 +49,7 @@
         "importance": "Critical",
         "rule_name": "CriterionCompatibility",
         "evaluator_function": "dille.rules.evaluators.sklearn_tree.require_valid_criterion",
-        "description": "criterion must be 'gini' or 'entropy'. Other values will raise NotImplementedError.",
+        "description": "criterion must be 'gini' or 'entropy'.",
         "variables": {
             "allowed_criteria": [
                 "gini",
