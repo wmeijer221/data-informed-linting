@@ -1,12 +1,9 @@
 from collections.abc import Mapping
-import logging
 
 from dille.guarantees.guarantee import Guarantee
 from dille.util.read_only_dict import ReadOnlyDict
 from dille.util.json_directory_reader import DirectoryReader
 from dille.definitions.definition_loader_per_api_endpoint import DefinitionLoaderPerAPIEndpoint
-
-logger = logging.getLogger(__name__)
 
 
 class GuaranteeLoader(DefinitionLoaderPerAPIEndpoint):
@@ -16,5 +13,4 @@ class GuaranteeLoader(DefinitionLoaderPerAPIEndpoint):
     def load_per_api_endpoint(self) -> ReadOnlyDict[str, Guarantee]:
         guarantees: Mapping[str, Guarantee] = super().load_per_api_endpoint()
         guarantees = ReadOnlyDict(guarantees)
-        logger.info(f"Loaded guarantees from {len(guarantees)} endpoints")
         return guarantees

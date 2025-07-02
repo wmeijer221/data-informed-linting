@@ -1,12 +1,9 @@
 from collections.abc import Sequence, Mapping
-import logging
 
 from dille.rules.rule import Rule
 from dille.util.read_only_dict import ReadOnlyDict
 from dille.util.json_directory_reader import DirectoryReader
 from dille.definitions.definition_loader_per_api_endpoint import DefinitionLoaderPerAPIEndpoint
-
-logger = logging.getLogger(__name__)
 
 
 class RuleLoader(DefinitionLoaderPerAPIEndpoint):
