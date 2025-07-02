@@ -109,7 +109,7 @@ class TestRuleLoader:
 
             constructor = rule.api
             obj = import_object(constructor)
-            assert isinstance(obj, Callable), f'Target API "{constructor}" must be callable'
+            assert isinstance(obj, Callable), f'Target API "{constructor}" must be callable: {rule}'
             interface = get_function_interface(obj)
             py_code = f"{constructor}()"
             ast = astroid.parse(py_code)

@@ -9,7 +9,7 @@
                     "rules": [
                         {
                             "rule_name": "Transform Has No Effect",
-                            "with_constructor_parameter": {
+                            "with_call_parameter": {
                                 "with_mean": false,
                                 "with_std": false
                             },
