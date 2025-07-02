@@ -21,7 +21,8 @@ class TestRuleLoader:
     def setup_method(self):
         default_config = DatasetApiConflictCheckerConfig()
         reader = JsonDirectoryReader(
-            default_config.rule_definition_path, path_filter=filter_underscored_files, is_nested=True)
+            default_config.rule_definition_path, path_filter=filter_underscored_files, is_nested=True
+        )
         self.rule_reader = RuleLoader(reader)
 
     def test_load_rules(self):
@@ -41,23 +42,19 @@ class TestRuleLoader:
 
             # Method is callable
             method = import_object(rule.evaluator_function)
-            assert isinstance(method, Callable), \
-                "The evaluator must be a method"
+            assert isinstance(method, Callable), "The evaluator must be a method"
 
             # Input parameter
             sig = inspect.signature(method)
             params = list(sig.parameters.values())
-            assert len(params) == 1, \
-                "You can only have one parameter for an evaluation function."
+            assert len(params) == 1, "You can only have one parameter for an evaluation function."
             param = params[0].name
             hints = get_type_hints(method)
             param_type = hints[param]
-            assert param_type is RuleEvaluationContext, \
-                "Input parameter must be `RuleEvaluationContext`"
+            assert param_type is RuleEvaluationContext, "Input parameter must be `RuleEvaluationContext`"
 
             # Return type
-            assert 'return' in hints, \
-                f"Evaluator {rule.evaluator_function} does not specify its return type."
+            assert "return" in hints, f"Evaluator {rule.evaluator_function} does not specify its return type."
             return_type = hints["return"]
             assert return_type is bool, "Return type must be bool"
 
@@ -85,17 +82,15 @@ class TestRuleLoader:
 
             endpoint = rule.get_full_endpoint()
             obj = import_object(endpoint)
-            assert isinstance(obj, Callable), \
-                f"Target API \"{endpoint}\" must be callable"
+            assert isinstance(obj, Callable), f'Target API "{endpoint}" must be callable'
             interface = get_function_interface(obj)
-            py_code = f'{endpoint}()'
+            py_code = f"{endpoint}()"
             ast = astroid.parse(py_code)
             call = ast.body[0].value
             kwargs = extract_call_arguments(call, interface, set_defaults=True)
 
             for key in keys:
-                assert kwargs.has(key), \
-                    f"Rule {str(rule)} specifies parameter \"{key}\", which could not be found."
+                assert kwargs.has(key), f'Rule {str(rule)} specifies parameter "{key}", which could not be found.'
 
     def test_rule_constructor_parameter_constraints(self):
         rules: Sequence[Rule] = self.rule_reader.load()
@@ -114,14 +109,14 @@ class TestRuleLoader:
 
             constructor = rule.api
             obj = import_object(constructor)
-            assert isinstance(obj, Callable), \
-                f"Target API \"{constructor}\" must be callable"
+            assert isinstance(obj, Callable), f'Target API "{constructor}" must be callable'
             interface = get_function_interface(obj)
-            py_code = f'{constructor}()'
+            py_code = f"{constructor}()"
             ast = astroid.parse(py_code)
             call = ast.body[0].value
             kwargs = extract_call_arguments(call, interface, set_defaults=True)
 
             for key in keys:
-                assert kwargs.has(key), \
-                    f"Rule {str(rule)} specifies constructor parameter \"{key}\", which could not be found."
+                assert kwargs.has(
+                    key
+                ), f'Rule {str(rule)} specifies constructor parameter "{key}", which could not be found.'

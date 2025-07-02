@@ -29,10 +29,7 @@ class RegexMessageTest:
         return True
 
 
-def assert_not_adds_messages_with_pattern(
-        self: CheckerTestCase,
-        *unexpected_msg_id_patterns: Sequence[re.Pattern]
-):
+def assert_not_adds_messages_with_pattern(self: CheckerTestCase, *unexpected_msg_id_patterns: Sequence[re.Pattern]):
     got = self.linter.release_messages()
     for msg in got:
         for pattern in unexpected_msg_id_patterns:
@@ -40,17 +37,13 @@ def assert_not_adds_messages_with_pattern(
                 assert False, f"Received unexpected message with id {msg.msg_id} matching pattern {pattern}"
 
 
-def assert_not_adds_messages(
-        self: CheckerTestCase
-):
+def assert_not_adds_messages(self: CheckerTestCase):
     got = self.linter.release_messages()
     assert len(got) == 0, f"Messages should be empty, but received: {got}."
 
 
 def assert_adds_messages_strict(
-        self: CheckerTestCase,
-        *expected_messages: RegexMessageTest,
-        ignore_position: bool = False
+    self: CheckerTestCase, *expected_messages: RegexMessageTest, ignore_position: bool = False
 ):
     got_messages = self.linter.release_messages()
     no_msg = "No message."
@@ -72,11 +65,7 @@ def assert_adds_messages_strict(
         assert expected_msg.end_col_offset == gotten_msg.end_col_offset, msg
 
 
-def assert_adds_messages(
-        self: CheckerTestCase,
-        *expected_messages: RegexMessageTest,
-        ignore_position: bool = False
-):
+def assert_adds_messages(self: CheckerTestCase, *expected_messages: RegexMessageTest, ignore_position: bool = False):
     got_messages = self.linter.release_messages()
     no_msg = "No message."
     expected = "\n".join(repr(m) for m in expected_messages) or no_msg

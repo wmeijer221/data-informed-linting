@@ -8,10 +8,7 @@ from dille.rules.evaluator import RuleEvaluationContext
 
 
 T = TypeVar("T")
-RuleMethod = Callable[
-    [RuleEvaluationContext, astroid.NodeNG, Optional[str]],
-    T
-]
+RuleMethod = Callable[[RuleEvaluationContext, astroid.NodeNG, Optional[str]], T]
 
 # Specifies the name of the data (as a string) parameter that is targeted.
 TARGET_DF_KEY = "target"
@@ -26,18 +23,14 @@ IGNORE_COLUMNS_KEY = "ignore_columns"
 
 
 def _evaluate_rule_for_columns(
-    context: RuleEvaluationContext,
-    rule_method: RuleMethod,
-    kwargs: Mapping[str, Any],
-    df_name: astroid.NodeNG
+    context: RuleEvaluationContext, rule_method: RuleMethod, kwargs: Mapping[str, Any], df_name: astroid.NodeNG
 ) -> bool:
     """
     Iterates through the columns of a dataframe and validates whether
     they follow the set prerequisites, or if the first of them does if
     `evaluate_one_shot=True`.
     """
-    columns = context.property_helper.get_property_unsafe(
-        df_name, COLUMNS_KEY)
+    columns = context.property_helper.get_property_unsafe(df_name, COLUMNS_KEY)
     if isinstance(columns, NoSuchProperty):
         raise ValueError(f"Could not get columns: {columns._msg}")
     if context.rule.safe_get_variable(EVAL_ONE_SHOT_KEY, False):
@@ -48,8 +41,7 @@ def _evaluate_rule_for_columns(
             passed = rule_method(context, df_name, column)
             new_kwargs = []
         else:
-            passed, *new_kwargs \
-                = rule_method(context, df_name, column, **kwargs)
+            passed, *new_kwargs = rule_method(context, df_name, column, **kwargs)
         if not passed:
             return False
         for key, value in zip(kwargs.keys(), new_kwargs):
@@ -58,13 +50,11 @@ def _evaluate_rule_for_columns(
 
 
 def _evaluate_rule_for_dataframe(
-        context: RuleEvaluationContext,
-        rule_method: RuleMethod,
-        kwargs: Mapping[str, Any]
+    context: RuleEvaluationContext, rule_method: RuleMethod, kwargs: Mapping[str, Any]
 ) -> bool:
     """
     Iterates through all relevant referenced dataframes and validates
-    whether they follow the set prerequisite. 
+    whether they follow the set prerequisite.
     """
     dataframes = context.rule.get_variable(TARGET_DF_KEY)
     if not isinstance(dataframes, Sequence) or isinstance(dataframes, str):
@@ -79,8 +69,7 @@ def _evaluate_rule_for_dataframe(
             if context.rule.safe_get_variable(IGNORE_COLUMNS_KEY, False):
                 passed = rule_method(context, df_name, None, **kwargs)
             else:
-                passed = _evaluate_rule_for_columns(
-                    context, rule_method, kwargs, df_name)
+                passed = _evaluate_rule_for_columns(context, rule_method, kwargs, df_name)
             if not passed:
                 return False
     return True
@@ -92,12 +81,13 @@ def dataframe_rule(*args, **kwargs) -> Callable[[RuleEvaluationContext], bool]:
     have multiple columns, all of which need to satisfy some (shared) constraint.
     """
     if len(args) == 1:
-        raise ValueError(f"Use @dataframe_rule() instead of @dataframe_rule"
-                         + "in the definition of {args[0]}.")
+        raise ValueError(f"Use @dataframe_rule() instead of @dataframe_rule" + "in the definition of {args[0]}.")
 
     def decorator(rule_method: RuleMethod):
         def wrapper(context: RuleEvaluationContext) -> bool:
             passed = _evaluate_rule_for_dataframe(context, rule_method, kwargs)
             return passed
+
         return wrapper
+
     return decorator

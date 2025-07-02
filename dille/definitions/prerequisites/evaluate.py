@@ -15,12 +15,12 @@ from dille.util.astroid.call_interface import extract_call_arguments_from_node, 
 # TODO: We probably want  to replace this with something like conjunctive normal form as that's much more flexible; currently, we need to define more rules to allow for OR-clauses.
 
 SUPPORTED_COMPARISONS = {
-    '==': operator.eq,
-    '!=': operator.ne,
-    '>': operator.gt,
-    '<': operator.lt,
-    '>=': operator.ge,
-    '<=': operator.le,
+    "==": operator.eq,
+    "!=": operator.ne,
+    ">": operator.gt,
+    "<": operator.lt,
+    ">=": operator.ge,
+    "<=": operator.le,
 }
 
 
@@ -62,7 +62,8 @@ def meets_parameter_set_to_requirement(
         return True
 
     meets_req = _meets_parameter_set_to_requirement(
-        call_node, prereq.with_call_parameter, prereq.without_call_parameter)
+        call_node, prereq.with_call_parameter, prereq.without_call_parameter
+    )
     return meets_req
 
 
@@ -83,22 +84,23 @@ def _meets_parameter_set_to_requirement(
 
 
 def _evaluate_comparison(value: Any, prerequisite: Mapping[str, str | Any]) -> bool:
-    op = prerequisite['op']
+    op = prerequisite["op"]
     op = SUPPORTED_COMPARISONS[op]
-    thresh = prerequisite['threshold']
+    thresh = prerequisite["threshold"]
     fits = op(value, thresh)
     return fits
 
 
 def _meets_set_to_prerequisite(kwargs: Kwargs, keyword: str, prerequisite: Any):
     value = kwargs.get_const(keyword)
-    is_sequence = isinstance(prerequisite, Sequence) \
-        and not isinstance(prerequisite, str)
+    is_sequence = isinstance(prerequisite, Sequence) and not isinstance(prerequisite, str)
     is_dict = isinstance(prerequisite, Mapping)
 
-    passed = (is_sequence and value in prerequisite) \
-        or (is_dict and _evaluate_comparison(value, prerequisite)) \
+    passed = (
+        (is_sequence and value in prerequisite)
+        or (is_dict and _evaluate_comparison(value, prerequisite))
         or (value == prerequisite)
+    )
     return passed
 
 
@@ -120,21 +122,17 @@ def meets_constructor_set_requirement(
     return meets_req
 
 
-def meets_parameter_set_requirement(
-    prereq: ConstructorParameterPrerequisite | Any,
-    call_node: astroid.Call
-) -> bool:
+def meets_parameter_set_requirement(prereq: ConstructorParameterPrerequisite | Any, call_node: astroid.Call) -> bool:
     if not isinstance(prereq, CallParameterPrerequisite):
         return True
     meets_req = _meets_parameter_set_requirement(
-        call_node, prereq.with_set_call_parameter, prereq.without_set_call_parameter)
+        call_node, prereq.with_set_call_parameter, prereq.without_set_call_parameter
+    )
     return meets_req
 
 
 def _meets_parameter_set_requirement(
-        call_node: astroid.Call,
-        with_parameter: Mapping[str, Any] | None,
-        without_parameter: Mapping[str, Any] | None
+    call_node: astroid.Call, with_parameter: Mapping[str, Any] | None, without_parameter: Mapping[str, Any] | None
 ) -> bool:
     kwargs = extract_call_arguments_from_node(call_node, set_defaults=False)
     if with_parameter is not None:

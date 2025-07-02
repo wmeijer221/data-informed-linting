@@ -1,4 +1,3 @@
-
 from dille.util.safe_dict import SafeDict
 
 
@@ -7,7 +6,7 @@ def _to_acr(word: str) -> str:
     return word
 
 
-class DefintionIDBuilder():
+class DefintionIDBuilder:
     def __init__(self, id_class: str = ""):
         self._counters = SafeDict(default_value=1)
         self._id_class = id_class
@@ -24,7 +23,7 @@ class DefintionIDBuilder():
                 endpoint = "".join((cls[0:2], endpoint[:2]))
         padding = "XXXXXXX"
         key = "".join((module[:3], endpoint[:4]))
-        key = "".join((key, padding[len(key):]))
+        key = "".join((key, padding[len(key) :]))
         counter = self._counters[key]
         self._counters[key] += 1
         key = f"DIL{self._id_class}{key}{counter:04d}"

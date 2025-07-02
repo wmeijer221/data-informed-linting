@@ -11,7 +11,7 @@ from dille.definitions.prerequisites.evaluate import (
     meets_constructor_set_requirement,
     meets_constructor_set_to_requirement,
     meets_parameter_set_requirement,
-    meets_parameter_set_to_requirement
+    meets_parameter_set_to_requirement,
 )
 from dille.tracing.call_tracer import CallTracer
 from dille.tracing.data_tracer import DataTracer
@@ -66,7 +66,8 @@ class RuleEvaluator:
             # obviously doesn't work.
             logger.error(
                 f"Failed evaluating rules for call node {call_node.func.repr_name()} "
-                + f" (line {call_node.lineno}): {e}")
+                + f" (line {call_node.lineno}): {e}"
+            )
             return []
 
         # func_id2 = call_node.inferred()
@@ -77,28 +78,29 @@ class RuleEvaluator:
 
         logger.info(f"Evaluating contract for '{func_id}'")
         rules = self._rules[func_id]
-        rules = [rule for rule in rules if (
-            meets_parameter_set_requirement(rule, call_node)
-            and meets_parameter_set_to_requirement(rule, call_node)
-            and meets_constructor_set_requirement(rule, call_node, self._call_tracer)
-            and meets_constructor_set_to_requirement(rule, call_node, self._call_tracer)
-        )]
+        rules = [
+            rule
+            for rule in rules
+            if (
+                meets_parameter_set_requirement(rule, call_node)
+                and meets_parameter_set_to_requirement(rule, call_node)
+                and meets_constructor_set_requirement(rule, call_node, self._call_tracer)
+                and meets_constructor_set_to_requirement(rule, call_node, self._call_tracer)
+            )
+        ]
 
-        failed_rules = [rule for rule in rules if self.evaluate(
-            call_node, rule) == RuleEvalState.Failed]
+        failed_rules = [rule for rule in rules if self.evaluate(call_node, rule) == RuleEvalState.Failed]
 
         return failed_rules
 
     def evaluate(self, node: astroid.Call, rule: Rule) -> RuleEvalState:
         eval_method = import_object(rule.evaluator_function)
         kwargs = extract_call_arguments_from_node(node)
-        context = RuleEvaluationContext(
-            self._property_helper, node, self._call_tracer, rule, kwargs)
+        context = RuleEvaluationContext(self._property_helper, node, self._call_tracer, rule, kwargs)
         try:
             passed = eval_method(context)
             state = RuleEvalState.Passed if passed else RuleEvalState.Failed
         except Exception as e:
-            logger.error(
-                f"Failed evaluating rule '{rule}' " + f" (line {node.lineno}): {e}")
+            logger.error(f"Failed evaluating rule '{rule}' " + f" (line {node.lineno}): {e}")
             state = RuleEvalState.Error
         return state

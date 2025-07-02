@@ -21,8 +21,7 @@ class Kwarg:
 class Kwargs:
     def __init__(self, kwargs: Mapping[str, Kwarg | Sequence[Kwarg]]):
         self._kwargs = kwargs
-        assert all(isinstance(key, str)
-                   for key in kwargs.keys()), "kwargs must be string indexed"
+        assert all(isinstance(key, str) for key in kwargs.keys()), "kwargs must be string indexed"
 
     def _get_kwarg_as_value(self, key: str) -> Kwarg:
         kwarg = self._kwargs.get(key)
@@ -35,8 +34,7 @@ class Kwargs:
     def get(self, key: str) -> astroid.NodeNG | Sequence[astroid.NodeNG]:
         assert isinstance(key, str), "Passed key must be a string"
         kwarg = self._get_kwarg_as_value(key)
-        assert is_astroid_kwarg_entry(kwarg), \
-            "Returned value is not an astroid object."
+        assert is_astroid_kwarg_entry(kwarg), "Returned value is not an astroid object."
         return kwarg
 
     def get_const(self, key: str) -> Any:
@@ -47,14 +45,12 @@ class Kwargs:
         elif isinstance(kwarg, astroid.Const):
             return kwarg.value
         elif is_astroid_kwarg_entry(kwarg):
-            raise DilleNotImplementedError(
-                f"Cannot resolve astroid object '{type(kwarg)}'")
+            raise DilleNotImplementedError(f"Cannot resolve astroid object '{type(kwarg)}'")
         else:
             return kwarg
 
     def has(self, key: str):
-        assert isinstance(key, str), \
-            "Passed key must be a string"
+        assert isinstance(key, str), "Passed key must be a string"
         has_key = key in self._kwargs
         return has_key
 
@@ -105,12 +101,13 @@ def get_function_interface(func: Union[FunctionType, MethodType]) -> FunctionInt
 
 def is_astroid_kwarg_entry(val):
     return isinstance(val, astroid.NodeNG) or (
-        isinstance(val, Sequence) and all(
-            isinstance(ele, astroid.NodeNG) for ele in val)
+        isinstance(val, Sequence) and all(isinstance(ele, astroid.NodeNG) for ele in val)
     )
 
 
-def extract_call_arguments(call_node: astroid.Call, interface: FunctionInterface, set_defaults: bool) -> Kwargs:  # noqa: C901
+def extract_call_arguments(
+    call_node: astroid.Call, interface: FunctionInterface, set_defaults: bool
+) -> Kwargs:  # noqa: C901
     result = dict()
 
     # Handle positional arguments
@@ -143,8 +140,7 @@ def extract_call_arguments(call_node: astroid.Call, interface: FunctionInterface
     if interface.self is not None:
         int_self = call_node.func
         if not isinstance(int_self, astroid.Attribute):
-            raise DilleNotImplementedError(
-                f"Extract self argument from {int_self.__class__}")
+            raise DilleNotImplementedError(f"Extract self argument from {int_self.__class__}")
         int_self = int_self.expr
         result[interface.self] = Kwarg(int_self)
 
@@ -154,8 +150,7 @@ def extract_call_arguments(call_node: astroid.Call, interface: FunctionInterface
 
 
 def extract_call_arguments_from_node(node: astroid.Call, set_defaults: bool = True) -> Kwargs:
-    assert isinstance(
-        node, astroid.Call), f"Expected astroid.Call, got {type(node)}"
+    assert isinstance(node, astroid.Call), f"Expected astroid.Call, got {type(node)}"
     func_id = get_function_id_from_call(node)
     func = import_object(func_id)
     func_interface = get_function_interface(func)
@@ -213,8 +208,7 @@ def get_function_id_from_call(  # noqa: C901
 
     func = call_node.func
     if not isinstance(func, (astroid.Attribute, astroid.Name)):
-        raise ValueError(
-            "Provided astroid.Call.func object is not astroid.Attribute or astroid.Name")
+        raise ValueError("Provided astroid.Call.func object is not astroid.Attribute or astroid.Name")
 
     # Resolves attributes until name is found.
     parts = get_function_id_from_func(func)
@@ -237,11 +231,9 @@ def get_function_id_from_call(  # noqa: C901
             if is_constructor_call(global_root):
                 root_name = get_function_id_from_call(global_root, _globals)
             elif isinstance(global_root, astroid.Call):
-                root_name = _transform_function_call_into_full_return_type_name(
-                    global_root)
+                root_name = _transform_function_call_into_full_return_type_name(global_root)
             else:
-                raise DilleNotImplementedError(
-                    f"Extract call name from {global_root.__class__}")
+                raise DilleNotImplementedError(f"Extract call name from {global_root.__class__}")
 
             parts = parts[1:]
             parts.insert(0, root_name)
@@ -292,18 +284,15 @@ def _transform_function_call_into_full_return_type_name(global_root: astroid.Cal
     file = inspect.getfile(fun)
     with open(file, "r") as import_file:
         ast = astroid.parse(import_file.read())
-    imp_froms = [ele for ele in ast.body if isinstance(
-        ele, (astroid.ImportFrom))]
+    imp_froms = [ele for ele in ast.body if isinstance(ele, (astroid.ImportFrom))]
 
     # We find the imports that relate to ANY of the possible return types.
     my_imp = [
-        (ele, ele2) for ele, ele2 in itertools.product(imp_froms, opts)
-        if any(ele2 in ele3 for ele3 in ele.names)
+        (ele, ele2) for ele, ele2 in itertools.product(imp_froms, opts) if any(ele2 in ele3 for ele3 in ele.names)
     ]
 
     if len(my_imp) != 1:
-        raise DilleNotImplementedError(
-            "Choose between multiple possible types when identifying return types.")
+        raise DilleNotImplementedError("Choose between multiple possible types when identifying return types.")
 
     # If there is only one, we select that to construct the return type name.
     my_imp = my_imp[0]

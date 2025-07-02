@@ -80,7 +80,6 @@ class TestErrorOutput(pylint.testutils.CheckerTestCase):
             has_error = True
             msg += (
                 f'Script "{script}" with datasets "{", ".join(datasets)}" from "{str(path)}" '
-                + "has failing evaluations {}\n\n".format(
-                    ", ".join([f"\n'{error}'" for error in errors]))
+                + "has failing evaluations {}\n\n".format(", ".join([f"\n'{error}'" for error in errors]))
             )
         assert not has_error, msg

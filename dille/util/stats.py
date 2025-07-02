@@ -20,7 +20,7 @@ def aggregate_t_test(
     else:
         t_stat = 0
 
-    df_num = se ** 2
+    df_num = se**2
     df_den = (se1**2) / (n1 - 1) + (se2**2) / (n2 - 1)
     if df_den != 0:
         df = df_num / df_den

@@ -20,6 +20,5 @@ class DefinitionLoaderPerAPIEndpoint(DefinitionLoader):
             key = f"{rule.api}.{rule.endpoint}"
             rules_per_endpoint[key].append(rule)
         rules_per_endpoint = dict(rules_per_endpoint)
-        logger.info(
-            f"{self.__class__} loaded definitions for {len(rules_per_endpoint)} endpoints.")
+        logger.info(f"{self.__class__} loaded definitions for {len(rules_per_endpoint)} endpoints.")
         return rules_per_endpoint
