@@ -1,4 +1,4 @@
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 import logging
@@ -83,6 +83,11 @@ class PropertyHelper:
             prop_name, column_name=first_column)
         prop = self._property_resolver.call(node, context=prop_context)
         return prop
+
+    def get_many_properties_unsafe(self, node: astroid.NodeNG, prop_names: Sequence[str], column_name: Optional[str] = None) -> Sequence[Property]:
+        props = [self.get_property_unsafe(node, prop_name, column_name)
+                 for prop_name in prop_names]
+        return props
 
     def _resolve_property(self, node, context: CalculatePropertyContext) -> Property:
         """

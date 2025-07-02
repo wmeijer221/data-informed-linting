@@ -238,7 +238,8 @@ def get_function_id_from_call(  # noqa: C901
                 root_name = _transform_function_call_into_full_return_type_name(
                     global_root)
             else:
-                raise NotImplementedError()
+                raise NotImplementedError("Not implemented: extract " +
+                                          f"call name from {global_root.__class__}")
 
             parts = parts[1:]
             parts.insert(0, root_name)

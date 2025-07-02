@@ -57,7 +57,18 @@ class RuleEvaluator:
         self._rules = rules
 
     def evaluate_rules_for_call(self, call_node: astroid.Call) -> Sequence[Rule]:
-        func_id = get_function_id_from_call(call_node)
+        try:
+            func_id = get_function_id_from_call(call_node)
+        except Exception as e:
+            # TODO: This happens when e.g., the varable that's being called was
+            # assigned from a subscript earlier. e.g., `x = df['x']; x.head()`.
+            # it will try to resolve the method name from the subscript, which
+            # obviously doesn't work.
+            logger.error(
+                f"Failed evaluating rules for call node {call_node.func.repr_name()} "
+                + f" (line {call_node.lineno}): {e}")
+            return []
+
         # func_id2 = call_node.inferred()
 
         if func_id not in self._rules:
@@ -88,6 +99,6 @@ class RuleEvaluator:
             state = RuleEvalState.Passed if passed else RuleEvalState.Failed
         except Exception as e:
             logger.error(
-                f"Failed evaluating rule '{rule}' " + f"for line {node.lineno}: {e}")
+                f"Failed evaluating rule '{rule}' " + f" (line {node.lineno}): {e}")
             state = RuleEvalState.Error
         return state

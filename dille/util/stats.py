@@ -11,14 +11,17 @@ def aggregate_t_test(
     Performs a t-test using precomputed aggregate
     statistics and returns the results.
     """
+
     se1 = std1**2 / n1
     se2 = std2**2 / n2
     t_stat = (mean1 - mean2) / numpy.sqrt(se1 + se2)
 
     df_num = (se1 + se2) ** 2
     df_den = (se1**2) / (n1 - 1) + (se2**2) / (n2 - 1)
-    df = df_num / df_den
-
-    p_value = 2 * stats.t.sf(abs(t_stat), df)
+    if df_den != 0:
+        df = df_num / df_den
+        p_value = 2 * stats.t.sf(abs(t_stat), df)
+    else:
+        p_value = 1
 
     return t_stat, p_value

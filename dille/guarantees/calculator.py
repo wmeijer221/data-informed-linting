@@ -28,7 +28,9 @@ class GuaranteeRequest:
     target_column: Optional[str]
 
     def __str__(self):
-        return f"{self.call_node.lineno}: {self.property_name} (idx={self.output_idx})"
+        out = f"\'{self.call_node.repr_name()}\' (line {self.call_node.lineno})" \
+            + f" for property '{self.property_name}' (idx={self.output_idx}, col={self.target_column})"
+        return out
 
 
 @dataclass
@@ -49,30 +51,35 @@ class GuaranteeCalculator:
         # Find method guarantees
         func_id = get_function_id_from_call(request.call_node)
         if func_id not in self._guarantees:
-            logger.warning(f'Function "{func_id}" has no guarantees.')
+            logger.warning(
+                f'Function "{func_id}" has no guarantees to resolve {request}.')
             return False, None
         guarantees = self._guarantees[func_id]
 
         # Find relevant guarantee
         keys = ["*", request.property_name]
-        guarantees = [guarantee for guarantee in guarantees if any(key in guarantee.applies_to for key in keys)]
+        guarantees = [guarantee for guarantee in guarantees if any(
+            key in guarantee.applies_to for key in keys)]
         guarantees = [
             guarantee
             for guarantee in guarantees
             if guarantee.applies_not_to is None or request.property_name not in guarantee.applies_not_to
         ]
-        guarantees = [ele for ele in guarantees if meets_parameter_set_to_requirement(ele, request.call_node)]
+        guarantees = [ele for ele in guarantees if meets_parameter_set_to_requirement(
+            ele, request.call_node)]
         guarantees = [
             ele for ele in guarantees if meets_constructor_set_to_requirement(ele, request.call_node, self._call_tracer)
         ]
         if len(guarantees) == 0:
             logger.warning(
-                f"Could not find guarantee for function '{func_id}' " + f"addressing property '{request.property_name}'"
+                f"Could not find guarantee for function '{func_id}' " +
+                f"addressing property '{request.property_name}'"
             )
             return False, None
         if len(guarantees) > 1:
             raise Exception(
-                f"Function '{func_id}' has multiple guarantees " + f"addressing property '{request.property_name}'"
+                f"Function '{func_id}' has multiple guarantees " +
+                f"addressing property '{request.property_name}'"
             )
         guarantee = guarantees[0]
 
@@ -82,7 +89,8 @@ class GuaranteeCalculator:
             return True, prop
 
         # Return from calculated variable
-        calculate: GuaranteeCalculator.CalcMethod = import_object(guarantee.calculator)
+        calculate: GuaranteeCalculator.CalcMethod = import_object(
+            guarantee.calculator)
         kwargs = extract_call_arguments_from_node(request.call_node)
         context = GuaranteeCalculationContext(
             request.call_node,
@@ -97,6 +105,7 @@ class GuaranteeCalculator:
         try:
             prop = calculate(context)
         except Exception as e:
-            logger.error(f"Could not calculate guarantee '{guarantee}' " + f"for request {request}: {e}")
+            logger.error(
+                f"Could not calculate guarantee '{guarantee}' " + f"for request {request}: {e}")
             return False, None
         return True, prop

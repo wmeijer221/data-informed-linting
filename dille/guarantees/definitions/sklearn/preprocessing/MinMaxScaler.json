@@ -1,0 +1,110 @@
+{
+    "api_definitions": [
+        {
+            "version": "1.6.1",
+            "api": "sklearn.preprocessing.MinMaxScaler",
+            "endpoint_definitions": [
+                {
+                    "endpoint": [
+                        "transform",
+                        "fit_transform"
+                    ],
+                    "concrete_definitions": [
+                        {
+                            "value": false,
+                            "applies_to": [
+                                "hasna"
+                            ]
+                        },
+                        {
+                            "value": "float64",
+                            "applies_to": [
+                                "dtype"
+                            ]
+                        },
+                        {
+                            "calculator": "dille.guarantees.calculators.basics.inherit_property",
+                            "applies_to": [
+                                "columns",
+                                "shape",
+                                "nunique"
+                            ],
+                            "variables": {
+                                "from_input": "X"
+                            }
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "version": "1.6.1",
+            "api": "sklearn.preprocessing.MinMaxScaler",
+            "endpoint_definitions": [
+                {
+                    "endpoint": "transform",
+                    "variables": {
+                        "from_input": "X",
+                        "target": "X",
+                        "previous_target": "X",
+                        "from_previous": [
+                            "sklearn.preprocessing.MinMaxScaler.fit",
+                            "sklearn.preprocessing.MinMaxScaler.fit_transform"
+                        ]
+                    },
+                    "concrete_definitions": [
+                        {
+                            "description": "Pseudo datapoints (like mean, median etc.) are updated using min-max transformation.",
+                            "calculator": "dille.guarantees.calculators.sklearn_min_max.point_is_minmax_transform",
+                            "applies_to": [
+                                "mean",
+                                "min",
+                                "max",
+                                "std",
+                                "var"
+                            ]
+                        },
+                        {
+                            "calculator": "dille.guarantees.calculators.sklearn_min_max.l2_minmax_transform",
+                            "applies_to": [
+                                "l2_norm"
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "version": "1.6.1",
+            "api": "sklearn.preprocessing.MinMaxScaler",
+            "endpoint_definitions": [
+                {
+                    "endpoint": "fit_transform",
+                    "variables": {
+                        "from_input": "X",
+                        "target": "X"
+                    },
+                    "concrete_definitions": [
+                        {
+                            "description": "Pseudo datapoints (like mean, median etc.) are updated using min-max transformation.",
+                            "calculator": "dille.guarantees.calculators.sklearn_min_max.point_is_minmax_transform",
+                            "applies_to": [
+                                "mean",
+                                "min",
+                                "max",
+                                "std",
+                                "var"
+                            ]
+                        },
+                        {
+                            "calculator": "dille.guarantees.calculators.sklearn_min_max.l2_minmax_transform",
+                            "applies_to": [
+                                "l2_norm"
+                            ]
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}
