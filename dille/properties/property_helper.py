@@ -155,7 +155,7 @@ class PropertyHelper:
                 raise DilleNotImplementedError(f"No support for {type(parent)}")
             if context.column_name is None and not isinstance(subscript_node.slice, astroid.Const):
                 raise DilleNotImplementedError(
-                    f"No support for unspecified column " + f"when slice is {subscript_node.slice.__class__}"
+                    f"No support for unspecified column when slice is {subscript_node.slice.__class__}"
                 )
             if context.column_name is None:
                 context.column_name = subscript_node.slice.value

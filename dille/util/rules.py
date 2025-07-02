@@ -81,7 +81,7 @@ def dataframe_rule(*args, **kwargs) -> Callable[[RuleEvaluationContext], bool]:
     have multiple columns, all of which need to satisfy some (shared) constraint.
     """
     if len(args) == 1:
-        raise ValueError(f"Use @dataframe_rule() instead of @dataframe_rule" + "in the definition of {args[0]}.")
+        raise ValueError(f"Use @dataframe_rule() instead of @dataframe_rule in the definition of {args[0]}.")
 
     def decorator(rule_method: RuleMethod):
         def wrapper(context: RuleEvaluationContext) -> bool:

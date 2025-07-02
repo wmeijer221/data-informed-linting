@@ -105,9 +105,9 @@ def is_astroid_kwarg_entry(val):
     )
 
 
-def extract_call_arguments(
+def extract_call_arguments(  # noqa: C901
     call_node: astroid.Call, interface: FunctionInterface, set_defaults: bool
-) -> Kwargs:  # noqa: C901
+) -> Kwargs:
     result = dict()
 
     # Handle positional arguments

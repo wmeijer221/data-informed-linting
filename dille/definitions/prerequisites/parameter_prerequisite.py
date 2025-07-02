@@ -1,6 +1,5 @@
-from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any, Optional, List
+from typing import Any, Optional
 
 
 @dataclass(frozen=True, kw_only=True)

@@ -12,7 +12,8 @@ from dille.tracing.call_tracer import CallTracer
 from dille.util.astroid.call_interface import extract_call_arguments_from_node, Kwargs
 
 # TODO: The naming `set` and `set to` etc. is inconsistent across this script and the definitions.
-# TODO: We probably want  to replace this with something like conjunctive normal form as that's much more flexible; currently, we need to define more rules to allow for OR-clauses.
+# TODO: We probably want  to replace this with something like conjunctive normal form as that's much
+# more flexible; currently, we need to define more rules to allow for OR-clauses.
 
 SUPPORTED_COMPARISONS = {
     "==": operator.eq,

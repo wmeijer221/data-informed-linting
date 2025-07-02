@@ -23,7 +23,8 @@ class DefintionIDBuilder:
                 endpoint = "".join((cls[0:2], endpoint[:2]))
         padding = "XXXXXXX"
         key = "".join((module[:3], endpoint[:4]))
-        key = "".join((key, padding[len(key) :]))
+        key_length = len(key)
+        key = "".join((key, padding[key_length:]))
         counter = self._counters[key]
         self._counters[key] += 1
         key = f"DIL{self._id_class}{key}{counter:04d}"
