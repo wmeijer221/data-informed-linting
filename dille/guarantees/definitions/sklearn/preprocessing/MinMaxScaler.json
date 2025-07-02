@@ -11,12 +11,6 @@
                     ],
                     "concrete_definitions": [
                         {
-                            "value": false,
-                            "applies_to": [
-                                "hasna"
-                            ]
-                        },
-                        {
                             "value": "float64",
                             "applies_to": [
                                 "dtype"
@@ -27,7 +21,8 @@
                             "applies_to": [
                                 "columns",
                                 "shape",
-                                "nunique"
+                                "nunique",
+                                "hasna"
                             ],
                             "variables": {
                                 "from_input": "X"

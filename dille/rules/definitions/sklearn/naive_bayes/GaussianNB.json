@@ -106,13 +106,22 @@
                             }
                         },
                         {
-                            "importance": "Medium",
+                            "importance": "High",
                             "rule_name": "Outlier Sensitivity",
                             "evaluator_function": "dille.rules.evaluators.basics.require_less_than",
                             "description": "GaussianNB is sensitive to outliers as they affect mean/variance estimates. Check for outliers using IQR or Z-score methods.",
                             "variables": {
                                 "property": "max_z_score",
                                 "threshold": 3.0
+                            }
+                        },
+                        {
+                            "importance": "High",
+                            "rule_name": "Outlier Sensitivity",
+                            "evaluator_function": "dille.rules.evaluators.outliers.max_iqr",
+                            "description": "Min-Max Scaling is sensitive to outliers; this rule checks if data points violate this assumption using IQR (inter-quantile range).",
+                            "variables": {
+                                "iqr_ratio": 1.5
                             }
                         },
                         {

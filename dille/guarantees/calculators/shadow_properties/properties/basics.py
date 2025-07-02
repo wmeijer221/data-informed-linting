@@ -62,6 +62,21 @@ def mean(data: Series):
 
 
 @shadow_property(is_numerical=True)
+def median(data: Series):
+    return data.median()
+
+
+@shadow_property(is_numerical=True)
+def q25(data: Series):
+    return data.quantile(0.25)
+
+
+@shadow_property(is_numerical=True)
+def q75(data: Series):
+    return data.quantile(0.75)
+
+
+@shadow_property(is_numerical=True)
 def std(data: Series):
     return data.std()
 

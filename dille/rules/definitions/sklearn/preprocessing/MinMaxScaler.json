@@ -1,0 +1,129 @@
+{
+    "concrete_rules": [
+        {
+            "version": "1.6.1",
+            "api": "sklearn.preprocessing",
+            "rules": [
+                {
+                    "endpoint": "MinMaxScaler",
+                    "rules": [
+                        {
+                            "rule_name": "Valid Feature Range",
+                            "importance": "Critical",
+                            "evaluator_function": "dille.rules.evaluators.sklearn_min_max_scaler.valid_feature_range",
+                            "description": "Feature range must be a tuple [a, b] where a < b."
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "version": "1.6.1",
+            "api": "sklearn.preprocessing.MinMaxScaler",
+            "rules": [
+                {
+                    "endpoint": [
+                        "fit",
+                        "fit_transform"
+                    ],
+                    "variables": {
+                        "target": "X"
+                    },
+                    "rules": [
+                        {
+                            "rule_name": "Requires Numeric Data",
+                            "importance": "Critical",
+                            "description": "Input data must be numeric.",
+                            "evaluator_function": "dille.rules.evaluators.basics.is_numeric_data"
+                        },
+                        {
+                            "rule_name": "NaN data is ignored",
+                            "importance": "Low",
+                            "description": "When the input data contains NaN values, they will propagate to the transformed data.",
+                            "evaluator_function": "dille.rules.evaluators.basics.no_missing_data"
+                        },
+                        {
+                            "importance": "Critical",
+                            "rule_name": "Input Must Be A Matrix",
+                            "evaluator_function": "dille.rules.evaluators.basics.input_must_be_matrix",
+                            "description": "Input must be 2D array-like of shape (n_samples, n_features). Single-feature data requires reshape to (n_samples, 1)."
+                        },
+                        {
+                            "importance": "High",
+                            "rule_name": "Outlier Sensitivity",
+                            "evaluator_function": "dille.rules.evaluators.basics.require_less_than",
+                            "description": "Min-Max Scaling is sensitive to outliers.",
+                            "variables": {
+                                "property": "max_mad_score",
+                                "threshold": 3
+                            }
+                        },
+                        {
+                            "importance": "High",
+                            "rule_name": "Outlier Sensitivity",
+                            "evaluator_function": "dille.rules.evaluators.outliers.max_iqr",
+                            "description": "Min-Max Scaling is sensitive to outliers; this rule checks if data points violate this assumption using IQR (inter-quantile range).",
+                            "variables": {
+                                "iqr_ratio": 1.5
+                            }
+                        }
+                    ]
+                },
+                {
+                    "endpoint": "transform",
+                    "variables": {
+                        "target": "X"
+                    },
+                    "rules": [
+                        {
+                            "rule_name": "Preserve Column Order Between Calls",
+                            "importance": "Critical",
+                            "evaluator_function": "dille.rules.evaluators.basics.preserve_column_order",
+                            "description": "If input is a pandas DataFrame, feature names are preserved in output. Requires consistent column order between fit and transform calls.",
+                            "variables": {
+                                "other": [
+                                    "sklearn.preprocessing.StandardScaler.fit",
+                                    "sklearn.preprocessing.StandardScaler.fit_transform"
+                                ],
+                                "other_target": "X"
+                            }
+                        },
+                        {
+                            "rule_name": "Input Distribution Must Me Similar",
+                            "importance": "High",
+                            "description": "The input data of the fit and predict methods must have a similar distribution (mean and variance/standard deviation).",
+                            "evaluator_function": "dille.rules.evaluators.sklearn_standard_scaler.mean_and_variance_are_similar",
+                            "variables": {
+                                "other": [
+                                    "sklearn.preprocessing.StandardScaler.fit",
+                                    "sklearn.preprocessing.StandardScaler.fit_transform"
+                                ],
+                                "other_target": "X",
+                                "min_p_value": 0.05
+                            }
+                        },
+                        {
+                            "importance": "Medium",
+                            "rule_name": "Outlier Sensitivity",
+                            "evaluator_function": "dille.rules.evaluators.basics.require_less_than",
+                            "description": "Min-Max Scaling is sensitive to outliers.",
+                            "variables": {
+                                "property": "max_mad_score",
+                                "threshold": 3
+                            }
+                        },
+                        {
+                            "importance": "Medium",
+                            "rule_name": "Outlier Sensitivity",
+                            "evaluator_function": "dille.rules.evaluators.outliers.max_iqr",
+                            "description": "Min-Max Scaling is sensitive to outliers; this rule checks if data points violate this assumption using IQR (inter-quantile range).",
+                            "variables": {
+                                "iqr_ratio": 1.5
+                            }
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

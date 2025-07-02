@@ -70,3 +70,14 @@ def max_z_score(data: Series):
 def kurtosis(data: Series):
     kurt = stats.kurtosis(data)
     return kurt
+
+
+@shadow_property(is_numerical=True)
+def max_mad_score(data: Series):
+    """Median Absolute Deviation (MAD)"""
+    median = data.median()
+    median_error = (data - median).abs()
+    mad = median_error.median()
+    mad_scores = median_error / mad
+    max_mad = mad_scores.max()
+    return max_mad

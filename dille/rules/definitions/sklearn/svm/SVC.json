@@ -141,7 +141,12 @@
                     ]
                 },
                 {
-                    "endpoint": "predict",
+                    "endpoint": [
+                        "predict",
+                        "predict_log_proba",
+                        "predict_proba",
+                        "score"
+                    ],
                     "rules": [
                         {
                             "importance": "Medium",
