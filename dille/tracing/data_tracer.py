@@ -5,7 +5,9 @@ from typing import Tuple
 import astroid
 
 from dille.util.astroid.name import get_timestamp_from, _resolve_named_object, SUBSCRIPT_NAME_FORMAT
+from dille.util.astroid.stringify import stringify
 from dille.util.command_helper.astroid_command_helper import AstroidCommandHelper
+from dille.util.exceptions.dille_not_implemented import DilleNotImplementedError
 from dille.properties.property_container import PropertyContainer
 
 logger = logging.getLogger(__name__)
@@ -43,8 +45,10 @@ class DataTrace:
 class DataTracer:
     def __init__(self):
         self._data = dict()
-        self._add_trace = AstroidCommandHelper(self, command_prefix="_add_trace_for_")
-        self._get_trace = AstroidCommandHelper(self, command_prefix="_get_trace_of_")
+        self._add_trace = AstroidCommandHelper(
+            self, command_prefix="_add_trace_for_")
+        self._get_trace = AstroidCommandHelper(
+            self, command_prefix="_get_trace_of_")
 
     def add_trace_from_key(self, key: str | Tuple[str], node: astroid.NodeNG, overwrite: bool = False) -> DataTrace:
         if isinstance(key, str):
@@ -104,10 +108,15 @@ class DataTracer:
             key = _resolve_named_object(subscript)
             trace = self._data[key]
         elif isinstance(subscript.slice, astroid.List):
-            assert all(isinstance(ele, astroid.Const) for ele in subscript.slice.elts)
+            assert all(isinstance(ele, astroid.Const)
+                       for ele in subscript.slice.elts)
             base_key = _resolve_named_object(subscript.value)
-            keys = ((*base_key, SUBSCRIPT_NAME_FORMAT.format(ele.value)) for ele in subscript.slice.elts)
+            keys = ((*base_key, SUBSCRIPT_NAME_FORMAT.format(ele.value))
+                    for ele in subscript.slice.elts)
             trace = {key: self._data[key] for key in keys}
+        else:
+            raise DilleNotImplementedError(
+                f'Getting subscript trace with slice {stringify(subscript.slice)}')
         return trace
 
     def get_trace(self, node: astroid.NodeNG) -> DataTrace | Mapping[Tuple[str], DataTrace] | None:
