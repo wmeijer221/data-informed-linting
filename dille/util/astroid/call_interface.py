@@ -8,6 +8,7 @@ from typing import Union, List, Optional, Dict, Any
 
 import astroid
 
+from dille.util.astroid.stringify import stringify
 from dille.util.dynamic_imports import import_object
 from dille.util.exceptions.dille_not_implemented import DilleNotImplementedError
 
@@ -233,7 +234,7 @@ def get_function_id_from_call(  # noqa: C901
             elif isinstance(global_root, astroid.Call):
                 root_name = _transform_function_call_into_full_return_type_name(global_root)
             else:
-                raise DilleNotImplementedError(f"Extract call name from {global_root.__class__}")
+                raise DilleNotImplementedError(f"Extract call name from {stringify(global_root)}")
 
             parts = parts[1:]
             parts.insert(0, root_name)
