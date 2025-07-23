@@ -65,7 +65,7 @@ class RuleEvaluator:
             # assigned from a subscript earlier. e.g., `x = df['x']; x.head()`.
             # it will try to resolve the method name from the subscript, which
             # obviously doesn't work.
-            logger.error(f"Failed evaluating rules for call node {stringify(call_node)}: {e}")
+            logger.error(f"Failed resolving function ID for call node {stringify(call_node)}: {e}")
             return []
 
         # func_id2 = call_node.inferred()
