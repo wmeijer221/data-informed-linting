@@ -90,7 +90,7 @@ class DataTracer:
     ) -> DataTrace | None:
         success, trace = self._add_trace.safe_call(target_node)
         if not success:
-            logger.warning(f"Could not add data for node {type(target_node)}")
+            logger.warning(f"Could not add data for node {stringify(target_node)}")
         return trace
 
     def _get_trace_of_name(self, name: astroid.Name) -> DataTrace:
@@ -122,7 +122,7 @@ class DataTracer:
     def get_trace(self, node: astroid.NodeNG) -> DataTrace | Mapping[Tuple[str], DataTrace] | None:
         success, trace = self._get_trace.safe_call(node)
         if not success:
-            logger.warning(f"Could not add data for node {type(node)}")
+            logger.warning(f"Could not add data for node {stringify(node)}")
         return trace
 
     def get_trace_from_key(self, key: str | Tuple[str]) -> DataTrace | None:

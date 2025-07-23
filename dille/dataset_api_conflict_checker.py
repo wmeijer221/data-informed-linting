@@ -170,9 +170,7 @@ class DatasetApiConflictChecker(BaseChecker):
             # NOTE: This is not a great way to deal with this, however, the plugin should not crash any time this happens either.
             # Not supporting these cases might cause silent bugs as we simply skip information (though, e.g., slices contiain)
             # limited information to begin with.
-            msg = f"Failed resolving subscript slice {stringify(subscript_node.slice)} " + \
-                f"of type {type(subscript_node.slice)}"
-            logger.error(msg)
+            logger.error(f"Failed resolving subscript slice {stringify(subscript_node.slice)}")
             return
         base_key = _resolve_named_object(subscript_node.value)
         base_node = self._data_tracer.get_trace(subscript_node.value)._node

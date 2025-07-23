@@ -13,6 +13,7 @@ from dille.definitions.prerequisites.evaluate import (
     meets_parameter_set_requirement,
     meets_parameter_set_to_requirement,
 )
+from dille.util.astroid.stringify import stringify
 from dille.tracing.call_tracer import CallTracer
 from dille.tracing.data_tracer import DataTracer
 from dille.util.astroid.call_interface import Kwargs, extract_call_arguments_from_node, get_function_id_from_call
@@ -64,10 +65,7 @@ class RuleEvaluator:
             # assigned from a subscript earlier. e.g., `x = df['x']; x.head()`.
             # it will try to resolve the method name from the subscript, which
             # obviously doesn't work.
-            logger.error(
-                f"Failed evaluating rules for call node {call_node.func.repr_name()} "
-                + f" (line {call_node.lineno}): {e}"
-            )
+            logger.error(f"Failed evaluating rules for call node {stringify(call_node)}: {e}")
             return []
 
         # func_id2 = call_node.inferred()
@@ -101,6 +99,6 @@ class RuleEvaluator:
             passed = eval_method(context)
             state = RuleEvalState.Passed if passed else RuleEvalState.Failed
         except Exception as e:
-            logger.error(f"Failed evaluating rule '{rule}' " + f" (line {node.lineno}): {e}")
+            logger.error(f"Failed evaluating rule '{rule}' for {stringify(node)}: {e}")
             state = RuleEvalState.Error
         return state
