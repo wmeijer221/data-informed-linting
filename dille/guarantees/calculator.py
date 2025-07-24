@@ -11,9 +11,10 @@ from dille.definitions.prerequisites.evaluate import (
 )
 from dille.guarantees.guarantee import Guarantee
 from dille.tracing.call_tracer import CallTracer
-from dille.util.dynamic_imports import import_object
 from dille.util.astroid.call_interface import extract_call_arguments_from_node, get_function_id_from_call, Kwargs
 from dille.util.astroid.stringify import stringify
+from dille.util.dynamic_imports import import_object
+from dille.util.exceptions.dille_exception import DilleException
 
 if TYPE_CHECKING:
     # NOTE: Importing like this is necessary as we have a cyclic
@@ -23,11 +24,8 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
-class GuaranteeCalculationException(Exception):
-    _PREFIX = "Could not calculate guarantee:"
-
-    def __init__(self, *args):
-        super().__init__(GuaranteeCalculationException._PREFIX, *args)
+class GuaranteeCalculationException(DilleException):
+    pass
 
 
 @dataclass
@@ -65,7 +63,7 @@ class GuaranteeCalculator:
         func_id = get_function_id_from_call(request.call_node)
         if func_id not in self._guarantees:
             raise GuaranteeCalculationException(
-                f'Function "{func_id}" has no guarantees to resolve {request}', func_id, request)
+                "Could not find any guarantees", request)
         guarantees = self._guarantees[func_id]
 
         # Find relevant guarantee
@@ -83,13 +81,11 @@ class GuaranteeCalculator:
             ele for ele in guarantees if meets_constructor_set_to_requirement(ele, request.call_node, self._call_tracer)
         ]
         if len(guarantees) == 0:
-            raise GuaranteeCalculationException(f"Could not find guarantee for function '{func_id}' " +
-                                                f"addressing property '{request.property_name}'", func_id, request.property_name)
+            raise GuaranteeCalculationException(
+                "Could not find any guarantees", request)
         if len(guarantees) > 1:
             raise GuaranteeCalculationException(
-                f"Function '{func_id}' has multiple guarantees " +
-                f"addressing property '{request.property_name}'", func_id, request.property_name
-            )
+                "Found multiple guarantees", request)
         guarantee = guarantees[0]
 
         # Return from static variable.
@@ -115,6 +111,5 @@ class GuaranteeCalculator:
             prop = calculate(context)
         except Exception as ex:
             raise GuaranteeCalculationException(
-                f"'Calculating {guarantee}' for {request} raised an exception: {ex}",
-                guarantee, request, ex)
+                "Calculation raised an exception", guarantee, request, ex)
         return prop

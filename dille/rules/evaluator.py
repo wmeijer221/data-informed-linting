@@ -60,12 +60,13 @@ class RuleEvaluator:
     def evaluate_rules_for_call(self, call_node: astroid.Call) -> Sequence[Rule]:
         try:
             func_id = get_function_id_from_call(call_node)
-        except Exception as e:
+        except Exception as ex:
             # TODO: This happens when e.g., the varable that's being called was
             # assigned from a subscript earlier. e.g., `x = df['x']; x.head()`.
             # it will try to resolve the method name from the subscript, which
             # obviously doesn't work.
-            logger.error(f"Failed resolving function ID for call node {stringify(call_node)}: {e}")
+            # NOTE: Yes, this should be a tuple.
+            logger.error(("Failed resolving function ID for call node", call_node, ex))
             return []
 
         # func_id2 = call_node.inferred()
@@ -75,8 +76,8 @@ class RuleEvaluator:
             return []
 
         logger.info(f"Evaluating contract for '{func_id}'")
-        rules = self._rules[func_id]
-        rules = [
+        rules=self._rules[func_id]
+        rules=[
             rule
             for rule in rules
             if (
@@ -87,18 +88,21 @@ class RuleEvaluator:
             )
         ]
 
-        failed_rules = [rule for rule in rules if self.evaluate(call_node, rule) == RuleEvalState.Failed]
+        failed_rules=[rule for rule in rules if self.evaluate(
+            call_node, rule) == RuleEvalState.Failed]
 
         return failed_rules
 
     def evaluate(self, node: astroid.Call, rule: Rule) -> RuleEvalState:
-        eval_method = import_object(rule.evaluator_function)
-        kwargs = extract_call_arguments_from_node(node)
-        context = RuleEvaluationContext(self._property_helper, node, self._call_tracer, rule, kwargs)
+        eval_method=import_object(rule.evaluator_function)
+        kwargs=extract_call_arguments_from_node(node)
+        context=RuleEvaluationContext(
+            self._property_helper, node, self._call_tracer, rule, kwargs)
         try:
-            passed = eval_method(context)
-            state = RuleEvalState.Passed if passed else RuleEvalState.Failed
-        except Exception as e:
-            logger.error(f"Failed evaluating rule '{rule}' for {stringify(node)}: {e}")
-            state = RuleEvalState.Error
+            passed=eval_method(context)
+            state=RuleEvalState.Passed if passed else RuleEvalState.Failed
+        except Exception as ex:
+            # NOTE: Yes, this should be a tuple.
+            logger.error(("Failed evaluating rule", rule, node, ex))
+            state=RuleEvalState.Error
         return state

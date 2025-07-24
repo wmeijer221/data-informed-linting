@@ -57,7 +57,7 @@ class SafeDict(dict, Generic[_KT, _VT]):
         try:
             self.__get_default_value()
         except Exception as ex:
-            raise ValueError("Default is invalid.", ex)
+            raise ValueError("Default is invalid", ex)
 
     def __build_default_value_method(self, default_value: "type | Callable | Any") -> Callable:
         """Simple factory method for supported default value types."""

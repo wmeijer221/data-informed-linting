@@ -2,11 +2,9 @@ from dataclasses import dataclass
 import logging
 from pathlib import Path
 
-
 import astroid
 from pylint.checkers import BaseChecker
 from pylint.interfaces import UNDEFINED
-
 
 from dille.guarantees.loading import GuaranteeLoader
 from dille.guarantees.calculator import GuaranteeCalculator
@@ -17,10 +15,8 @@ from dille.rules.rule import Rule
 from dille.tracing.call_tracer import CallTracer
 from dille.tracing.data_tracer import DataTracer
 from dille.util.astroid.name import _resolve_named_object, SUBSCRIPT_NAME_FORMAT
-from dille.util.astroid.stringify import stringify
 from dille.util.json_directory_reader import JsonDirectoryReader, filter_underscored_files
 from dille.util.pylint_id_counter import PylintIDCounter
-from dille.util.exceptions.dille_not_implemented import DilleNotImplementedError
 
 
 # TODO: We could actively consider sklearn's pipelines somehow:
@@ -129,36 +125,38 @@ class DatasetApiConflictChecker(BaseChecker):
             except Exception as ex:
                 # NOTE: We're silencing an error here.
                 logger.error(
-                    f'Failed adding trace for {stringify(target)}: {ex}')
+                    ("Failed finding trace with exception", target, ex))
         try:
             self._call_tracer.add_trace(assign_node)
         except Exception as ex:
-            logger.error(f'Failed adding trace for {stringify(assign_node)}: {ex}')
+            logger.error(
+                ("Failed finding trace with exception", assign_node, ex))
 
     def visit_annassign(self, annassign_node: astroid.AnnAssign) -> None:
         try:
             self._data_tracer.add_trace(annassign_node.target)
         except Exception as ex:
-            logger.error(f'Failed adding trace for {stringify(annassign_node.target)}: {ex}')
+            logger.error(("Failed finding trace with exception",
+                         annassign_node.target, ex))
         try:
             self._call_tracer.add_trace(annassign_node)
         except Exception as ex:
-            logger.error(f'Failed adding trace for {stringify(annassign_node)}: {ex}')
+            logger.error(("Failed adding trace with exception",
+                         annassign_node, ex))
 
     def visit_call(self, call_node: astroid.Call) -> None:
         self._evaluate_rules_on(call_node)
         try:
             self._call_tracer.add_trace(call_node)
         except Exception as ex:
-            logger.error(
-                f'Failed to add trace for call {stringify(call_node)}: {ex}')
+            logger.error(("Failed adding trace with exception", call_node, ex))
 
     def visit_subscript(self, subscript_node: astroid.Subscript) -> None:
         obj = subscript_node.value
         try:
             parent_trace = self._data_tracer.get_trace(obj)
         except Exception as ex:
-            logger.error(f'Failed getting trace for {stringify(obj)}: {ex}')
+            logger.error(("Failed getting trace with exception", obj, ex))
             return
         if parent_trace is None:
             return
@@ -170,7 +168,8 @@ class DatasetApiConflictChecker(BaseChecker):
             # NOTE: This is not a great way to deal with this, however, the plugin should not crash any time this happens either.
             # Not supporting these cases might cause silent bugs as we simply skip information (though, e.g., slices contiain)
             # limited information to begin with.
-            logger.error(f"Failed resolving subscript slice when trying to add names to data trace {stringify(subscript_node.slice)}")
+            logger.error(
+                ("Failed resolving subscript slice with exception", subscript_node.slice))
             return
         base_key = _resolve_named_object(subscript_node.value)
         base_node = self._data_tracer.get_trace(subscript_node.value)._node

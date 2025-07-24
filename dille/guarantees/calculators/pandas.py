@@ -22,11 +22,11 @@ def no_hasna_when_input_is_valid(context: GuaranteeCalculationContext) -> bool:
 
 
 def fillna_correlation(context: GuaranteeCalculationContext) -> Number:
-    raise DilleNotImplementedError("fillna_correlation", context)
+    raise DilleNotImplementedError("fillna_correlation")
 
 
 def fillna_variance(context: GuaranteeCalculationContext) -> Number:
-    raise DilleNotImplementedError("fillna_variance", context)
+    raise DilleNotImplementedError("fillna_variance")
 
 
 def calculate_hasna_property(context: GuaranteeCalculationContext) -> Any:

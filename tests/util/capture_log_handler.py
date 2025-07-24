@@ -16,9 +16,10 @@ class CaptureLogHandler(logging.Handler):
             msg = self.format(record)
             if isinstance(self._ignore_pattern, str) and self._ignore_pattern in msg:
                 return
-            if isinstance(self._ignore_pattern, re.Pattern) and re.match(self._ignore_pattern, msg):
+            elif self._ignore_pattern is not None and re.match(self._ignore_pattern, msg):
                 return
-            self.messages.append(msg)
+            else:
+                self.messages.append(msg)
 
     @contextmanager
     def listen(self, logger):

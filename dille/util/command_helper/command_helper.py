@@ -5,12 +5,15 @@ import inspect
 
 import logging
 
+from dille.util.exceptions.dille_exception import DilleException
+
+
 logger = logging.getLogger(__name__)
 
 T = TypeVar("T")
 
 
-class CommandResolverException(Exception):
+class CommandResolverException(DilleException):
     """
     Exception raised when the command resolver fails to resolve a key.
     """
@@ -42,14 +45,16 @@ class CommandHelper:
             for name, method in inspect.getmembers(target_class, predicate=inspect.isfunction)
             if name in target_class.__dict__ and re.match(pattern, name)
         }
-        logger.info(f"Loaded {len(self._methods)} methods in {target_class} with matching {self._command_prefix}")
+        logger.info(
+            f"Loaded {len(self._methods)} methods in {target_class} with matching {self._command_prefix}")
 
     def safe_call(self, command: str | T, **kwargs) -> Tuple[bool, Any]:
         """Calls the command if such a command exists, otherwise returns False."""
         try:
             method = self.get_command(command)
         except KeyError:
-            logger.warning(f'Command handler "{self._command_prefix}" does not exist for {command}')
+            logger.warning(
+                f'Command handler "{self._command_prefix}" does not exist for {command}')
             return False, None
         res = self._call_method(method, command, **kwargs)
         return True, res
@@ -62,6 +67,8 @@ class CommandHelper:
     def get_command(self, command: str | T) -> Callable:
         if self._command_resolver is not None:
             command = self._resolve_key(command)
+        if command not in self._methods:
+            raise CommandResolverException("Could not find command", command)
         method = self._methods[command]
         return method
 
@@ -78,6 +85,6 @@ class CommandHelper:
         """
         try:
             key = self._command_resolver(key)
-        except Exception as e:
-            raise CommandResolverException("Failed resolving key", e)
+        except Exception as ex:
+            raise CommandResolverException("Failed resolving command key", key, ex)
         return key

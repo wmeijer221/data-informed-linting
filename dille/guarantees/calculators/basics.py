@@ -27,7 +27,4 @@ def inherit_property(context: GuaranteeCalculationContext) -> Any:
 
 
 def not_implemented_stub(context: GuaranteeCalculationContext) -> Any:
-    msg = f'Guarantee calculation for {stringify(context.call_node)} ' \
-          + f'for property "{context.property_name}" ' \
-          + f'(col="{context.target_column}")'
-    raise DilleNotImplementedError(msg, context)
+    raise DilleNotImplementedError("not_implemented_stub")

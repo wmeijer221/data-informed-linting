@@ -12,14 +12,14 @@ from dille.util.astroid.call_interface import (
     Kwargs
 )
 from dille.util.command_helper.astroid_command_helper import AstroidCommandHelper
+from dille.util.exceptions.dille_exception import DilleException
 from dille.util.safe_dict import SafeDict
 
 logger = logging.getLogger(__name__)
 
 
-class NoSuchCallException(Exception):
-    def __init__(self, *args):
-        super().__init__(*args)
+class NoSuchCallException(DilleException):
+    pass
 
 
 class CallTracer:
@@ -116,8 +116,7 @@ class CallTracer:
             if func_name in method_name:
                 last_constr = ele
         if last_constr is None:
-            raise NoSuchCallException(
-                f'There is no "last call" of type "{method_name}"', method_name)
+            raise NoSuchCallException(call_node, method_name)
         return last_constr
 
     def get_last_call_kwargs_of_type(

@@ -33,8 +33,6 @@ _GENERATORS: Mapping[str, "DataGenerator"] | None = None
 class DataGeneratorException(Exception):
     """Custom exception for generator errors."""
 
-    pass
-
 
 @dataclass(frozen=True)
 class DataGenerator:
