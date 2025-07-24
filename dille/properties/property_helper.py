@@ -87,7 +87,8 @@ class PropertyHelper:
         try:
             prop = self._property_resolver.call(node, context=context)
         except Exception as ex:
-            raise CalculatePropertyException(ex)
+            raise CalculatePropertyException(
+                "get_property_unsafe", stringify(node), prop_name, column_name, ex)
         return prop
 
     def get_property_unsafe_from_any_column(self, node: astroid.NodeNG, prop_name: str) -> Any:
@@ -103,7 +104,8 @@ class PropertyHelper:
         try:
             prop = self._property_resolver.call(node, context=prop_context)
         except Exception as ex:
-            raise CalculatePropertyException(ex)
+            raise CalculatePropertyException(
+                "get_property_unsafe_from_any_column", stringify(node), prop_name, first_column, ex)
         return prop
 
     def get_many_properties_unsafe(
@@ -128,7 +130,8 @@ class PropertyHelper:
         try:
             prop = self._property_resolver.call(node, context=context)
         except Exception as ex:
-            raise CalculatePropertyException(ex)
+            raise CalculatePropertyException(
+                "_resolve_property", stringify(node), context, ex)
         return prop
 
     def _resolve_property_for_astroid_name(
