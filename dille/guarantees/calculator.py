@@ -1,7 +1,7 @@
 from collections.abc import Sequence, Mapping, Callable
 from dataclasses import dataclass
 import logging
-from typing import Optional, Any, Tuple, TYPE_CHECKING
+from typing import Optional, Any, TYPE_CHECKING
 
 import astroid
 
@@ -23,6 +23,13 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
+class GuaranteeCalculationException(Exception):
+    _PREFIX = "Could not calculate guarantee:"
+
+    def __init__(self, *args):
+        super().__init__(GuaranteeCalculationException._PREFIX * args)
+
+
 @dataclass
 class GuaranteeRequest:
     call_node: astroid.Call
@@ -32,9 +39,8 @@ class GuaranteeRequest:
     target_column: Optional[str]
 
     def __str__(self):
-        s_call = stringify(self.call_node)
         out = (
-            f"{s_call} for property '{self.property_name}' "
+            f"{stringify(self.call_node)} for property '{self.property_name}' "
             + f"(idx={self.output_idx}, col={self.target_column})"
         )
         return out
@@ -54,13 +60,12 @@ class GuaranteeCalculator:
         self._call_tracer = call_tracer
         self._guarantees = guarantees
 
-    def calculate(self, request: GuaranteeRequest) -> Tuple[bool, Any]:
+    def calculate(self, request: GuaranteeRequest) -> Any:
         # Find method guarantees
         func_id = get_function_id_from_call(request.call_node)
         if func_id not in self._guarantees:
-            logger.warning(
-                f'Function "{func_id}" has no guarantees to resolve {request}.')
-            return False, None
+            raise GuaranteeCalculationException(
+                f'Function "{func_id}" has no guarantees to resolve {request}')
         guarantees = self._guarantees[func_id]
 
         # Find relevant guarantee
@@ -78,13 +83,10 @@ class GuaranteeCalculator:
             ele for ele in guarantees if meets_constructor_set_to_requirement(ele, request.call_node, self._call_tracer)
         ]
         if len(guarantees) == 0:
-            logger.warning(
-                f"Could not find guarantee for function '{func_id}' " +
-                f"addressing property '{request.property_name}'"
-            )
-            return False, None
+            raise GuaranteeCalculationException(f"Could not find guarantee for function '{func_id}' " +
+                                                f"addressing property '{request.property_name}'")
         if len(guarantees) > 1:
-            raise Exception(
+            raise GuaranteeCalculationException(
                 f"Function '{func_id}' has multiple guarantees " +
                 f"addressing property '{request.property_name}'"
             )
@@ -93,7 +95,7 @@ class GuaranteeCalculator:
         # Return from static variable.
         if guarantee.calculator is None:
             prop = guarantee.value
-            return True, prop
+            return prop
 
         # Return from calculated variable
         calculate: GuaranteeCalculator.CalcMethod = import_object(
@@ -112,7 +114,6 @@ class GuaranteeCalculator:
         try:
             prop = calculate(context)
         except Exception as e:
-            logger.error(
-                f"Could not calculate guarantee '{guarantee}' " + f"for request {request}: {e}")
-            return False, None
-        return True, prop
+            raise GuaranteeCalculationException(
+                f"'Calculating {guarantee}' for {request} raised an exception: {e}")
+        return prop

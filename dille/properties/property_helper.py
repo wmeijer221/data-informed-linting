@@ -234,10 +234,7 @@ class PropertyHelper:
     ) -> Any:
         request = GuaranteeRequest(
             call_node, self, context.property_name, context.node_idx, context.column_name)
-        success, prop = self._guarantee_calculator.calculate(request)
-        if not success:
-            raise NoSuchPropertyException(
-                f"Failed property calculation for {stringify(call_node)} and {request}")
+        prop = self._guarantee_calculator.calculate(request)
         return prop
 
     def _calculate_property_for_astroid_subscript(
