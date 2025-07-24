@@ -56,8 +56,7 @@ def _get_shadow_dataset(context: GuaranteeCalculationContext):
         try:
             shadow_dataset: pandas.DataFrame = loader(context.call_node)
         except Exception as ex:
-            raise ShadowPropertyException(
-                "Loading shadow dataset raised an exception", context, ex)
+            raise ShadowPropertyException("Loading shadow dataset raised an exception", context, ex)
         setattr(context.call_node, SHADOW_DS_KEY, shadow_dataset)
     return shadow_dataset
 

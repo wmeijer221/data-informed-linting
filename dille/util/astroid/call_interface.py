@@ -46,7 +46,7 @@ class Kwargs:
         elif isinstance(kwarg, astroid.Const):
             return kwarg.value
         elif is_astroid_kwarg_entry(kwarg):
-            raise DilleNotImplementedError(f"Resolving astroid objects is not implemented", kwarg)
+            raise DilleNotImplementedError("Resolving astroid objects is not implemented", kwarg)
         else:
             return kwarg
 

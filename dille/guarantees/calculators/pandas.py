@@ -15,8 +15,7 @@ from dille.util.stats import safe_is_nan
 def no_hasna_when_input_is_valid(context: GuaranteeCalculationContext) -> bool:
     """Returns false when the input data is not completely parseable to a number."""
     series = context.kwargs.get("arg")
-    is_parseable_to_numeric = context.property_helper.get_property_unsafe(
-        series, "is_parseable_to_numeric")
+    is_parseable_to_numeric = context.property_helper.get_property_unsafe(series, "is_parseable_to_numeric")
     has_na = not is_parseable_to_numeric
     return has_na
 
@@ -32,8 +31,7 @@ def fillna_variance(context: GuaranteeCalculationContext) -> Number:
 def calculate_hasna_property(context: GuaranteeCalculationContext) -> Any:
     prop = inherit_property(context)
     df_self = context.kwargs.get("self")
-    hasna = context.property_helper.get_property_unsafe(
-        df_self, "hasna", context.target_column)
+    hasna = context.property_helper.get_property_unsafe(df_self, "hasna", context.target_column)
     if not hasna:
         return prop
 
@@ -49,14 +47,12 @@ def calculate_hasna_property(context: GuaranteeCalculationContext) -> Any:
         case "max":
             return _hasna_max(df_self, prop, context)
         case _:
-            raise DilleNotImplementedError(
-                "hasna with " + context.property_name, context)
+            raise DilleNotImplementedError("hasna with " + context.property_name, context)
 
 
 def _hasna_nunique(df_self: astroid.NodeNG, nunique: int, context: GuaranteeCalculationContext) -> int:
     val = context.kwargs.get_const("value")
-    value_counts = context.property_helper.get_property_unsafe(
-        df_self, "value_counts", context.target_column)
+    value_counts = context.property_helper.get_property_unsafe(df_self, "value_counts", context.target_column)
     if val not in value_counts:
         nunique += 1
     return nunique
@@ -64,8 +60,7 @@ def _hasna_nunique(df_self: astroid.NodeNG, nunique: int, context: GuaranteeCalc
 
 def _hasna_value_counts(df_self: astroid.NodeNG, value_counts: Mapping, context: GuaranteeCalculationContext) -> int:
     val = context.kwargs.get_const("value")
-    shape = context.property_helper.get_property_unsafe(
-        df_self, "shape", context.target_column)
+    shape = context.property_helper.get_property_unsafe(df_self, "shape", context.target_column)
     not_na = sum(value_counts)
     na_count = shape[0] - not_na
     if val in value_counts:
@@ -77,8 +72,7 @@ def _hasna_value_counts(df_self: astroid.NodeNG, value_counts: Mapping, context:
 
 def _hasna_l2_norm(df_self: astroid.NodeNG, l2_norm: float, context: GuaranteeCalculationContext) -> float:
     val = context.kwargs.get_const("value")
-    value_counts = context.property_helper.get_property_unsafe(
-        df_self, "value_counts", context.target_column)
+    value_counts = context.property_helper.get_property_unsafe(df_self, "value_counts", context.target_column)
     not_na = sum(value_counts)
     new_l2_norm = numpy.sqrt(l2_norm + not_na * val**2)
     return new_l2_norm
@@ -97,36 +91,32 @@ def _hasna_max(_: astroid.NodeNG, mx: Number, context: GuaranteeCalculationConte
 
 
 def get_dummies_columns(context: GuaranteeCalculationContext) -> Sequence[str]:
-    prefix = context.kwargs.get_const('prefix')
-    prefix_sep = context.kwargs.get_const('prefix_sep')
-    dummy_na = context.kwargs.get_const('dummy_na')
-    input_data = context.kwargs.get('data')
-    cols = context.property_helper.get_property_unsafe(input_data, 'columns')
+    prefix = context.kwargs.get_const("prefix")
+    prefix_sep = context.kwargs.get_const("prefix_sep")
+    dummy_na = context.kwargs.get_const("dummy_na")
+    input_data = context.kwargs.get("data")
+    cols = context.property_helper.get_property_unsafe(input_data, "columns")
     new_columns = list()
     for i, col in enumerate(cols):
-        dtype = context.property_helper.get_property_unsafe(
-            input_data, 'dtype', col)
+        dtype = context.property_helper.get_property_unsafe(input_data, "dtype", col)
         dtype = numpy.dtype(dtype)
         is_numeric = is_numeric_dtype(dtype)
         if is_numeric:
             new_columns.append(col)
             continue
-        col_prefix = col if prefix is None else (
-            prefix if isinstance(prefix, str) else prefix[i])
-        unique_vals = context.property_helper.get_property_unsafe(
-            input_data, 'unique', col)
+        col_prefix = col if prefix is None else (prefix if isinstance(prefix, str) else prefix[i])
+        unique_vals = context.property_helper.get_property_unsafe(input_data, "unique", col)
         if not dummy_na:
             unique_vals = (ele for ele in unique_vals if not safe_is_nan(ele))
 
-        new_cols = [f'{col_prefix}{prefix_sep}{ele}' for ele in unique_vals]
+        new_cols = [f"{col_prefix}{prefix_sep}{ele}" for ele in unique_vals]
         new_columns.extend(new_cols)
     return new_columns
 
 
 def get_dummies_shape(context: GuaranteeCalculationContext) -> Tuple[int, int]:
-    input_data = context.kwargs.get('data')
-    rows = context.property_helper.get_property_unsafe_from_any_column(
-        input_data, 'shape')
+    input_data = context.kwargs.get("data")
+    rows = context.property_helper.get_property_unsafe_from_any_column(input_data, "shape")
     rows = rows[0]
     cols = get_dummies_columns(context)
     cols = len(cols)
@@ -135,18 +125,16 @@ def get_dummies_shape(context: GuaranteeCalculationContext) -> Tuple[int, int]:
 
 
 def _get_property_from_old_col(context: GuaranteeCalculationContext, prop_name: str) -> Any:
-    input_data = context.kwargs.get('data')
-    prefix = context.kwargs.get_const('prefix')
-    prefix_sep = context.kwargs.get_const('prefix_sep')
+    input_data = context.kwargs.get("data")
+    prefix = context.kwargs.get_const("prefix")
+    prefix_sep = context.kwargs.get_const("prefix_sep")
     old_col = context.target_column.split(prefix_sep)
     old_col = old_col[0]
     if isinstance(prefix, str):
         target_col = old_col
-        raise DilleNotImplementedError(
-            "_get_property_from_old_col where prefix is a string")
+        raise DilleNotImplementedError("_get_property_from_old_col where prefix is a string")
     else:
-        old_cols = context.property_helper.get_property_unsafe(
-            input_data, 'columns')
+        old_cols = context.property_helper.get_property_unsafe(input_data, "columns")
         if prefix is not None:
             col_idx = None
             for i, c in enumerate(prefix):
@@ -157,14 +145,13 @@ def _get_property_from_old_col(context: GuaranteeCalculationContext, prop_name: 
             target_col = old_cols[col_idx]
         else:
             target_col = old_col
-    prop = context.property_helper.get_property_unsafe(
-        input_data, prop_name, target_col)
+    prop = context.property_helper.get_property_unsafe(input_data, prop_name, target_col)
     return prop
 
 
 def _is_dummied_target_column(context: GuaranteeCalculationContext) -> bool:
-    target = context.kwargs.get('data')
-    cols = context.property_helper.get_property_unsafe(target, 'columns')
+    target = context.kwargs.get("data")
+    cols = context.property_helper.get_property_unsafe(target, "columns")
     # TODO: Technically its possible to have a dummy output variable match a column
     # in the original dataset, but I'm ignoring that for now.
     is_dummied = context.target_column not in cols
@@ -174,16 +161,15 @@ def _is_dummied_target_column(context: GuaranteeCalculationContext) -> bool:
 def get_dummies_mean(context: GuaranteeCalculationContext) -> Number:
     is_dummied = _is_dummied_target_column(context)
     if not is_dummied:
-        target = context.kwargs.get('data')
-        prop = context.property_helper.get_property_unsafe(
-            target, context.property_name, context.target_column)
+        target = context.kwargs.get("data")
+        prop = context.property_helper.get_property_unsafe(target, context.property_name, context.target_column)
         return prop
 
-    prefix_sep = context.kwargs.get_const('prefix_sep')
+    prefix_sep = context.kwargs.get_const("prefix_sep")
     target_val = context.target_column.split(prefix_sep)
     target_val = prefix_sep.join(target_val[1:])
-    unique = _get_property_from_old_col(context, 'unique')
-    value_count = _get_property_from_old_col(context, 'value_counts')
+    unique = _get_property_from_old_col(context, "unique")
+    value_count = _get_property_from_old_col(context, "value_counts")
     total = sum(value_count.values)
     mean = 0
     for col, count in zip(unique, value_count.values):

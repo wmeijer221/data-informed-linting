@@ -1,4 +1,3 @@
-
 class DilleException(Exception):
     """
     A base exception for custom Dille exceptions.

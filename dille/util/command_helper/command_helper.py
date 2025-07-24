@@ -45,16 +45,14 @@ class CommandHelper:
             for name, method in inspect.getmembers(target_class, predicate=inspect.isfunction)
             if name in target_class.__dict__ and re.match(pattern, name)
         }
-        logger.info(
-            f"Loaded {len(self._methods)} methods in {target_class} with matching {self._command_prefix}")
+        logger.info(f"Loaded {len(self._methods)} methods in {target_class} with matching {self._command_prefix}")
 
     def safe_call(self, command: str | T, **kwargs) -> Tuple[bool, Any]:
         """Calls the command if such a command exists, otherwise returns False."""
         try:
             method = self.get_command(command)
         except KeyError:
-            logger.warning(
-                f'Command handler "{self._command_prefix}" does not exist for {command}')
+            logger.warning(f'Command handler "{self._command_prefix}" does not exist for {command}')
             return False, None
         res = self._call_method(method, command, **kwargs)
         return True, res

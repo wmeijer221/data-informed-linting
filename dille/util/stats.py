@@ -8,7 +8,7 @@ def safe_is_nan(ele: Any) -> bool:
     try:
         isnan = numpy.isnan(ele)
         return isnan
-    except:
+    except Exception:
         return False
 
 

@@ -34,13 +34,10 @@ class DatasetApiConflictCheckerConfig:
     store_final_state: bool = False
     store_intermediary_results: bool = False
 
-    data_state_storage_path: Path = Path(
-        __file__).parent.parent.joinpath("data").joinpath("state_storage")
+    data_state_storage_path: Path = Path(__file__).parent.parent.joinpath("data").joinpath("state_storage")
     precomputed_properties_path: Path | None = None
-    rule_definition_path: Path = Path(__file__).parent.joinpath(
-        "rules").joinpath("definitions")
-    guarantee_definition_path: Path = Path(__file__).parent.joinpath(
-        "guarantees").joinpath("definitions")
+    rule_definition_path: Path = Path(__file__).parent.joinpath("rules").joinpath("definitions")
+    guarantee_definition_path: Path = Path(__file__).parent.joinpath("guarantees").joinpath("definitions")
 
     def __post_init__(self):
         if self.data_backend == "precomputed":
@@ -71,19 +68,16 @@ class DatasetApiConflictChecker(BaseChecker):
             self._config.guarantee_definition_path, path_filter=filter_underscored_files, is_nested=True
         )
         guarantees = GuaranteeLoader(guarantee_reader).load_per_api_endpoint()
-        self._guarantee_evaluator = GuaranteeCalculator(
-            self._call_tracer, guarantees)
+        self._guarantee_evaluator = GuaranteeCalculator(self._call_tracer, guarantees)
 
-        self._property_helper = PropertyHelper(
-            self._data_tracer, self._call_tracer, self._guarantee_evaluator)
+        self._property_helper = PropertyHelper(self._data_tracer, self._call_tracer, self._guarantee_evaluator)
 
         # # TODO: Build the directory reader somewhere else and make it configurable.
         rule_reader = JsonDirectoryReader(
             self._config.rule_definition_path, path_filter=filter_underscored_files, is_nested=True
         )
         self._rules = RuleLoader(rule_reader).load_per_api_endpoint()
-        self._rule_evaluator = RuleEvaluator(
-            self._data_tracer, self._call_tracer, self._property_helper, self._rules)
+        self._rule_evaluator = RuleEvaluator(self._data_tracer, self._call_tracer, self._property_helper, self._rules)
 
         self._set_rules_as_msgs()
         # # NOTE: `super` MUST be called after our initialization as it caches `msgs` etc.
@@ -124,25 +118,21 @@ class DatasetApiConflictChecker(BaseChecker):
                 _ = self._data_tracer.add_trace(target)
             except Exception as ex:
                 # NOTE: We're silencing an error here.
-                logger.error(
-                    ("Failed finding trace with exception", target, ex))
+                logger.error(("Failed finding trace with exception", target, ex))
         try:
             self._call_tracer.add_trace(assign_node)
         except Exception as ex:
-            logger.error(
-                ("Failed finding trace with exception", assign_node, ex))
+            logger.error(("Failed finding trace with exception", assign_node, ex))
 
     def visit_annassign(self, annassign_node: astroid.AnnAssign) -> None:
         try:
             self._data_tracer.add_trace(annassign_node.target)
         except Exception as ex:
-            logger.error(("Failed finding trace with exception",
-                         annassign_node.target, ex))
+            logger.error(("Failed finding trace with exception", annassign_node.target, ex))
         try:
             self._call_tracer.add_trace(annassign_node)
         except Exception as ex:
-            logger.error(("Failed adding trace with exception",
-                         annassign_node, ex))
+            logger.error(("Failed adding trace with exception", annassign_node, ex))
 
     def visit_call(self, call_node: astroid.Call) -> None:
         self._evaluate_rules_on(call_node)
@@ -165,11 +155,10 @@ class DatasetApiConflictChecker(BaseChecker):
         elif isinstance(subscript_node.slice, astroid.List):
             cols = subscript_node.slice.elts
         else:
-            # NOTE: This is not a great way to deal with this, however, the plugin should not crash any time this happens either.
-            # Not supporting these cases might cause silent bugs as we simply skip information (though, e.g., slices contiain)
-            # limited information to begin with.
-            logger.error(
-                ("Failed resolving subscript slice with exception", subscript_node.slice))
+            # NOTE: This is not a great way to deal with this, however, the plugin should not crash any time this
+            # happens either. Not supporting these cases might cause silent bugs as we simply skip information
+            # (though, e.g., slices contiain) limited information to begin with.
+            logger.error(("Failed resolving subscript slice with exception", subscript_node.slice))
             return
         base_key = _resolve_named_object(subscript_node.value)
         base_node = self._data_tracer.get_trace(subscript_node.value)._node

@@ -65,7 +65,7 @@ class TestErrorOutput(pylint.testutils.CheckerTestCase):
         logger = logging.getLogger(rule_eval_file)
 
         results = list()
-        not_implemented_pattern = re.compile(fr'.*{str(DilleNotImplementedError.__qualname__)}.*')
+        not_implemented_pattern = re.compile(rf".*{str(DilleNotImplementedError.__qualname__)}.*")
         print(not_implemented_pattern)
         for _, script, datasets in self._collected_args:
             tracer = CaptureErrorHandler(ignore_pattern=not_implemented_pattern)

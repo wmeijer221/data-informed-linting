@@ -10,7 +10,6 @@ from dille.definitions.prerequisites.parameter_prerequisite import (
 )
 from dille.tracing.call_tracer import CallTracer
 from dille.util.astroid.call_interface import extract_call_arguments_from_node, Kwargs
-from dille.util.astroid.stringify import stringify
 from dille.util.exceptions.dille_exception import DilleException
 
 # TODO: The naming `set` and `set to` etc. is inconsistent across this script and the definitions.
@@ -54,8 +53,7 @@ def meets_constructor_set_to_requirement(
 
     constructor = call_tracer.get_constructor_of(call_node)
     if constructor is None:
-        raise PrerequisiteEvaluationException(
-            f"No associated constructor for", call_node)
+        raise PrerequisiteEvaluationException("No associated constructor for", call_node)
 
     meets_req = _meets_parameter_set_to_requirement(
         constructor, prereq.with_constructor_parameter, prereq.without_constructor_parameter
@@ -102,8 +100,7 @@ def _evaluate_comparison(value: Any, prerequisite: Mapping[str, str | Any]) -> b
 
 def _meets_set_to_prerequisite(kwargs: Kwargs, keyword: str, prerequisite: Any):
     value = kwargs.get_const(keyword)
-    is_sequence = isinstance(
-        prerequisite, Sequence) and not isinstance(prerequisite, str)
+    is_sequence = isinstance(prerequisite, Sequence) and not isinstance(prerequisite, str)
     is_dict = isinstance(prerequisite, Mapping)
 
     passed = (
@@ -125,8 +122,7 @@ def meets_constructor_set_requirement(
         return True
     constructor = call_tracer.get_constructor_of(call_node)
     if constructor is None:
-        raise PrerequisiteEvaluationException(
-            f"No associated constructor for", call_node)
+        raise PrerequisiteEvaluationException("No associated constructor for", call_node)
     meets_req = _meets_parameter_set_requirement(
         constructor, prereq.with_set_constructor_parameter, prereq.without_set_constructor_parameter
     )

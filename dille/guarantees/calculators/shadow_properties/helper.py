@@ -1,5 +1,5 @@
 import pandas
-from sklearn.preprocessing import OrdinalEncoder, LabelEncoder
+from sklearn.preprocessing import LabelEncoder
 
 
 def preprocess_for_numerical_operation(shadow_series: pandas.Series) -> pandas.Series:
