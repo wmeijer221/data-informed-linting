@@ -78,5 +78,5 @@ class CommandHelper:
         try:
             key = self._command_resolver(key)
         except Exception as e:
-            raise CommandResolverException(e)
+            raise CommandResolverException("Failed resolving command", e)
         return key

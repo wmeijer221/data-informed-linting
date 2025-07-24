@@ -1,6 +1,7 @@
 from collections.abc import Generator
 from typing import Tuple
 
+from dille.util.astroid.stringify import stringify
 
 import astroid
 
@@ -16,7 +17,7 @@ def _resolve_named_object(
         match (type(node)):
             case astroid.Subscript:
                 if not isinstance(node.slice, astroid.Const):
-                    raise ValueError(f"Cannot build name with slice {type(node.slice)}")
+                    raise ValueError(f"Cannot build name with slice {stringify(node.slice)}")
                 keys = _resolve_named_object(node.value)
                 yield from keys
                 yield SUBSCRIPT_NAME_FORMAT.format(node.slice.value)

@@ -3,7 +3,6 @@ from typing import TypeVar, Any, Optional
 
 import astroid
 
-from dille.properties.property_helper import NoSuchProperty
 from dille.rules.evaluator import RuleEvaluationContext
 
 
@@ -31,8 +30,6 @@ def _evaluate_rule_for_columns(
     `evaluate_one_shot=True`.
     """
     columns = context.property_helper.get_property_unsafe(df_name, COLUMNS_KEY)
-    if isinstance(columns, NoSuchProperty):
-        raise ValueError(f"Could not get columns: {columns._msg}")
     if context.rule.safe_get_variable(EVAL_ONE_SHOT_KEY, False):
         columns = [columns[0]]
 
