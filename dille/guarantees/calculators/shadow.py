@@ -70,8 +70,7 @@ def calculate_properties_with_shadow(context: GuaranteeCalculationContext) -> An
     try:
         prop = calculator(context, shadow_dataset)
     except Exception as ex:
-        msg = f"Calculating shadow property with {context} failed."
-        raise ShadowPropertyException(msg, ex)
+        raise ShadowPropertyException(f"Calculating shadow property with {context} failed.", ex)
     if not is_standard_object(prop) and not isinstance(prop, ObjectProxy):
         try:
             # NOTE Debugging tip: if it fails due to a recursion thing, just wrap
@@ -79,6 +78,5 @@ def calculate_properties_with_shadow(context: GuaranteeCalculationContext) -> An
             # `PandasDataFrameObjectProxy`. After that, idk.
             prop = ObjectProxy(obj=prop)
         except Exception as e:
-            msg = f"Failed wrapping property {context.property_name} into ObjectProxy"
-            raise ShadowPropertyException(msg, e)
+            raise ShadowPropertyException(f"Failed wrapping property {context.property_name} into ObjectProxy", e)
     return prop

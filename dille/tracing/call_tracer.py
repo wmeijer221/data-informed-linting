@@ -11,7 +11,6 @@ from dille.util.astroid.call_interface import (
     extract_call_arguments_from_node,
     Kwargs
 )
-from dille.util.astroid.stringify import stringify
 from dille.util.command_helper.astroid_command_helper import AstroidCommandHelper
 from dille.util.safe_dict import SafeDict
 
@@ -30,11 +29,8 @@ class CallTracer:
             self, command_prefix="_add_trace_for_")
 
     def _add_trace_for_call(self, call_node: astroid.Call):
-        try:
-            source_node = get_function_id_from_call(
-                call_node, search_globals=False, cache_result=False)
-        except ValueError as e:
-            logger.error(f"Failed tracing call {stringify(call_node)}: {e}")
+        source_node = get_function_id_from_call(
+            call_node, search_globals=False, cache_result=False)
         obj_name = source_node.split(".")
         key = (*obj_name[:-1],)
         self._call_trace[key].append(call_node)
@@ -58,9 +54,8 @@ class CallTracer:
         self._add_trace_for_assign(ann_assign_node)
 
     def add_trace(self, node: astroid.Call | astroid.Assign | astroid.AnnAssign):
-        success, _ = self._add_trace.safe_call(node)
-        if not success:
-            logger.warning(f"Could not add trace for {stringify(node)}")
+        trace = self._add_trace.call(node)
+        return trace
 
     def get_trace(self, call_node: astroid.Call) -> Sequence[astroid.NodeNG]:
         source_node = get_function_id_from_call(

@@ -16,6 +16,13 @@ from dille.util.exceptions.dille_not_implemented import DilleNotImplementedError
 logger = logging.getLogger(__name__)
 
 
+class CalculatePropertyException(Exception):
+    _PREFIX = "Could not calculate property:"
+
+    def __init__(self, *args):
+        super().__init__(CalculatePropertyException._PREFIX, *args)
+
+
 class NoSuchPropertyException(Exception):
     """
     Custom exception type that indicates that the data required to calculate 
@@ -77,7 +84,10 @@ class PropertyHelper:
 
     def get_property_unsafe(self, node: astroid.NodeNG, prop_name: str, column_name: str | None = None) -> Any:
         context = CalculatePropertyContext(prop_name, column_name=column_name)
-        prop = self._property_resolver.call(node, context=context)
+        try:
+            prop = self._property_resolver.call(node, context=context)
+        except Exception as ex:
+            raise CalculatePropertyException(ex)
         return prop
 
     def get_property_unsafe_from_any_column(self, node: astroid.NodeNG, prop_name: str) -> Any:
@@ -90,7 +100,10 @@ class PropertyHelper:
         first_column = columns[0]
         prop_context = CalculatePropertyContext(
             prop_name, column_name=first_column)
-        prop = self._property_resolver.call(node, context=prop_context)
+        try:
+            prop = self._property_resolver.call(node, context=prop_context)
+        except Exception as ex:
+            raise CalculatePropertyException(ex)
         return prop
 
     def get_many_properties_unsafe(
@@ -112,7 +125,10 @@ class PropertyHelper:
         name `c`, finding its trace and looking for its cached properties, and only
         triggers the calculation process if there is no cached entry.
         """
-        prop = self._property_resolver.call(node, context=context)
+        try:
+            prop = self._property_resolver.call(node, context=context)
+        except Exception as ex:
+            raise CalculatePropertyException(ex)
         return prop
 
     def _resolve_property_for_astroid_name(

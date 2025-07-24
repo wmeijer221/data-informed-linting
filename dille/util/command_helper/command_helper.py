@@ -49,6 +49,7 @@ class CommandHelper:
         try:
             method = self.get_command(command)
         except KeyError:
+            logger.warning(f'Command handler "{self._command_prefix}" does not exist for {command}')
             return False, None
         res = self._call_method(method, command, **kwargs)
         return True, res
@@ -78,5 +79,5 @@ class CommandHelper:
         try:
             key = self._command_resolver(key)
         except Exception as e:
-            raise CommandResolverException("Failed resolving command", e)
+            raise CommandResolverException("Failed resolving key", e)
         return key
