@@ -22,11 +22,11 @@ def no_hasna_when_input_is_valid(context: GuaranteeCalculationContext) -> bool:
 
 
 def fillna_correlation(context: GuaranteeCalculationContext) -> Number:
-    raise DilleNotImplementedError("fillna_correlation")
+    raise DilleNotImplementedError("fillna_correlation", context)
 
 
 def fillna_variance(context: GuaranteeCalculationContext) -> Number:
-    raise DilleNotImplementedError("fillna_variance")
+    raise DilleNotImplementedError("fillna_variance", context)
 
 
 def calculate_hasna_property(context: GuaranteeCalculationContext) -> Any:
@@ -50,7 +50,7 @@ def calculate_hasna_property(context: GuaranteeCalculationContext) -> Any:
             return _hasna_max(df_self, prop, context)
         case _:
             raise DilleNotImplementedError(
-                "hasna with " + context.property_name)
+                "hasna with " + context.property_name, context)
 
 
 def _hasna_nunique(df_self: astroid.NodeNG, nunique: int, context: GuaranteeCalculationContext) -> int:

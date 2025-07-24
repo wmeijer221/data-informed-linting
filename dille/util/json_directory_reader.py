@@ -8,12 +8,11 @@ logger = logging.getLogger(__name__)
 
 
 class DirectoryReaderException(Exception):
+    _PREFIX = "Could not load from"
+
     def __init__(self, path: str, *args):
         self.path = path
-        super().__init__(*args)
-
-    def __str__(self):
-        return f"Could not load from {self.path}"
+        super().__init__(DirectoryReaderException._PREFIX, *args)
 
 
 class DirectoryReader:
@@ -26,7 +25,8 @@ class DirectoryReader:
 
     def load(self) -> Sequence[Path, Mapping]:
         if not (self._root.exists() and self._root.is_dir()):
-            raise NotADirectoryError(f"Cannot find ruleset directory: {self._root}")
+            raise NotADirectoryError(
+                f"Cannot find ruleset directory: {self._root}")
         files = self._iterate_through_files(self._root)
         return files
 

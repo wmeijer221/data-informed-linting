@@ -179,7 +179,7 @@ def no_unequal_ranges(
 
 def predict_data_cannot_be_sparse_when_fit_data_is_dense(context: RuleEvaluationContext) -> bool:
     # TODO: Implement this.
-    raise DilleNotImplementedError("predict_data_cannot_be_sparse_when_fit_data_is_dense")
+    raise DilleNotImplementedError("predict_data_cannot_be_sparse_when_fit_data_is_dense", context)
 
 
 @dataframe_rule()
@@ -194,7 +194,7 @@ def no_sparse_data(context: RuleEvaluationContext) -> bool:
     # source = context.kwargs.get("X")
     # issparse = context.property_helper.get_property_unsafe(source, "issparse")
     # return not issparse
-    raise DilleNotImplementedError("no_sparse_data")
+    raise DilleNotImplementedError("no_sparse_data", context)
 
 
 @dataframe_rule()

@@ -114,7 +114,7 @@ class DataTracer:
             trace = {key: self._data[key] for key in keys}
         else:
             raise DilleNotImplementedError(
-                f'Getting subscript trace with slice {stringify(subscript.slice)}')
+                f'Getting subscript trace with slice {stringify(subscript.slice)}', subscript.slice)
         return trace
 
     def get_trace(self, node: astroid.NodeNG) -> DataTrace | Mapping[Tuple[str], DataTrace] | None:

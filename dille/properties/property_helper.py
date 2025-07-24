@@ -141,15 +141,15 @@ class PropertyHelper:
         trace = self._data_tracer.get_trace(name_node)
         if trace is None:
             raise NoSuchPropertyException(
-                f"No trace for {stringify(name_node)}")
+                f"No trace for {stringify(name_node)}", name_node)
         if not isinstance(trace, DataTrace):
             raise DilleNotImplementedError(
-                f"Received unsupported object of type {type(trace)}")
+                f"Received unsupported object of type {type(trace)}", trace)
         # Gets the properties
         properties = trace.get_properties_at(name_node)
         if properties is None:
             raise NoSuchPropertyException(
-                f"No properties for {stringify(name_node)}")
+                f"No properties for {stringify(name_node)}", name_node)
         prop_key = (context.column_name, context.node_idx,
                     context.property_name)
         if prop_key in properties:
@@ -166,12 +166,12 @@ class PropertyHelper:
     ) -> Any:
         if not isinstance(subscript_node.slice, (astroid.Const, astroid.List)):
             raise DilleNotImplementedError(
-                f"No support for Slice: {type(subscript_node.slice)}")
+                f"No support for Slice: {type(subscript_node.slice)}", subscript_node.slice)
 
         trace = self._data_tracer.get_trace(subscript_node)
         if trace is None:
             raise NoSuchPropertyException(
-                f"No trace for {stringify(subscript_node)}")
+                f"No trace for {stringify(subscript_node)}", subscript_node)
 
         # Finds the trace that's relevant to this node.
         if isinstance(trace, Mapping):
@@ -182,7 +182,7 @@ class PropertyHelper:
             key = (*base_key, key)
             if key not in trace:
                 raise NoSuchPropertyException(
-                    f"No trace from key for {stringify(subscript_node)}, {key}")
+                    f"No trace from key for {stringify(subscript_node)}, {key}", subscript_node, key)
             trace = trace[key]
 
         properties = trace.get_properties_at(subscript_node)
@@ -191,10 +191,10 @@ class PropertyHelper:
             parent = subscript_node.value
             if not isinstance(parent, astroid.Name):
                 raise DilleNotImplementedError(
-                    f"No support for {type(parent)}")
+                    f"No support for {type(parent)}", parent)
             if context.column_name is None and not isinstance(subscript_node.slice, astroid.Const):
                 raise DilleNotImplementedError(
-                    f"No support for unspecified column with slice: {stringify(subscript_node.slice)}"
+                    f"No support for unspecified column with slice: {stringify(subscript_node.slice)}", subscript_node.slice
                 )
             if context.column_name is None:
                 context.column_name = subscript_node.slice.value
@@ -226,7 +226,7 @@ class PropertyHelper:
         last_prop = trace.get_properties_at(node)
         if last_prop is None:
             raise NoSuchPropertyException(
-                f"No properties for {stringify(node)}")
+                f"No properties for {stringify(node)}", node)
         assign_node = last_prop._node.parent
         node_idx = -1
         if isinstance(assign_node, astroid.Tuple):
@@ -234,7 +234,7 @@ class PropertyHelper:
             assign_node = assign_node.parent
         if not isinstance(assign_node, (astroid.Assign, astroid.AssignName, astroid.AssignAttr)):
             raise DilleNotImplementedError(
-                f"Not an assignment {stringify(node)}")
+                f"Not an assignment {stringify(node)}", node)
 
         # Finds source call
         inner_context = CalculatePropertyContext.from_context(
@@ -256,12 +256,12 @@ class PropertyHelper:
     ) -> Any:
         if not isinstance(subscript_node.slice, (astroid.Const, astroid.List)):
             raise DilleNotImplementedError(
-                f"Slice is not an instance of List/Const {stringify(subscript_node)}")
+                f"Slice is not an instance of List/Const {stringify(subscript_node)}", subscript_node)
 
         if isinstance(subscript_node.slice, astroid.List) and context.column_name is not None:
             if not all(isinstance(ele, astroid.Const) for ele in subscript_node.slice.elts):
                 raise DilleNotImplementedError(
-                    f"Slice element is not Const {stringify(subscript_node)}")
+                    f"Slice element is not Const {stringify(subscript_node)}", subscript_node)
             assert any(
                 context.column_name == ele.value for ele in subscript_node.slice.elts
             ), "Specified column is not present in slice."
@@ -281,11 +281,11 @@ class PropertyHelper:
                 return column_count
             raise DilleNotImplementedError(
                 f"No support for property `{context.property_name}` when slice"
-                + "is `astroid.List` and `column_name` is not specified."
+                + "is `astroid.List` and `column_name` is not specified.", context
             )
         else:
             raise DilleNotImplementedError(
-                f"Cannot resolve unsupported subscript type {stringify(subscript_node.slice)}")
+                f"Cannot resolve unsupported subscript type {stringify(subscript_node.slice)}", subscript_node.slice)
 
         base_key = _resolve_named_object(subscript_node.value)
         col_key = SUBSCRIPT_NAME_FORMAT.format(column)
@@ -293,7 +293,7 @@ class PropertyHelper:
         trace = self._data_tracer.get_trace_from_key(col_key)
         if trace is None:
             raise NoSuchPropertyException(
-                f"Could not find trace for column '{col_key}' in subscript {stringify(subscript_node)}")
+                f"Could not find trace for column '{col_key}' in subscript {stringify(subscript_node)}", col_key, subscript_node)
         inner_context = CalculatePropertyContext.from_context(
             context, column_name=column)
         # HACK: We resolve the property from the subscript node. This is a bit of a hack, but it works for now.

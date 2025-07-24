@@ -22,8 +22,7 @@ SUBPACKAGE_NAME = "dille.guarantees.calculators.shadow_properties.properties"
 
 
 class ShadowPropertyException(Exception):
-    def __init__(self, *args):
-        super().__init__(*args)
+    pass
 
 
 @cache
@@ -55,8 +54,10 @@ def _get_shadow_dataset(context: GuaranteeCalculationContext):
         loader = get_loader_from_key(func_id)
         try:
             shadow_dataset: pandas.DataFrame = loader(context.call_node)
-        except Exception as e:
-            raise ShadowPropertyException(f'Loading shadow dataset failed with "{func_id}"', e)
+        except Exception as ex:
+            raise ShadowPropertyException(
+                f'Loading shadow dataset failed with "{func_id}"',
+                func_id, ex)
         setattr(context.call_node, SHADOW_DS_KEY, shadow_dataset)
     return shadow_dataset
 
@@ -64,19 +65,22 @@ def _get_shadow_dataset(context: GuaranteeCalculationContext):
 def calculate_properties_with_shadow(context: GuaranteeCalculationContext) -> Any:
     calculators = _load_property_calculators()
     if context.property_name not in calculators:
-        raise ShadowPropertyException(f'Could not find property calculator for "{context.property_name}"')
+        raise ShadowPropertyException(
+            f'Could not find property calculator for "{context.property_name}"', context.property_name)
     calculator = calculators[context.property_name]
     shadow_dataset = _get_shadow_dataset(context)
     try:
         prop = calculator(context, shadow_dataset)
     except Exception as ex:
-        raise ShadowPropertyException(f"Calculating shadow property with {context} failed.", ex)
+        raise ShadowPropertyException(
+            f"Calculating shadow property with {context} failed.", context, ex)
     if not is_standard_object(prop) and not isinstance(prop, ObjectProxy):
         try:
             # NOTE Debugging tip: if it fails due to a recursion thing, just wrap
             # the obj in a `PandasSeriesObjectProxy`, if that doesn't work in a
             # `PandasDataFrameObjectProxy`. After that, idk.
             prop = ObjectProxy(obj=prop)
-        except Exception as e:
-            raise ShadowPropertyException(f"Failed wrapping property {context.property_name} into ObjectProxy", e)
+        except Exception as ex:
+            raise ShadowPropertyException(
+                f"Failed wrapping property {context.property_name} into ObjectProxy", context.property_name, ex)
     return prop

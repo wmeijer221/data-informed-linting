@@ -117,7 +117,7 @@ class CallTracer:
                 last_constr = ele
         if last_constr is None:
             raise NoSuchCallException(
-                f'There is no "last call" of type "{method_name}"')
+                f'There is no "last call" of type "{method_name}"', method_name)
         return last_constr
 
     def get_last_call_kwargs_of_type(

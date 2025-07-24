@@ -27,7 +27,7 @@ class GuaranteeCalculationException(Exception):
     _PREFIX = "Could not calculate guarantee:"
 
     def __init__(self, *args):
-        super().__init__(GuaranteeCalculationException._PREFIX * args)
+        super().__init__(GuaranteeCalculationException._PREFIX, *args)
 
 
 @dataclass
@@ -65,7 +65,7 @@ class GuaranteeCalculator:
         func_id = get_function_id_from_call(request.call_node)
         if func_id not in self._guarantees:
             raise GuaranteeCalculationException(
-                f'Function "{func_id}" has no guarantees to resolve {request}')
+                f'Function "{func_id}" has no guarantees to resolve {request}', func_id, request)
         guarantees = self._guarantees[func_id]
 
         # Find relevant guarantee
@@ -84,11 +84,11 @@ class GuaranteeCalculator:
         ]
         if len(guarantees) == 0:
             raise GuaranteeCalculationException(f"Could not find guarantee for function '{func_id}' " +
-                                                f"addressing property '{request.property_name}'")
+                                                f"addressing property '{request.property_name}'", func_id, request.property_name)
         if len(guarantees) > 1:
             raise GuaranteeCalculationException(
                 f"Function '{func_id}' has multiple guarantees " +
-                f"addressing property '{request.property_name}'"
+                f"addressing property '{request.property_name}'", func_id, request.property_name
             )
         guarantee = guarantees[0]
 
@@ -113,7 +113,8 @@ class GuaranteeCalculator:
         )
         try:
             prop = calculate(context)
-        except Exception as e:
+        except Exception as ex:
             raise GuaranteeCalculationException(
-                f"'Calculating {guarantee}' for {request} raised an exception: {e}")
+                f"'Calculating {guarantee}' for {request} raised an exception: {ex}",
+                guarantee, request, ex)
         return prop
