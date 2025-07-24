@@ -1,5 +1,4 @@
 from collections.abc import Mapping, Sequence
-from contextlib import contextmanager
 from dataclasses import dataclass
 import logging
 from typing import Optional, Any, Tuple
@@ -36,24 +35,19 @@ class CalculatePropertyContext:
     node_idx: Optional[int] = None
     column_name: Optional[str] = None
 
-    @contextmanager
-    def with_attributes(self, node_idx: Optional[int] = None, column_name: Optional[str] = None):
-        """
-        Context manager to temporarily set the node index and column name for property calculation.
-        """
-        if node_idx is not None:
-            old_node_idx = self.node_idx
-            self.node_idx = node_idx
-        if column_name is not None:
-            old_column_name = self.column_name
-            self.column_name = column_name
-        try:
-            yield
-        finally:
-            if node_idx is not None:
-                self.node_idx = old_node_idx
-            if column_name is not None:
-                self.column_name = old_column_name
+    @staticmethod
+    def from_context(
+            context: "CalculatePropertyContext",
+            node_idx: Optional[int] = None,
+            column_name: Optional[str] = None
+    ) -> "CalculatePropertyContext":
+        node_idx = context.node_idx if node_idx is None else node_idx
+        column_name = context.column_name if column_name is None else column_name
+        return CalculatePropertyContext(
+            context.property_name,
+            node_idx=node_idx,
+            column_name=column_name
+        )
 
 
 class PropertyHelper:
@@ -224,9 +218,10 @@ class PropertyHelper:
                 f"Not an assignment {stringify(node)}")
 
         # Finds source call
-        with context.with_attributes(node_idx=node_idx):
-            prop = self._property_calculator.call(
-                assign_node.value, context=context)
+        inner_context = CalculatePropertyContext.from_context(
+            context, node_idx=node_idx)
+        prop = self._property_calculator.call(
+            assign_node.value, context=inner_context)
         return prop
 
     def _calculate_property_for_astroid_call(
@@ -280,8 +275,8 @@ class PropertyHelper:
         if trace is None:
             raise NoSuchPropertyException(
                 f"Could not find trace for column '{col_key}' in subscript {stringify(subscript_node)}")
-        with context.with_attributes(column_name=column):
-            # We resolve the property from the subscript node.
-            # This is a bit of a hack, but it works for now.
-            prop = self._resolve_property(subscript_node, context)
+        inner_context = CalculatePropertyContext.from_context(
+            context, column_name=column)
+        # HACK: We resolve the property from the subscript node. This is a bit of a hack, but it works for now.
+        prop = self._resolve_property(subscript_node, inner_context)
         return prop
