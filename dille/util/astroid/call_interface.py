@@ -8,7 +8,6 @@ from typing import Union, List, Optional, Dict, Any
 
 import astroid
 
-from dille.util.astroid.stringify import stringify
 from dille.util.dynamic_imports import import_object
 from dille.util.exceptions.dille_not_implemented import DilleNotImplementedError
 
@@ -141,7 +140,7 @@ def extract_call_arguments(  # noqa: C901
     if interface.self is not None:
         int_self = call_node.func
         if not isinstance(int_self, astroid.Attribute):
-            raise DilleNotImplementedError(f"Extract self argument type", int_self)
+            raise DilleNotImplementedError("Extract self argument type", int_self)
         int_self = int_self.expr
         result[interface.self] = Kwarg(int_self)
 
@@ -151,7 +150,7 @@ def extract_call_arguments(  # noqa: C901
 
 
 def extract_call_arguments_from_node(node: astroid.Call, set_defaults: bool = True) -> Kwargs:
-    assert isinstance(node, astroid.Call), f"Expected astroid.Call, got {type(node)}"
+    assert isinstance(node, astroid.Call), "Expected astroid.Call, got {type(node)}"
     func_id = get_function_id_from_call(node)
     func = import_object(func_id)
     func_interface = get_function_interface(func)
@@ -234,7 +233,7 @@ def get_function_id_from_call(  # noqa: C901
             elif isinstance(global_root, astroid.Call):
                 root_name = _transform_function_call_into_full_return_type_name(global_root)
             else:
-                raise DilleNotImplementedError(f"Extract call name type", global_root)
+                raise DilleNotImplementedError("Extract call name type", global_root)
 
             parts = parts[1:]
             parts.insert(0, root_name)
