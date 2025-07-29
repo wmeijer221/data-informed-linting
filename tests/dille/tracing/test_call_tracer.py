@@ -23,7 +23,7 @@ class TestTestDatasetRead:
     def test_assign_new_object(self):
         """Message should be added if there is a chain indexing on pandas dataframe."""
 
-        tracer = CallTracer()
+        tracer = CallTracer(data_tracer=None)
         tracer.add_trace(self.body[1])
         call = self.body[2].value
         trace = tracer.get_trace(call)
@@ -33,7 +33,7 @@ class TestTestDatasetRead:
     def test_assign_new_call(self):
         """Message should be added if there is a chain indexing on pandas dataframe."""
 
-        tracer = CallTracer()
+        tracer = CallTracer(data_tracer=None)
         con_call = self.body[1]
         tracer.add_trace(con_call)
         fit_call = self.body[2].value
@@ -44,7 +44,7 @@ class TestTestDatasetRead:
     def test_assign_new_call2(self):
         """Message should be added if there is a chain indexing on pandas dataframe."""
 
-        tracer = CallTracer()
+        tracer = CallTracer(data_tracer=None)
         con_call = self.body[1]
         tracer.add_trace(con_call)
         fit_call = self.body[2].value
@@ -55,7 +55,7 @@ class TestTestDatasetRead:
         assert len(trace) == 3
 
     def test_get_last_call_of_type(self):
-        tracer = CallTracer()
+        tracer = CallTracer(data_tracer=None)
         con_call = self.body[1]
         tracer.add_trace(con_call)
         fit_call = self.body[2].value
@@ -73,7 +73,7 @@ class TestTestDatasetRead:
         assert call == con_call.value
 
     def test_get_constructor_of(self):
-        tracer = CallTracer()
+        tracer = CallTracer(data_tracer=None)
         con_call = self.body[1]
         tracer.add_trace(con_call)
         fit_call = self.body[2].value
