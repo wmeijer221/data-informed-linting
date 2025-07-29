@@ -18,3 +18,6 @@ class PropertyContainer:
 
     def __contains__(self, key: str):
         return key in self._properties
+
+    def get_node(self) -> astroid.NodeNG:
+        return self._node

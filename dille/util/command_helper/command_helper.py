@@ -30,6 +30,7 @@ class CommandHelper:
     def __init__(
         self,
         subject: Any,
+        # TODO: Set default prefix to `visit_` to make it consistent with `ASTWalker` and `NodeVisitor`
         command_prefix: str,
         command_resolver: Callable[[T], str] | None = None,
         pass_key_to_command: bool = False,
