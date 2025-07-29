@@ -5,8 +5,7 @@ from enum import Enum
 import astroid
 
 from dille.rules.evaluator import RuleEvaluationContext
-from dille.util.astroid.call_interface import extract_call_arguments_from_node
-
+from dille.tracing.enriched_kwargs import extract_call_arguments_from_node
 from dille.util.rules import dataframe_rule
 
 
@@ -76,7 +75,7 @@ def hyperparameter_must_be_between(context: RuleEvaluationContext) -> bool:
 
 def _has_expected_parameters(call_node: astroid.Call, context: RuleEvaluationContext) -> bool:
     expected_hyperparameters = context.rule.get_variable("expected_hyperparameters")
-    kwargs = extract_call_arguments_from_node(call_node)
+    kwargs = extract_call_arguments_from_node(call_node, context.data_tracer)
     assert isinstance(expected_hyperparameters, Mapping), "expected_hyperparameters in `variables` is not a mapping."
     for key, expected in expected_hyperparameters.items():
         got = kwargs.get_const(key)
@@ -97,7 +96,7 @@ def property_less_than_constructor_hyperparameter(
     context: RuleEvaluationContext, target: astroid.NodeNG, column: str
 ) -> bool:
     constr_call = context.call_tracer.get_constructor_of(context.call_node)
-    constr_kwargs = extract_call_arguments_from_node(constr_call)
+    constr_kwargs = extract_call_arguments_from_node(constr_call, context.data_tracer)
     target_parameter = context.rule.get_variable("parameter")
     parameter = constr_kwargs.get_const(target_parameter)
     target = context.rule.get_variable("target")
@@ -117,7 +116,7 @@ def property_greater_than_constructor_hyperparameter(
 ) -> bool:
     # TODO: Replace these methods with operators, like we're doing in `_evaluate_comparison` for the prerequisites.
     constr_call = context.call_tracer.get_constructor_of(context.call_node)
-    constr_kwargs = extract_call_arguments_from_node(constr_call)
+    constr_kwargs = extract_call_arguments_from_node(constr_call, context.data_tracer)
     target_parameter = context.rule.get_variable("parameter")
     parameter = constr_kwargs.get_const(target_parameter)
     target = context.rule.get_variable("target")

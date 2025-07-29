@@ -7,7 +7,7 @@ from pandas.api.types import is_numeric_dtype
 from scipy import stats
 
 from dille.rules.evaluator import RuleEvaluationContext
-from dille.util.astroid.call_interface import extract_call_arguments_from_node
+from dille.tracing.enriched_kwargs import extract_call_arguments_from_node
 from dille.util.rules import dataframe_rule
 from dille.util.exceptions.dille_not_implemented import DilleNotImplementedError
 
@@ -24,7 +24,7 @@ def preserve_column_order(context: RuleEvaluationContext) -> bool:
 
     other_method = context.rule.get_variable("other")
     other_call = context.call_tracer.get_last_call_of_type(context.call_node, other_method)
-    other_kwargs = extract_call_arguments_from_node(other_call)
+    other_kwargs = extract_call_arguments_from_node(other_call, context.data_tracer)
     other_target = context.rule.get_variable("other_target")
     other_source = other_kwargs.get(other_target)
     other_columns = context.property_helper.get_property_unsafe(other_source, "columns")
@@ -300,7 +300,7 @@ def no_unseen_classes(context: RuleEvaluationContext) -> bool:
     target = context.kwargs.get(target)
     other = context.rule.get_variable("other")
     other_call = context.call_tracer.get_last_call_of_type(context.call_node, other)
-    other_kwargs = extract_call_arguments_from_node(other_call)
+    other_kwargs = extract_call_arguments_from_node(other_call, context.data_tracer)
     other_target = context.rule.get_variable("other_target")
     other_target = other_kwargs.get(other_target)
     my_unique = context.property_helper.get_property_unsafe(target, "unique")

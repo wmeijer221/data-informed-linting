@@ -5,13 +5,12 @@ from typing import Optional, Any, TYPE_CHECKING
 
 import astroid
 
-from dille.definitions.prerequisites.evaluate import (
-    meets_constructor_set_to_requirement,
-    meets_parameter_set_to_requirement,
-)
+from dille.definitions.prerequisites.evaluate import PrerequisiteEvaluator
 from dille.guarantees.guarantee import Guarantee
 from dille.tracing.call_tracer import CallTracer
-from dille.util.astroid.call_interface import extract_call_arguments_from_node, get_function_id_from_call, Kwargs
+from dille.tracing.data_tracer import DataTracer
+from dille.util.astroid.call_interface import get_function_id_from_call
+from dille.tracing.enriched_kwargs import extract_call_arguments_from_node, EnrichedKwargs
 from dille.util.astroid.stringify import stringify
 from dille.util.dynamic_imports import import_object
 from dille.util.exceptions.dille_exception import DilleException
@@ -47,16 +46,19 @@ class GuaranteeRequest:
 @dataclass
 class GuaranteeCalculationContext(GuaranteeRequest):
     call_tracer: CallTracer
+    data_tracer: DataTracer
     guarantee: Guarantee
-    kwargs: Kwargs
+    kwargs: EnrichedKwargs
 
 
 class GuaranteeCalculator:
     CalcMethod = Callable[[GuaranteeRequest], Any]
 
-    def __init__(self, call_tracer: CallTracer, guarantees: Mapping[str, Sequence[Guarantee]]):
+    def __init__(self, call_tracer: CallTracer, data_tracer: DataTracer, guarantees: Mapping[str, Sequence[Guarantee]]):
         self._call_tracer = call_tracer
+        self._data_tracer = data_tracer
         self._guarantees = guarantees
+        self._prerequisite_evaluator = PrerequisiteEvaluator(self._data_tracer)
 
     def calculate(self, request: GuaranteeRequest) -> Any:
         # Find method guarantees
@@ -73,9 +75,17 @@ class GuaranteeCalculator:
             for guarantee in guarantees
             if guarantee.applies_not_to is None or request.property_name not in guarantee.applies_not_to
         ]
-        guarantees = [ele for ele in guarantees if meets_parameter_set_to_requirement(ele, request.call_node)]
         guarantees = [
-            ele for ele in guarantees if meets_constructor_set_to_requirement(ele, request.call_node, self._call_tracer)
+            ele
+            for ele in guarantees
+            if self._prerequisite_evaluator.meets_parameter_set_to_requirement(ele, request.call_node)
+        ]
+        guarantees = [
+            ele
+            for ele in guarantees
+            if self._prerequisite_evaluator.meets_constructor_set_to_requirement(
+                ele, request.call_node, self._call_tracer
+            )
         ]
         if len(guarantees) == 0:
             raise GuaranteeCalculationException("Could not find any guarantees", request)
@@ -98,6 +108,7 @@ class GuaranteeCalculator:
             request.output_idx,
             request.target_column,
             self._call_tracer,
+            self._data_tracer,
             guarantee,
             kwargs,
         )

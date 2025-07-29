@@ -3,14 +3,14 @@ import logging
 import astroid
 
 from dille.tracing.data_tracer import DataTracer, DataTrace
-from dille.util.astroid.call_interface import Kwargs, KwargMapping
+from dille.util.astroid.call_interface import Kwargs, KwargMapping, extract_call_arguments_from_node
 from dille.util.exceptions.dille_not_implemented import DilleNotImplementedError
 
 
 logger = logging.getLogger(__name__)
 
 
-class DilleKwargs(Kwargs):
+class EnrichedKwargs(Kwargs):
     """
     Wrapper class for `Kwargs` that enriches its functionality by using
     Dille data tracing to resolve e.g., constants.
@@ -57,3 +57,11 @@ class DilleKwargs(Kwargs):
         # Grabs the constant
         const = node.parent.value.value
         return const
+
+
+def extract_call_arguments_from_node(
+    node: astroid.Call, data_tracer: DataTracer, set_defaults: bool = True
+) -> EnrichedKwargs:
+    """Factory method to load `EnrichedKwargs` intead of `Kwargs` objects."""
+    kwargs = extract_call_arguments_from_node(node, set_defaults)
+    kwargs = EnrichedKwargs(kwargs=kwargs, data_tracer=data_tracer)

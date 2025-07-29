@@ -62,13 +62,13 @@ class DatasetApiConflictChecker(BaseChecker):
     def __init__(self, linter, config: DatasetApiConflictCheckerConfig | None = None):
         self._config = config if config else DatasetApiConflictCheckerConfig()
         self._data_tracer = DataTracer()
-        self._call_tracer = CallTracer()
+        self._call_tracer = CallTracer(self._data_tracer)
 
         guarantee_reader = JsonDirectoryReader(
             self._config.guarantee_definition_path, path_filter=filter_underscored_files, is_nested=True
         )
         guarantees = GuaranteeLoader(guarantee_reader).load_per_api_endpoint()
-        self._guarantee_evaluator = GuaranteeCalculator(self._call_tracer, guarantees)
+        self._guarantee_evaluator = GuaranteeCalculator(self._call_tracer, self._data_tracer, guarantees)
 
         self._property_helper = PropertyHelper(self._data_tracer, self._call_tracer, self._guarantee_evaluator)
 

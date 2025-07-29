@@ -5,8 +5,7 @@ import pylint.testutils
 
 from dille.dataset_api_conflict_checker import DatasetApiConflictChecker
 from dille.tracing.data_tracer import DataTracer
-from dille.tracing.constant_helper import DilleKwargs
-from dille.util.astroid.call_interface import extract_call_arguments_from_node
+from dille.tracing.enriched_kwargs import extract_call_arguments_from_node
 
 
 class TestConstantHelper(pylint.testutils.CheckerTestCase):
@@ -29,9 +28,8 @@ svc = sklearn.svm.SVC(kernel=my_kernel)
 
         dt: DataTracer = self.checker._data_tracer
         call = tree.body[1].value
-        kwargs = extract_call_arguments_from_node(call)
-        ch = DilleKwargs(kwargs=kwargs, data_tracer=dt)
-        const = ch.get_const("kernel")
+        kwargs = extract_call_arguments_from_node(call, dt)
+        const = kwargs.get_const("kernel")
 
         assert const == "linear"
 
@@ -46,9 +44,8 @@ svc = sklearn.svm.SVC(kernel=my_kernel)
 
         dt: DataTracer = self.checker._data_tracer
         call = tree.body[2].value
-        kwargs = extract_call_arguments_from_node(call)
-        ch = DilleKwargs(kwargs=kwargs, data_tracer=dt)
-        const = ch.get_const("kernel")
+        kwargs = extract_call_arguments_from_node(call, dt)
+        const = kwargs.get_const("kernel")
 
         assert const == "poly"
 
@@ -66,8 +63,7 @@ svc = sklearn.svm.SVC(kernel=my_kernel)
 
 #         dt: DataTracer = self.checker._data_tracer
 #         call = tree.body[2].value
-#         kwargs = extract_call_arguments_from_node(call)
-#         ch = DilleKwargs(kwargs=kwargs, data_tracer=dt)
+#         kwargs = extract_call_arguments_from_node(call, dt)
 
 #         with self.utest_testcase.assertRaises(DilleNotImplementedError):
-#             _ = ch.get_const('kernel')
+#             _ = kwargs.get_const('kernel')

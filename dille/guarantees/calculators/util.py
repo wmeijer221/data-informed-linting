@@ -1,12 +1,12 @@
 from dille.guarantees.calculator import GuaranteeCalculationContext
-from dille.util.astroid.call_interface import extract_call_arguments_from_node
+from dille.tracing.enriched_kwargs import extract_call_arguments_from_node
 
 
 def get_target_from_previous_or_self(context: GuaranteeCalculationContext):
     if context.guarantee.has_variable("from_previous"):
         previous = context.guarantee.get_variable("from_previous")
         target_call = context.call_tracer.get_last_call_of_type(context.call_node, previous)
-        target_kwargs = extract_call_arguments_from_node(target_call)
+        target_kwargs = extract_call_arguments_from_node(target_call, context.data_tracer)
         target = context.guarantee.get_variable("previous_target")
     else:
         target_call = context.call_node

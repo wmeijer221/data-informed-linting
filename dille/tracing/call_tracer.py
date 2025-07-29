@@ -5,12 +5,9 @@ from typing import Optional
 import astroid
 
 from dille.util.astroid.name import _resolve_named_object, get_timestamp_from
-from dille.util.astroid.call_interface import (
-    is_constructor_call,
-    get_function_id_from_call,
-    extract_call_arguments_from_node,
-    Kwargs,
-)
+from dille.util.astroid.call_interface import is_constructor_call, get_function_id_from_call
+from dille.tracing.data_tracer import DataTracer
+from dille.tracing.enriched_kwargs import extract_call_arguments_from_node, EnrichedKwargs
 from dille.util.command_helper.astroid_command_helper import AstroidCommandHelper
 from dille.util.exceptions.dille_exception import DilleException
 from dille.util.safe_dict import SafeDict
@@ -23,7 +20,8 @@ class NoSuchCallException(DilleException):
 
 
 class CallTracer:
-    def __init__(self):
+    def __init__(self, data_tracer: DataTracer):
+        self._data_tracer = data_tracer
         self._call_trace = SafeDict(default_value=list)
         self._add_trace = AstroidCommandHelper(self, command_prefix="_add_trace_for_")
 
@@ -77,7 +75,7 @@ class CallTracer:
                 last_constr = ele
         return last_constr
 
-    def get_constructor_kwargs_of(self, call_node: astroid.Call) -> Optional[Kwargs]:
+    def get_constructor_kwargs_of(self, call_node: astroid.Call) -> Optional[EnrichedKwargs]:
         """
         Helper method that calls `get_constructor_of`
         and immediately extracts its kwargs.
@@ -85,7 +83,7 @@ class CallTracer:
         constructor = self.get_constructor_of(call_node)
         if constructor is None:
             return None
-        kwargs = extract_call_arguments_from_node(constructor)
+        kwargs = extract_call_arguments_from_node(constructor, self._data_tracer)
         return kwargs
 
     def get_last_call_of_type(
@@ -113,7 +111,7 @@ class CallTracer:
 
     def get_last_call_kwargs_of_type(
         self, call_node: astroid.Call, method_name: str | Sequence[str]
-    ) -> Optional[Kwargs]:
+    ) -> Optional[EnrichedKwargs]:
         """
         Helper method that calls `get_last_call_of_type`
         and immediately extracts its kwargs.
@@ -121,5 +119,5 @@ class CallTracer:
         constructor = self.get_last_call_of_type(call_node, method_name)
         if constructor is None:
             return None
-        kwargs = extract_call_arguments_from_node(constructor)
+        kwargs = extract_call_arguments_from_node(constructor, self._data_tracer)
         return kwargs

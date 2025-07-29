@@ -7,15 +7,11 @@ import astroid
 
 from dille.rules.rule import Rule
 from dille.properties.property_helper import PropertyHelper
-from dille.definitions.prerequisites.evaluate import (
-    meets_constructor_set_requirement,
-    meets_constructor_set_to_requirement,
-    meets_parameter_set_requirement,
-    meets_parameter_set_to_requirement,
-)
+from dille.definitions.prerequisites.evaluate import PrerequisiteEvaluator
 from dille.tracing.call_tracer import CallTracer
 from dille.tracing.data_tracer import DataTracer
-from dille.util.astroid.call_interface import Kwargs, extract_call_arguments_from_node, get_function_id_from_call
+from dille.util.astroid.call_interface import get_function_id_from_call
+from dille.tracing.enriched_kwargs import extract_call_arguments_from_node, EnrichedKwargs
 from dille.util.dynamic_imports import import_object
 
 logger = logging.getLogger(__name__)
@@ -32,13 +28,15 @@ class RuleEvaluationContext:
     property_helper: PropertyHelper
     call_node: astroid.Call
     call_tracer: CallTracer
+    data_tracer: DataTracer
     rule: Rule
-    kwargs: Kwargs
+    kwargs: EnrichedKwargs
 
     def __post_init__(self):
         assert self.property_helper is not None
         assert self.call_node is not None
         assert self.call_tracer is not None
+        assert self.data_tracer is not None
         assert self.rule is not None
         assert self.kwargs is not None
 
@@ -55,6 +53,7 @@ class RuleEvaluator:
         self._call_tracer = call_tracer
         self._property_helper = property_helper
         self._rules = rules
+        self._prerequisite_evaluator = PrerequisiteEvaluator(self._data_tracer)
 
     def evaluate_rules_for_call(self, call_node: astroid.Call) -> Sequence[Rule]:
         try:
@@ -80,10 +79,12 @@ class RuleEvaluator:
             rule
             for rule in rules
             if (
-                meets_parameter_set_requirement(rule, call_node)
-                and meets_parameter_set_to_requirement(rule, call_node)
-                and meets_constructor_set_requirement(rule, call_node, self._call_tracer)
-                and meets_constructor_set_to_requirement(rule, call_node, self._call_tracer)
+                self._prerequisite_evaluator.meets_parameter_set_requirement(rule, call_node)
+                and self._prerequisite_evaluator.meets_parameter_set_to_requirement(rule, call_node)
+                and self._prerequisite_evaluator.meets_constructor_set_requirement(rule, call_node, self._call_tracer)
+                and self._prerequisite_evaluator.meets_constructor_set_to_requirement(
+                    rule, call_node, self._call_tracer
+                )
             )
         ]
 
@@ -93,8 +94,8 @@ class RuleEvaluator:
 
     def evaluate(self, node: astroid.Call, rule: Rule) -> RuleEvalState:
         eval_method = import_object(rule.evaluator_function)
-        kwargs = extract_call_arguments_from_node(node)
-        context = RuleEvaluationContext(self._property_helper, node, self._call_tracer, rule, kwargs)
+        kwargs = extract_call_arguments_from_node(node, self._data_tracer)
+        context = RuleEvaluationContext(self._property_helper, node, self._call_tracer, self._data_tracer, rule, kwargs)
         try:
             passed = eval_method(context)
             state = RuleEvalState.Passed if passed else RuleEvalState.Failed

@@ -3,12 +3,12 @@ import numpy
 
 from dille.guarantees.calculator import GuaranteeCalculationContext
 from dille.guarantees.calculators.util import get_target_from_previous_or_self
-from dille.util.astroid.call_interface import extract_call_arguments_from_node
+from dille.tracing.enriched_kwargs import extract_call_arguments_from_node
 
 
 def _get_feature_range(context: GuaranteeCalculationContext) -> Number:
     constr = context.call_tracer.get_constructor_of(context.call_node)
-    kwargs = extract_call_arguments_from_node(constr)
+    kwargs = extract_call_arguments_from_node(constr, context.data_tracer)
     feature_range = kwargs.get_const("feature_range")
     return feature_range
 
