@@ -3,7 +3,11 @@ import logging
 import astroid
 
 from dille.tracing.data_tracer import DataTracer, DataTrace
-from dille.util.astroid.call_interface import Kwargs, KwargMapping, extract_call_arguments_from_node
+from dille.util.astroid.call_interface import (
+    Kwargs,
+    KwargMapping,
+    extract_call_arguments_from_node as simple_extract_call_arguments_from_node,
+)
 from dille.util.exceptions.dille_not_implemented import DilleNotImplementedError
 
 
@@ -63,5 +67,6 @@ def extract_call_arguments_from_node(
     node: astroid.Call, data_tracer: DataTracer, set_defaults: bool = True
 ) -> EnrichedKwargs:
     """Factory method to load `EnrichedKwargs` intead of `Kwargs` objects."""
-    kwargs = extract_call_arguments_from_node(node, set_defaults)
+    kwargs = simple_extract_call_arguments_from_node(node, set_defaults)
     kwargs = EnrichedKwargs(kwargs=kwargs, data_tracer=data_tracer)
+    return kwargs

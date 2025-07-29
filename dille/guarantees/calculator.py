@@ -58,7 +58,7 @@ class GuaranteeCalculator:
         self._call_tracer = call_tracer
         self._data_tracer = data_tracer
         self._guarantees = guarantees
-        self._prerequisite_evaluator = PrerequisiteEvaluator(self._data_tracer)
+        self._prerequisite_evaluator = PrerequisiteEvaluator(self._data_tracer, self._call_tracer)
 
     def calculate(self, request: GuaranteeRequest) -> Any:
         # Find method guarantees
@@ -83,9 +83,7 @@ class GuaranteeCalculator:
         guarantees = [
             ele
             for ele in guarantees
-            if self._prerequisite_evaluator.meets_constructor_set_to_requirement(
-                ele, request.call_node, self._call_tracer
-            )
+            if self._prerequisite_evaluator.meets_constructor_set_to_requirement(ele, request.call_node)
         ]
         if len(guarantees) == 0:
             raise GuaranteeCalculationException("Could not find any guarantees", request)
@@ -100,7 +98,7 @@ class GuaranteeCalculator:
 
         # Return from calculated variable
         calculate: GuaranteeCalculator.CalcMethod = import_object(guarantee.calculator)
-        kwargs = extract_call_arguments_from_node(request.call_node)
+        kwargs = extract_call_arguments_from_node(request.call_node, self._data_tracer)
         context = GuaranteeCalculationContext(
             request.call_node,
             request.property_helper,

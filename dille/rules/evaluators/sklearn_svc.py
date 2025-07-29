@@ -18,7 +18,7 @@ def sklearn_svm_SVC_fit_multiclass_ovr(context: RuleEvaluationContext) -> bool:
     fit_call = context.call_tracer.get_last_call_of_type(context.call_node, "sklearn.svm.SVC.fit")
     fit_kwargs = extract_call_arguments_from_node(fit_call, context.data_tracer)
     sub_context = RuleEvaluationContext(
-        context.property_helper, fit_call, context.call_tracer, context.rule, fit_kwargs
+        context.property_helper, fit_call, context.call_tracer, context.data_tracer, context.rule, fit_kwargs
     )
     result = no_multiclass_support(sub_context)
     return result

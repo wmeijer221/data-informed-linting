@@ -53,7 +53,7 @@ class RuleEvaluator:
         self._call_tracer = call_tracer
         self._property_helper = property_helper
         self._rules = rules
-        self._prerequisite_evaluator = PrerequisiteEvaluator(self._data_tracer)
+        self._prerequisite_evaluator = PrerequisiteEvaluator(self._data_tracer, self._call_tracer)
 
     def evaluate_rules_for_call(self, call_node: astroid.Call) -> Sequence[Rule]:
         try:
@@ -81,10 +81,8 @@ class RuleEvaluator:
             if (
                 self._prerequisite_evaluator.meets_parameter_set_requirement(rule, call_node)
                 and self._prerequisite_evaluator.meets_parameter_set_to_requirement(rule, call_node)
-                and self._prerequisite_evaluator.meets_constructor_set_requirement(rule, call_node, self._call_tracer)
-                and self._prerequisite_evaluator.meets_constructor_set_to_requirement(
-                    rule, call_node, self._call_tracer
-                )
+                and self._prerequisite_evaluator.meets_constructor_set_requirement(rule, call_node)
+                and self._prerequisite_evaluator.meets_constructor_set_to_requirement(rule, call_node)
             )
         ]
 

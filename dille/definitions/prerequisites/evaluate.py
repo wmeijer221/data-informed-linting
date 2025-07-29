@@ -33,14 +33,12 @@ SUPPORTED_COMPARISONS = {
 
 
 class PrerequisiteEvaluator:
-    def __init__(self, data_tracer: DataTracer):
+    def __init__(self, data_tracer: DataTracer, call_tracer: CallTracer):
         self._data_tracer = data_tracer
+        self._call_tracer = call_tracer
 
     def meets_constructor_set_to_requirement(
-        self,
-        prereq: ConstructorParameterPrerequisite | Any,
-        call_node: astroid.Call,
-        call_tracer: CallTracer,
+        self, prereq: ConstructorParameterPrerequisite | Any, call_node: astroid.Call
     ) -> bool:
         """
         Evaluates whether the constructor prerequisite is met.
@@ -57,7 +55,7 @@ class PrerequisiteEvaluator:
         if prereq.with_constructor_parameter is None and prereq.without_constructor_parameter is None:
             return True
 
-        constructor = call_tracer.get_constructor_of(call_node)
+        constructor = self._call_tracer.get_constructor_of(call_node)
         if constructor is None:
             raise PrerequisiteEvaluationException("No associated constructor for", call_node)
 
@@ -85,7 +83,7 @@ class PrerequisiteEvaluator:
         with_parameter: Mapping[str, Any] | None,
         without_parameter: Mapping[str, Any] | None,
     ) -> bool:
-        kwargs = extract_call_arguments_from_node(call_node)
+        kwargs = extract_call_arguments_from_node(call_node, self._data_tracer)
         if with_parameter is not None:
             for keyword, prerequisite in with_parameter.items():
                 if not self._meets_set_to_prerequisite(kwargs, keyword, prerequisite):
@@ -117,16 +115,13 @@ class PrerequisiteEvaluator:
         return passed
 
     def meets_constructor_set_requirement(
-        self,
-        prereq: ConstructorParameterPrerequisite | Any,
-        call_node: astroid.Call,
-        call_tracer: CallTracer,
+        self, prereq: ConstructorParameterPrerequisite | Any, call_node: astroid.Call
     ) -> bool:
         if not isinstance(prereq, ConstructorParameterPrerequisite):
             return True
         if prereq.with_set_constructor_parameter is None and prereq.without_set_constructor_parameter is None:
             return True
-        constructor = call_tracer.get_constructor_of(call_node)
+        constructor = self._call_tracer.get_constructor_of(call_node)
         if constructor is None:
             raise PrerequisiteEvaluationException("No associated constructor for", call_node)
         meets_req = self._meets_parameter_set_requirement(
