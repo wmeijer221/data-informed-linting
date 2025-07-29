@@ -25,7 +25,7 @@ class TestSklearnSVC(pylint.testutils.CheckerTestCase):
         ast = load_data_based_script_as_ast("simple_svm", ["numeric_unequally_scaled_dataset", "binary_labels"])
         self.walk(ast)
 
-        svc_call_node = ast.body[7].value
+        svc_call_node = ast.body[8].value
         expected_msg_range = RegexMessageTest(
             msg_id_pattern=RANGE_IS_EQUAL_RULE_ID,
             node=svc_call_node,
@@ -50,7 +50,7 @@ class TestSklearnSVC(pylint.testutils.CheckerTestCase):
         ast = load_data_based_script_as_ast("simple_svm", ["numeric_uniform_dataset", "imbalanced_binary_labels"])
         self.walk(ast)
 
-        svc_call_node = ast.body[7].value
+        svc_call_node = ast.body[8].value
         expected_msg = RegexMessageTest(
             msg_id_pattern=IMBALANCE_RULE_ID,
             node=svc_call_node,
