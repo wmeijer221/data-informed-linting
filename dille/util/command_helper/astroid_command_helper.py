@@ -2,6 +2,7 @@ import astroid
 
 from dille.util.command_helper.command_helper import CommandHelper
 
+
 class AstroidCommandHelper(CommandHelper):
     """
     Allows you to implement a astroid method handler like the `visit_*`
@@ -25,7 +26,7 @@ class AstroidCommandHelper(CommandHelper):
         return super().get_command(node)
 
     def _astroid_object_to_key(self, node: astroid.NodeNG):
-        # TODO: Use CamelCase such that it's consistent with `NodeVisitor` and `ASTWalker` 
+        # TODO: Use CamelCase such that it's consistent with `NodeVisitor` and `ASTWalker`
         assert isinstance(node, astroid.NodeNG), f"Object {node} is not an astroid object"
         clz = node.__class__.__name__.lower()
         method_key = f"{self._command_prefix}{clz}"

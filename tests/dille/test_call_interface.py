@@ -1,4 +1,3 @@
-
 import astroid
 import unittest
 
@@ -8,7 +7,6 @@ from dille.dataset_api_conflict_checker import DatasetApiConflictChecker
 from dille.tracing.data_tracer import DataTracer
 from dille.tracing.constant_helper import DilleKwargs
 from dille.util.astroid.call_interface import extract_call_arguments_from_node
-from dille.util.exceptions.dille_not_implemented import DilleNotImplementedError
 
 
 class TestConstantHelper(pylint.testutils.CheckerTestCase):
@@ -33,9 +31,9 @@ svc = sklearn.svm.SVC(kernel=my_kernel)
         call = tree.body[1].value
         kwargs = extract_call_arguments_from_node(call)
         ch = DilleKwargs(kwargs=kwargs, data_tracer=dt)
-        const = ch.get_const('kernel')
+        const = ch.get_const("kernel")
 
-        assert const == 'linear'
+        assert const == "linear"
 
     def test_get_constant_from_name_after_reassign(self):
         source = """
@@ -50,9 +48,9 @@ svc = sklearn.svm.SVC(kernel=my_kernel)
         call = tree.body[2].value
         kwargs = extract_call_arguments_from_node(call)
         ch = DilleKwargs(kwargs=kwargs, data_tracer=dt)
-        const = ch.get_const('kernel')
+        const = ch.get_const("kernel")
 
-        assert const == 'poly'
+        assert const == "poly"
 
 
 # TODO: This should raise the below error, but doesn't currently, as augmentation
