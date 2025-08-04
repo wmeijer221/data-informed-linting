@@ -1,7 +1,5 @@
 """Class which test ChainIndexingPandasChecker."""
 
-import pylint.testutils
-
 from dille.dataset_api_conflict_checker import DatasetApiConflictChecker, DatasetApiConflictCheckerConfig
 
 from tests.resources.resource_management import load_data_based_script_as_ast
@@ -13,7 +11,7 @@ RULE_ID_1 = get_pattern_for_definition("Sparse Data Is Incompatible With Centeri
 RULE_ID_2 = get_pattern_for_definition("Dense Output Warning")
 
 
-class TestSklearnStandardScaler(CheckerTestCaseWithArgs):
+class TestFailRulesOnDilleException(CheckerTestCaseWithArgs):
     """Class which test ChainIndexingPandasChecker."""
 
     CHECKER_CLASS = DatasetApiConflictChecker
