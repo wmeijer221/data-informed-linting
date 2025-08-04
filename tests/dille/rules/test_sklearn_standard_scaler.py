@@ -5,7 +5,7 @@ import pylint.testutils
 from dille.dataset_api_conflict_checker import DatasetApiConflictChecker
 
 from tests.resources.resource_management import load_data_based_script_as_ast
-from tests.util.better_checker_test_case import assert_adds_messages_strict, RegexMessageTest
+from tests.util.regex_message_test import assert_adds_messages_strict, RegexMessageTest
 from tests.util.dille_output_definition_ids import get_pattern_for_definition
 
 COLUMN_RULE_ID = get_pattern_for_definition("Preserve Column Order Between Calls")
