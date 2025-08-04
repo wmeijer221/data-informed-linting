@@ -13,6 +13,7 @@ from dille.tracing.data_tracer import DataTracer
 from dille.util.astroid.call_interface import get_function_id_from_call
 from dille.tracing.enriched_kwargs import extract_call_arguments_from_node, EnrichedKwargs
 from dille.util.dynamic_imports import import_object
+from dille.util.exceptions.dille_exception import DilleException
 
 logger = logging.getLogger(__name__)
 
@@ -48,12 +49,14 @@ class RuleEvaluator:
         call_tracer: CallTracer,
         property_helper: PropertyHelper,
         rules: Mapping[str, Sequence[Rule]],
+        fail_rules_on_dille_exception: bool,
     ):
         self._data_tracer = data_tracer
         self._call_tracer = call_tracer
         self._property_helper = property_helper
         self._rules = rules
         self._prerequisite_evaluator = PrerequisiteEvaluator(self._data_tracer, self._call_tracer)
+        self._fail_rules_on_dille_exception = fail_rules_on_dille_exception
 
     def evaluate_rules_for_call(self, call_node: astroid.Call) -> Sequence[Rule]:
         try:
@@ -75,19 +78,14 @@ class RuleEvaluator:
 
         logger.info(f"Evaluating contract for '{func_id}'")
         rules = self._rules[func_id]
-        rules = [
-            rule
-            for rule in rules
-            if (
-                self._prerequisite_evaluator.meets_parameter_set_requirement(rule, call_node)
-                and self._prerequisite_evaluator.meets_parameter_set_to_requirement(rule, call_node)
-                and self._prerequisite_evaluator.meets_constructor_set_requirement(rule, call_node)
-                and self._prerequisite_evaluator.meets_constructor_set_to_requirement(rule, call_node)
-            )
+        prereqs = [
+            self._prerequisite_evaluator.meets_parameter_set_requirement,
+            self._prerequisite_evaluator.meets_parameter_set_to_requirement,
+            self._prerequisite_evaluator.meets_constructor_set_requirement,
+            self._prerequisite_evaluator.meets_constructor_set_to_requirement,
         ]
-
+        rules = [rule for rule in rules if all(prereq(rule, call_node) for prereq in prereqs)]
         failed_rules = [rule for rule in rules if self.evaluate(call_node, rule) == RuleEvalState.Failed]
-
         return failed_rules
 
     def evaluate(self, node: astroid.Call, rule: Rule) -> RuleEvalState:
@@ -99,6 +97,9 @@ class RuleEvaluator:
             state = RuleEvalState.Passed if passed else RuleEvalState.Failed
         except Exception as ex:
             # NOTE: Yes, this should be a tuple.
-            logger.error(("Failed evaluating rule", rule, node, ex))
-            state = RuleEvalState.Error
+            logger.error((f"Failed evaluating rule (with {self._fail_rules_on_dille_exception=})", rule, node, ex))
+            if self._fail_rules_on_dille_exception and isinstance(ex, DilleException):
+                state = RuleEvalState.Failed
+            else:
+                state = RuleEvalState.Error
         return state

@@ -30,11 +30,18 @@ RULE_ID_FORMAT = "dille-{id}-{name}"
 
 @dataclass(frozen=True)
 class DatasetApiConflictCheckerConfig:
+    # TODO: This is currently not being used anywhere meaningful.
     data_backend: str = "rapid_csv"
-    store_final_state: bool = False
-    store_intermediary_results: bool = False
 
+    # Data storage
+    # TODO: This is currently not implemented
+    store_final_state: bool = False
     data_state_storage_path: Path = Path(__file__).parent.parent.joinpath("data").joinpath("state_storage")
+
+    # Flag config
+    fail_rules_on_dille_exception: bool = False
+
+    # Resources.
     precomputed_properties_path: Path | None = None
     rule_definition_path: Path = Path(__file__).parent.joinpath("rules").joinpath("definitions")
     guarantee_definition_path: Path = Path(__file__).parent.joinpath("guarantees").joinpath("definitions")
@@ -77,7 +84,13 @@ class DatasetApiConflictChecker(BaseChecker):
             self._config.rule_definition_path, path_filter=filter_underscored_files, is_nested=True
         )
         self._rules = RuleLoader(rule_reader).load_per_api_endpoint()
-        self._rule_evaluator = RuleEvaluator(self._data_tracer, self._call_tracer, self._property_helper, self._rules)
+        self._rule_evaluator = RuleEvaluator(
+            self._data_tracer,
+            self._call_tracer,
+            self._property_helper,
+            self._rules,
+            self._config.fail_rules_on_dille_exception,
+        )
 
         self._set_rules_as_msgs()
         # # NOTE: `super` MUST be called after our initialization as it caches `msgs` etc.
