@@ -2,12 +2,9 @@ import logging
 
 import astroid
 
+from dille.astroid.call_arguments import extract_call_arguments_from_node as simple_extract_call_arguments_from_node
+from dille.astroid.kwargs import Kwargs, KwargMapping
 from dille.tracing.data_tracer import DataTracer, DataTrace
-from dille.util.astroid.call_interface import (
-    Kwargs,
-    KwargMapping,
-    extract_call_arguments_from_node as simple_extract_call_arguments_from_node,
-)
 from dille.util.exceptions.dille_not_implemented import DilleNotImplementedError
 
 

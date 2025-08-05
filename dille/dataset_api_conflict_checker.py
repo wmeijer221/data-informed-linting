@@ -14,7 +14,7 @@ from dille.rules.evaluator import RuleEvaluator
 from dille.rules.rule import Rule
 from dille.tracing.call_tracer import CallTracer
 from dille.tracing.data_tracer import DataTracer
-from dille.util.astroid.name import _resolve_named_object, SUBSCRIPT_NAME_FORMAT
+from dille.astroid.name import resolve_named_object, SUBSCRIPT_NAME_FORMAT
 from dille.util.json_directory_reader import JsonDirectoryReader, filter_underscored_files
 from dille.util.pylint_id_counter import PylintIDCounter
 
@@ -173,7 +173,7 @@ class DatasetApiConflictChecker(BaseChecker):
             # (though, e.g., slices contiain) limited information to begin with.
             logger.error(("Subscript slice type not supported", subscript_node.slice))
             return
-        base_key = _resolve_named_object(subscript_node.value)
+        base_key = resolve_named_object(subscript_node.value)
         base_node = self._data_tracer.get_trace(subscript_node.value)._node
         for col in cols:
             if not isinstance(col, astroid.Const):

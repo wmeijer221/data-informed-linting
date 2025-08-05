@@ -4,7 +4,9 @@ from typing import Tuple
 
 import astroid
 
-from dille.util.astroid.name import get_timestamp_from, _resolve_named_object, SUBSCRIPT_NAME_FORMAT
+# TODO: remove the use of `SUBSCRIPT_NAME_FORMAT` here and move the formatting to the name module `name` instead.
+from dille.astroid.name import resolve_named_object, SUBSCRIPT_NAME_FORMAT
+from dille.astroid.node_timestamp import get_timestamp_from
 from dille.util.command_helper.astroid_command_helper import AstroidCommandHelper
 from dille.util.exceptions.dille_not_implemented import DilleNotImplementedError
 from dille.properties.property_container import PropertyContainer
@@ -73,7 +75,7 @@ class DataTracer:
         return trace
 
     def _add_trace_for_subscript(self, subscript_node: astroid.Subscript) -> DataTrace:
-        key = _resolve_named_object(subscript_node)
+        key = resolve_named_object(subscript_node)
         trace = self.add_trace_from_key(key, subscript_node)
         self._add_properties_at(subscript_node)
         return trace
@@ -103,11 +105,11 @@ class DataTracer:
 
     def _get_trace_of_subscript(self, subscript: astroid.Subscript) -> DataTrace | Mapping[Tuple[str], DataTrace]:
         if isinstance(subscript.slice, astroid.Const):
-            key = _resolve_named_object(subscript)
+            key = resolve_named_object(subscript)
             trace = self._data[key]
         elif isinstance(subscript.slice, astroid.List):
             assert all(isinstance(ele, astroid.Const) for ele in subscript.slice.elts)
-            base_key = _resolve_named_object(subscript.value)
+            base_key = resolve_named_object(subscript.value)
             keys = ((*base_key, SUBSCRIPT_NAME_FORMAT.format(ele.value)) for ele in subscript.slice.elts)
             trace = {key: self._data[key] for key in keys}
         else:

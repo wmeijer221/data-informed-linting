@@ -4,8 +4,9 @@ from typing import Optional
 
 import astroid
 
-from dille.util.astroid.name import _resolve_named_object, get_timestamp_from
-from dille.util.astroid.call_interface import is_constructor_call, get_function_id_from_call
+from dille.astroid.function_id import is_constructor_call, get_function_id_from_call
+from dille.astroid.name import resolve_named_object
+from dille.astroid.node_timestamp import get_timestamp_from
 from dille.tracing.data_tracer import DataTracer
 from dille.tracing.enriched_kwargs import extract_call_arguments_from_node, EnrichedKwargs
 from dille.util.command_helper.astroid_command_helper import AstroidCommandHelper
@@ -43,7 +44,7 @@ class CallTracer:
                 real_targets = [target]
 
             for targ in real_targets:
-                key = _resolve_named_object(targ)
+                key = resolve_named_object(targ)
                 self._call_trace[key].append(call_node)
 
     def _add_trace_for_annassign(self, ann_assign_node: astroid.AnnAssign):

@@ -8,7 +8,7 @@ import astroid
 from dille.guarantees.calculator import GuaranteeCalculator, GuaranteeRequest
 from dille.tracing.data_tracer import DataTracer, DataTrace
 from dille.tracing.call_tracer import CallTracer
-from dille.util.astroid.name import _resolve_named_object, SUBSCRIPT_NAME_FORMAT
+from dille.astroid.name import resolve_named_object, SUBSCRIPT_NAME_FORMAT
 from dille.util.command_helper.astroid_command_helper import AstroidCommandHelper
 from dille.util.exceptions.dille_not_implemented import DilleNotImplementedError
 from dille.util.exceptions.dille_exception import DilleException
@@ -153,7 +153,7 @@ class PropertyHelper:
         if isinstance(trace, Mapping):
             assert context.column_name is not None
             assert isinstance(subscript_node, astroid.Subscript)
-            base_key = _resolve_named_object(subscript_node.value)
+            base_key = resolve_named_object(subscript_node.value)
             key = SUBSCRIPT_NAME_FORMAT.format(context.column_name)
             key = (*base_key, key)
             if key not in trace:
@@ -248,7 +248,7 @@ class PropertyHelper:
         else:
             raise DilleNotImplementedError("Cannot resolve unsupported slice type", subscript_node.slice)
 
-        base_key = _resolve_named_object(subscript_node.value)
+        base_key = resolve_named_object(subscript_node.value)
         col_key = SUBSCRIPT_NAME_FORMAT.format(column)
         col_key = (*base_key, col_key)
         trace = self._data_tracer.get_trace_from_key(col_key)

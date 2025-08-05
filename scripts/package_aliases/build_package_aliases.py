@@ -10,10 +10,14 @@ from dille.dataset_api_conflict_checker import DatasetApiConflictCheckerConfig
 from dille.definitions.definition import Definition
 from dille.guarantees.loading import GuaranteeLoader
 from dille.rules.loading import RuleLoader
-from dille.util.astroid.internal_to_public_alias_mapping.internal_to_public_alias_mapping import DEFAULT_ALIAS_MAPPING_PATH
+from dille.astroid.internal_to_public_alias_mapping import DEFAULT_ALIAS_MAPPING_PATH
 from dille.util.json_directory_reader import JsonDirectoryReader, filter_underscored_files
 
 logger = logging.getLogger(__name__)
+
+# TODO: integrate all of this with Dille itself (instead of a script)?
+# Then it could be generated on the fly (which would be easier if you're)
+# importing custom files.
 
 
 def get_supported_modules():

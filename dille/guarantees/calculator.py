@@ -9,9 +9,8 @@ from dille.definitions.prerequisites.evaluate import PrerequisiteEvaluator
 from dille.guarantees.guarantee import Guarantee
 from dille.tracing.call_tracer import CallTracer
 from dille.tracing.data_tracer import DataTracer
-from dille.util.astroid.call_interface import get_function_id_from_call
+from dille.astroid.function_id import get_function_id_from_call
 from dille.tracing.enriched_kwargs import extract_call_arguments_from_node, EnrichedKwargs
-from dille.util.astroid.stringify import stringify
 from dille.util.dynamic_imports import import_object
 from dille.util.exceptions.dille_exception import DilleException
 
@@ -37,7 +36,7 @@ class GuaranteeRequest:
 
     def __str__(self):
         out = (
-            f"{stringify(self.call_node)} for property '{self.property_name}' "
+            f"{self.call_node} for property '{self.property_name}' "
             + f"(idx={self.output_idx}, col={self.target_column})"
         )
         return out

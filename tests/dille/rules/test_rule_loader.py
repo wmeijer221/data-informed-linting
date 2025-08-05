@@ -12,7 +12,8 @@ from dille.rules.loading import RuleLoader
 from dille.rules.rule import Rule
 from dille.util.dynamic_imports import import_object
 from dille.util.json_directory_reader import JsonDirectoryReader, filter_underscored_files
-from dille.util.astroid.call_interface import extract_call_arguments, get_function_interface
+from dille.astroid.call_arguments import extract_call_arguments
+from dille.astroid.function_interface import get_function_interface
 
 
 class TestRuleLoader:

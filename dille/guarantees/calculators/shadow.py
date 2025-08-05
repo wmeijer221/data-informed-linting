@@ -9,7 +9,7 @@ from functools import cache
 import pandas
 
 from dille.data_loading.rapid_csv import get_loader_from_key
-from dille.util.astroid.call_interface import get_function_id_from_call
+from dille.astroid.function_id import get_function_id_from_call
 from dille.util.exceptions.dille_exception import DilleException
 from dille.util.util import is_standard_object
 from dille.util.serialization.object_proxy import ObjectProxy
