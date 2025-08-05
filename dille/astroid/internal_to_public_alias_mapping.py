@@ -43,10 +43,12 @@ def try_map_to_public_alias(internal_alias: str) -> Tuple[bool, str]:
     return False, internal_alias
 
 
-def map_to_public_alias(internal_alias: str) -> str:
+def map_to_public_alias(internal_alias: str, raise_on_missing_alias: bool = False) -> str:
     """
-    Maps the provided internal alias onto the public one, if there 
+    Maps the provided internal alias onto the public one, if there
     exists one, otherwise it returns the internal alias.
     """
-    _, alias = try_map_to_public_alias(internal_alias)
+    success, alias = try_map_to_public_alias(internal_alias)
+    if raise_on_missing_alias and not success:
+        raise KeyError(internal_alias)
     return alias
