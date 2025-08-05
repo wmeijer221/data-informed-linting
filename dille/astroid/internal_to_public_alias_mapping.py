@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 from typing import Tuple
 
+
 DEFAULT_ALIAS_MAPPING_PATH = Path(__file__).parent.resolve()\
     .joinpath('resources')\
     .joinpath('internal_to_public_alias_mapping.json')

@@ -10,7 +10,7 @@ from dille.definitions.prerequisites.parameter_prerequisite import (
 )
 from dille.tracing.call_tracer import CallTracer
 from dille.tracing.data_tracer import DataTracer
-from dille.tracing.enriched_kwargs import extract_call_arguments_from_node, EnrichedKwargs
+from dille.tracing.enriched_kwargs import extract_call_arguments_from_call, EnrichedKwargs
 from dille.util.exceptions.dille_exception import DilleException
 
 # TODO: The naming `set` and `set to` etc. is inconsistent across this script and the definitions.
@@ -83,7 +83,7 @@ class PrerequisiteEvaluator:
         with_parameter: Mapping[str, Any] | None,
         without_parameter: Mapping[str, Any] | None,
     ) -> bool:
-        kwargs = extract_call_arguments_from_node(call_node, self._data_tracer)
+        kwargs = extract_call_arguments_from_call(call_node, self._data_tracer)
         if with_parameter is not None:
             for keyword, prerequisite in with_parameter.items():
                 if not self._meets_set_to_prerequisite(kwargs, keyword, prerequisite):
@@ -145,7 +145,7 @@ class PrerequisiteEvaluator:
         with_parameter: Mapping[str, Any] | None,
         without_parameter: Mapping[str, Any] | None,
     ) -> bool:
-        kwargs = extract_call_arguments_from_node(call_node, self._data_tracer, set_defaults=False)
+        kwargs = extract_call_arguments_from_call(call_node, self._data_tracer, set_defaults=False)
         if with_parameter is not None:
             for key in with_parameter:
                 if not kwargs.has(key) or kwargs.is_default_kwarg(key):

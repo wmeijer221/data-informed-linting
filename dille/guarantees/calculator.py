@@ -10,7 +10,7 @@ from dille.guarantees.guarantee import Guarantee
 from dille.tracing.call_tracer import CallTracer
 from dille.tracing.data_tracer import DataTracer
 from dille.astroid.function_id import get_function_id_from_call
-from dille.tracing.enriched_kwargs import extract_call_arguments_from_node, EnrichedKwargs
+from dille.tracing.enriched_kwargs import extract_call_arguments_from_call, EnrichedKwargs
 from dille.util.dynamic_imports import import_object
 from dille.util.exceptions.dille_exception import DilleException
 
@@ -97,7 +97,7 @@ class GuaranteeCalculator:
 
         # Return from calculated variable
         calculate: GuaranteeCalculator.CalcMethod = import_object(guarantee.calculator)
-        kwargs = extract_call_arguments_from_node(request.call_node, self._data_tracer)
+        kwargs = extract_call_arguments_from_call(request.call_node, self._data_tracer)
         context = GuaranteeCalculationContext(
             request.call_node,
             request.property_helper,

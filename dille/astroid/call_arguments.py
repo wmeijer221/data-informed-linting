@@ -6,7 +6,7 @@ from dille.astroid.kwargs import Kwargs, Kwarg
 from dille.util.dynamic_imports import import_object
 from dille.util.exceptions.dille_not_implemented import DilleNotImplementedError
 
-
+# TODO: wrap this in a builder class and separate the different stages into separate methods.
 def extract_call_arguments(  # noqa: C901
     call_node: astroid.Call, interface: FunctionInterface, set_defaults: bool
 ) -> Kwargs:
@@ -52,9 +52,7 @@ def extract_call_arguments(  # noqa: C901
     return kwargs
 
 
-def extract_call_arguments_from_node(node: astroid.Call, set_defaults: bool = True) -> Kwargs:
-    assert isinstance(
-        node, astroid.Call), "Expected astroid.Call, got {type(node)}"
+def extract_call_arguments_from_call(node: astroid.Call, set_defaults: bool = True) -> Kwargs:
     func_id = get_function_id_from_call(node)
     func = import_object(func_id)
     func_interface = get_function_interface(func)

@@ -1,6 +1,6 @@
 from dille.rules.evaluator import RuleEvaluationContext
 from dille.rules.evaluators.basics import no_multiclass_support
-from dille.tracing.enriched_kwargs import extract_call_arguments_from_node
+from dille.tracing.enriched_kwargs import extract_call_arguments_from_call
 
 
 def sklearn_svm_SVC_fit_multiclass_ovr(context: RuleEvaluationContext) -> bool:
@@ -8,7 +8,7 @@ def sklearn_svm_SVC_fit_multiclass_ovr(context: RuleEvaluationContext) -> bool:
     when dealing with a multiclass problem."""
 
     constructor = context.call_tracer.get_constructor_of(context.call_node)
-    con_kwargs = extract_call_arguments_from_node(constructor, context.data_tracer)
+    con_kwargs = extract_call_arguments_from_call(constructor, context.data_tracer)
     tie_breaking = con_kwargs.get_const("break_ties")
     shape = con_kwargs.get_const("decision_function_shape")
     if not (tie_breaking and shape == "ovr"):
@@ -16,7 +16,7 @@ def sklearn_svm_SVC_fit_multiclass_ovr(context: RuleEvaluationContext) -> bool:
 
     # Checks if the fit was done on a multiclass problem.
     fit_call = context.call_tracer.get_last_call_of_type(context.call_node, "sklearn.svm.SVC.fit")
-    fit_kwargs = extract_call_arguments_from_node(fit_call, context.data_tracer)
+    fit_kwargs = extract_call_arguments_from_call(fit_call, context.data_tracer)
     sub_context = RuleEvaluationContext(
         context.property_helper, fit_call, context.call_tracer, context.data_tracer, context.rule, fit_kwargs
     )
@@ -27,7 +27,7 @@ def sklearn_svm_SVC_fit_multiclass_ovr(context: RuleEvaluationContext) -> bool:
 def increase_cache_size(context: RuleEvaluationContext) -> bool:
     """Fails when the estimated amount of required cache memory is larger than the set amount."""
     constructor = context.call_tracer.get_constructor_of(context.call_node)
-    con_kwargs = extract_call_arguments_from_node(constructor, context.data_tracer)
+    con_kwargs = extract_call_arguments_from_call(constructor, context.data_tracer)
     set_cache = con_kwargs.get_const("cache_size")
     # TODO: the rule definition specifies a limit; is this used?
 
