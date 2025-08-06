@@ -1,5 +1,3 @@
-# from __future__ import annotations
-
 from collections.abc import Mapping, Sequence
 from functools import cache
 import importlib
@@ -18,7 +16,7 @@ from dille.util.exceptions.dille_not_implemented import DilleNotImplementedError
 logger = logging.getLogger(__name__)
 
 
-class AstroidImportNameResolver:
+class CallNameResolver:
     """
     This class does lightweight type inference to identify the name of a function
     that is being called. This can be imported, or a method called on some object.
@@ -31,18 +29,18 @@ class AstroidImportNameResolver:
         assert data_tracer is not None, "data_tracer cannot be none"
         self._data_tracer = data_tracer
         self._imports: Mapping[str, Sequence[astroid.Import]] | None = None
-        self.get_import_name_of_call = self._get_import_of_call_cached \
-            if use_cache else self._get_import_name_of_call
+        self.resolve = self._resolve_cached \
+            if use_cache else self._resolve
 
-    def get_import_name_of_call(self, call: astroid.Call):
+    def resolve(self, call: astroid.Call):
         raise Exception("This method must be overwritten in `__init__`")
 
     @cache
-    def _get_import_of_call_cached(self, call: astroid.Call):
-        res = self._get_import_name_of_call(call)
+    def _resolve_cached(self, call: astroid.Call):
+        res = self._resolve(call)
         return res
 
-    def _get_import_name_of_call(self, call: astroid.Call):
+    def _resolve(self, call: astroid.Call):
         assert isinstance(call.func, (astroid.Attribute, astroid.Name)), \
             "failed sanity check"
         func = call.func
@@ -76,7 +74,7 @@ class AstroidImportNameResolver:
 
     def _resolve_from_latest_assign_value(self, latest_assign_value: astroid.NodeNG):
         if isinstance(latest_assign_value, astroid.Call):
-            name = self.get_import_name_of_call(latest_assign_value)
+            name = self.resolve(latest_assign_value)
             name = self._identify_return_type(name)
             return name
         elif isinstance(latest_assign_value, (astroid.Name, astroid.Attribute)):
@@ -191,7 +189,7 @@ class AstroidImportNameResolver:
             if signature.return_annotation is inspect.Signature.empty:
                 raise DilleException("Could not infer return type", name)
             annotations = [ele.strip()
-                        for ele in signature.return_annotation.split("|")]
+                           for ele in signature.return_annotation.split("|")]
             return_types = set()
             for annotation in annotations:
                 # NOTE: Using `find_related_aliases` makes it impossible to resolve return types for anything library

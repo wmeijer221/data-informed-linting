@@ -9,7 +9,7 @@ from dille.definitions.prerequisites.evaluate import PrerequisiteEvaluator
 from dille.guarantees.guarantee import Guarantee
 from dille.tracing.call_tracer import CallTracer
 from dille.tracing.data_tracer import DataTracer
-from dille.astroid.type_inference import AstroidImportNameResolver
+from dille.astroid.call_name_resolver import CallNameResolver
 from dille.tracing.enriched_kwargs import extract_call_arguments_from_call, EnrichedKwargs
 from dille.util.dynamic_imports import import_object
 from dille.util.exceptions.dille_exception import DilleException
@@ -48,7 +48,7 @@ class GuaranteeCalculationContext(GuaranteeRequest):
     data_tracer: DataTracer
     guarantee: Guarantee
     kwargs: EnrichedKwargs
-    name_resolver: AstroidImportNameResolver
+    name_resolver: CallNameResolver
 
 
 class GuaranteeCalculator:
@@ -59,11 +59,11 @@ class GuaranteeCalculator:
         self._data_tracer = data_tracer
         self._guarantees = guarantees
         self._prerequisite_evaluator = PrerequisiteEvaluator(self._data_tracer, self._call_tracer)
-        self._name_resolver = AstroidImportNameResolver(self._data_tracer, use_cache=True)
+        self._name_resolver = CallNameResolver(self._data_tracer, use_cache=True)
 
     def calculate(self, request: GuaranteeRequest) -> Any:
         # Find method guarantees
-        func_id = self._name_resolver.get_import_name_of_call(request.call_node)
+        func_id = self._name_resolver.resolve(request.call_node)
         if func_id not in self._guarantees:
             raise GuaranteeCalculationException("Could not find any guarantees", request)
         guarantees = self._guarantees[func_id]

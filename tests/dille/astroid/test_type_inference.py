@@ -1,7 +1,7 @@
 import pylint.testutils
 
 from dille.dataset_api_conflict_checker import DatasetApiConflictChecker
-from dille.astroid.type_inference import AstroidImportNameResolver
+from dille.astroid.call_name_resolver import CallNameResolver
 
 from tests.resources.resource_management import load_data_based_script_as_ast
 
@@ -22,18 +22,18 @@ class TestSklearnLogisticRegression(pylint.testutils.CheckerTestCase):
         self.checker: DatasetApiConflictChecker
         data_tracer = self.checker._data_tracer
 
-        inferrer = AstroidImportNameResolver(data_tracer=data_tracer)
+        resolver = CallNameResolver(data_tracer=data_tracer)
 
-        name = inferrer.get_import_name_of_call(tree.body[11].value)
+        name = resolver.resolve(tree.body[11].value)
         assert name == 'sklearn.metrics.accuracy_score'
 
-        name = inferrer.get_import_name_of_call(tree.body[8].value)
+        name = resolver.resolve(tree.body[8].value)
         assert name == 'sklearn.linear_model.LogisticRegression'
 
-        name = inferrer.get_import_name_of_call(tree.body[7].value)
+        name = resolver.resolve(tree.body[7].value)
         assert name == 'sklearn.model_selection.train_test_split'
 
-        name = inferrer.get_import_name_of_call(tree.body[4].value)
+        name = resolver.resolve(tree.body[4].value)
         assert name == 'pandas.read_csv'
 
     def test_resolve_from_name(self):
@@ -47,12 +47,12 @@ class TestSklearnLogisticRegression(pylint.testutils.CheckerTestCase):
         self.checker: DatasetApiConflictChecker
         data_tracer = self.checker._data_tracer
 
-        inferrer = AstroidImportNameResolver(data_tracer=data_tracer)
+        resolver = CallNameResolver(data_tracer=data_tracer)
 
-        name = inferrer.get_import_name_of_call(tree.body[10].value)
+        name = resolver.resolve(tree.body[10].value)
         assert name == 'sklearn.linear_model.LogisticRegression.predict'
 
-        name = inferrer.get_import_name_of_call(tree.body[9].value)
+        name = resolver.resolve(tree.body[9].value)
         assert name == 'sklearn.linear_model.LogisticRegression.fit'
 
     def test_resolve_from_return_type(self):
@@ -66,15 +66,15 @@ class TestSklearnLogisticRegression(pylint.testutils.CheckerTestCase):
         self.checker: DatasetApiConflictChecker
         data_tracer = self.checker._data_tracer
 
-        inferrer = AstroidImportNameResolver(data_tracer=data_tracer)
+        resolver = CallNameResolver(data_tracer=data_tracer)
 
-        name = inferrer.get_import_name_of_call(tree.body[1].value)
+        name = resolver.resolve(tree.body[1].value)
         assert name == 'pandas.read_csv'
 
-        name = inferrer.get_import_name_of_call(tree.body[2].value)
+        name = resolver.resolve(tree.body[2].value)
         assert name == 'pandas.DataFrame.dropna'
 
-        name = inferrer.get_import_name_of_call(tree.body[3].value)
+        name = resolver.resolve(tree.body[3].value)
         assert name == 'pandas.DataFrame.describe'
 
     def test_resolve_from_subscript_return_type(self):
@@ -88,15 +88,15 @@ class TestSklearnLogisticRegression(pylint.testutils.CheckerTestCase):
         self.checker: DatasetApiConflictChecker
         data_tracer = self.checker._data_tracer
 
-        inferrer = AstroidImportNameResolver(data_tracer=data_tracer)
+        resolver = CallNameResolver(data_tracer=data_tracer)
 
-        name = inferrer.get_import_name_of_call(tree.body[1].value)
+        name = resolver.resolve(tree.body[1].value)
         assert name == 'pandas.read_csv'
 
         # TODO: This is technically incorrect, and really should be `pandas.Series.dropna`;
         # ditto for the next assertion. See the note in `type_inference.py` for details.
-        name = inferrer.get_import_name_of_call(tree.body[5].value)
+        name = resolver.resolve(tree.body[5].value)
         assert name == 'pandas.DataFrame.dropna'
 
-        name = inferrer.get_import_name_of_call(tree.body[7].value)
+        name = resolver.resolve(tree.body[7].value)
         assert name == 'pandas.DataFrame.describe'

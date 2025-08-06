@@ -1,3 +1,10 @@
+"""
+Helper module that provides some means to translate internal module names
+to their public counterparts. For `example pandas.core.frames.DataFrame`,
+which is used internally and cannot be used externally, meaning it should
+be transformed to its public counterpart `pandas.DataFrame`.
+"""
+
 from collections.abc import Mapping, Set, Sequence
 import json
 from pathlib import Path

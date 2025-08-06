@@ -4,7 +4,7 @@ from typing import Optional
 
 import astroid
 
-from dille.astroid.type_inference import AstroidImportNameResolver
+from dille.astroid.call_name_resolver import CallNameResolver
 from dille.astroid.name import resolve_named_object
 from dille.astroid.node_timestamp import get_timestamp_from
 from dille.tracing.data_tracer import DataTracer
@@ -26,7 +26,7 @@ class CallTracer:
         self._call_trace = SafeDict(default_value=list)
         self._add_trace = AstroidCommandHelper(
             self, command_prefix="_add_trace_for_")
-        self._name_resolver = AstroidImportNameResolver(self._data_tracer)
+        self._name_resolver = CallNameResolver(self._data_tracer)
 
     def _add_trace_for_call(self, call_node: astroid.Call):
         obj_name = _get_name_from_call(call_node)
@@ -117,7 +117,7 @@ class CallTracer:
                 break
             if not isinstance(ele, astroid.Call):
                 continue
-            func_name = self._name_resolver.get_import_name_of_call(ele)
+            func_name = self._name_resolver.resolve(ele)
             if func_name in method_name:
                 last_constr = ele
         if last_constr is None:

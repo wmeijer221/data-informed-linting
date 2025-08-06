@@ -4,7 +4,7 @@ import astroid
 
 from dille.astroid.kwargs import Kwargs, KwargMapping
 from dille.astroid.call_arguments import extract_call_arguments
-from dille.astroid.type_inference import AstroidImportNameResolver
+from dille.astroid.call_name_resolver import CallNameResolver
 from dille.astroid.function_interface import get_function_interface
 from dille.tracing.data_tracer import DataTracer, DataTrace
 from dille.util.dynamic_imports import import_object
@@ -71,8 +71,8 @@ def extract_call_arguments_from_call(
 ) -> EnrichedKwargs:
     """Factory method to load `EnrichedKwargs` intead of `Kwargs` objects."""
     # TODO: We can't utilize caching here right now, so it's disabled, but it would be better if we did.
-    resolver = AstroidImportNameResolver(data_tracer, use_cache=False)
-    func_id = resolver.get_import_name_of_call(node)
+    resolver = CallNameResolver(data_tracer, use_cache=False)
+    func_id = resolver.resolve(node)
     func = import_object(func_id)
     func_interface = get_function_interface(func)
     kwargs = extract_call_arguments(node, func_interface, set_defaults)

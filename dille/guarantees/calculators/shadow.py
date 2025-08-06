@@ -50,7 +50,7 @@ def _get_shadow_dataset(context: GuaranteeCalculationContext):
     if hasattr(context.call_node, SHADOW_DS_KEY):
         shadow_dataset = getattr(context.call_node, SHADOW_DS_KEY)
     else:
-        func_id = context.name_resolver.get_import_name_of_call(context.call_node)
+        func_id = context.name_resolver.resolve(context.call_node)
         loader = get_loader_from_key(func_id)
         try:
             shadow_dataset: pandas.DataFrame = loader(context.call_node)
