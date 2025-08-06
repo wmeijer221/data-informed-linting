@@ -142,36 +142,36 @@ class CallNameResolver:
 
     def _identify_return_type(self, name: str) -> Sequence[str]:
         # Tries to load it using the final part as the loaded object (e.g., a function like pandas.read_csv)
+        name = map_to_public_alias(name)
+        import_parts = name.split(".")
+        module_name = ".".join(import_parts[:-1])
+        obj_name = import_parts[-1]
         try:
-            name = map_to_public_alias(name)
-            import_parts = name.split(".")
-            module_name = ".".join(import_parts[:-1])
-            obj_name = import_parts[-1]
             module = importlib.import_module(module_name)
             obj = getattr(module, obj_name)
-        except:
+        except (ImportError, AttributeError):
             obj = None
 
         # Tries to load it using the final two parts as the loaded objects (e.g., a function like pandas.DataFrame.dropna)
         if obj is None:
+            # TODO: This piece of code works just fine, but is messier than it should be.
+            # We remove the final bit as this will not be present in our public alias mapping.
+            name = name.split(".")
+            obj_name = name[-1]
+            name = ".".join(name[:-1])
+            name = map_to_public_alias(name)
+            # We then add the final bit again so we have the full name.
+            name = name + "." + obj_name
+            # Then we resolve the name
+            import_parts = name.split(".")
+            module_name = ".".join(import_parts[:-2])
+            obj_name = import_parts[-2]
+            obj_name2 = import_parts[-1]
             try:
-                # TODO: This piece of code works just fine, but is messier than it should be.
-                # We remove the final bit as this will not be present in our public alias mapping.
-                name = name.split(".")
-                obj_name = name[-1]
-                name = ".".join(name[:-1])
-                name = map_to_public_alias(name)
-                # We then add the final bit again so we have the full name.
-                name = name + "." + obj_name
-                # Then we resolve the name
-                import_parts = name.split(".")
-                module_name = ".".join(import_parts[:-2])
-                obj_name = import_parts[-2]
-                obj_name2 = import_parts[-1]
                 module = importlib.import_module(module_name)
                 obj = getattr(module, obj_name)
                 obj = getattr(obj, obj_name2)
-            except:
+            except (ImportError, AttributeError):
                 obj = None
 
         if obj is None:

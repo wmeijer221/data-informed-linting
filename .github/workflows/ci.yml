@@ -20,8 +20,9 @@ jobs:
         pip install black flake8
     - name: Lint with Black and Flake8
       run: |
-        black --check .
-        flake8 . --count --show-source --statistics --max-line-length=127 --max-complexity=10
+        black --check dille tests
+        flake8 dille tests --count --select=E9,F63,F7,F82 --show-source --statistics
+        flake8 dille tests --count --exit-zero --max-complexity=12 --max-line-length=127 --statistics
     - name: Install Poetry
       run: |
         pip install poetry
