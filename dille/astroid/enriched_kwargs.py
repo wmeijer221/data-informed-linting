@@ -49,18 +49,15 @@ class EnrichedKwargs(Kwargs):
         try:
             trace: DataTrace = self._data_tracer.get_trace(node)
         except Exception as ex:
-            raise DilleNotImplementedError(
-                "Resolving constant for type raised exception", node, ex)
+            raise DilleNotImplementedError("Resolving constant for type raised exception", node, ex)
         # Gets the related node of the latest assignment.
         properties = trace.get_properties_at(node)
         node = properties.get_node()
         # Filters supported.
         if not isinstance(node.parent, (astroid.Assign, astroid.AnnAssign)):
-            raise DilleNotImplementedError(
-                "Constants can only be extracted from assignments, not type", node.parent)
+            raise DilleNotImplementedError("Constants can only be extracted from assignments, not type", node.parent)
         if not isinstance(node.parent.value, astroid.Const):
-            raise DilleNotImplementedError(
-                "Extracting constant from type", node.parent.value)
+            raise DilleNotImplementedError("Extracting constant from type", node.parent.value)
         # Grabs the constant
         const = node.parent.value.value
         return const

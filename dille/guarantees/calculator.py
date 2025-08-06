@@ -110,7 +110,7 @@ class GuaranteeCalculator:
             self._data_tracer,
             guarantee,
             kwargs,
-            self._name_resolver
+            self._name_resolver,
         )
         try:
             prop = calculate(context)

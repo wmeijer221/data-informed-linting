@@ -24,8 +24,7 @@ class CallTracer:
     def __init__(self, data_tracer: DataTracer):
         self._data_tracer = data_tracer
         self._call_trace = SafeDict(default_value=list)
-        self._add_trace = AstroidCommandHelper(
-            self, command_prefix="_add_trace_for_")
+        self._add_trace = AstroidCommandHelper(self, command_prefix="_add_trace_for_")
         self._name_resolver = CallNameResolver(self._data_tracer)
 
     def _add_trace_for_call(self, call_node: astroid.Call):
@@ -97,8 +96,7 @@ class CallTracer:
         constructor = self.get_constructor_of(call_node)
         if constructor is None:
             return None
-        kwargs = extract_call_arguments_from_call(
-            constructor, self._data_tracer)
+        kwargs = extract_call_arguments_from_call(constructor, self._data_tracer)
         return kwargs
 
     def get_last_call_of_type(
@@ -134,8 +132,7 @@ class CallTracer:
         constructor = self.get_last_call_of_type(call_node, method_name)
         if constructor is None:
             return None
-        kwargs = extract_call_arguments_from_call(
-            constructor, self._data_tracer)
+        kwargs = extract_call_arguments_from_call(constructor, self._data_tracer)
         return kwargs
 
 
@@ -144,8 +141,7 @@ def _get_name_from_call(call_node: astroid.Call):
     current = call_node.func
     obj_name = list()
     # NOTE: We can make this assumption because of how we preprocess the code.
-    assert isinstance(current, (astroid.Name, astroid.Attribute)
-                      ), "failed sanity check"
+    assert isinstance(current, (astroid.Name, astroid.Attribute)), "failed sanity check"
     while isinstance(current, astroid.Attribute):
         obj_name.append(current.attrname)
         current = current.expr

@@ -1,4 +1,5 @@
 import astroid
+
 # import unittest
 
 import pylint.testutils
@@ -15,9 +16,9 @@ class TestConstantHelper(pylint.testutils.CheckerTestCase):
 
     # TODO: Enable this again when `test_get_constant_from_name_after_augassign` is reimplemented.
     # def setup_method(self):
-        # HACK: you should just inherit this thing, but multiple inheritance doesn't work.
-        # self.utest_testcase = unittest.TestCase()
-        # return super().setup_method()
+    # HACK: you should just inherit this thing, but multiple inheritance doesn't work.
+    # self.utest_testcase = unittest.TestCase()
+    # return super().setup_method()
 
     def test_get_constant_from_name_simple(self):
         source = """

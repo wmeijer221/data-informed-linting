@@ -29,8 +29,7 @@ class CallNameResolver:
         assert data_tracer is not None, "data_tracer cannot be none"
         self._data_tracer = data_tracer
         self._imports: Mapping[str, Sequence[astroid.Import]] | None = None
-        self.resolve = self._resolve_cached \
-            if use_cache else self._resolve
+        self.resolve = self._resolve_cached if use_cache else self._resolve
 
     def resolve(self, call: astroid.Call):
         raise Exception("This method must be overwritten in `__init__`")
@@ -41,32 +40,31 @@ class CallNameResolver:
         return res
 
     def _resolve(self, call: astroid.Call):
-        assert isinstance(call.func, (astroid.Attribute, astroid.Name)), \
-            "failed sanity check"
+        assert isinstance(call.func, (astroid.Attribute, astroid.Name)), "failed sanity check"
         func = call.func
         name = self._get_import_name_of_name(func)
         name = map_to_public_alias(name)
         return name
 
     def _get_import_name_of_name(self, named: astroid.Attribute | astroid.Name) -> str:
-        assert isinstance(named, (astroid.Name, astroid.Attribute)), \
-            "failed sanity check"
+        assert isinstance(named, (astroid.Name, astroid.Attribute)), "failed sanity check"
         module_parts = self._resolve_attribute_name(named)
         latest_import = self._get_latest_import(module_parts, named)
-        latest_assigned_value = self._get_latest_assigned_value(
-            module_parts, named)
+        latest_assigned_value = self._get_latest_assigned_value(module_parts, named)
 
         if latest_import is None and latest_assigned_value is None:
             raise DilleException(("Could not resolve name", named))
-        elif latest_import is not None and (latest_assigned_value is None or get_timestamp_from(latest_import) > get_timestamp_from(latest_assigned_value)):
+        elif latest_import is not None and (
+            latest_assigned_value is None
+            or get_timestamp_from(latest_import) > get_timestamp_from(latest_assigned_value)
+        ):
             # If import is the only thing, or if it happened after the last name assignment.
             module_name = ".".join(module_parts)
             return module_name
         else:
             # Either import_ is none at this point, meaning value must be not none, or
             # that the import happened before the name assignment.
-            module_name = self._resolve_from_latest_assign_value(
-                latest_assigned_value)
+            module_name = self._resolve_from_latest_assign_value(latest_assigned_value)
             suffix_parts = module_parts[1:]
             if len(suffix_parts) > 0:
                 module_name = module_name + "." + ".".join(module_parts[1:])
@@ -84,8 +82,7 @@ class CallNameResolver:
             name = self._identify_subscript_return_type(latest_assign_value)
             return name
         else:
-            raise DilleNotImplementedError(
-                "Resolve from latest assign value for type", latest_assign_value)
+            raise DilleNotImplementedError("Resolve from latest assign value for type", latest_assign_value)
 
     def _resolve_attribute_name(self, attribute: astroid.Attribute) -> str:
         parts = list()
@@ -119,10 +116,8 @@ class CallNameResolver:
         if trace is not None:
             properties = trace.get_properties_at(call)
             name = properties.get_node()
-            assert isinstance(
-                name, (astroid.Name, astroid.AssignName)), "failed sanity check"
-            assert isinstance(
-                name.parent, astroid.Assign), "failed sanity check"
+            assert isinstance(name, (astroid.Name, astroid.AssignName)), "failed sanity check"
+            assert isinstance(name.parent, astroid.Assign), "failed sanity check"
             value = name.parent.value
         return value
 
@@ -132,7 +127,7 @@ class CallNameResolver:
         current = call
         while not isinstance(current, astroid.Module):
             current = current.parent
-        assert isinstance(current, astroid.Module), 'failed sanity check'
+        assert isinstance(current, astroid.Module), "failed sanity check"
         imports = dict()
         for ele in current.body:
             # NOTE: we can limit this to imports as all scripts are preprocessed.
@@ -188,8 +183,7 @@ class CallNameResolver:
             signature = inspect.signature(obj)
             if signature.return_annotation is inspect.Signature.empty:
                 raise DilleException("Could not infer return type", name)
-            annotations = [ele.strip()
-                           for ele in signature.return_annotation.split("|")]
+            annotations = [ele.strip() for ele in signature.return_annotation.split("|")]
             return_types = set()
             for annotation in annotations:
                 # NOTE: Using `find_related_aliases` makes it impossible to resolve return types for anything library
@@ -203,8 +197,7 @@ class CallNameResolver:
             raise DilleException("Could not find return type", name)
         if len(return_types) > 1:
             # TODO: I haven't run into this case yet, but we should probably implement it.
-            raise DilleNotImplementedError(
-                "Support for multiple inferred return types", name)
+            raise DilleNotImplementedError("Support for multiple inferred return types", name)
 
         return_type = return_types[0]
         return return_type
@@ -212,15 +205,13 @@ class CallNameResolver:
     def _identify_subscript_return_type(self, subscript: astroid.Subscript):
         # NOTE: We can assume a subscript is always directly applied to an attribute or a named object,
         # as we preprocess the code.
-        assert isinstance(subscript.value, (astroid.Name,
-                          astroid.Attribute)), "failed sanity check"
+        assert isinstance(subscript.value, (astroid.Name, astroid.Attribute)), "failed sanity check"
         subscript_value_name = self._get_import_name_of_name(subscript.value)
         subscript_name = subscript_value_name + "." + "__getitem__"
         try:
             return_type = self._identify_return_type(subscript_name)
         except DilleException as ex:
-            logger.warning(
-                ("Failed inferring return type of subscript, returning value type instead", ex))
+            logger.warning(("Failed inferring return type of subscript, returning value type instead", ex))
             # TODO: We return the name of the object that we subscript on here, thus assuming that
             # the `__getitem__` method returns the same type of object as itself. This is obviously
             # wrong in the general case, but sort of works in our case as we implicitly assume dataframes

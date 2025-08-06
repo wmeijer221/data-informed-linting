@@ -72,11 +72,9 @@ class TestCallTracer(pylint.testutils.CheckerTestCase):
         tracer.add_trace(predict_call)
 
         with pytest.raises(NoSuchCallException):
-            call = tracer.get_last_call_of_type(
-                predict_call, "sklearn.svm.SVC.predict")
+            call = tracer.get_last_call_of_type(predict_call, "sklearn.svm.SVC.predict")
 
-        call = tracer.get_last_call_of_type(
-            predict_call, "sklearn.svm.SVC.fit")
+        call = tracer.get_last_call_of_type(predict_call, "sklearn.svm.SVC.fit")
         assert call == fit_call
 
         call = tracer.get_last_call_of_type(predict_call, "sklearn.svm.SVC")

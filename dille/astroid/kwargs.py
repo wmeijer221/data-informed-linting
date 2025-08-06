@@ -10,6 +10,7 @@ from dille.util.exceptions.dille_not_implemented import DilleNotImplementedError
 @dataclass
 class Kwarg:
     """Data class for a single kwarg."""
+
     value: Any
     is_default: bool = False
 
@@ -21,10 +22,10 @@ class Kwargs:
     """
     Data class that stores keyword arguments.
     """
+
     def __init__(self, kwargs: KwargMapping):
         self._kwargs = kwargs
-        assert all(isinstance(key, str) for key in kwargs.keys()), \
-            "kwargs must be string indexed"
+        assert all(isinstance(key, str) for key in kwargs.keys()), "kwargs must be string indexed"
 
     def _get_kwarg_as_value(self, key: str) -> Kwarg:
         kwarg = self._kwargs.get(key)
@@ -64,10 +65,7 @@ class Kwargs:
 
 
 def is_astroid_kwarg_entry(val):
-    _is_astroid_kwarg_entry = (
-        isinstance(val, astroid.NodeNG) or (
-            isinstance(val, Sequence) and
-            all(isinstance(ele, astroid.NodeNG) for ele in val)
-        )
+    _is_astroid_kwarg_entry = isinstance(val, astroid.NodeNG) or (
+        isinstance(val, Sequence) and all(isinstance(ele, astroid.NodeNG) for ele in val)
     )
     return _is_astroid_kwarg_entry

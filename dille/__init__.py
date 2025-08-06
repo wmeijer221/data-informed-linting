@@ -7,10 +7,7 @@ import sys
 from dille import plugin, config
 
 
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(levelname)s:%(name)s:%(lineno)d:%(message)s'
-)
+logging.basicConfig(level=logging.INFO, format="%(levelname)s:%(name)s:%(lineno)d:%(message)s")
 
 logger = logging.getLogger(__name__)
 

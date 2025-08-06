@@ -15,9 +15,9 @@ from typing import Tuple
 # as the overarching key is present in that one too, so there won't be any key clashes unless we support two packages
 # with the same name.
 
-DEFAULT_ALIAS_MAPPING_PATH = Path(__file__).parent.resolve()\
-    .joinpath('resources')\
-    .joinpath('internal_to_public_alias_mapping.json')
+DEFAULT_ALIAS_MAPPING_PATH = (
+    Path(__file__).parent.resolve().joinpath("resources").joinpath("internal_to_public_alias_mapping.json")
+)
 
 _internal_to_public_alias_mapping: Mapping | None = None
 _public_aliases: Set | None = None
@@ -26,11 +26,10 @@ _public_aliases: Set | None = None
 def reload_internal_to_public_alias_mapping(alias_mapping_path: Path = DEFAULT_ALIAS_MAPPING_PATH):
     """Reloads the global mapping with the provided path."""
     global _internal_to_public_alias_mapping, _public_aliases
-    with open(alias_mapping_path, 'r') as alias_mapping_file:
+    with open(alias_mapping_path, "r") as alias_mapping_file:
         j_data = alias_mapping_file.read()
         _internal_to_public_alias_mapping = json.loads(j_data)
-        _public_aliases = {key: set(value.values()) for key, value
-                           in _internal_to_public_alias_mapping.items()}
+        _public_aliases = {key: set(value.values()) for key, value in _internal_to_public_alias_mapping.items()}
 
 
 def get_internal_to_public_alias_mapping():
@@ -38,7 +37,6 @@ def get_internal_to_public_alias_mapping():
     Loads the global mapping if it wasn't yet,
     and returns the loaded mapping.
     """
-    global _internal_to_public_alias_mapping, _public_aliases
     if _internal_to_public_alias_mapping is None or _public_aliases is None:
         reload_internal_to_public_alias_mapping()
     return _internal_to_public_alias_mapping, _public_aliases
@@ -67,9 +65,7 @@ def is_public_alias(alias: str) -> bool:
 
 
 def map_to_public_alias(
-    internal_alias: str,
-    raise_on_missing_alias: bool = False,
-    ignore_when_already_public_alias: bool = True
+    internal_alias: str, raise_on_missing_alias: bool = False, ignore_when_already_public_alias: bool = True
 ) -> str:
     """
     Maps the provided internal alias onto the public one, if there

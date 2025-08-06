@@ -41,8 +41,7 @@ def extract_call_arguments(  # noqa: C901
     if interface.self is not None:
         int_self = call_node.func
         if not isinstance(int_self, astroid.Attribute):
-            raise DilleNotImplementedError(
-                "Extract self argument type", int_self)
+            raise DilleNotImplementedError("Extract self argument type", int_self)
         int_self = int_self.expr
         result[interface.self] = Kwarg(int_self)
 
