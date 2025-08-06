@@ -9,7 +9,6 @@ from functools import cache
 import pandas
 
 from dille.data_loading.rapid_csv import get_loader_from_key
-from dille.astroid.function_id import get_function_id_from_call
 from dille.util.exceptions.dille_exception import DilleException
 from dille.util.util import is_standard_object
 from dille.util.serialization.object_proxy import ObjectProxy
@@ -51,7 +50,7 @@ def _get_shadow_dataset(context: GuaranteeCalculationContext):
     if hasattr(context.call_node, SHADOW_DS_KEY):
         shadow_dataset = getattr(context.call_node, SHADOW_DS_KEY)
     else:
-        func_id = get_function_id_from_call(context.call_node)
+        func_id = context.name_resolver.get_import_name_of_call(context.call_node)
         loader = get_loader_from_key(func_id)
         try:
             shadow_dataset: pandas.DataFrame = loader(context.call_node)

@@ -1,10 +1,9 @@
 import astroid
 
-from dille.astroid.function_id import get_function_id_from_call
-from dille.astroid.function_interface import FunctionInterface, get_function_interface
+from dille.astroid.function_interface import FunctionInterface
 from dille.astroid.kwargs import Kwargs, Kwarg
-from dille.util.dynamic_imports import import_object
 from dille.util.exceptions.dille_not_implemented import DilleNotImplementedError
+
 
 # TODO: wrap this in a builder class and separate the different stages into separate methods.
 def extract_call_arguments(  # noqa: C901
@@ -49,12 +48,4 @@ def extract_call_arguments(  # noqa: C901
 
     kwargs = Kwargs(result)
 
-    return kwargs
-
-
-def extract_call_arguments_from_call(node: astroid.Call, set_defaults: bool = True) -> Kwargs:
-    func_id = get_function_id_from_call(node)
-    func = import_object(func_id)
-    func_interface = get_function_interface(func)
-    kwargs = extract_call_arguments(node, func_interface, set_defaults)
     return kwargs

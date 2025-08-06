@@ -2,28 +2,36 @@
 
 import astroid
 import pytest
+import pylint.testutils
 
 
 from dille.tracing.call_tracer import CallTracer, NoSuchCallException
+from dille.dataset_api_conflict_checker import DatasetApiConflictChecker
 
 
-class TestTestDatasetRead:
+class TestCallTracer(pylint.testutils.CheckerTestCase):
     """Class which test ChainIndexingPandasChecker."""
 
+    CHECKER_CLASS = DatasetApiConflictChecker
+
     def setup_method(self):
+        super().setup_method()
+
         self.script = """
-        import sklearn
+        import sklearn.svm
         svc = sklearn.svm.SVC()
         svc.fit(X, y)
         q = svc.predict(X1)
         """
 
-        self.body = astroid.parse(self.script).body
+        tree = astroid.parse(self.script)
+        self.body = tree.body
+        self.walk(tree)
 
     def test_assign_new_object(self):
         """Message should be added if there is a chain indexing on pandas dataframe."""
 
-        tracer = CallTracer(data_tracer=None)
+        tracer = CallTracer(data_tracer=self.checker._data_tracer)
         tracer.add_trace(self.body[1])
         call = self.body[2].value
         trace = tracer.get_trace(call)
@@ -33,7 +41,7 @@ class TestTestDatasetRead:
     def test_assign_new_call(self):
         """Message should be added if there is a chain indexing on pandas dataframe."""
 
-        tracer = CallTracer(data_tracer=None)
+        tracer = CallTracer(data_tracer=self.checker._data_tracer)
         con_call = self.body[1]
         tracer.add_trace(con_call)
         fit_call = self.body[2].value
@@ -44,7 +52,7 @@ class TestTestDatasetRead:
     def test_assign_new_call2(self):
         """Message should be added if there is a chain indexing on pandas dataframe."""
 
-        tracer = CallTracer(data_tracer=None)
+        tracer = CallTracer(data_tracer=self.checker._data_tracer)
         con_call = self.body[1]
         tracer.add_trace(con_call)
         fit_call = self.body[2].value
@@ -55,7 +63,7 @@ class TestTestDatasetRead:
         assert len(trace) == 3
 
     def test_get_last_call_of_type(self):
-        tracer = CallTracer(data_tracer=None)
+        tracer = CallTracer(data_tracer=self.checker._data_tracer)
         con_call = self.body[1]
         tracer.add_trace(con_call)
         fit_call = self.body[2].value
@@ -64,16 +72,18 @@ class TestTestDatasetRead:
         tracer.add_trace(predict_call)
 
         with pytest.raises(NoSuchCallException):
-            call = tracer.get_last_call_of_type(predict_call, "sklearn.svm.SVC.predict")
+            call = tracer.get_last_call_of_type(
+                predict_call, "sklearn.svm.SVC.predict")
 
-        call = tracer.get_last_call_of_type(predict_call, "sklearn.svm.SVC.fit")
+        call = tracer.get_last_call_of_type(
+            predict_call, "sklearn.svm.SVC.fit")
         assert call == fit_call
 
         call = tracer.get_last_call_of_type(predict_call, "sklearn.svm.SVC")
         assert call == con_call.value
 
     def test_get_constructor_of(self):
-        tracer = CallTracer(data_tracer=None)
+        tracer = CallTracer(data_tracer=self.checker._data_tracer)
         con_call = self.body[1]
         tracer.add_trace(con_call)
         fit_call = self.body[2].value

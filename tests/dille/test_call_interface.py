@@ -1,5 +1,5 @@
 import astroid
-import unittest
+# import unittest
 
 import pylint.testutils
 
@@ -13,30 +13,16 @@ class TestConstantHelper(pylint.testutils.CheckerTestCase):
 
     CHECKER_CLASS = DatasetApiConflictChecker
 
-    def setup_method(self):
+    # TODO: Enable this again when `test_get_constant_from_name_after_augassign` is reimplemented.
+    # def setup_method(self):
         # HACK: you should just inherit this thing, but multiple inheritance doesn't work.
-        self.utest_testcase = unittest.TestCase()
-        return super().setup_method()
+        # self.utest_testcase = unittest.TestCase()
+        # return super().setup_method()
 
     def test_get_constant_from_name_simple(self):
         source = """
+import sklearn.svm
 my_kernel = 'linear'
-svc = sklearn.svm.SVC(kernel=my_kernel)
-"""
-        tree = astroid.parse(source)
-        self.walk(tree)
-
-        dt: DataTracer = self.checker._data_tracer
-        call = tree.body[1].value
-        kwargs = extract_call_arguments_from_call(call, dt)
-        const = kwargs.get_const("kernel")
-
-        assert const == "linear"
-
-    def test_get_constant_from_name_after_reassign(self):
-        source = """
-my_kernel = 'linear'
-my_kernel = 'poly'
 svc = sklearn.svm.SVC(kernel=my_kernel)
 """
         tree = astroid.parse(source)
@@ -47,6 +33,23 @@ svc = sklearn.svm.SVC(kernel=my_kernel)
         kwargs = extract_call_arguments_from_call(call, dt)
         const = kwargs.get_const("kernel")
 
+        assert const == "linear"
+
+    def test_get_constant_from_name_after_reassign(self):
+        source = """
+import sklearn.svm
+my_kernel = 'linear'
+my_kernel = 'poly'
+svc = sklearn.svm.SVC(kernel=my_kernel)
+"""
+        tree = astroid.parse(source)
+        self.walk(tree)
+
+        dt: DataTracer = self.checker._data_tracer
+        call = tree.body[3].value
+        kwargs = extract_call_arguments_from_call(call, dt)
+        const = kwargs.get_const("kernel")
+
         assert const == "poly"
 
 
@@ -54,6 +57,7 @@ svc = sklearn.svm.SVC(kernel=my_kernel)
 # assignments are not traced in the datatracer, so it just skips them entirely.
 #     def test_get_constant_from_name_after_augassign(self):
 #         source = """
+# import sklearn.svm
 # my_kernel = 'lin'
 # my_kernel += 'ear'
 # svc = sklearn.svm.SVC(kernel=my_kernel)

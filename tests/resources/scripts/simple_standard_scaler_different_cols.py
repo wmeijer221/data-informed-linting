@@ -1,4 +1,4 @@
-import sklearn
+import sklearn.preprocessing
 import pandas
 
 df = pandas.read_csv(r"{data_path_0}")
