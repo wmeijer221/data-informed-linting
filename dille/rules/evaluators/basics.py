@@ -7,7 +7,7 @@ from pandas.api.types import is_numeric_dtype
 from scipy import stats
 
 from dille.rules.evaluator import RuleEvaluationContext
-from dille.tracing.enriched_kwargs import extract_call_arguments_from_call
+from dille.astroid.enriched_kwargs import extract_call_arguments_from_call
 from dille.util.rules import dataframe_rule
 from dille.util.exceptions.dille_not_implemented import DilleNotImplementedError
 

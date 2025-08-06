@@ -10,7 +10,7 @@ from dille.definitions.prerequisites.parameter_prerequisite import (
 )
 from dille.tracing.call_tracer import CallTracer
 from dille.tracing.data_tracer import DataTracer
-from dille.tracing.enriched_kwargs import extract_call_arguments_from_call, EnrichedKwargs
+from dille.astroid.enriched_kwargs import extract_call_arguments_from_call, EnrichedKwargs
 from dille.util.exceptions.dille_exception import DilleException
 
 # TODO: The naming `set` and `set to` etc. is inconsistent across this script and the definitions.

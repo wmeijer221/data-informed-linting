@@ -3,7 +3,7 @@ import numpy
 
 from dille.guarantees.calculator import GuaranteeCalculationContext
 from dille.guarantees.calculators.util import get_target_from_previous_or_self
-from dille.tracing.enriched_kwargs import extract_call_arguments_from_call
+from dille.astroid.enriched_kwargs import extract_call_arguments_from_call
 
 
 def _get_feature_range(context: GuaranteeCalculationContext) -> Number:

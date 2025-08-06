@@ -5,7 +5,7 @@ import pylint.testutils
 
 from dille.dataset_api_conflict_checker import DatasetApiConflictChecker
 from dille.tracing.data_tracer import DataTracer
-from dille.tracing.enriched_kwargs import extract_call_arguments_from_call
+from dille.astroid.enriched_kwargs import extract_call_arguments_from_call
 
 
 class TestConstantHelper(pylint.testutils.CheckerTestCase):

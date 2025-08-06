@@ -13,7 +13,7 @@ from dille.util.exceptions.dille_not_implemented import DilleNotImplementedError
 
 logger = logging.getLogger(__name__)
 
-# TODO: Move this to dille.astroid
+
 class EnrichedKwargs(Kwargs):
     """
     Wrapper class for `Kwargs` that enriches its functionality by using
