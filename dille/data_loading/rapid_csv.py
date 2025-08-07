@@ -3,22 +3,20 @@ import logging
 from pathlib import Path
 from io import StringIO
 
-import astroid
 import pandas as pd
 
+from dille.astroid.kwargs import Kwargs
 from dille.config import ConfigKeys, get_setting
 from dille.data_loading.sampling.rapid_csv_sampler import RapidCsvSampler
 
 
+LoaderMethod = Callable[[Kwargs], pd.DataFrame]
+
 logger = logging.getLogger(__name__)
 
 
-def pandas_read_csv(call_node: astroid.Call) -> pd.DataFrame:
-    arg_options = ["filepath_or_buffer"]
-    args = [arg.value for arg in call_node.args]
-    kwargs = {kw.arg: kw.value.value for kw in call_node.keywords}
-
-    filepath = kwargs[arg_options[0]] if len(args) == 0 else args[0]
+def pandas_read_csv(kwargs: Kwargs) -> pd.DataFrame:
+    filepath = kwargs.get_const(key="filepath_or_buffer")
     filepath = Path(filepath).absolute()
 
     rapid_csv = RapidCsvSampler(filepath, with_header=True)
@@ -42,8 +40,8 @@ def pandas_read_csv(call_node: astroid.Call) -> pd.DataFrame:
     return df
 
 
-__SUPPORTED_RAPID_CSV: Mapping[str, Callable[[astroid.Call], pd.DataFrame]] = {"pandas.read_csv": pandas_read_csv}
+__SUPPORTED_RAPID_CSV: Mapping[str, LoaderMethod] = {"pandas.read_csv": pandas_read_csv}
 
 
-def get_loader_from_key(key: str) -> Callable[[astroid.Call], pd.DataFrame]:
+def get_loader_from_key(key: str) -> LoaderMethod:
     return __SUPPORTED_RAPID_CSV[key]
