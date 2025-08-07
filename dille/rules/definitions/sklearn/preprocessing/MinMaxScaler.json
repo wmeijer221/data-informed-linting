@@ -82,8 +82,8 @@
                             "description": "If input is a pandas DataFrame, feature names are preserved in output. Requires consistent column order between fit and transform calls.",
                             "variables": {
                                 "other": [
-                                    "sklearn.preprocessing.StandardScaler.fit",
-                                    "sklearn.preprocessing.StandardScaler.fit_transform"
+                                    "sklearn.preprocessing.MinMaxScaler.fit",
+                                    "sklearn.preprocessing.MinMaxScaler.fit_transform"
                                 ],
                                 "other_target": "X"
                             }
@@ -95,8 +95,8 @@
                             "evaluator_function": "dille.rules.evaluators.sklearn_standard_scaler.mean_and_variance_are_similar",
                             "variables": {
                                 "other": [
-                                    "sklearn.preprocessing.StandardScaler.fit",
-                                    "sklearn.preprocessing.StandardScaler.fit_transform"
+                                    "sklearn.preprocessing.MinMaxScaler.fit",
+                                    "sklearn.preprocessing.MinMaxScaler.fit_transform"
                                 ],
                                 "other_target": "X",
                                 "min_p_value": 0.05

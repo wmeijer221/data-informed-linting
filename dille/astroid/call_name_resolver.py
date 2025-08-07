@@ -75,12 +75,10 @@ class CallNameResolver:
             module_name = ".".join(module_parts)
             return module_name
         else:
-            # Either import_ is none at this point, meaning value must be not none, or
-            # that the import happened before the name assignment.
+            # Either the latest_import is none at this point, meaning value must be not
+            # none, or the import happened before the name assignment.
             module_name = self._resolve_from_latest_assign_value(latest_assigned_value)
-            suffix_parts = module_parts[1:]
-            if len(suffix_parts) > 0:
-                module_name = module_name + "." + ".".join(module_parts[1:])
+            module_name = ".".join((module_name, *module_parts[1:]))
             return module_name
 
     def _resolve_from_latest_assign_value(self, latest_assign_value: astroid.NodeNG):
@@ -153,7 +151,7 @@ class CallNameResolver:
                 imports[import_name].append(ele)
         self._imports = imports
 
-    def _identify_return_type(self, name: str) -> Sequence[str]:
+    def _identify_return_type(self, name: str) -> str:
         # Tries to replace the provided name with its respective public
         # alias by iterating over the different prefixes.
         name_parts = name.split(".")
@@ -182,17 +180,25 @@ class CallNameResolver:
             return name
 
         # When it's a regular method, it resolves the return type
-        signature = inspect.signature(obj)
+        try:
+            signature = inspect.signature(obj)
+        except ValueError:
+            # When it cannot find a signature (e.g., builtins), it'll raise a ValueError.
+            return name
         if signature.return_annotation is inspect.Signature.empty:
-            # TODO: Make an assumption here? e.g., that it returns the type of the object itself,
-            # like we do with subscripts?
-            raise DilleException("Could not infer return type", name)
+            return name
 
         # Parses the return type annotation names to their full type names.
         annotations = signature.return_annotation.split("|")
         annotations = [ele.strip() for ele in annotations]
         return_types = set()
         for annotation in annotations:
+            if name.startswith('pandas') and annotation == 'Self':
+                # TODO: Pandas uses `Self` to indicate that the return type
+                # is exactly the same as the object on which a method is called.
+                # We should have a more robust method for this, but we currently just
+                # support this as an edge case.
+                annotation =  name.split(".")[-2]
             # NOTE: Using `find_related_aliases` makes it impossible to resolve return types for anything library
             # that we don't support in Dille, however, we only use name inference to identify guarantees and rules
             # anyways, so we don't need anything more detailed/precise.
@@ -201,7 +207,7 @@ class CallNameResolver:
         return_types = list(return_types)
 
         if len(return_types) == 0:
-            raise DilleException("Could not find return type", name)
+            return name
         if len(return_types) > 1:
             # TODO: I haven't run into this case yet, but we should probably implement it.
             # This does trigger when we do not restrict the `internal_to_public_alias_mapping.json`
@@ -226,4 +232,9 @@ class CallNameResolver:
             # wrong in the general case, but sort of works in our case as we implicitly assume dataframes
             # and series are the same thing, and subscripts on dataframes/series return dataframes/series.
             return subscript_value_name
+        if return_type.endswith("__getitem__"):
+            # This happens when we can't get type hints for the return type of a subscript,
+            # however, the type `__get_item__` is also ALWAYS incorrect, so we just strip it
+            # and assume the subscript return the type of the thing that was called.
+            return_type = ".".join(return_type.split(".")[:-1])
         return return_type
