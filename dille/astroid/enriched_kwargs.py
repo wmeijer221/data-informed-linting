@@ -2,8 +2,7 @@ import logging
 
 import astroid
 
-from dille.astroid.kwargs import Kwargs, KwargMapping
-from dille.astroid.call_arguments import extract_call_arguments
+from dille.astroid.kwargs import Kwargs, KwargMapping, extract_call_arguments
 from dille.astroid.call_name_resolver import CallNameResolver
 from dille.astroid.function_interface import get_function_interface
 from dille.tracing.data_tracer import DataTracer, DataTrace
