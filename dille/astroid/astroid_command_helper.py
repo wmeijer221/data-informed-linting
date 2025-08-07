@@ -1,6 +1,6 @@
 import astroid
 
-from dille.util.command_helper.command_helper import CommandHelper
+from dille.util.command_helper import CommandHelper
 
 
 class AstroidCommandHelper(CommandHelper):

@@ -9,7 +9,7 @@ from dille.astroid.name import resolve_named_object
 from dille.astroid.node_timestamp import get_timestamp_from
 from dille.tracing.data_tracer import DataTracer
 from dille.astroid.enriched_kwargs import extract_call_arguments_from_call, EnrichedKwargs
-from dille.util.command_helper.astroid_command_helper import AstroidCommandHelper
+from dille.astroid.astroid_command_helper import AstroidCommandHelper
 from dille.exceptions.dille_exception import DilleException
 from dille.util.dicts.safe_dict import SafeDict
 

@@ -9,7 +9,7 @@ from dille.guarantees.calculator import GuaranteeCalculator, GuaranteeRequest
 from dille.tracing.data_tracer import DataTracer, DataTrace
 from dille.tracing.call_tracer import CallTracer
 from dille.astroid.name import resolve_named_object, SUBSCRIPT_NAME_FORMAT
-from dille.util.command_helper.astroid_command_helper import AstroidCommandHelper
+from dille.astroid.astroid_command_helper import AstroidCommandHelper
 from dille.exceptions.dille_not_implemented import DilleNotImplementedError
 from dille.exceptions.dille_exception import DilleException
 

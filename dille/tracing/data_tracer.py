@@ -7,7 +7,7 @@ import astroid
 # TODO: remove the use of `SUBSCRIPT_NAME_FORMAT` here and move the formatting to the name module `name` instead.
 from dille.astroid.name import resolve_named_object, SUBSCRIPT_NAME_FORMAT
 from dille.astroid.node_timestamp import get_timestamp_from
-from dille.util.command_helper.astroid_command_helper import AstroidCommandHelper
+from dille.astroid.astroid_command_helper import AstroidCommandHelper
 from dille.exceptions.dille_not_implemented import DilleNotImplementedError
 from dille.properties.property_container import PropertyContainer
 
