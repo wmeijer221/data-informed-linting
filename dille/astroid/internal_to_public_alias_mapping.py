@@ -57,8 +57,15 @@ def try_map_to_public_alias(internal_alias: str) -> Tuple[bool, str]:
 
 
 def is_public_alias(alias: str) -> bool:
+    """
+    Returns true when the alias is in our known list of
+    public aliases. If we do not track the passed library,
+    we will assume it is the public alias already.
+    """
     root = alias.split(".")[0]
     _, public_aliases = get_internal_to_public_alias_mapping()
+    if root not in public_aliases:
+        return True
     public_aliases = public_aliases[root]
     is_public = alias in public_aliases
     return is_public

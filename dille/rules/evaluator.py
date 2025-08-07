@@ -63,10 +63,6 @@ class RuleEvaluator:
         try:
             func_id = self._name_resolver.resolve(call_node)
         except Exception as ex:
-            # TODO: This happens when e.g., the varable that's being called was
-            # assigned from a subscript earlier. e.g., `x = df['x']; x.head()`.
-            # it will try to resolve the method name from the subscript, which
-            # obviously doesn't work.
             # NOTE: Yes, this should be a tuple.
             logger.error(("Failed resolving function ID for call node", call_node, ex))
             return []

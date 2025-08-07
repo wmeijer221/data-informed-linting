@@ -1,19 +1,31 @@
 from collections.abc import Mapping, Sequence
 from functools import cache
-import importlib
 import inspect
 import logging
 
 import astroid
 
 from dille.astroid.node_timestamp import get_timestamp_from
-from dille.astroid.internal_to_public_alias_mapping import map_to_public_alias, find_related_aliases
+from dille.astroid.internal_to_public_alias_mapping import (
+    map_to_public_alias,
+    find_related_aliases,
+    try_map_to_public_alias,
+    is_public_alias,
+)
 from dille.tracing.data_tracer import DataTracer
 from dille.exceptions.dille_exception import DilleException
 from dille.exceptions.dille_not_implemented import DilleNotImplementedError
+from dille.util.dynamic_imports import import_object
 
 
 logger = logging.getLogger(__name__)
+
+# TODO: In some cases, when we fail to resolve a (sub-)name, we return the name
+# that we tried to resolve itself (e.g., when we can't resolve subscript return types,
+# or when the dynamic import fails), and in other cases we don't (e.g., when the return
+# signature is empty). We should probably have a uniform means of dealing with these
+# cases. Probably to just return the name itself in all cases. It's less accurate,
+# but at least we've got something to work with then.
 
 
 class CallNameResolver:
@@ -53,7 +65,8 @@ class CallNameResolver:
         latest_assigned_value = self._get_latest_assigned_value(module_parts, named)
 
         if latest_import is None and latest_assigned_value is None:
-            raise DilleException(("Could not resolve name", named))
+            name = ".".join(module_parts)
+            return name
         elif latest_import is not None and (
             latest_assigned_value is None
             or get_timestamp_from(latest_import) > get_timestamp_from(latest_assigned_value)
@@ -141,62 +154,58 @@ class CallNameResolver:
         self._imports = imports
 
     def _identify_return_type(self, name: str) -> Sequence[str]:
-        # Tries to load it using the final part as the loaded object (e.g., a function like pandas.read_csv)
-        name = map_to_public_alias(name)
-        import_parts = name.split(".")
-        module_name = ".".join(import_parts[:-1])
-        obj_name = import_parts[-1]
+        # Tries to replace the provided name with its respective public
+        # alias by iterating over the different prefixes.
+        name_parts = name.split(".")
+        for i in range(len(name_parts), 0, -1):
+            sub_module = ".".join(name_parts[:i])
+            success, alias = try_map_to_public_alias(sub_module)
+            if success or is_public_alias(sub_module):
+                name = ".".join((alias, *name_parts[i:]))
+                break
+
+        # Imports said object.
         try:
-            module = importlib.import_module(module_name)
-            obj = getattr(module, obj_name)
-        except (ImportError, AttributeError):
-            obj = None
+            obj = import_object(name)
+        except ImportError as ex:
+            # NOTE: This will cause trouble when the root of the call we're resolving
+            # executes said call on the return type of the current name; i.e.,
+            # `x = module.function(); y = x.f()`, resolving to `module.function.f`,
+            # which is incorrect when `module.function` returns ANYTHING else.
+            logger.warning(("Could not resolve method return type", name, ex))
+            return name
 
-        # Tries to load it using the final two parts as the loaded objects (e.g., a function like pandas.DataFrame.dropna)
-        if obj is None:
-            # TODO: This piece of code works just fine, but is messier than it should be.
-            # We remove the final bit as this will not be present in our public alias mapping.
-            name = name.split(".")
-            obj_name = name[-1]
-            name = ".".join(name[:-1])
-            name = map_to_public_alias(name)
-            # We then add the final bit again so we have the full name.
-            name = name + "." + obj_name
-            # Then we resolve the name
-            import_parts = name.split(".")
-            module_name = ".".join(import_parts[:-2])
-            obj_name = import_parts[-2]
-            obj_name2 = import_parts[-1]
-            try:
-                module = importlib.import_module(module_name)
-                obj = getattr(module, obj_name)
-                obj = getattr(obj, obj_name2)
-            except (ImportError, AttributeError):
-                obj = None
+        # Figures out the return type based on that, depending
+        # on whether it's a class/constructor or a regular method.
+        if inspect.isclass(obj):
+            # When it's a class/constructor, it's the name itself
+            return name
 
-        if obj is None:
-            raise Exception("Could not resolve method return type", name)
-        is_class = inspect.isclass(obj)
-        if is_class:
-            return_types = [name]
-        else:
-            signature = inspect.signature(obj)
-            if signature.return_annotation is inspect.Signature.empty:
-                raise DilleException("Could not infer return type", name)
-            annotations = [ele.strip() for ele in signature.return_annotation.split("|")]
-            return_types = set()
-            for annotation in annotations:
-                # NOTE: Using `find_related_aliases` makes it impossible to resolve return types for anything library
-                # that we don't support in Dille, however, we only use name inference to identify guarantees and rules
-                # anyways, so we don't need anything more detailed/precise.
-                related_aliases = find_related_aliases(annotation)
-                return_types.update(related_aliases)
-            return_types = list(return_types)
+        # When it's a regular method, it resolves the return type
+        signature = inspect.signature(obj)
+        if signature.return_annotation is inspect.Signature.empty:
+            # TODO: Make an assumption here? e.g., that it returns the type of the object itself,
+            # like we do with subscripts?
+            raise DilleException("Could not infer return type", name)
+
+        # Parses the return type annotation names to their full type names.
+        annotations = signature.return_annotation.split("|")
+        annotations = [ele.strip() for ele in annotations]
+        return_types = set()
+        for annotation in annotations:
+            # NOTE: Using `find_related_aliases` makes it impossible to resolve return types for anything library
+            # that we don't support in Dille, however, we only use name inference to identify guarantees and rules
+            # anyways, so we don't need anything more detailed/precise.
+            related_aliases = find_related_aliases(annotation)
+            return_types.update(related_aliases)
+        return_types = list(return_types)
 
         if len(return_types) == 0:
             raise DilleException("Could not find return type", name)
         if len(return_types) > 1:
             # TODO: I haven't run into this case yet, but we should probably implement it.
+            # This does trigger when we do not restrict the `internal_to_public_alias_mapping.json`
+            # to only include types we support in Dille.
             raise DilleNotImplementedError("Support for multiple inferred return types", name)
 
         return_type = return_types[0]

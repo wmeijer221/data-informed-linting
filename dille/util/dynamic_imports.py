@@ -2,6 +2,11 @@ import importlib
 
 
 def import_object(dotted_path: str):
+    """
+    Imports an object without assuming what parts are modules and are entities
+    inside that module; i.e., it is able to load a class from some module, and
+    then load a particular method within that class.
+    """
     parts = dotted_path.split(".")
 
     # Try progressively longer module names from left to right
@@ -21,7 +26,7 @@ def import_object(dotted_path: str):
     for attr in attr_path:
         try:
             obj = getattr(obj, attr)
-        except AttributeError:
-            raise ImportError(f"Attribute '{attr}' not found in '{obj}'")
+        except AttributeError as ex:
+            raise ImportError(f"Attribute '{attr}' not found in '{obj}'", ex)
 
     return obj
