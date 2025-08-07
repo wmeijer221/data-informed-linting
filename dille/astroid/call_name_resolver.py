@@ -9,8 +9,8 @@ import astroid
 from dille.astroid.node_timestamp import get_timestamp_from
 from dille.astroid.internal_to_public_alias_mapping import map_to_public_alias, find_related_aliases
 from dille.tracing.data_tracer import DataTracer
-from dille.util.exceptions.dille_exception import DilleException
-from dille.util.exceptions.dille_not_implemented import DilleNotImplementedError
+from dille.exceptions.dille_exception import DilleException
+from dille.exceptions.dille_not_implemented import DilleNotImplementedError
 
 
 logger = logging.getLogger(__name__)

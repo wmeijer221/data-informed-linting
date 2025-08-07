@@ -2,7 +2,7 @@ from typing import Any
 import logging
 
 from dille.guarantees.calculator import GuaranteeCalculationContext
-from dille.util.exceptions.dille_not_implemented import DilleNotImplementedError
+from dille.exceptions.dille_not_implemented import DilleNotImplementedError
 
 logger = logging.getLogger(__name__)
 

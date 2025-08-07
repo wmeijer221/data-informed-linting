@@ -2,7 +2,7 @@ import astroid
 
 from dille.astroid.function_interface import FunctionInterface
 from dille.astroid.kwargs import Kwargs, Kwarg
-from dille.util.exceptions.dille_not_implemented import DilleNotImplementedError
+from dille.exceptions.dille_not_implemented import DilleNotImplementedError
 
 
 # TODO: wrap this in a builder class and separate the different stages into separate methods.

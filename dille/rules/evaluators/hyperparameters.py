@@ -6,7 +6,7 @@ import astroid
 
 from dille.rules.evaluator import RuleEvaluationContext
 from dille.astroid.enriched_kwargs import extract_call_arguments_from_call
-from dille.util.rules import dataframe_rule
+from dille.rules.decorators import dataframe_rule
 
 
 def parameter_must_be_specified(context: RuleEvaluationContext) -> bool:

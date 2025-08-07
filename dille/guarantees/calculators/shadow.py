@@ -9,8 +9,8 @@ from functools import cache
 import pandas
 
 from dille.data_loading.rapid_csv import get_loader_from_key
-from dille.util.exceptions.dille_exception import DilleException
-from dille.util.util import is_standard_object
+from dille.exceptions.dille_exception import DilleException
+from dille.util.typing import is_standard_object
 from dille.util.serialization.object_proxy import ObjectProxy
 from dille.guarantees.calculator import GuaranteeCalculationContext
 from dille.guarantees.calculators.shadow_properties.annotations import IS_PROP_CALCULATOR_FLAG

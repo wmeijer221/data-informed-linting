@@ -8,7 +8,7 @@ import astroid
 from dille.astroid.name import resolve_named_object, SUBSCRIPT_NAME_FORMAT
 from dille.astroid.node_timestamp import get_timestamp_from
 from dille.util.command_helper.astroid_command_helper import AstroidCommandHelper
-from dille.util.exceptions.dille_not_implemented import DilleNotImplementedError
+from dille.exceptions.dille_not_implemented import DilleNotImplementedError
 from dille.properties.property_container import PropertyContainer
 
 logger = logging.getLogger(__name__)

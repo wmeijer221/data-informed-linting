@@ -3,7 +3,7 @@ from typing import Tuple
 
 import astroid
 
-from dille.util.exceptions.dille_not_implemented import DilleNotImplementedError
+from dille.exceptions.dille_not_implemented import DilleNotImplementedError
 
 
 SUBSCRIPT_NAME_FORMAT = "[{}]"

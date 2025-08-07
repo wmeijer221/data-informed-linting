@@ -1,7 +1,7 @@
 from collections.abc import Mapping
 
 from dille.guarantees.guarantee import Guarantee
-from dille.util.read_only_dict import ReadOnlyDict
+from dille.util.dicts.read_only_dict import ReadOnlyDict
 from dille.util.json_directory_reader import DirectoryReader
 from dille.definitions.definition_loader_per_api_endpoint import DefinitionLoaderPerAPIEndpoint
 

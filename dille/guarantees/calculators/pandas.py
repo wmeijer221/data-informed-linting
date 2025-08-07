@@ -8,7 +8,7 @@ from pandas.api.types import is_numeric_dtype
 
 from dille.guarantees.calculator import GuaranteeCalculationContext
 from dille.guarantees.calculators.basics import inherit_property
-from dille.util.exceptions.dille_not_implemented import DilleNotImplementedError
+from dille.exceptions.dille_not_implemented import DilleNotImplementedError
 from dille.util.stats import safe_is_nan
 
 

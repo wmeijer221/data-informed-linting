@@ -9,7 +9,7 @@ from typing import Any
 
 import toml
 
-from dille.util.read_only_dict import ReadOnlyDict, to_read_only_dict
+from dille.util.dicts.read_only_dict import ReadOnlyDict, to_read_only_dict
 
 
 _logger = logging.getLogger(__name__)

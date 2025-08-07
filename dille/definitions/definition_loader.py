@@ -7,7 +7,7 @@ from typing import TypeVar, Type, Optional
 
 from dille.definitions.definition import Definition
 from dille.util.json_directory_reader import DirectoryReader
-from dille.util.safe_dict import SafeDict
+from dille.util.dicts.safe_dict import SafeDict
 from dille.definitions.definition_id_builder import DefintionIDBuilder
 
 

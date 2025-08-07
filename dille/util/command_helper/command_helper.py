@@ -5,7 +5,7 @@ import inspect
 
 import logging
 
-from dille.util.exceptions.dille_exception import DilleException
+from dille.exceptions.dille_exception import DilleException
 
 
 logger = logging.getLogger(__name__)

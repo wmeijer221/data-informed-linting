@@ -8,7 +8,7 @@ import regex as re
 
 from dille.dataset_api_conflict_checker import DatasetApiConflictChecker
 from dille.util.json_directory_reader import DirectoryReader
-from dille.util.exceptions.dille_not_implemented import DilleNotImplementedError
+from dille.exceptions.dille_not_implemented import DilleNotImplementedError
 
 from tests.resources.resource_management import load_data_based_script_as_ast
 from tests.util.capture_log_handler import CaptureErrorHandler

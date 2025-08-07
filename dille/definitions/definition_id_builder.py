@@ -1,4 +1,4 @@
-from dille.util.safe_dict import SafeDict
+from dille.util.dicts.safe_dict import SafeDict
 
 
 def _to_acr(word: str) -> str:
