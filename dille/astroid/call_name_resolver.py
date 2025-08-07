@@ -193,12 +193,12 @@ class CallNameResolver:
         annotations = [ele.strip() for ele in annotations]
         return_types = set()
         for annotation in annotations:
-            if name.startswith('pandas') and annotation == 'Self':
+            if name.startswith("pandas") and annotation == "Self":
                 # TODO: Pandas uses `Self` to indicate that the return type
                 # is exactly the same as the object on which a method is called.
                 # We should have a more robust method for this, but we currently just
                 # support this as an edge case.
-                annotation =  name.split(".")[-2]
+                annotation = name.split(".")[-2]
             # NOTE: Using `find_related_aliases` makes it impossible to resolve return types for anything library
             # that we don't support in Dille, however, we only use name inference to identify guarantees and rules
             # anyways, so we don't need anything more detailed/precise.
@@ -208,7 +208,7 @@ class CallNameResolver:
 
         if len(return_types) == 0:
             return name
-        if len(return_types) > 1:
+        elif len(return_types) > 1:
             # TODO: I haven't run into this case yet, but we should probably implement it.
             # This does trigger when we do not restrict the `internal_to_public_alias_mapping.json`
             # to only include types we support in Dille.
