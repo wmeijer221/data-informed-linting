@@ -65,7 +65,7 @@ class GuaranteeCalculator:
         # Find method guarantees
         func_id = self._name_resolver.resolve(request.call_node)
         if func_id not in self._guarantees:
-            raise GuaranteeCalculationException("Could not find any guarantees", request)
+            raise GuaranteeCalculationException(f"Could not find any guarantee definitions for '{func_id}'", request)
         guarantees = self._guarantees[func_id]
 
         # Find relevant guarantee
@@ -87,7 +87,7 @@ class GuaranteeCalculator:
             if self._prerequisite_evaluator.meets_constructor_set_to_requirement(ele, request.call_node)
         ]
         if len(guarantees) == 0:
-            raise GuaranteeCalculationException("Could not find any guarantees", request)
+            raise GuaranteeCalculationException(f"Could not find any applicable guarantees for '{func_id}'", request)
         if len(guarantees) > 1:
             raise GuaranteeCalculationException("Found multiple guarantees", request)
         guarantee = guarantees[0]
