@@ -51,6 +51,9 @@ class DatasetApiConflictCheckerConfig:
             assert self.precomputed_properties_path is not None
         logger.info(self)
 
+# TODO: dil-experimentation implements a series of `ast.NodeTransformer`s, we should consider integrating this
+# with dille, such that it preprocesses the tree in the visit_module method, maps new nodes onto old nodes,
+# analyzes the new AST, and reports any issues on that with respect to the old node.
 
 class DatasetApiConflictChecker(BaseChecker):
     """
