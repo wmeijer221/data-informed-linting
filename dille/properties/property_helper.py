@@ -230,8 +230,8 @@ class PropertyHelper:
                 context.column_name == ele.value for ele in subscript_node.slice.elts
             ), "Specified column is not present in slice."
             column = context.column_name
-        elif isinstance(subscript_node.slice, astroid.List) and context.column_name is None and len(subscript_node.slice) == 1:
-            column = subscript_node.slice[0]
+        elif isinstance(subscript_node.slice, astroid.List) and context.column_name is None and len(subscript_node.slice.elts) == 1:
+            column = subscript_node.slice.elts[0]
             if not isinstance(column, astroid.Const):
                 raise DilleNotImplementedError("Singleton slice element is not a Const", subscript_node.slice)
             column = column.value
