@@ -347,6 +347,10 @@ def always_fails(_: RuleEvaluationContext) -> bool:
     return False
 
 
+def always_passes(_: RuleEvaluationContext) -> bool:
+    return True
+
+
 def not_implemented_yet(context_: RuleEvaluationContext) -> bool:
     logger.warning(
         f"Evaluating rule {context_.rule.id}, which has no implemented evaluator yet.")

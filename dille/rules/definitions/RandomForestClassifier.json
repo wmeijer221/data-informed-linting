@@ -39,26 +39,57 @@
                         {
                             "rule_name": "Invalid max depth hyperparameter",
                             "importance": "Critical",
-                            "description": "`max_depth` must be greater than 0.",
-                            "evaluator_function": "dille.rules.evaluators.hyperparameters.hyperparameter_must_be_greater_than",
+                            "description": "`max_depth` must be greater than 0 or None",
                             "source": "scikit-learn",
+                            "evaluator_function": "dille.rules.evaluators.basics.stub",
                             "variables": {
-                                "__comment": "TODO: None is also a valid setting.",
-                                "threshold": 0,
-                                "parameter": "max_depth"
-                            }
+                                "operator": "or"
+                            },
+                            "sub_rules": [
+                                {
+                                    "evaluator_function": "dille.rules.evaluators.hyperparameters.hyperparameter_must_be_greater_than",
+                                    "variables": {
+                                        "threshold": 0,
+                                        "parameter": "max_depth"
+                                    }
+                                },
+                                {
+                                    "evaluator_function": "dille.rules.evaluators.hyperparameters.always_fails",
+                                    "without_constructor_parameter": {
+                                        "max_depth": null
+                                    }
+                                }
+                            ]
                         },
                         {
                             "rule_name": "Invalid min samples split hyperparameter",
                             "importance": "Critical",
                             "description": "`min_samples_split` must be greater than 0.",
-                            "evaluator_function": "dille.rules.evaluators.hyperparameters.hyperparameter_must_be_greater_than",
+                            "evaluator_function": "dille.rules.evaluators.basics.stub",
                             "source": "scikit-learn",
                             "variables": {
-                                "__comment": "TODO: A float in [0, 1] is also a valid setting.",
-                                "threshold": 0,
-                                "parameter": "min_samples_split"
-                            }
+                                "operator": "or"
+                            },
+                            "sub_rules": [
+                                {
+                                    "evaluator_function": "dille.rules.evaluators.hyperparameters.hyperparameter_must_be_greater_than",
+                                    "variables": {
+                                        "threshold": 0,
+                                        "parameter": "min_samples_split"
+                                    }
+                                },
+                                {
+                                    "evaluator_function": "dille.rules.evaluators.hyperparameters.hyperparameter_must_be_between",
+                                    "variables": {
+                                        "bounds": [
+                                            0,
+                                            1
+                                        ],
+                                        "parameter": "min_samples_split",
+                                        "inclusive": true
+                                    }
+                                }
+                            ]
                         },
                         {
                             "rule_name": "Invalid min weight fraction leaf hyperparameter",
@@ -67,7 +98,6 @@
                             "evaluator_function": "dille.rules.evaluators.hyperparameters.hyperparameter_must_be_between",
                             "source": "scikit-learn",
                             "variables": {
-                                "__comment": "TODO: A float in [0, 1] is also a valid setting.",
                                 "bounds": [
                                     0,
                                     1
@@ -83,7 +113,6 @@
                             "evaluator_function": "dille.rules.evaluators.hyperparameters.no_hyperparameter_incompatibility",
                             "source": "scikit-learn",
                             "variables": {
-                                "__comment": "This can also be None",
                                 "expected_hyperparameters": {
                                     "max_features": [
                                         "sqrt",
@@ -97,13 +126,26 @@
                             "rule_name": "Invalid max leaf nodes hyperparameter",
                             "importance": "Critical",
                             "description": "`max_leaf_nodes` must be greater than 0.",
-                            "evaluator_function": "dille.rules.evaluators.hyperparameters.hyperparameter_must_be_greater_than",
+                            "evaluator_function": "dille.rules.evaluators.basics.stub",
                             "source": "scikit-learn",
                             "variables": {
-                                "__comment": "TODO: Can also be none",
-                                "threshold": 0,
-                                "parameter": "min_samples_split"
-                            }
+                                "operator": "or"
+                            },
+                            "sub_rules": [
+                                {
+                                    "evaluator_function": "dille.rules.evaluators.hyperparameters.hyperparameter_must_be_greater_than",
+                                    "variables": {
+                                        "threshold": 0,
+                                        "parameter": "min_samples_split"
+                                    }
+                                },
+                                {
+                                    "evaluator_function": "dille.rules.evaluators.hyperparameters.always_passes",
+                                    "with_call_parameter": {
+                                        "min_samples_split": true
+                                    }
+                                }
+                            ]
                         },
                         {
                             "rule_name": "Invalid min impurity decrease hyperparameter",
@@ -163,13 +205,32 @@
                             "rule_name": "Invalid max samples hyperparameter",
                             "importance": "Critical",
                             "description": "`max_samples` must be greater than or equal to 0.",
-                            "evaluator_function": "dille.rules.evaluators.hyperparameters.hyperparameter_must_be_greater_than",
+                            "evaluator_function": "dille.rules.evaluators.basics.stub",
                             "source": "scikit-learn",
                             "variables": {
-                                "__comment": "this can also be a float in [0, 1]",
-                                "threshold": 0,
-                                "parameter": "max_samples"
-                            }
+                                "operator": "or"
+                            },
+                            "sub_rules": [
+                                {
+                                    "evaluator_function": "dille.rules.evaluators.hyperparameters.hyperparameter_must_be_greater_than",
+                                    "variables": {
+                                        "__comment": "this can also be a float in [0, 1]",
+                                        "threshold": 0,
+                                        "parameter": "max_samples"
+                                    }
+                                },
+                                {
+                                    "evaluator_function": "dille.rules.evaluators.hyperparameters.hyperparameter_must_be_between",
+                                    "variables": {
+                                        "bounds": [
+                                            0,
+                                            1
+                                        ],
+                                        "parameter": "max_samples",
+                                        "inclusive": true
+                                    }
+                                }
+                            ]
                         },
                         {
                             "rule_name": "Set random state for experiment consistency",
