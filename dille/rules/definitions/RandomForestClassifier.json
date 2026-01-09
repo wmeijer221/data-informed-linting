@@ -83,8 +83,8 @@
                             "evaluator_function": "dille.rules.evaluators.hyperparameters.no_hyperparameter_incompatibility",
                             "source": "scikit-learn",
                             "variables": {
+                                "__comment": "This can also be None",
                                 "expected_hyperparameters": {
-                                    "__comment": "This can also be None",
                                     "max_features": [
                                         "sqrt",
                                         "log2",
@@ -137,8 +137,8 @@
                             "evaluator_function": "dille.rules.evaluators.hyperparameters.no_hyperparameter_incompatibility",
                             "source": "scikit-learn",
                             "variables": {
+                                "__comment": "This can also a dict (weights per class) or a list of dicts (multiclass/label)",
                                 "expected_hyperparameters": {
-                                    "__comment": "This can also a dict (weights per class) or a list of dicts (multiclass/label)",
                                     "max_features": [
                                         "balanced",
                                         "balanced_subsample",

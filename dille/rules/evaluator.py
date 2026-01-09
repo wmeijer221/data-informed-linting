@@ -142,11 +142,9 @@ class RuleEvaluator:
         return failed_rules
 
     def evaluate(self, node: astroid.nodes.Call, rule: Rule) -> RuleEvalState:
-        if isinstance(rule, BasicRule):
-            return self._evaluate_basic_rule(node, rule)
-        elif isinstance(rule, CompoundRule):
+        if isinstance(rule, CompoundRule):
             return self._evaluate_compound_rule(node, rule)
-        raise ValueError(f"Cannot evaluate rule of type {type(rule)}")
+        return self._evaluate_basic_rule(node, rule)
 
     def _evaluate_basic_rule(self, node: astroid.nodes.Call, rule: BasicRule) -> RuleEvalState:
         eval_method = import_object(rule.evaluator_function)
@@ -168,12 +166,12 @@ class RuleEvaluator:
 
     def _evaluate_compound_rule(self, node: astroid.nodes.Call, rule: CompoundRule) -> RuleEvalState:
         # TODO: Validate this when loading the rules.
-        op = rule.main_definition.variables['operator']
+        op = rule.variables['operator']
         if op not in _OPERATOR_MAP:
             raise ValueError(f"Using unsupported operator {operator}")
         op = _OPERATOR_MAP[op]
         sub_results = (self._evaluate_basic_rule(node, subrule)
-                       for subrule in rule.sub_definitions)
+                       for subrule in rule.sub_rules)
         if op == operator.not_:
             if len(sub_results) != 1:
                 raise ValueError("Using not operator with multiple results.")
