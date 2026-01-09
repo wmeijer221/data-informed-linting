@@ -8,7 +8,7 @@ import operator
 import astroid
 
 from dille.astroid.call_name_resolver import CallNameResolver
-from dille.rules.rule import Rule, BasicRule, CompoundRule
+from dille.rules.rule import Rule, BasicRule, CompositeRule
 from dille.properties.property_helper import PropertyHelper
 from dille.definitions.prerequisites.evaluate import PrerequisiteEvaluator
 from dille.tracing.call_tracer import CallTracer
@@ -142,8 +142,8 @@ class RuleEvaluator:
         return failed_rules
 
     def evaluate(self, node: astroid.nodes.Call, rule: Rule) -> RuleEvalState:
-        if isinstance(rule, CompoundRule):
-            return self._evaluate_compound_rule(node, rule)
+        if isinstance(rule, CompositeRule):
+            return self.composite(node, rule)
         return self._evaluate_basic_rule(node, rule)
 
     def _evaluate_basic_rule(self, node: astroid.nodes.Call, rule: BasicRule) -> RuleEvalState:
@@ -164,7 +164,7 @@ class RuleEvaluator:
                 state = RuleEvalState.Error
         return state
 
-    def _evaluate_compound_rule(self, node: astroid.nodes.Call, rule: CompoundRule) -> RuleEvalState:
+    def composite(self, node: astroid.nodes.Call, rule: CompositeRule) -> RuleEvalState:
         # TODO: Validate this when loading the rules.
         op = rule.variables['operator']
         if op not in _OPERATOR_MAP:

@@ -25,20 +25,19 @@ class BasicRule(Definition, ConstructorParameterPrerequisite, CallParameterPrere
 
 
 @dataclass(frozen=True, kw_only=True)
-class CompoundRule(BasicRule):
+class CompositeRule(BasicRule):
     sub_rules: list[BasicRule]
 
 
-Rule = BasicRule | CompoundRule
+Rule = BasicRule | CompositeRule
 _SUB_DEF_KEY = 'sub_rules'
 
 
 def rule_factory(kwargs: dict) -> Rule:
-    """Factory for regular and compound rules."""
+    """Factory for regular and composite rules."""
     if _SUB_DEF_KEY not in kwargs:
         new_definition = BasicRule(**kwargs)
         return new_definition
-    # It's a compound definition
     sub_definitions = kwargs[_SUB_DEF_KEY]
     del kwargs[_SUB_DEF_KEY]
     sub_defs = list()
@@ -49,5 +48,5 @@ def rule_factory(kwargs: dict) -> Rule:
             "-sub-" + str(i)
         sub_def = rule_factory(sub_definition_kwargs)
         sub_defs.append(sub_def)
-    new_definition = CompoundRule(**kwargs, sub_rules=sub_defs)
+    new_definition = CompositeRule(**kwargs, sub_rules=sub_defs)
     return new_definition
