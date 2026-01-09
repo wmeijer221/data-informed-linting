@@ -17,6 +17,7 @@ class Rule(Definition, ConstructorParameterPrerequisite, CallParameterPrerequisi
     evaluator_function: str
     description: str
     variables: Optional[Mapping[str, Any]] = None
+    source: Optional[str] = None
 
     def __str__(self):
         return f"{self.rule_name} ({self.id}): {self.evaluator_function}"

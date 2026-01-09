@@ -1,31 +1,4 @@
-{
-    "concrete_rules": [
-        {
-            "version": "1.6.1",
-            "api": "sklearn.ensemble",
-            "rules": [
-                {
-                    "endpoint": "RandomForestClassifier",
-                    "rules": [
-                        {
-                            "rule_name": "Hyperparameter Compatibility",
-                            "importance": "Critical",
-                            "description": "Criterion must be in [gini, entropy, log_loss].",
-                            "evaluator_function": "dille.rules.evaluators.hyperparameters.no_hyperparameter_incompatibility",
-                            "variables": {
-                                "expected_hyperparameters": {
-                                    "criterion": [
-                                        "gini",
-                                        "entropy",
-                                        "log_loss"
-                                    ]
-                                }
-                            }
-                        }
-                    ]
-                }
-            ]
-        },
+
         {
             "version": "1.6.1",
             "api": "sklearn.ensemble.RandomForestClassifier",
@@ -112,5 +85,3 @@
                 }
             ]
         }
-    ]
-}
