@@ -34,7 +34,7 @@ def hyperparameter_must_be_greater_than(context: RuleEvaluationContext) -> bool:
     target = context.rule.get_variable("parameter")
     setting = context.kwargs.get_const(target)
     if not isinstance(setting, Number):
-        raise False
+        return False
     threshold = context.rule.get_variable("threshold")
     if context.rule.safe_get_variable("inclusive", False):
         high_enough = setting >= threshold

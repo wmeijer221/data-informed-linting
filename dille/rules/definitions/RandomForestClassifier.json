@@ -175,11 +175,11 @@
                             "rule_name": "Set random state for experiment consistency",
                             "importance": "Medium",
                             "description": "It is generally recommended to set the random state to some value to improve the consistency of your experiments.",
-                            "evaluator_function": "dille.rules.evaluators.basics.parameter_must_be_specified",
+                            "evaluator_function": "dille.rules.evaluators.basics.always_fails",
                             "source": "scikit-learn",
-                            "variables": {
-                                "parameter": "random_state"
-                            }
+                            "without_set_call_parameter": [
+                                "random_state"
+                            ]
                         }
                     ]
                 }
@@ -197,13 +197,13 @@
                             "rule_name": "Set random state when bootstrap is true",
                             "importance": "Medium",
                             "description": "When bootstrap is true, it is recommended to set random state to true to ensure the replicability of your experiments.",
-                            "evaluator_function": "dille.rules.evaluators.basics.parameter_must_be_specified",
-                            "with_set_call_parameter": {
+                            "evaluator_function": "dille.rules.evaluators.basics.always_fails",
+                            "with_call_parameter": {
                                 "bootstrap": true
                             },
-                            "variables": {
-                                "parameter": "random_state"
-                            }
+                            "without_set_call_parameter": [
+                                "random_state"
+                            ]
                         },
                         {
                             "rule_name": "Invalid max samples hyperparameter dependency",
@@ -211,10 +211,10 @@
                             "description": "The max_samples hyperparameter can only be set when bootstrap is true.",
                             "evaluator_function": "dille.rules.evaluators.basics.always_fails",
                             "source": "scikit-learn",
-                            "with_set_call_parameter": {
+                            "with_call_parameter": {
                                 "bootstrap": false
                             },
-                            "with_call_parameter": [
+                            "with_set_call_parameter": [
                                 "max_samples"
                             ]
                         },
@@ -224,7 +224,7 @@
                             "description": "The oob_score hyperparameter can only be set to true when bootstrap is true.",
                             "evaluator_function": "dille.rules.evaluators.basics.always_fails",
                             "source": "scikit-learn",
-                            "with_set_call_parameter": {
+                            "with_call_parameter": {
                                 "bootstrap": false,
                                 "oob_score": true
                             }
@@ -247,7 +247,7 @@
                             "description": "The number of features that are randomly sampled should not be high in comparison with the total number of features in the dataset used to train the model, as this causes correlation between subtrees.",
                             "source": "T. Breiman. 2001. Random Forests",
                             "evaluator_function": "dille.rules.evaluators.basics.not_implemented_yet",
-                            "with_set_call_parameter": {
+                            "with_call_parameter": {
                                 "bootstrap": true
                             },
                             "variables": {
@@ -260,7 +260,7 @@
                             "description": "The sample size for bootstraps should not be high in comparison with the total dataset size used to train the model, as this causes correlation between subtrees.",
                             "source": "P. Probst. 2019. Hyperparameters and turning strategies for random forest.",
                             "evaluator_function": "dille.rules.evaluators.basics.not_implemented_yet",
-                            "with_set_call_parameter": {
+                            "with_call_parameter": {
                                 "bootstrap": true
                             },
                             "variables": {
@@ -293,15 +293,28 @@
                     },
                     "rules": [
                         {
-                            "__comment": "sklearn adds an additional constraint to this, that the minimum number of rows must be greater than 20",
-                            "importance": "High",
                             "rule_name": "High uniqueness in predictor variables",
-                            "evaluator_function": "dille.rules.evaluators.basics.not_implemented_yet",
+                            "importance": "High",
                             "source": "scikit-learn (#16399, #26335)",
                             "description": "The number of unique elements in the predictor variables y is larger than 50%, this can cause very high memory usage.",
+                            "evaluator_function": "dille.rules.evaluators.basics.stub",
                             "variables": {
-                                "max_uniqueness": 0.5
-                            }
+                                "operator": "and"
+                            },
+                            "sub_rules": [
+                                {
+                                    "evaluator_function": "dille.rules.evaluators.basics.not_implemented_yet",
+                                    "variables": {
+                                        "max_uniqueness": 0.5
+                                    }
+                                },
+                                {
+                                    "evaluator_function": "dille.rules.evaluators.basics.not_implemented_yet",
+                                    "variables": {
+                                        "min_row_count": 20
+                                    }
+                                }
+                            ]
                         },
                         {
                             "importance": "High",
@@ -368,7 +381,7 @@
                             "evaluator_function": "dille.rules.evaluators.basics.not_implemented_yet",
                             "description": "The subtrees used in random forest models grow very large when you train them you train them on large datasets, making them performance inefficient and likely to overfit. It is recommended to manage this size tuning the following hyperparameters: max_leaf_nodes, max_depth, and min_samples_leaf.",
                             "source": "scikit-learn (#8594, #8721)",
-                            "without_constructor_parameter": [
+                            "without_set_constructor_parameter": [
                                 "max_leaf_nodes",
                                 "max_depth",
                                 "min_samples_leaf"

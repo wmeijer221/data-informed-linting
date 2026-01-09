@@ -350,4 +350,9 @@ def always_fails(_: RuleEvaluationContext) -> bool:
 def not_implemented_yet(context_: RuleEvaluationContext) -> bool:
     logger.warning(
         f"Evaluating rule {context_.rule.id}, which has no implemented evaluator yet.")
-    return False
+    return True
+
+
+def stub(_: RuleEvaluationContext) -> bool:
+    raise DilleException(
+        "Invalid rule evaluation. You're running the empty stub. Are you sure you do not want to use `not_implemented_yet` instead?")
