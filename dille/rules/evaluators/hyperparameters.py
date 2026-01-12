@@ -47,7 +47,7 @@ def hyperparameter_must_be_less_than(context: RuleEvaluationContext) -> bool:
     target = context.rule.get_variable("parameter")
     setting = context.kwargs.get_const(target)
     if not isinstance(setting, Number):
-        raise False
+        raise DilleException(f"Evaluated parameter {setting} is not a number.")
     threshold = context.rule.get_variable("threshold")
 
     if context.rule.safe_get_variable("inclusive", False):
@@ -61,7 +61,7 @@ def hyperparameter_must_be_between(context: RuleEvaluationContext) -> bool:
     target = context.rule.get_variable("parameter")
     setting = context.kwargs.get_const(target)
     if not isinstance(setting, Number):
-        raise False
+        raise DilleException(f"Evaluated parameter {setting} is not a number.")
     threshold = context.rule.get_variable("bounds")
     if not (isinstance(threshold, Sequence) and len(threshold) == 2):
         raise DilleException("Bounds must be a list of two elements specifying the lower and upper bound.")

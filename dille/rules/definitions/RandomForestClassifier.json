@@ -54,7 +54,7 @@
                                     }
                                 },
                                 {
-                                    "evaluator_function": "dille.rules.evaluators.hyperparameters.always_fails",
+                                    "evaluator_function": "dille.rules.evaluators.basics.always_fails",
                                     "without_constructor_parameter": {
                                         "max_depth": null
                                     }
@@ -140,7 +140,7 @@
                                     }
                                 },
                                 {
-                                    "evaluator_function": "dille.rules.evaluators.hyperparameters.always_passes",
+                                    "evaluator_function": "dille.rules.evaluators.basics.always_passes",
                                     "with_call_parameter": {
                                         "min_samples_split": true
                                     }
@@ -209,6 +209,9 @@
                             "source": "scikit-learn",
                             "variables": {
                                 "operator": "or"
+                            },
+                            "without_call_parameter": {
+                                "max_samples": null
                             },
                             "sub_rules": [
                                 {
@@ -307,7 +310,7 @@
                             "importance": "Medium",
                             "description": "The total number of trained subtrees should not be high as more trees yield diminishing returns, converging asymptotically.",
                             "source": "P. Probst. 2019. Hyperparameters and turning strategies for random forest.",
-                            "evaluator_function": "dille.rules.evaluators.basics.hyperparameter_must_be_smaller_than",
+                            "evaluator_function": "dille.rules.evaluators.hyperparameters.hyperparameter_must_be_less_than",
                             "variables": {
                                 "parameter": "n_estimators",
                                 "threshold": 1000
@@ -352,7 +355,7 @@
                             "description": "The number of features that are randomly sampled should not be high in comparison to the total number of features in the dataset used to train the model, as this causes correlation between subtrees.",
                             "source": "T. Breiman. 2001. Random Forests",
                             "evaluator_function": "dille.rules.evaluators.sklearn.random_forest_classifier.no_large_max_features",
-                            "with_call_parameter": {
+                            "with_constructor_parameter": {
                                 "bootstrap": true
                             },
                             "variables": {
@@ -365,7 +368,7 @@
                             "description": "The sample size for bootstraps should not be high in comparison with the total dataset size used to train the model, as this causes correlation between subtrees.",
                             "source": "P. Probst. 2019. Hyperparameters and turning strategies for random forest.",
                             "evaluator_function": "dille.rules.evaluators.sklearn.random_forest_classifier.no_large_max_samples",
-                            "with_call_parameter": {
+                            "with_constructor_parameter": {
                                 "bootstrap": true
                             },
                             "variables": {
