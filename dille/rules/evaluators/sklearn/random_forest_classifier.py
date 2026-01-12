@@ -2,6 +2,8 @@ import numpy as np
 import itertools
 
 from dille.rules.evaluator import RuleEvaluationContext
+from dille.astroid.enriched_kwargs import EnrichedKwargs, extract_call_arguments_from_call
+from dille.tracing.pipeline_extracter import PipelineExtracter
 
 
 def _map_max_features_to_number(max_features: str | int | float | None, column_count: int) -> int:
@@ -121,3 +123,23 @@ def low_feature_correlation(context: RuleEvaluationContext) -> bool:
     # SOME_THRESHOLD = 5
     # low_enough_vif = all(vif_data['VIF'] < SOME_THRESHOLD)
     # return low_enough_vif
+
+import logging 
+logger = logging.getLogger(__name__)
+
+def identical_train_an_test_pipelines(context: RuleEvaluationContext) -> bool:
+    xtest = context.kwargs.get('X')
+    last_fit = context.call_tracer.get_last_call_of_type(
+        context.call_node, 'sklearn.ensemble.RandomForestClassifier.fit')
+    fit_kwargs: EnrichedKwargs = extract_call_arguments_from_call(
+        last_fit, context.data_tracer, set_defaults=False)
+    xtrain = fit_kwargs.get('X')
+    pe = PipelineExtracter(context.data_tracer)
+    train_pipeline = pe.extract_for(xtrain)
+    test_pipeline = pe.extract_for(xtest)
+    # q = context.property_helper.get_property_unsafe_from_any_column(xtrain, GEN_TRACE_KEY)
+    # train_trace = context.property_helper.get_trace(xtrain)
+    # test_trace = context.property_helper.get_trace(xtest)
+    logger.info(train_pipeline)
+    logger.info(test_pipeline)
+    pass

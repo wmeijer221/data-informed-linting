@@ -69,6 +69,9 @@ class Kwargs:
     def is_default_kwarg(self, key: str):
         is_default = key not in self._kwargs or self._kwargs[key].is_default
         return is_default
+    
+    def keywords(self) -> Sequence[str]:
+        return self._kwargs.keys()
 
 
 def is_astroid_kwarg_entry(val):

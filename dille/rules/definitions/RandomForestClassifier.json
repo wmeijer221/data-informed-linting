@@ -534,7 +534,7 @@
                         {
                             "rule_name": "Non-leaky preprocessing",
                             "importance": "High",
-                            "evaluator_function": "dille.rules.evaluators.basics.not_implemented_yet",
+                            "evaluator_function": "dille.rules.evaluators.sklearn.random_forest_classifier.identical_train_an_test_pipelines",
                             "description": "The train and test pipelines should be implemented identically. Every preprocessing step should be fitted using the training data, after which that fitted model is applied to the test data.",
                             "source": "demircioglu_measuring_2021, maleki_generalizability_2023, kapoor_leakage_2023"
                         }
