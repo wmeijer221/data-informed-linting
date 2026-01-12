@@ -38,7 +38,7 @@ class DefinitionLoaderException(Exception):
 
 # TODO: Rethink the whole rule loading system. Currently, it's quite horrible to implement
 # new rules and add new logic/constraints to the definition loader. The whole thing is
-# unnecessarily complex.
+# unnecessarily complex. I'm quite a big fan of using indirect loading of python files for this.
 class DefinitionLoader:
     """
     A definition specifies some property of an API.

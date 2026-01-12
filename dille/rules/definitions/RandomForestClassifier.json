@@ -303,39 +303,14 @@
                     "endpoint": "RandomForestClassifier",
                     "rules": [
                         {
-                            "rule_name": "No large max features",
-                            "importance": "Medium",
-                            "description": "The number of features that are randomly sampled should not be high in comparison with the total number of features in the dataset used to train the model, as this causes correlation between subtrees.",
-                            "source": "T. Breiman. 2001. Random Forests",
-                            "evaluator_function": "dille.rules.evaluators.basics.not_implemented_yet",
-                            "with_call_parameter": {
-                                "bootstrap": true
-                            },
-                            "variables": {
-                                "parameter": "max_features"
-                            }
-                        },
-                        {
-                            "rule_name": "No large max samples",
-                            "importance": "Medium",
-                            "description": "The sample size for bootstraps should not be high in comparison with the total dataset size used to train the model, as this causes correlation between subtrees.",
-                            "source": "P. Probst. 2019. Hyperparameters and turning strategies for random forest.",
-                            "evaluator_function": "dille.rules.evaluators.basics.not_implemented_yet",
-                            "with_call_parameter": {
-                                "bootstrap": true
-                            },
-                            "variables": {
-                                "parameter": "max_samples"
-                            }
-                        },
-                        {
                             "rule_name": "No large n estimators",
                             "importance": "Medium",
                             "description": "The total number of trained subtrees should not be high as more trees yield diminishing returns, converging asymptotically.",
                             "source": "P. Probst. 2019. Hyperparameters and turning strategies for random forest.",
-                            "evaluator_function": "dille.rules.evaluators.basics.not_implemented_yet",
+                            "evaluator_function": "dille.rules.evaluators.basics.hyperparameter_must_be_smaller_than",
                             "variables": {
-                                "parameter": "n_estimators"
+                                "parameter": "n_estimators",
+                                "threshold": 1000
                             }
                         }
                     ]
@@ -354,28 +329,11 @@
                     },
                     "rules": [
                         {
-                            "rule_name": "High uniqueness in predictor variables",
+                            "rule_name": "No high uniqueness in predictor variables",
                             "importance": "High",
                             "source": "scikit-learn (#16399, #26335)",
-                            "description": "The number of unique elements in the predictor variables y is larger than 50%, this can cause very high memory usage.",
-                            "evaluator_function": "dille.rules.evaluators.basics.stub",
-                            "variables": {
-                                "operator": "and"
-                            },
-                            "sub_rules": [
-                                {
-                                    "evaluator_function": "dille.rules.evaluators.basics.not_implemented_yet",
-                                    "variables": {
-                                        "max_uniqueness": 0.5
-                                    }
-                                },
-                                {
-                                    "evaluator_function": "dille.rules.evaluators.basics.not_implemented_yet",
-                                    "variables": {
-                                        "min_row_count": 20
-                                    }
-                                }
-                            ]
+                            "description": "If the number of unique elements in the predictor variables y is larger than 50%, this can cause very high memory usage.",
+                            "evaluator_function": "dille.rules.evaluators.sklearn.random_forest_classifier.no_high_uniqueness"
                         },
                         {
                             "importance": "High",
@@ -386,6 +344,32 @@
                             "variables": {
                                 "max_p_value": 0.05,
                                 "max_imbalance_ratio": 1.65
+                            }
+                        },
+                        {
+                            "rule_name": "No large max features",
+                            "importance": "Medium",
+                            "description": "The number of features that are randomly sampled should not be high in comparison to the total number of features in the dataset used to train the model, as this causes correlation between subtrees.",
+                            "source": "T. Breiman. 2001. Random Forests",
+                            "evaluator_function": "dille.rules.evaluators.sklearn.random_forest_classifier.no_large_max_features",
+                            "with_call_parameter": {
+                                "bootstrap": true
+                            },
+                            "variables": {
+                                "parameter": "max_features"
+                            }
+                        },
+                        {
+                            "rule_name": "No large max samples",
+                            "importance": "Medium",
+                            "description": "The sample size for bootstraps should not be high in comparison with the total dataset size used to train the model, as this causes correlation between subtrees.",
+                            "source": "P. Probst. 2019. Hyperparameters and turning strategies for random forest.",
+                            "evaluator_function": "dille.rules.evaluators.sklearn.random_forest_classifier.no_large_max_samples",
+                            "with_call_parameter": {
+                                "bootstrap": true
+                            },
+                            "variables": {
+                                "parameter": "max_samples"
                             }
                         }
                     ]
@@ -439,7 +423,7 @@
                         {
                             "rule_name": "High memory requirements of large data and unconstrained trees",
                             "importance": "High",
-                            "evaluator_function": "dille.rules.evaluators.basics.not_implemented_yet",
+                            "evaluator_function": "dille.rules.evaluators.sklearn.random_forest_classifier.active_tree_size_management",
                             "description": "The subtrees used in random forest models grow very large when you train them you train them on large datasets, making them performance inefficient and likely to overfit. It is recommended to manage this size tuning the following hyperparameters: max_leaf_nodes, max_depth, and min_samples_leaf.",
                             "source": "scikit-learn (#8594, #8721)",
                             "without_set_constructor_parameter": [
@@ -451,7 +435,7 @@
                         {
                             "rule_name": "Proportional feature count",
                             "importance": "High",
-                            "evaluator_function": "dille.rules.evaluators.basics.not_implemented_yet",
+                            "evaluator_function": "dille.rules.evaluators.sklearn.random_forest_classifier.proportional_feature_count",
                             "description": "Datasets with a high number of features generally benefit from an increased number of randomly selected features that are used to train subtrees.",
                             "source": "P. Probst et al. 2019. Hyperparameters and tuning strategies for random forest."
                         },
@@ -459,7 +443,7 @@
                             "__comment": "Note that this rule was also implemented for the pertubation importance call.",
                             "rule_name": "Unreliable feature importance with correlated features",
                             "importance": "High",
-                            "evaluator_function": "dille.rules.evaluators.basics.not_implemented_yet",
+                            "evaluator_function": "dille.rules.evaluators.sklearn.random_forest_classifier.low_feature_correlation",
                             "description": "The importance metric is known to be unreliable when features are correlated with each other.",
                             "source": "Nicodemus et al. 2010. The behaviour of random forest permutation-based variable importance measures under predictor correlation."
                         }
