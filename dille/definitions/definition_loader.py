@@ -36,6 +36,9 @@ class DefinitionLoaderException(Exception):
             super().__init__(DefinitionLoaderException._PREFIX, path, *args)
 
 
+# TODO: Rethink the whole rule loading system. Currently, it's quite horrible to implement
+# new rules and add new logic/constraints to the definition loader. The whole thing is
+# unnecessarily complex.
 class DefinitionLoader:
     """
     A definition specifies some property of an API.
