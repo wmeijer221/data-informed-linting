@@ -13,7 +13,7 @@ Xtrain, Xtest, ytrain, ytest = sklearn.model_selection.train_test_split(X, y, tr
 ss = sklearn.preprocessing.StandardScaler()
 Xtrain = ss.fit_transform(Xtrain)
 rf = sklearn.ensemble.RandomForestClassifier()
-rf.fit(Xtrain, y)
+rf.fit(Xtrain, ytrain)
 
 Xtest = ss.transform(Xtest)
 predictions = rf.predict(Xtest)

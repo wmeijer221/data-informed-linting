@@ -88,6 +88,20 @@ class CallTracer:
                 last_constr = ele
         return last_constr
 
+    def get_constructor_kwargs_of_unsafe(self, call_node: astroid.nodes.Call) -> EnrichedKwargs:
+        """
+        Wrapper for `get_constructor_kwargs_of` that raises an error when the built kwargs is `None`
+
+        :param call_node: The call node for which the kwargs are calculated.
+        :type call_node: astroid.nodes.Call
+        :return: The kwargs of the specified call node.
+        :rtype: EnrichedKwargs
+        """
+        kwargs = self.get_constructor_kwargs_of(call_node)
+        if kwargs is None:
+            raise DilleException(f"Could not find kwargs for call node {call_node}")
+        return kwargs
+
     def get_constructor_kwargs_of(self, call_node: astroid.nodes.Call) -> Optional[EnrichedKwargs]:
         """
         Helper method that calls `get_constructor_of`

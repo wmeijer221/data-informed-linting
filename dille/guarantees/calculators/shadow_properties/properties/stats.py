@@ -96,7 +96,6 @@ def vif(data: Series, dataset: DataFrame):
     X_with_const = add_constant(X)
     vif_data = DataFrame()
     vif_data["feature"] = X_with_const.columns
-    vif_data["VIF"] = [variance_inflation_factor(X_with_const.values, i)
-                       for i in range(X_with_const.shape[1])]
-    vif_data = vif_data[vif_data['feature'] != 'const']
+    vif_data["VIF"] = [variance_inflation_factor(X_with_const.values, i) for i in range(X_with_const.shape[1])]
+    vif_data = vif_data[vif_data["feature"] != "const"]
     return vif_data

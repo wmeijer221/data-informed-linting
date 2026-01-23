@@ -1,7 +1,9 @@
 from collections.abc import Sequence
-import re
 from dataclasses import dataclass
 from typing import Optional
+
+import astroid.nodes as nodes
+import re
 from pylint.testutils import CheckerTestCase
 from pylint.testutils.output_line import MessageTest
 
@@ -9,13 +11,13 @@ from pylint.testutils.output_line import MessageTest
 @dataclass
 class RegexMessageTest:
     msg_id_pattern: str | re.Pattern
-    node: object
+    node: nodes.NodeNG
     args: Optional[tuple] = None
     confidence: Optional[str] = None
-    line: int = None
-    col_offset: int = None
-    end_line: int = None
-    end_col_offset: int = None
+    line: Optional[int] = None
+    col_offset: Optional[int] = None
+    end_line: Optional[int] = None
+    end_col_offset: Optional[int] = None
 
     def matches(self, actual_msg: MessageTest) -> bool:
         if not re.fullmatch(self.msg_id_pattern, actual_msg.msg_id):
@@ -27,6 +29,30 @@ class RegexMessageTest:
         if self.confidence is not None and self.confidence != actual_msg.confidence:
             return False
         return True
+
+    @classmethod
+    def from_node(
+        cls,
+        msg_id_pattern: str | re.Pattern,
+        node: nodes.NodeNG,
+        args: Optional[tuple] = None,
+        confidence: Optional[str] = None,
+    ):
+        """
+        Factory method to omit all the AST arguments like line and col_offset,
+        inheriting them directly from the specified node.
+        """
+        instance = cls(
+            msg_id_pattern=msg_id_pattern,
+            node=node,
+            args=args,
+            confidence=confidence,
+            line=node.lineno,
+            col_offset=node.col_offset,
+            end_line=node.end_lineno,
+            end_col_offset=node.end_col_offset,
+        )
+        return instance
 
 
 def assert_not_adds_messages_with_pattern(self: CheckerTestCase, *unexpected_msg_id_patterns: Sequence[re.Pattern]):

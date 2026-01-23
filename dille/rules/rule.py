@@ -30,7 +30,7 @@ class CompositeRule(BasicRule):
 
 
 Rule = BasicRule | CompositeRule
-_SUB_DEF_KEY = 'sub_rules'
+_SUB_DEF_KEY = "sub_rules"
 
 
 def rule_factory(kwargs: dict) -> Rule:
@@ -44,8 +44,7 @@ def rule_factory(kwargs: dict) -> Rule:
     for i, definition in enumerate(sub_definitions, start=1):
         sub_definition_kwargs = deepcopy(kwargs)
         sub_definition_kwargs.update(definition)
-        sub_definition_kwargs['id'] = sub_definition_kwargs["id"] + \
-            "-sub-" + str(i)
+        sub_definition_kwargs["id"] = sub_definition_kwargs["id"] + "-sub-" + str(i)
         sub_def = rule_factory(sub_definition_kwargs)
         sub_defs.append(sub_def)
     new_definition = CompositeRule(**kwargs, sub_rules=sub_defs)

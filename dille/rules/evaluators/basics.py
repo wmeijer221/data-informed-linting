@@ -26,18 +26,14 @@ def preserve_column_order(context: RuleEvaluationContext) -> bool:
 
     target = context.rule.get_variable("target")
     my_source = context.kwargs.get(target)
-    my_columns = context.property_helper.get_property_unsafe(
-        my_source, "columns")
+    my_columns = context.property_helper.get_property_unsafe(my_source, "columns")
 
     other_method = context.rule.get_variable("other")
-    other_call = context.call_tracer.get_last_call_of_type(
-        context.call_node, other_method)
-    other_kwargs = extract_call_arguments_from_call(
-        other_call, context.data_tracer)
+    other_call = context.call_tracer.get_last_call_of_type(context.call_node, other_method)
+    other_kwargs = extract_call_arguments_from_call(other_call, context.data_tracer)
     other_target = context.rule.get_variable("other_target")
     other_source = other_kwargs.get(other_target)
-    other_columns = context.property_helper.get_property_unsafe(
-        other_source, "columns")
+    other_columns = context.property_helper.get_property_unsafe(other_source, "columns")
 
     # Compares the two
     if len(my_columns) != len(other_columns):
@@ -61,8 +57,7 @@ def no_class_imbalance(context: RuleEvaluationContext) -> bool:
 def no_class_imbalance_without_mitigation(context: RuleEvaluationContext) -> bool:
     target_class = context.rule.get_variable("target")
     target_input = context.kwargs.get(target_class)
-    value_counts = context.property_helper.get_property_unsafe(
-        target_input, "value_counts")
+    value_counts = context.property_helper.get_property_unsafe(target_input, "value_counts")
     observed = list(value_counts.values)
     expected = [sum(observed) / len(observed)] * len(observed)
     _, p_value = stats.chisquare(observed, f_exp=expected)
@@ -115,16 +110,14 @@ def require_shape(context: RuleEvaluationContext) -> bool:
     expected_length = context.rule.get_variable("length")
     if isinstance(expected_length, Sequence):
         if len(expected_length) not in {1, 2}:
-            raise DilleException(
-                f"Expected_length sequence must have len 1 or 2, got {len(expected_length)}")
+            raise DilleException(f"Expected_length sequence must have len 1 or 2, got {len(expected_length)}")
     if not isinstance(target_var, Sequence):
         target_var = [target_var]
     for var in target_var:
         var = context.kwargs.get(var)
         columns = context.property_helper.get_property_unsafe(var, "columns")
         first_col = columns[0]
-        length = context.property_helper.get_property_unsafe(
-            var, "shape", first_col)
+        length = context.property_helper.get_property_unsafe(var, "shape", first_col)
         shape = (length[0], len(columns))
         shape = [ele for ele in shape if ele != 1]
         # TODO: Generalize `shape` to work for complete datasets, not just series.
@@ -137,8 +130,7 @@ def require_shape(context: RuleEvaluationContext) -> bool:
 def require_consistent_sample_size(context: RuleEvaluationContext) -> bool:
     target = context.rule.get_variable("target")
     data = context.kwargs.get(target)
-    data_shape = context.property_helper.get_property_unsafe_from_any_column(
-        data, "shape")
+    data_shape = context.property_helper.get_property_unsafe_from_any_column(data, "shape")
     other_target = context.rule.get_variable("other_target")
     labels = context.kwargs.get(other_target)
     label_shape = context.property_helper.get_property_unsafe(labels, "shape")
@@ -149,8 +141,7 @@ def require_consistent_sample_size(context: RuleEvaluationContext) -> bool:
 @dataframe_rule()
 def no_high_cardinality(context: RuleEvaluationContext, source: astroid.nodes.NodeNG, column: str) -> bool:
     max_cardinality = context.rule.get_variable("max_cardinality")
-    nunique = context.property_helper.get_property_unsafe(
-        source, "nunique", column)
+    nunique = context.property_helper.get_property_unsafe(source, "nunique", column)
     is_small_enough = nunique <= max_cardinality
     return is_small_enough
 
@@ -160,8 +151,7 @@ def no_high_dimensionality(context: RuleEvaluationContext) -> bool:
     target = context.kwargs.get(target)
     cols = context.property_helper.get_property_unsafe(target, "columns")
     col_count = len(cols)
-    shape = context.property_helper.get_property_unsafe_from_any_column(
-        target, "shape")
+    shape = context.property_helper.get_property_unsafe_from_any_column(target, "shape")
     rows = shape[0]
     fts_ratio = col_count / rows
     threshold = context.rule.get_variable("threshold")
@@ -173,8 +163,7 @@ def no_high_dimensionality(context: RuleEvaluationContext) -> bool:
 def no_unequal_scales(
     context: RuleEvaluationContext, node: astroid.nodes.NodeNG, column: str, mn: Number | None, mx: Number | None
 ):
-    l2_norm = context.property_helper.get_property_unsafe(
-        node, "l2_norm", column)
+    l2_norm = context.property_helper.get_property_unsafe(node, "l2_norm", column)
     mn = l2_norm if mn is None else min(mn, l2_norm)
     mx = l2_norm if mx is None else max(mx, l2_norm)
     ratio = mx / mn if mn != 0 else float("inf")
@@ -197,8 +186,7 @@ def no_unequal_ranges(
 
 def predict_data_cannot_be_sparse_when_fit_data_is_dense(context: RuleEvaluationContext) -> bool:
     # TODO: Implement this.
-    raise DilleNotImplementedError(
-        "predict_data_cannot_be_sparse_when_fit_data_is_dense")
+    raise DilleNotImplementedError("predict_data_cannot_be_sparse_when_fit_data_is_dense")
 
 
 @dataframe_rule()
@@ -230,8 +218,7 @@ def input_must_be_matrix(context: RuleEvaluationContext) -> bool:
     source = context.kwargs.get(target)
     columns = context.property_helper.get_property_unsafe(source, "columns")
     first = columns[0]
-    first_shape = context.property_helper.get_property_unsafe(
-        source, "shape", first)
+    first_shape = context.property_helper.get_property_unsafe(source, "shape", first)
     shape = (first_shape[0], len(columns))
     is_matrix = len(shape) == 2
     return is_matrix
@@ -240,8 +227,7 @@ def input_must_be_matrix(context: RuleEvaluationContext) -> bool:
 @dataframe_rule()
 def is_normally_distributed(context: RuleEvaluationContext, node: astroid.nodes.NodeNG, column: str) -> bool:
     # First check using normal test.
-    normaltest_stats = context.property_helper.get_property_unsafe(
-        node, "normaltest", column)
+    normaltest_stats = context.property_helper.get_property_unsafe(node, "normaltest", column)
     norm_p_value = normaltest_stats[1]
     max_p_value = context.rule.get_variable("max_p_value")
     is_normal = norm_p_value <= max_p_value
@@ -249,12 +235,10 @@ def is_normally_distributed(context: RuleEvaluationContext, node: astroid.nodes.
         has_outliers = max_iqr_helper(context, node, column)
         if not has_outliers:
             # Second check using Anderson-Darling test, if there are no outliers.
-            anderson_stats = context.property_helper.get_property_unsafe(
-                node, "anderson", column)
+            anderson_stats = context.property_helper.get_property_unsafe(node, "anderson", column)
             and_p_value = _get_pvalue_from_anderson_results(anderson_stats)
             # Applying bonferroni correction as we're doing two tests on the same data.
-            is_normal = and_p_value <= (
-                max_p_value / 2) and norm_p_value <= (max_p_value / 2)
+            is_normal = and_p_value <= (max_p_value / 2) and norm_p_value <= (max_p_value / 2)
     return is_normal
 
 
@@ -305,8 +289,7 @@ def require_between(context: RuleEvaluationContext, node: astroid.nodes.NodeNG, 
     prop_key = context.rule.get_variable("property")
     bounds = context.rule.get_variable("threshold")
     if len(bounds) != 2:
-        raise DilleException(
-            "Variable threshold must specify lower and upper bound as an array.")
+        raise DilleException("Variable threshold must specify lower and upper bound as an array.")
     lower, upper = bounds
     prop = context.property_helper.get_property_unsafe(node, prop_key, column)
     low_enough = prop > lower and prop < upper
@@ -318,8 +301,7 @@ def must_have_value(context: RuleEvaluationContext, target: astroid.nodes.NodeNG
     # TODO: Check if this actually works.
     target_prop = context.rule.get_variable("property")
     required_value = context.rule.get_variable("required_value")
-    value = context.property_helper.get_property_unsafe(
-        target, target_prop, column)
+    value = context.property_helper.get_property_unsafe(target, target_prop, column)
     is_correct_value = value == required_value
     return is_correct_value
 
@@ -328,15 +310,12 @@ def no_unseen_classes(context: RuleEvaluationContext) -> bool:
     target = context.rule.get_variable("target")
     target = context.kwargs.get(target)
     other = context.rule.get_variable("other")
-    other_call = context.call_tracer.get_last_call_of_type(
-        context.call_node, other)
-    other_kwargs = extract_call_arguments_from_call(
-        other_call, context.data_tracer)
+    other_call = context.call_tracer.get_last_call_of_type(context.call_node, other)
+    other_kwargs = extract_call_arguments_from_call(other_call, context.data_tracer)
     other_target = context.rule.get_variable("other_target")
     other_target = other_kwargs.get(other_target)
     my_unique = context.property_helper.get_property_unsafe(target, "unique")
-    other_unique = context.property_helper.get_property_unsafe(
-        other_target, "unique")
+    other_unique = context.property_helper.get_property_unsafe(other_target, "unique")
     my_unique = set(my_unique)
     sym_diff = my_unique.symmetric_difference(other_unique)
     is_same = len(sym_diff) == 0
@@ -352,11 +331,11 @@ def always_passes(_: RuleEvaluationContext) -> bool:
 
 
 def not_implemented_yet(context_: RuleEvaluationContext) -> bool:
-    logger.warning(
-        f"Evaluating rule {context_.rule.id}, which has no implemented evaluator yet.")
+    logger.warning(f"Evaluating rule {context_.rule.id}, which has no implemented evaluator yet.")
     return True
 
 
 def stub(_: RuleEvaluationContext) -> bool:
     raise DilleException(
-        "Invalid rule evaluation. You're running the empty stub. Are you sure you do not want to use `not_implemented_yet` instead?")
+        "Invalid rule evaluation. You're running the empty stub. Are you sure you do not want to use `not_implemented_yet` instead?"
+    )

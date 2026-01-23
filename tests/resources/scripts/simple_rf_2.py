@@ -1,10 +1,15 @@
 import sklearn.ensemble
 import pandas
+import sklearn.preprocessing
+import sklearn.model_selection
 
 df = pandas.read_csv(r"{data_path_0}")
 X = df[["x1", "x2", "x97"]]
 df_labels = pandas.read_csv(r"{data_path_1}")
 y = df_labels["y"]
+Xtrain, Xtest, ytrain, ytest = sklearn.model_selection.train_test_split(X, y, train_size=0.8)
+ss = sklearn.preprocessing.StandardScaler()
+Xtrain = ss.fit_transform(Xtrain)
 rf = sklearn.ensemble.RandomForestClassifier()
-rf.fit(X, y)
-predictions = rf.predict(X)
+rf.fit(Xtrain, ytrain)
+predictions = rf.predict(Xtest)

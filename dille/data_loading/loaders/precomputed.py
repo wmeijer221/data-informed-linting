@@ -69,7 +69,9 @@ class PrecomputedLoader:
             self._loaded_props = None
             return
         if not os.path.exists(self._precomputed_properties_path):
-            raise DilleException(f"Global precomputed properties file does not exist: {self._precomputed_properties_path}")
+            raise DilleException(
+                f"Global precomputed properties file does not exist: {self._precomputed_properties_path}"
+            )
         with open(self._precomputed_properties_path, "r") as global_prec_file:
             data = json.loads(global_prec_file.read())
         data = {key: CompoundDictionary(initial_dict=sub_dict) for key, sub_dict in data.items()}
@@ -114,7 +116,7 @@ class PrecomputeWriter:
                 if (
                     not hasattr(trace._node.parent, "value")
                     or not isinstance(trace._node.parent.value, astroid.nodes.Call)
-                    or not hasattr(trace._node.parent.value.func, 'attrname')
+                    or not hasattr(trace._node.parent.value.func, "attrname")
                     or trace._node.parent.value.func.attrname != "read_csv"
                 ):
                     continue

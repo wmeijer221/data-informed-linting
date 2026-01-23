@@ -9,9 +9,7 @@ from dille.definitions.definition_loader_per_api_endpoint import DefinitionLoade
 class GuaranteeLoader(DefinitionLoaderPerAPIEndpoint):
     def __init__(self, directory_reader: DirectoryReader):
         super().__init__(
-            directory_reader,
-            definition_factory=lambda kwargs: Guarantee(**kwargs),
-            definition_type=Guarantee
+            directory_reader, definition_factory=lambda kwargs: Guarantee(**kwargs), definition_type=Guarantee
         )
 
     def load_per_api_endpoint(self) -> ReadOnlyDict[str, Guarantee]:
