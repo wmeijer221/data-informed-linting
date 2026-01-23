@@ -61,6 +61,8 @@ bumpver = "^2024.1130"
 # [tool.poetry.scripts]
 # my-script = "my_package:main"
 graphviz = "^0.21"
+matplotlib = "^3.10.8"
+radon = "^6.0.1"
 
 [tool.bumpver]
 current_version = "0.8.0"
