@@ -266,12 +266,34 @@ class PipelineConsistencyEvaluator:
         if not self._have_identical_internal_structure(train_model_name, test_model_name):
             return False
 
-        if train_model_name.ast_node.name != test_model_name.ast_node.name:
+        if train_model_name.ast_node.name != test_model_name.ast_node.name:  # type: ignore
             logger.info("Train and test data are not transformed using the same model.")
             return False
 
-        # TODO: Implement some verification whether the model was actually fitted on the training data to prevent data leakage.
-        # I'm not quite sure yet how we can do this.
+        # Verifies if the test data was transformed using the training data.
+        fit_call = self._context.call_tracer.get_last_call_of_type(test_step.ast_node, ["*.fit", "*.fit_transform"])
+        fit_kwargs: EnrichedKwargs = extract_call_arguments_from_call(
+            fit_call, self._context.data_tracer, set_defaults=False
+        )
+        fit_dataset: nodes.Name = fit_kwargs.get("X")  # type: ignore
+        train_dataset = train_step.get_parent_from_keyword("X")
+        if fit_dataset.name != train_dataset.ast_node.name:  # type: ignore
+            # It should be trained on the train dataset.
+            return False
+
+        # The fitting of this transformation must have happened either at the transformation step of the
+        # training data (fit_transform), or before that, but not during or before the previous
+        # transformation on the training data.
+        # We make the assumption here
+        if len(train_dataset.parents) > 1:
+            raise DilleNotImplementedError("No support for data flow object with more than one parent.")
+        previous_train_step = train_dataset.parents[0]
+        is_before_prev_transform = fit_dataset.lineno <= previous_train_step.ast_node.end_lineno  # type: ignore
+        is_after_fit = fit_dataset.end_lineno >= train_step.ast_node.lineno and train_name != "fit_transform"  # type: ignore
+        is_after_fit_transform = fit_dataset.end_lineno > train_step.ast_node.lineno and train_name == "fit_transform"  # type: ignore
+        if is_before_prev_transform or is_after_fit or is_after_fit_transform:
+            # If it's out of place, it's wrong.
+            return False
 
         for train_parent, test_parent in zip(train_step.parents, test_step.parents):
             self._update_work_queue(train_parent, test_parent)

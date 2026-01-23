@@ -44,15 +44,15 @@ class CallNameResolver:
         self._imports: Mapping[str, Sequence[astroid.nodes.Import]] | None = None
         self.resolve = self._resolve_cached if use_cache else self._resolve
 
-    def resolve(self, call: astroid.nodes.Call):
+    def resolve(self, call: astroid.nodes.Call) -> str:
         raise Exception("This method must be overwritten in `__init__`")
 
     @cache
-    def _resolve_cached(self, call: astroid.nodes.Call):
+    def _resolve_cached(self, call: astroid.nodes.Call) -> str:
         res = self._resolve(call)
         return res
 
-    def _resolve(self, call: astroid.nodes.Call):
+    def _resolve(self, call: astroid.nodes.Call) -> str:
         if not isinstance(call.func, (astroid.nodes.Attribute, astroid.nodes.Name)):
             raise DilleException(f"Failed sanity check. Call function must be Attribute or Name, got {type(call.func)}")
         func = call.func

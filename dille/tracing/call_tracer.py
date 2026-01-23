@@ -116,10 +116,20 @@ class CallTracer:
     def get_last_call_of_type(
         self, call_node: astroid.nodes.Call, method_name: str | Sequence[str]
     ) -> Optional[astroid.nodes.NodeNG]:
+        """
+        Returns the last call to any of the specified methods. If no such
+        call exists, it raises an exception. This method generally assumeds
+        fully specified names (i.e., including package names, etc.), for
+        example, `sklearn.preprocessing.StandardScaler.fit`, but also allows
+        wildcards, for example `*.fit`, which will capture anything ending
+        with fit.
+        """
         if isinstance(method_name, str):
-            method_name = set((method_name,))
+            all_method_names = set((method_name,))
         else:
-            method_name = set(method_name)
+            all_method_names = set(method_name)
+        full_method_names = {name for name in all_method_names if not name.startswith("*")}
+        partial_method_names = {name[1:] for name in all_method_names if name not in full_method_names}
         trace = self.get_trace(call_node)
         final_t = get_timestamp_from(call_node)
         last_constr = None
@@ -130,8 +140,13 @@ class CallTracer:
             if not isinstance(ele, astroid.nodes.Call):
                 continue
             func_name = self._name_resolver.resolve(ele)
-            if func_name in method_name:
+            if func_name in full_method_names:
                 last_constr = ele
+            else:
+                partial_match = any(func_name.endswith(partial_name) for partial_name in partial_method_names)
+                if partial_match:
+                    last_constr = ele
+
         if last_constr is None:
             raise NoSuchCallException(call_node, method_name)
         return last_constr

@@ -5,7 +5,6 @@ from collections.abc import MutableMapping
 from copy import deepcopy
 
 import astroid.nodes as nodes
-import astroid
 
 from dille.tracing.data_tracer import DataTracer, DataTrace
 from dille.astroid.enriched_kwargs import extract_call_arguments_from_call, EnrichedKwargs
@@ -47,7 +46,7 @@ def get_semantic_node_id(node: nodes.NodeNG) -> str:
 class PipelineNode:
     """Basic tree datastructure representing a pipeline."""
 
-    ast_node: astroid.nodes.NodeNG
+    ast_node: nodes.NodeNG
     parents: list["PipelineNode"]
 
     def __str__(self):
@@ -113,14 +112,14 @@ class PipelineExtracter:
         for parent in pipeline.parents:
             self._update_cache(parent)
 
-    def _get_from_cache(self, node: astroid.nodes.NodeNG) -> Optional[PipelineNode]:
+    def _get_from_cache(self, node: nodes.NodeNG) -> Optional[PipelineNode]:
         nodename = get_semantic_node_id(node)
         if nodename in self._all_pipelines:
-            node = self._all_pipelines[nodename]
-            return node
+            node_ = self._all_pipelines[nodename]
+            return node_
         return None
 
-    def extract_for(self, node: astroid.nodes.NodeNG) -> PipelineNode:
+    def extract_for(self, node: nodes.NodeNG) -> PipelineNode:
         if self._use_cache:
             pipeline = self._get_from_cache(node)
             if pipeline is not None:
@@ -130,7 +129,7 @@ class PipelineExtracter:
             self._update_cache(pipeline)
         return pipeline
 
-    def _extract_for(self, node: astroid.nodes.NodeNG) -> PipelineNode:
+    def _extract_for(self, node: nodes.NodeNG) -> PipelineNode:
         trace = self._data_tracer.get_trace(node)
         if trace is None or not isinstance(trace, DataTrace):
             raise ValueError("Trace does not exist for node", node)
@@ -138,44 +137,46 @@ class PipelineExtracter:
         if source_node is None:
             raise ValueError("Could not find source node.")
         source_node = source_node.parent
-        while isinstance(source_node, astroid.nodes.Tuple):
+        while isinstance(source_node, nodes.Tuple):
             source_node = source_node.parent
-        if not isinstance(source_node, (astroid.nodes.Assign, astroid.nodes.AnnAssign)):
+        if not isinstance(source_node, (nodes.Assign, nodes.AnnAssign)):
             raise ValueError(f"Cannot deal with node of type {type(source_node)}")
         source_node = source_node.value
-        if isinstance(source_node, astroid.nodes.Call):
+        if isinstance(source_node, nodes.Call):
             parents = self._extract_trace_for_call(source_node)
-        elif isinstance(source_node, astroid.nodes.Subscript):
+        elif isinstance(source_node, nodes.Subscript):
             parents = self._extract_trace_for_subscript(source_node)
         else:
+            if source_node is None:
+                raise ValueError("Source node cannot be None")
             parents = self.extract_for(source_node)
         if isinstance(parents, PipelineNode):
             parents = [parents]
         pipeline = PipelineNode(node, parents)
         return pipeline
 
-    def _extract_trace_for_call(self, node: astroid.nodes.Call) -> PipelineCallNode:
+    def _extract_trace_for_call(self, node: nodes.Call) -> PipelineCallNode:
         kwargs: EnrichedKwargs = extract_call_arguments_from_call(node, self._data_tracer, set_defaults=False)
         parents = list()
         for keyword in kwargs.keywords():
             args = kwargs.get(keyword)
-            if isinstance(args, astroid.nodes.NodeNG):
+            if isinstance(args, nodes.NodeNG):
                 args = [args]
-            args = (arg for arg in args if isinstance(arg, astroid.nodes.Name))
+            args = (arg for arg in args if isinstance(arg, nodes.Name))
             for sub_arg in args:
                 sub_pipeline = self.extract_for(sub_arg)
                 parents.append(sub_pipeline)
         pl = PipelineCallNode(node, parents, kwargs)
         return pl
 
-    def _extract_trace_for_subscript(self, node: astroid.nodes.Subscript):
+    def _extract_trace_for_subscript(self, node: nodes.Subscript):
         sub_pipeline = self.extract_for(node.value)
         pl = PipelineNode(node, [sub_pipeline])
         return pl
 
 
 def build_pipeline_trace_from(
-    node: astroid.nodes.NodeNG, data_tracer: DataTracer, return_extracter: bool = False
+    node: nodes.NodeNG, data_tracer: DataTracer, return_extracter: bool = False
 ) -> PipelineNode | Tuple[PipelineNode, PipelineExtracter]:
     """
     Helper method to build a pipeline trace without
