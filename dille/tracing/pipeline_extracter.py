@@ -115,7 +115,8 @@ class PipelineExtracter:
     def set_children(self):
         # TODO: There is some sort of bug here with caching. Even though a cached object should be used,
         # sometimes, pipelines use a new instance anyways. idk... The consequence is that the generated
-        # children are inaccurate. This probably also affects the correctness of the output of as_mapping.
+        # children are inaccurate. This probably also affects the correctness of the output of as_mapping,
+        # as it will point to one of the potentially multiple representatives of a particular PipelineNode.
         for node in self._all_pipelines.values():
             for parent in node.parents:
                 parent.add_child(node)

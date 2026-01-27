@@ -59,7 +59,7 @@ def assert_not_adds_messages(
     self: CheckerTestCase, *expected_messages: RegexMessageTest, ignore_position: bool = False
 ):
     got_msg = self.linter.release_messages()
-    assert_not_adds_messages_from(got_msg, ignore_position=ignore_position, *expected_messages)
+    assert_not_adds_messages_from(got_msg, *expected_messages, ignore_position=ignore_position)
 
 
 def assert_not_adds_messages_from(
@@ -125,7 +125,7 @@ def assert_adds_messages_strict(
 
 def assert_adds_messages(self: CheckerTestCase, *expected_messages: RegexMessageTest, ignore_position: bool = False):
     got_messages = self.linter.release_messages()
-    assert_adds_messages_from(got_messages=got_messages, ignore_position=ignore_position, *expected_messages)
+    assert_adds_messages_from(got_messages, *expected_messages, ignore_position=ignore_position)
 
 
 def assert_adds_messages_from(
