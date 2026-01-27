@@ -95,6 +95,7 @@ class DefinitionLoader(Generic[TDefinition]):
         directory_reader: DirectoryReader,
         definition_factory: Callable[[Mapping], TDefinition],
         definition_type: Type[TDefinition],
+        load_depricated: bool,
         template_key: str = DEFAULT_TEMPLATE_KEY,
         api_key: str = DEFAULT_API_KEY,
         endpoint_key: str = DEFAULT_ENDPOINT_KEY,
@@ -105,6 +106,8 @@ class DefinitionLoader(Generic[TDefinition]):
         self._definition_factory = definition_factory
         self._definition_type = definition_type
         self._directory_reader = directory_reader
+
+        self._load_depricated = load_depricated
 
         self._template_key = template_key
         self._api_key = api_key
@@ -126,7 +129,7 @@ class DefinitionLoader(Generic[TDefinition]):
             raise DefinitionLoaderException(self._directory_reader._root, ex)
 
     def _load(self) -> Sequence[TDefinition]:
-        loaded_definitions = list()
+        loaded_definitions: Sequence[TDefinition] = list()
         for def_path, raw_definitions in self._directory_reader.load():
             try:
                 for raw_def in raw_definitions:
@@ -135,6 +138,9 @@ class DefinitionLoader(Generic[TDefinition]):
             except Exception as ex:
                 raise DefinitionLoaderException(def_path, ex)
         logger.info(f"{type(self)} loaded {len(loaded_definitions)} entries.")
+        if self._load_depricated and len(depr := [definition for definition in loaded_definitions if definition.is_depricated]) > 0:
+            logger.warning(
+                f"Deprication warning: {len(depr)} out of {len(loaded_definitions)} definitions are depricated.")
         return loaded_definitions
 
     def _parse_definitions(self, raw_definitions: Mapping[Mapping]) -> Sequence[TDefinition]:
@@ -172,7 +178,7 @@ class DefinitionLoader(Generic[TDefinition]):
         if id_class not in self._id_builders:
             self._id_builders[id_class] = DefintionIDBuilder(id_class=id_class)
         id_builder = self._id_builders[id_class]
-        loaded_definitions = list()
+        loaded_definitions: Sequence[TDefinition] = list()
         for api in raw_api_definitions:
             api_params = {key: value for key,
                           value in api.items() if key != self._endpoint_key}
@@ -249,6 +255,7 @@ class DefinitionLoader(Generic[TDefinition]):
 
                         new_definition = self._definition_factory(
                             complete_definition)
-                        loaded_definitions.append(new_definition)
+                        if self._load_depricated or not new_definition.is_depricated:
+                            loaded_definitions.append(new_definition)
 
         return loaded_definitions

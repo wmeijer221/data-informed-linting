@@ -6,6 +6,7 @@
             "variables": {
                 "target": "data"
             },
+            "is_depricated": true,
             "rules": [
                 {
                     "endpoint": "to_numeric",

@@ -3,6 +3,7 @@
         {
             "version": "1.6.1",
             "api": "sklearn.ensemble",
+            "is_depricated": true,
             "rules": [
                 {
                     "endpoint": "ExtraTreesClassifier",
@@ -71,6 +72,7 @@
         {
             "version": "1.6.1",
             "api": "sklearn.ensemble.ExtraTreesClassifier",
+            "is_depricated": true,
             "rules": [
                 {
                     "endpoint": "fit",

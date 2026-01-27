@@ -3,6 +3,7 @@
         {
             "version": "1.6.1",
             "api": "sklearn.preprocessing",
+            "is_depricated": true,
             "rules": [
                 {
                     "endpoint": "StandardScaler",
@@ -24,6 +25,7 @@
         {
             "version": "1.6.1",
             "api": "sklearn.preprocessing.StandardScaler",
+            "is_depricated": true,
             "rules": [
                 {
                     "endpoint": [

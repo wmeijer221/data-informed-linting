@@ -3,6 +3,7 @@
         {
             "version": "1.7.0",
             "api": "sklearn.preprocessing.LabelEncoder",
+            "is_depricated": true,
             "rules": [
                 {
                     "endpoint": [

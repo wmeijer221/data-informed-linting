@@ -3,6 +3,7 @@
         {
             "version": "1.6.1",
             "api": "sklearn.tree",
+            "is_depricated": true,
             "rules": [
                 {
                     "endpoint": "DecisionTreeClassifier",
@@ -89,6 +90,7 @@
         {
             "version": "1.6.1",
             "api": "sklearn.tree.DecisionTreeClassifier",
+            "is_depricated": true,
             "rules": [
                 {
                     "endpoint": "fit",

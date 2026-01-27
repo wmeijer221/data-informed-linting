@@ -3,6 +3,7 @@
         {
             "version": "1.6.1",
             "api": "sklearn.svm",
+            "is_depricated": true,
             "rules": [
                 {
                     "endpoint": "SVC",
@@ -60,6 +61,7 @@
         {
             "version": "1.6.1",
             "api": "sklearn.svm.SVC",
+            "is_depricated": true,
             "rules": [
                 {
                     "endpoint": "fit",

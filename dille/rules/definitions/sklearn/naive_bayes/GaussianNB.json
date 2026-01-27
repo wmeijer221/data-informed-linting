@@ -3,6 +3,7 @@
         {
             "version": "2.2.3",
             "api": "sklearn.naive_bayes.GaussianNB",
+            "is_depricated": true,
             "rules": [
                 {
                     "endpoint": [

@@ -3,6 +3,7 @@
         {
             "api": "sklearn.linear_model",
             "version": "1.6.1",
+            "is_depricated": true,
             "rules": [
                 {
                     "endpoint": "LogisticRegression",
@@ -132,6 +133,7 @@
         {
             "api": "sklearn.linear_model.LogisticRegression",
             "version": "1.6.1",
+            "is_depricated": true,
             "rules": [
                 {
                     "endpoint": "fit",
@@ -183,6 +185,7 @@
         {
             "api": "sklearn.linear_model.LogisticRegression",
             "version": "1.6.1",
+            "is_depricated": true,
             "variables": {
                 "target": "X"
             },

@@ -6,6 +6,7 @@
                 "pandas.DataFrame",
                 "pandas.core.frame.DataFrame"
             ],
+            "is_depricated": true,
             "rules": [
                 {
                     "endpoint": "fillna",

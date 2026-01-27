@@ -3,6 +3,7 @@
         {
             "version": "1.6.1",
             "api": "sklearn.ensemble",
+            "is_depricated": true,
             "rules": [
                 {
                     "endpoint": "RandomForestClassifier",
@@ -29,6 +30,7 @@
         {
             "version": "1.6.1",
             "api": "sklearn.ensemble.RandomForestClassifier",
+            "is_depricated": true,
             "rules": [
                 {
                     "endpoint": "fit",
@@ -71,6 +73,7 @@
         {
             "version": "1.6.1",
             "api": "sklearn.ensemble.RandomForestClassifier",
+            "is_depricated": true,
             "rules": [
                 {
                     "endpoint": "fit",

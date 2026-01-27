@@ -3,6 +3,7 @@
         {
             "api": "sklearn.neighbors",
             "version": "1.6.1",
+            "is_depricated": true,
             "rules": [
                 {
                     "endpoint": "KNeighborsClassifier",
@@ -114,6 +115,7 @@
         {
             "api": "sklearn.neighbors.KNeighborsClassifier",
             "version": "1.6.1",
+            "is_depricated": true,
             "rules": [
                 {
                     "endpoint": "fit",

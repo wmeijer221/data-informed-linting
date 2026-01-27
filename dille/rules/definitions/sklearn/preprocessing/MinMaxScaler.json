@@ -3,6 +3,7 @@
         {
             "version": "1.6.1",
             "api": "sklearn.preprocessing",
+            "is_depricated": true,
             "rules": [
                 {
                     "endpoint": "MinMaxScaler",
@@ -20,6 +21,7 @@
         {
             "version": "1.6.1",
             "api": "sklearn.preprocessing.MinMaxScaler",
+            "is_depricated": true,
             "rules": [
                 {
                     "endpoint": [
