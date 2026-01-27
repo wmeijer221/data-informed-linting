@@ -67,23 +67,19 @@ class GuaranteeCalculator:
         self._call_tracer = call_tracer
         self._data_tracer = data_tracer
         self._guarantees = guarantees
-        self._prerequisite_evaluator = PrerequisiteEvaluator(
-            self._data_tracer, self._call_tracer)
-        self._name_resolver = CallNameResolver(
-            self._data_tracer, use_cache=True)
+        self._prerequisite_evaluator = PrerequisiteEvaluator(self._data_tracer, self._call_tracer)
+        self._name_resolver = CallNameResolver(self._data_tracer, use_cache=True)
 
     def calculate(self, request: GuaranteeRequest) -> Any:
         # Find method guarantees
         func_id = self._name_resolver.resolve(request.call_node)
         if func_id not in self._guarantees:
-            raise GuaranteeCalculationException(
-                f"Could not find any guarantee definitions for '{func_id}'", request)
+            raise GuaranteeCalculationException(f"Could not find any guarantee definitions for '{func_id}'", request)
         guarantees = self._guarantees[func_id]
 
         # Find relevant guarantee
         keys = ["*", request.property_name]
-        guarantees = [guarantee for guarantee in guarantees if any(
-            key in guarantee.applies_to for key in keys)]
+        guarantees = [guarantee for guarantee in guarantees if any(key in guarantee.applies_to for key in keys)]
         guarantees = [
             guarantee
             for guarantee in guarantees
@@ -100,11 +96,9 @@ class GuaranteeCalculator:
             if self._prerequisite_evaluator.meets_constructor_set_to_requirement(ele, request.call_node)
         ]
         if len(guarantees) == 0:
-            raise GuaranteeCalculationException(
-                f"Could not find any applicable guarantees for '{func_id}'", request)
+            raise GuaranteeCalculationException(f"Could not find any applicable guarantees for '{func_id}'", request)
         if len(guarantees) > 1:
-            raise GuaranteeCalculationException(
-                f"Found multiple guarantees for {request.property_name}", request)
+            raise GuaranteeCalculationException(f"Found multiple guarantees for {request.property_name}", request)
         guarantee = guarantees[0]
 
         # Return from static variable.
@@ -113,10 +107,8 @@ class GuaranteeCalculator:
             return prop
 
         # Return from calculated variable
-        calculate: GuaranteeCalculator.CalcMethod = import_object(
-            guarantee.calculator)
-        kwargs = extract_call_arguments_from_call(
-            request.call_node, self._data_tracer)
+        calculate: GuaranteeCalculator.CalcMethod = import_object(guarantee.calculator)
+        kwargs = extract_call_arguments_from_call(request.call_node, self._data_tracer)
         context = GuaranteeCalculationContext(
             call_node=request.call_node,
             property_helper=request.property_helper,
@@ -133,6 +125,5 @@ class GuaranteeCalculator:
         try:
             prop = calculate(context)
         except Exception as ex:
-            raise GuaranteeCalculationException(
-                "Calculation raised an exception", guarantee, request, ex)
+            raise GuaranteeCalculationException("Calculation raised an exception", guarantee, request, ex)
         return prop

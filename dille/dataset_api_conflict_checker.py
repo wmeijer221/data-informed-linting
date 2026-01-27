@@ -56,9 +56,9 @@ class DatasetApiConflictChecker(BaseChecker):
             self._config.guarantee_definition_path, path_filter=filter_underscored_files, is_nested=True
         )
         guarantees = GuaranteeLoader(
-            guarantee_reader, load_depricated=self._config.load_depricated_guarantees).load_per_api_endpoint()
-        self._guarantee_evaluator = GuaranteeCalculator(
-            self._call_tracer, self._data_tracer, guarantees)
+            guarantee_reader, load_depricated=self._config.load_depricated_guarantees
+        ).load_per_api_endpoint()
+        self._guarantee_evaluator = GuaranteeCalculator(self._call_tracer, self._data_tracer, guarantees)
 
         self._property_helper = PropertyHelper(
             data_tracer=self._data_tracer,
@@ -72,7 +72,8 @@ class DatasetApiConflictChecker(BaseChecker):
             self._config.rule_definition_path, path_filter=filter_underscored_files, is_nested=True
         )
         self._rules = RuleLoader(
-            rule_reader, load_depricated=self._config.load_depricated_guarantees).load_per_api_endpoint()
+            rule_reader, load_depricated=self._config.load_depricated_guarantees
+        ).load_per_api_endpoint()
         self._rule_evaluator = RuleEvaluator(
             self._data_tracer,
             self._call_tracer,
@@ -128,25 +129,21 @@ class DatasetApiConflictChecker(BaseChecker):
                 _ = self._data_tracer.add_trace(target)
             except Exception as ex:
                 # NOTE: We're silencing an error here.
-                logger.error(
-                    ("Failed finding trace with exception", target, ex))
+                logger.error(("Failed finding trace with exception", target, ex))
         try:
             self._call_tracer.add_trace(assign_node)
         except Exception as ex:
-            logger.error(
-                ("Failed finding trace with exception", assign_node, ex))
+            logger.error(("Failed finding trace with exception", assign_node, ex))
 
     def visit_annassign(self, annassign_node: astroid.nodes.AnnAssign) -> None:
         try:
             self._data_tracer.add_trace(annassign_node.target)
         except Exception as ex:
-            logger.error(("Failed finding trace with exception",
-                         annassign_node.target, ex))
+            logger.error(("Failed finding trace with exception", annassign_node.target, ex))
         try:
             self._call_tracer.add_trace(annassign_node)
         except Exception as ex:
-            logger.error(
-                ("Failed adding trace with exception", annassign_node, ex))
+            logger.error(("Failed adding trace with exception", annassign_node, ex))
 
     def visit_call(self, call_node: astroid.nodes.Call) -> None:
         try:
@@ -175,8 +172,7 @@ class DatasetApiConflictChecker(BaseChecker):
             # NOTE: This is not a great way to deal with this, however, the plugin should not crash any time this
             # happens either. Not supporting these cases might cause silent bugs as we simply skip information
             # (though, e.g., slices contiain) limited information to begin with.
-            logger.error(
-                ("Subscript slice type not supported", subscript_node.slice))
+            logger.error(("Subscript slice type not supported", subscript_node.slice))
             return
         base_key = resolve_named_object(subscript_node.value)
         base_node = self._data_tracer.get_trace(subscript_node.value)._node

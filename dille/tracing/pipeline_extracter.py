@@ -156,8 +156,7 @@ class PipelineExtracter:
         while isinstance(source_node, nodes.Tuple):
             source_node = source_node.parent
         if not isinstance(source_node, (nodes.Assign, nodes.AnnAssign)):
-            raise ValueError(
-                f"Cannot deal with node of type {type(source_node)}")
+            raise ValueError(f"Cannot deal with node of type {type(source_node)}")
         source_node = source_node.value
         if source_node is None:
             raise ValueError("source_node is None")
@@ -175,8 +174,7 @@ class PipelineExtracter:
         return pipeline
 
     def _extract_trace_for_call(self, node: nodes.Call) -> PipelineCallNode:
-        kwargs: EnrichedKwargs = extract_call_arguments_from_call(
-            node, self._data_tracer, set_defaults=False)
+        kwargs: EnrichedKwargs = extract_call_arguments_from_call(node, self._data_tracer, set_defaults=False)
         parents = list()
         for keyword in kwargs.keywords():
             args = kwargs.get(keyword)
