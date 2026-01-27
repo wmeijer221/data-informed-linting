@@ -2,7 +2,7 @@ from collections.abc import Mapping, Sequence
 from copy import deepcopy
 import itertools
 import logging
-from typing import TypeVar, Callable, Optional, Type
+from typing import TypeVar, Callable, Optional, Type, Generic
 
 
 from dille.definitions.definition import Definition
@@ -39,7 +39,7 @@ class DefinitionLoaderException(Exception):
 # TODO: Rethink the whole rule loading system. Currently, it's quite horrible to implement
 # new rules and add new logic/constraints to the definition loader. The whole thing is
 # unnecessarily complex. I'm quite a big fan of using indirect loading of python files for this.
-class DefinitionLoader:
+class DefinitionLoader(Generic[TDefinition]):
     """
     A definition specifies some property of an API.
     In this context, we have concrete and template definitions, such that concrete definitions can inherit templates.
@@ -93,7 +93,7 @@ class DefinitionLoader:
     def __init__(
         self,
         directory_reader: DirectoryReader,
-        definition_factory: Callable[[Mapping], Definition],
+        definition_factory: Callable[[Mapping], TDefinition],
         definition_type: Type[TDefinition],
         template_key: str = DEFAULT_TEMPLATE_KEY,
         api_key: str = DEFAULT_API_KEY,
@@ -119,13 +119,13 @@ class DefinitionLoader:
 
         self._id_builders = dict()
 
-    def load(self) -> Sequence[Definition]:
+    def load(self) -> Sequence[TDefinition]:
         try:
             return self._load()
         except Exception as ex:
             raise DefinitionLoaderException(self._directory_reader._root, ex)
 
-    def _load(self) -> Sequence[Definition]:
+    def _load(self) -> Sequence[TDefinition]:
         loaded_definitions = list()
         for def_path, raw_definitions in self._directory_reader.load():
             try:
@@ -137,7 +137,7 @@ class DefinitionLoader:
         logger.info(f"{type(self)} loaded {len(loaded_definitions)} entries.")
         return loaded_definitions
 
-    def _parse_definitions(self, raw_definitions: Mapping[Mapping]) -> Sequence[Definition]:
+    def _parse_definitions(self, raw_definitions: Mapping[Mapping]) -> Sequence[TDefinition]:
         if self._template_key in raw_definitions:
             template_definitions: Sequence[Mapping] = raw_definitions[self._template_key]
             template_definitions = self._load_template_definitions(
@@ -167,7 +167,7 @@ class DefinitionLoader:
 
     def _load_endpoint_definitions_from_api(  # noqa: C901
         self, raw_api_definitions: Sequence[Mapping], template_definitions: Mapping[str, Mapping]
-    ) -> Sequence[Definition]:
+    ) -> Sequence[TDefinition]:
         id_class = str(self._definition_type.__qualname__).upper()[0]
         if id_class not in self._id_builders:
             self._id_builders[id_class] = DefintionIDBuilder(id_class=id_class)

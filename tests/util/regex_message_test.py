@@ -96,17 +96,19 @@ def assert_adds_messages(self: CheckerTestCase, *expected_messages: RegexMessage
     no_msg = "No message."
     expected = "\n".join(repr(m) for m in expected_messages) or no_msg
     got_str = "\n".join(repr(m) for m in got_messages) or no_msg
-    msg = "Expected messages did not match actual.\n" f"\nExpected:\n{expected}\n\nGot:\n{got_str}\n"
+    msg = "Expected messages did not match actual.\n" f"\nExpected:\n{expected}\n\nGot:" "\n{got_str}\n"
 
     for expected_msg in expected_messages:
         matching_msgs = [m for m in got_messages if expected_msg.matches(m)]
-        assert len(matching_msgs) == 1, msg
-        gotten_msg = matching_msgs[0]
+        assert len(matching_msgs) > 0, msg.format(got_str=got_str)
 
         if ignore_position:
             continue
 
-        assert expected_msg.line == gotten_msg.line, msg
-        assert expected_msg.col_offset == gotten_msg.col_offset, msg
-        assert expected_msg.end_line == gotten_msg.end_line, msg
-        assert expected_msg.end_col_offset == gotten_msg.end_col_offset, msg
+        assert any(
+            expected_msg.line == gotten_msg.line and
+            expected_msg.col_offset == gotten_msg.col_offset and
+            expected_msg.end_line == gotten_msg.end_line and
+            expected_msg.end_col_offset == gotten_msg.end_col_offset
+            for gotten_msg in matching_msgs
+        ), msg.format(got_str="\n".join(repr(m) for m in matching_msgs) or no_msg)

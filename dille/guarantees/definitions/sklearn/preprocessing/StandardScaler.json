@@ -60,7 +60,8 @@
                             "applies_not_to": [
                                 "columns",
                                 "shape",
-                                "nunique"
+                                "nunique",
+                                "spearman"
                             ],
                             "applies_to": [
                                 "*"
@@ -196,7 +197,8 @@
                             "applies_to": [
                                 "columns",
                                 "shape",
-                                "nunique"
+                                "nunique",
+                                "spearman"
                             ]
                         },
                         {

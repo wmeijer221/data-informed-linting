@@ -340,7 +340,8 @@
                         },
                         {
                             "importance": "High",
-                            "rule_name": "Target classes must be balanced",
+                            "__comment": "I named this 2 as we have another rule with the same name somewhere else; TODO: Fix that issue.",
+                            "rule_name": "Target classes must be balanced 2",
                             "evaluator_function": "dille.rules.evaluators.basics.no_class_imbalance",
                             "description": "The predicted variable must have balanced classes as class imbalance has a negative impact on prediction performance on the minority class. Class imbalance can be managed by assigning weights to the data points or by resampling.",
                             "source": "'Weiss et al. 2010. Mining with Rare Cases', 'Cieslak et al. 2008. Learning Decision Trees for Unbalanced Data', and 'Chen et al. 2004. Using random forest to learn imbalanced data.'",
