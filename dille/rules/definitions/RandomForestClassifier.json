@@ -469,20 +469,6 @@
                             "evaluator_function": "dille.rules.evaluators.basics.always_fails",
                             "description": "Random forests can overfit when they are trained without cross-validation.",
                             "source": "scikit-learn, and 'B. Efron. 2020. Prediction, Estimation, and Attribution.'"
-                        },
-                        {
-                            "rule_name": "Training and validation data",
-                            "importance": "High",
-                            "evaluator_function": "dille.rules.evaluators.basics.not_implemented_yet",
-                            "description": "Training your model without a separate validation set might cause your model to overfit. Consequently, having a separate validation set is highly recommended.",
-                            "source": "efron_prediction_2020"
-                        },
-                        {
-                            "rule_name": "Random training and validation data",
-                            "importance": "High",
-                            "evaluator_function": "dille.rules.evaluators.basics.not_implemented_yet",
-                            "description": "Using non-random samples to train and validate your model might make your model susceptible to, for example, concept drift within your dataset due to, e.g., grouping effects. Randomly splitting your data without overlap can mitigate this risk.",
-                            "source": "efron_prediction_2020"
                         }
                     ]
                 }
@@ -538,6 +524,13 @@
                             "evaluator_function": "dille.rules.evaluators.sklearn.random_forest_classifier.identical_train_an_test_pipelines",
                             "description": "The train and test pipelines should be implemented identically. Every preprocessing step should be fitted using the training data, after which that fitted model is applied to the test data.",
                             "source": "demircioglu_measuring_2021, maleki_generalizability_2023, kapoor_leakage_2023"
+                        },
+                        {
+                            "rule_name": "Random training and validation data",
+                            "importance": "High",
+                            "evaluator_function": "dille.rules.evaluators.sklearn.random_forest_classifier.random_training_and_validation_data",
+                            "description": "Training your model without a separate validation set might cause your model to overfit. Consequently, having a separate validation set is highly recommended. Additionally, using non-random samples to train and validate your model might make your model susceptible to, for example, concept drift within your dataset due to, e.g., grouping effects. Randomly splitting your data without overlap can mitigate this risk.",
+                            "source": "efron_prediction_2020"
                         }
                     ]
                 }

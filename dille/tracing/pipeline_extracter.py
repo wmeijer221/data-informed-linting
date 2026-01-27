@@ -48,6 +48,7 @@ class PipelineNode:
 
     ast_node: nodes.NodeNG
     parents: list["PipelineNode"]
+    children: list["PipelineNode"] | None
 
     def __str__(self):
         s = get_semantic_node_id(self.ast_node) + "\n"
@@ -73,6 +74,11 @@ class PipelineNode:
             parent_mapping = parent._as_mapping()
             my_mapping.update(parent_mapping)
         return my_mapping
+
+    def add_child(self, child: "PipelineNode"):
+        if self.children is None:
+            self.children = list()
+        self.children.append(child)
 
 
 @dataclass
@@ -106,8 +112,18 @@ class PipelineExtracter:
         c = deepcopy(self._all_pipelines)
         return c
 
+    def set_children(self):
+        # TODO: There is some sort of bug here with caching. Even though a cached object should be used,
+        # sometimes, pipelines use a new instance anyways. idk... The consequence is that the generated
+        # children are inaccurate. This probably also affects the correctness of the output of as_mapping.
+        for node in self._all_pipelines.values():
+            for parent in node.parents:
+                parent.add_child(node)
+
     def _update_cache(self, pipeline: PipelineNode):
         nodename = get_semantic_node_id(pipeline.ast_node)
+        if nodename in self._all_pipelines:
+            return
         self._all_pipelines[nodename] = pipeline
         for parent in pipeline.parents:
             self._update_cache(parent)
@@ -140,8 +156,11 @@ class PipelineExtracter:
         while isinstance(source_node, nodes.Tuple):
             source_node = source_node.parent
         if not isinstance(source_node, (nodes.Assign, nodes.AnnAssign)):
-            raise ValueError(f"Cannot deal with node of type {type(source_node)}")
+            raise ValueError(
+                f"Cannot deal with node of type {type(source_node)}")
         source_node = source_node.value
+        if source_node is None:
+            raise ValueError("source_node is None")
         if isinstance(source_node, nodes.Call):
             parents = self._extract_trace_for_call(source_node)
         elif isinstance(source_node, nodes.Subscript):
@@ -152,11 +171,12 @@ class PipelineExtracter:
             parents = self.extract_for(source_node)
         if isinstance(parents, PipelineNode):
             parents = [parents]
-        pipeline = PipelineNode(node, parents)
+        pipeline = PipelineNode(node, parents, children=None)
         return pipeline
 
     def _extract_trace_for_call(self, node: nodes.Call) -> PipelineCallNode:
-        kwargs: EnrichedKwargs = extract_call_arguments_from_call(node, self._data_tracer, set_defaults=False)
+        kwargs: EnrichedKwargs = extract_call_arguments_from_call(
+            node, self._data_tracer, set_defaults=False)
         parents = list()
         for keyword in kwargs.keywords():
             args = kwargs.get(keyword)
@@ -166,12 +186,12 @@ class PipelineExtracter:
             for sub_arg in args:
                 sub_pipeline = self.extract_for(sub_arg)
                 parents.append(sub_pipeline)
-        pl = PipelineCallNode(node, parents, kwargs)
+        pl = PipelineCallNode(node, parents, children=None, kwargs=kwargs)
         return pl
 
     def _extract_trace_for_subscript(self, node: nodes.Subscript):
         sub_pipeline = self.extract_for(node.value)
-        pl = PipelineNode(node, [sub_pipeline])
+        pl = PipelineNode(node, [sub_pipeline], children=None)
         return pl
 
 

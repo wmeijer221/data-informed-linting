@@ -55,6 +55,35 @@ class RegexMessageTest:
         return instance
 
 
+def assert_not_adds_messages(self: CheckerTestCase, *expected_messages: RegexMessageTest, ignore_position: bool = False):
+    got_msg = self.linter.release_messages()
+    assert_not_adds_messages_from(
+        got_msg, ignore_position=ignore_position, *expected_messages)
+
+
+def assert_not_adds_messages_from(got_messages: list[MessageTest], *expected_messages: RegexMessageTest, ignore_position: bool = False):
+    no_msg = "No message."
+    expected = "\n".join(repr(m) for m in expected_messages) or no_msg
+    msg = "Expected messages did not match actual.\n" f"\nExpected:\n{expected}\n\nGot:" "\n{got_str}\n"
+
+    for expected_msg in expected_messages:
+        matching_msgs = [m for m in got_messages if expected_msg.matches(m)]
+
+        if len(matching_msgs) == 0:
+            continue
+
+        if ignore_position:
+            continue
+
+        assert not any(
+            expected_msg.line == gotten_msg.line and
+            expected_msg.col_offset == gotten_msg.col_offset and
+            expected_msg.end_line == gotten_msg.end_line and
+            expected_msg.end_col_offset == gotten_msg.end_col_offset
+            for gotten_msg in matching_msgs
+        ), msg.format(got_str="\n".join(repr(m) for m in matching_msgs) or no_msg)
+
+
 def assert_not_adds_messages_with_pattern(self: CheckerTestCase, *unexpected_msg_id_patterns: Sequence[re.Pattern]):
     got = self.linter.release_messages()
     for msg in got:
@@ -63,7 +92,7 @@ def assert_not_adds_messages_with_pattern(self: CheckerTestCase, *unexpected_msg
                 assert False, f"Received unexpected message with id {msg.msg_id} matching pattern {pattern}"
 
 
-def assert_not_adds_messages(self: CheckerTestCase):
+def assert_not_adds_any_messages(self: CheckerTestCase):
     got = self.linter.release_messages()
     assert len(got) == 0, f"Messages should be empty, but received: {got}."
 
@@ -93,14 +122,20 @@ def assert_adds_messages_strict(
 
 def assert_adds_messages(self: CheckerTestCase, *expected_messages: RegexMessageTest, ignore_position: bool = False):
     got_messages = self.linter.release_messages()
+    assert_adds_messages_from(
+        got_messages=got_messages, ignore_position=ignore_position, *expected_messages)
+
+
+def assert_adds_messages_from(got_messages: list[MessageTest], *expected_messages: RegexMessageTest, ignore_position: bool = False):
     no_msg = "No message."
     expected = "\n".join(repr(m) for m in expected_messages) or no_msg
     got_str = "\n".join(repr(m) for m in got_messages) or no_msg
-    msg = "Expected messages did not match actual.\n" f"\nExpected:\n{expected}\n\nGot:" "\n{got_str}\n"
+    msg = "Expected messages did not match actual.\n" + "\nExpected:\n{expected}\n\nGot:" + "\n{got_str}\n"
 
     for expected_msg in expected_messages:
         matching_msgs = [m for m in got_messages if expected_msg.matches(m)]
-        assert len(matching_msgs) > 0, msg.format(got_str=got_str)
+        q = msg.format(expected=expected, got_str=got_str)
+        assert len(matching_msgs) > 0, q
 
         if ignore_position:
             continue
@@ -111,4 +146,4 @@ def assert_adds_messages(self: CheckerTestCase, *expected_messages: RegexMessage
             expected_msg.end_line == gotten_msg.end_line and
             expected_msg.end_col_offset == gotten_msg.end_col_offset
             for gotten_msg in matching_msgs
-        ), msg.format(got_str="\n".join(repr(m) for m in matching_msgs) or no_msg)
+        ), msg.format(expected=expected, got_str="\n".join(repr(m) for m in matching_msgs) or no_msg)

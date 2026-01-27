@@ -7,14 +7,19 @@ from dille.dataset_api_conflict_checker import DatasetApiConflictChecker
 from tests.resources.resource_management import load_data_based_script_as_ast
 from tests.util.regex_message_test import (
     assert_adds_messages,
+    assert_adds_messages_from,
     assert_not_adds_messages_with_pattern,
+    assert_not_adds_messages_from,
     RegexMessageTest,
 )
 from tests.util.dille_output_definition_ids import get_pattern_for_definition
 
-IMBALANCE_RULE_ID = get_pattern_for_definition("Target Classes Must Be Balanced")
+IMBALANCE_RULE_ID = get_pattern_for_definition(
+    "Target Classes Must Be Balanced")
 
 NONLEAKY_RULE_ID = get_pattern_for_definition("Non-leaky preprocessing")
+TRAIN_TEST_RULE_ID = get_pattern_for_definition(
+    'Random training and validation data')
 
 
 class TestSklearnRandomForest(pylint.testutils.CheckerTestCase):
@@ -25,14 +30,16 @@ class TestSklearnRandomForest(pylint.testutils.CheckerTestCase):
     def test_non_violate_rf_class_imbalance(self):
         """Message should be added if there is a chain indexing on pandas dataframe."""
 
-        ast = load_data_based_script_as_ast("simple_rf", ["numeric_uniform_dataset", "binary_labels"])
+        ast = load_data_based_script_as_ast(
+            "simple_rf", ["numeric_uniform_dataset", "binary_labels"])
         self.walk(ast)
         assert_not_adds_messages_with_pattern(self, IMBALANCE_RULE_ID)
 
     def test_violate_rf_class_imbalance(self):
         """Message should be added if there is a chain indexing on pandas dataframe."""
 
-        ast = load_data_based_script_as_ast("simple_rf", ["numeric_uniform_dataset", "imbalanced_binary_labels"])
+        ast = load_data_based_script_as_ast(
+            "simple_rf", ["numeric_uniform_dataset", "imbalanced_binary_labels"])
         self.walk(ast)
 
         svc_call_node = ast.body[7].value
@@ -49,15 +56,46 @@ class TestSklearnRandomForest(pylint.testutils.CheckerTestCase):
     def test_identical_train_an_test_pipelines_is_correct(self):
         """Message should be added if there is a chain indexing on pandas dataframe."""
 
-        ast = load_data_based_script_as_ast("simple_rf_3", ["numeric_uniform_dataset", "binary_labels"])
+        ast = load_data_based_script_as_ast(
+            "simple_rf_3", ["numeric_uniform_dataset", "binary_labels"])
         self.walk(ast)
-        assert_not_adds_messages_with_pattern(self, NONLEAKY_RULE_ID)  # type: ignore
+        assert_not_adds_messages_with_pattern(
+            self, NONLEAKY_RULE_ID)  # type: ignore
 
     def test_identical_train_an_test_pipelines_is_incorrect(self):
         """Message should be added if there is a chain indexing on pandas dataframe."""
 
-        ast = load_data_based_script_as_ast("simple_rf_2", ["numeric_uniform_dataset", "binary_labels"])
+        ast = load_data_based_script_as_ast(
+            "simple_rf_2", ["numeric_uniform_dataset", "binary_labels"])
         self.walk(ast)
         violating_node = ast.body[13].value  # type: ignore
-        expected_msg = RegexMessageTest.from_node(msg_id_pattern=NONLEAKY_RULE_ID, node=violating_node)  # type: ignore
+        expected_msg = RegexMessageTest.from_node(
+            msg_id_pattern=NONLEAKY_RULE_ID, node=violating_node)  # type: ignore
         assert_adds_messages(self, expected_msg)
+
+    def test_rf_train_test_split(self):
+        """Message should be added if there is a chain indexing on pandas dataframe."""
+
+        ast = load_data_based_script_as_ast("simple_rf_train_test_split", [
+                                            "numeric_uniform_dataset", "binary_labels"])
+        self.walk(ast)
+
+        got_msg = self.linter.release_messages()
+
+        # Violation unsplit data.
+        violating_node_1 = ast.body[8].value  # type: ignore
+        expected_msg_1 = RegexMessageTest.from_node(
+            msg_id_pattern=TRAIN_TEST_RULE_ID, node=violating_node_1)  # type: ignore
+        assert_adds_messages_from(got_msg, expected_msg_1)
+
+        # Non-violation split data.
+        non_violating_node = ast.body[12].value  # type: ignore
+        expected_msg_2 = RegexMessageTest.from_node(
+            msg_id_pattern=TRAIN_TEST_RULE_ID, node=non_violating_node)  # type: ignore
+        assert_not_adds_messages_from(got_msg, expected_msg_2)
+
+        # Violation unsplit data.
+        violating_node_2 = ast.body[15].value  # type: ignore
+        expected_msg_3 = RegexMessageTest.from_node(
+            msg_id_pattern=TRAIN_TEST_RULE_ID, node=violating_node_2)  # type: ignore
+        assert_adds_messages_from(got_msg, expected_msg_3)
