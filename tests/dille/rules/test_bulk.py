@@ -12,8 +12,6 @@ from dille.exceptions.dille_not_implemented import DilleNotImplementedError
 from tests.resources.resource_management import load_data_based_script_as_ast
 from tests.util.capture_log_handler import CaptureLogHandler
 
-import logging
-
 logger = logging.getLogger(__name__)
 
 

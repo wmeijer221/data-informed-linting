@@ -297,7 +297,9 @@ class PipelineConsistencyEvaluator:
         previous_train_step = train_dataset.parents[0]
         is_before_prev_transform = fit_dataset.lineno <= previous_train_step.ast_node.end_lineno  # type: ignore
         is_after_fit = fit_dataset.end_lineno >= train_step.ast_node.lineno and train_name != "fit_transform"  # type: ignore
-        is_after_fit_transform = fit_dataset.end_lineno > train_step.ast_node.lineno and train_name == "fit_transform"  # type: ignore
+        is_after_fit_transform = (
+            fit_dataset.end_lineno > train_step.ast_node.lineno and train_name == "fit_transform"  # type: ignore
+        )
         if is_before_prev_transform or is_after_fit or is_after_fit_transform:
             # If it's out of place, it's wrong.
             return False
@@ -313,14 +315,16 @@ class PipelineConsistencyEvaluator:
         Checks if the internal structure of a node is equal to another in terms
         of AST types and the number of parents.
         """
-        if type(node_a.ast_node) != type(node_b.ast_node):
+        if type(node_a.ast_node) is not type(node_b.ast_node):
             logger.info(
-                f"Structural test failed: train and test leaves do not have same type {node_a.ast_node=}, {node_b.ast_node}"
+                "Structural test failed: train and test leaves do not have"
+                f"same type {node_a.ast_node=}, {node_b.ast_node}"
             )
             return False
         if len(node_a.parents) != len(node_b.parents):
             logger.info(
-                f"Structural test failed: Train and test leaves do not have the same number of parents {len(node_a.parents)=}, {len(node_b.parents)=}."
+                "Structural test failed: Train and test leaves do not have"
+                f"the same number of parents {len(node_a.parents)=}, {len(node_b.parents)=}."
             )
             return False
         return True
@@ -352,12 +356,14 @@ def random_training_and_validation_data(context: RuleEvaluationContext) -> bool:
     train_split = [
         node
         for node in train_pipeline.values()
-        if isinstance(node.ast_node, nodes.Call) and node.ast_node.func.attrname == "train_test_split"  # type: ignore
+        # type: ignore
+        if isinstance(node.ast_node, nodes.Call) and node.ast_node.func.attrname == "train_test_split"
     ]
     test_split = [
         node
         for node in test_pipeline.values()
-        if isinstance(node.ast_node, nodes.Call) and node.ast_node.func.attrname == "train_test_split"  # type: ignore
+        # type: ignore
+        if isinstance(node.ast_node, nodes.Call) and node.ast_node.func.attrname == "train_test_split"
     ]
 
     if len(train_split) == 0 or len(test_split) == 0:
@@ -391,7 +397,8 @@ def random_training_and_validation_data(context: RuleEvaluationContext) -> bool:
     children.extend(shared_split[0].children)  # type: ignore
     children.extend(shared_split[1].children)  # type: ignore
 
-    assigned_names = shared_split[0].ast_node.parent.targets[0].elts  # type: ignore
+    # type: ignore
+    assigned_names = shared_split[0].ast_node.parent.targets[0].elts
 
     picked_names = set()
     for child in children:

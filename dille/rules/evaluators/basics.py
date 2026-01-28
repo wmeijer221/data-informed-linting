@@ -337,5 +337,6 @@ def not_implemented_yet(context_: RuleEvaluationContext) -> bool:
 
 def stub(_: RuleEvaluationContext) -> bool:
     raise DilleException(
-        "Invalid rule evaluation. You're running the empty stub. Are you sure you do not want to use `not_implemented_yet` instead?"
+        "Invalid rule evaluation. You're running the empty stub."
+        "Are you sure you do not want to use `not_implemented_yet` instead?"
     )

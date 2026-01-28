@@ -3,7 +3,6 @@ from copy import deepcopy
 import itertools
 import logging
 from typing import TypeVar, Callable, Optional, Type, Generic
-import json
 
 from dille.definitions.definition import Definition
 from dille.util.json_directory_reader import DirectoryReader

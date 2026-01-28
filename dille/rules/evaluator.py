@@ -136,9 +136,10 @@ class RuleEvaluator:
         rules = [rule for rule in rules if all(prereq(rule, call_node) for prereq in prereqs)]
         failed_rules = [rule for rule in rules if self.evaluate(call_node, rule) == RuleEvalState.Failed]
         if len(failed_rules) > 0:
-            logger.info(
-                f'Call to "{func_id}" violated {len(failed_rules)} rules: {", ".join(f"{rule.rule_name} ({rule.id}{"; depricated" if rule.is_depricated else ""})" for rule in failed_rules)}'
+            str_rules = ", ".join(
+                f"{rule.rule_name} ({rule.id}{"; depricated" if rule.is_depricated else ""})" for rule in failed_rules
             )
+            logger.info(f'Call to "{func_id}" violated {len(failed_rules)} rules: {str_rules}')
         return failed_rules
 
     def evaluate(self, node: astroid.nodes.Call, rule: Rule) -> RuleEvalState:
