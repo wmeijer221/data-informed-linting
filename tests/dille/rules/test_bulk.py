@@ -62,8 +62,7 @@ class _BulkExecutor(pylint.testutils.CheckerTestCase):
             raise ValueError("Did not collect any test cases")
         self.collected_args = list(collected_args)
         self.collected_args.sort()
-        logger.info(
-            f'Loaded {len(self.collected_args)} test cases for bulk execution')
+        logger.info(f"Loaded {len(self.collected_args)} test cases for bulk execution")
 
     def _run_cases(self):
         rule_eval_file = "dille.rules.evaluator"
@@ -74,8 +73,7 @@ class _BulkExecutor(pylint.testutils.CheckerTestCase):
             tracer = CaptureLogHandler(CaptureLogHandler.ALL)
             with tracer.listen(logger):
                 super().setup_method()
-                tree = load_data_based_script_as_ast(
-                    script, list(datasets))
+                tree = load_data_based_script_as_ast(script, list(datasets))
                 self.walk(tree)
             self.logs.append(tracer.messages)
 
@@ -97,34 +95,31 @@ class TestBulk:
         This test case runs all of the used script-data set combinations, allowing you to
         run higher-order tests on their outputs (identifying errors and the like).
         """
-        not_implemented_pattern = re.compile(
-            rf".*{str(DilleNotImplementedError.__qualname__)}.*")
+        not_implemented_pattern = re.compile(rf".*{str(DilleNotImplementedError.__qualname__)}.*")
         print(not_implemented_pattern)
 
         has_error = False
         msg = ""
         for (path, script, datasets), logs in zip(self._bulk_executor.collected_args, self._bulk_executor.logs):
-            errors = [log for levelno, log in logs if
-                      levelno == logging.ERROR and
-                      not not_implemented_pattern.search(log)]
+            errors = [
+                log for levelno, log in logs if levelno == logging.ERROR and not not_implemented_pattern.search(log)
+            ]
             if len(errors) == 0:
                 continue
             has_error = True
             msg += (
                 f'Script "{script}" with datasets "{", ".join(datasets)}" from "{str(path)}" '
-                + "has failing evaluations {}\n\n".format(
-                    ", ".join([f"\n'{error}'" for error in logs]))
+                + "has failing evaluations {}\n\n".format(", ".join([f"\n'{error}'" for error in logs]))
             )
         assert not has_error, msg
 
     def test_number_of_flags(self):
         # This only captures non-depricated logs.
         violation_regex = re.compile(
-            r'^Call to "(?P<class_name>[\w\.]+)" violated (?P<rule_count>\d+) rules: (?P<violations>.*)$')
+            r'^Call to "(?P<class_name>[\w\.]+)" violated (?P<rule_count>\d+) rules: (?P<violations>.*)$'
+        )
         for i, logs in enumerate(self._bulk_executor.logs):
-            logs = [log for levelno, log in logs if
-                    levelno == logging.INFO and
-                    violation_regex.search(log)]
+            logs = [log for levelno, log in logs if levelno == logging.INFO and violation_regex.search(log)]
             logger.info(f"({i}) Found {len(logs)} violations.")
 
         pass

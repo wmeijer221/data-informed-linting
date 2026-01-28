@@ -20,8 +20,7 @@ from dille.exceptions.dille_exception import DilleException
 logger = logging.getLogger(__name__)
 
 
-_OPERATOR_MAP = {"and": operator.and_,
-                 "or": operator.or_, "not": operator.not_}
+_OPERATOR_MAP = {"and": operator.and_, "or": operator.or_, "not": operator.not_}
 
 
 class RuleEvalState(Enum):
@@ -104,11 +103,9 @@ class RuleEvaluator:
         self._call_tracer = call_tracer
         self._property_helper = property_helper
         self._rules = rules
-        self._prerequisite_evaluator = PrerequisiteEvaluator(
-            self._data_tracer, self._call_tracer)
+        self._prerequisite_evaluator = PrerequisiteEvaluator(self._data_tracer, self._call_tracer)
         self._fail_rules_on_dille_exception = fail_rules_on_dille_exception
-        self._name_resolver = CallNameResolver(
-            self._data_tracer, use_cache=True)
+        self._name_resolver = CallNameResolver(self._data_tracer, use_cache=True)
 
     def evaluate_rules_for_call(self, call_node: astroid.nodes.Call) -> Sequence[Rule]:
         """
@@ -119,8 +116,7 @@ class RuleEvaluator:
             func_id = self._name_resolver.resolve(call_node)
         except Exception as ex:
             # NOTE: Yes, this should be a tuple.
-            logger.error(
-                ("Failed resolving function ID for call node", call_node, ex))
+            logger.error(("Failed resolving function ID for call node", call_node, ex))
             return []
 
         # func_id2 = call_node.inferred()
@@ -137,13 +133,12 @@ class RuleEvaluator:
             self._prerequisite_evaluator.meets_constructor_set_requirement,
             self._prerequisite_evaluator.meets_constructor_set_to_requirement,
         ]
-        rules = [rule for rule in rules if all(
-            prereq(rule, call_node) for prereq in prereqs)]
-        failed_rules = [rule for rule in rules if self.evaluate(
-            call_node, rule) == RuleEvalState.Failed]
+        rules = [rule for rule in rules if all(prereq(rule, call_node) for prereq in prereqs)]
+        failed_rules = [rule for rule in rules if self.evaluate(call_node, rule) == RuleEvalState.Failed]
         if len(failed_rules) > 0:
             logger.info(
-                f'Call to "{func_id}" violated {len(failed_rules)} rules: {", ".join(f"{rule.rule_name} ({rule.id}{"; depricated" if rule.is_depricated else ""})" for rule in failed_rules)}')
+                f'Call to "{func_id}" violated {len(failed_rules)} rules: {", ".join(f"{rule.rule_name} ({rule.id}{"; depricated" if rule.is_depricated else ""})" for rule in failed_rules)}'
+            )
         return failed_rules
 
     def evaluate(self, node: astroid.nodes.Call, rule: Rule) -> RuleEvalState:
@@ -154,15 +149,13 @@ class RuleEvaluator:
     def _evaluate_basic_rule(self, node: astroid.nodes.Call, rule: BasicRule) -> RuleEvalState:
         eval_method = import_object(rule.evaluator_function)
         kwargs = extract_call_arguments_from_call(node, self._data_tracer)
-        context = RuleEvaluationContext(
-            self._property_helper, node, self._call_tracer, self._data_tracer, rule, kwargs)
+        context = RuleEvaluationContext(self._property_helper, node, self._call_tracer, self._data_tracer, rule, kwargs)
         try:
             passed = eval_method(context)
             state = RuleEvalState.Passed if passed else RuleEvalState.Failed
         except Exception as ex:
             # NOTE: Yes, this should be a tuple.
-            logger.error(
-                (f"Failed evaluating rule (with {self._fail_rules_on_dille_exception=})", rule, node, ex))
+            logger.error((f"Failed evaluating rule (with {self._fail_rules_on_dille_exception=})", rule, node, ex))
             if self._fail_rules_on_dille_exception and isinstance(ex, DilleException):
                 state = RuleEvalState.Failed
             else:
@@ -175,8 +168,7 @@ class RuleEvaluator:
         if op not in _OPERATOR_MAP:
             raise ValueError(f"Using unsupported operator {operator}")
         op = _OPERATOR_MAP[op]
-        sub_results = [self._evaluate_basic_rule(
-            node, subrule) for subrule in rule.sub_rules]
+        sub_results = [self._evaluate_basic_rule(node, subrule) for subrule in rule.sub_rules]
         if op == operator.not_:
             if len(sub_results) != 1:
                 raise ValueError("Using not operator with multiple results.")
