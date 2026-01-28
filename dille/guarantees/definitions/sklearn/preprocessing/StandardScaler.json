@@ -41,6 +41,7 @@
                             "calculator": "dille.guarantees.calculators.basics.inherit_property",
                             "applies_to": [
                                 "columns",
+                                "column_count",
                                 "shape",
                                 "nunique"
                             ]
@@ -59,6 +60,7 @@
                             },
                             "applies_not_to": [
                                 "columns",
+                                "column_count",
                                 "shape",
                                 "nunique",
                                 "spearman"
@@ -196,6 +198,7 @@
                             "calculator": "dille.guarantees.calculators.basics.inherit_property",
                             "applies_to": [
                                 "columns",
+                                "column_count",
                                 "shape",
                                 "nunique",
                                 "spearman"
@@ -209,6 +212,7 @@
                             "calculator": "dille.guarantees.calculators.basics.inherit_property",
                             "applies_not_to": [
                                 "columns",
+                                "column_count",
                                 "shape",
                                 "nunique"
                             ],
