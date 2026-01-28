@@ -3,6 +3,7 @@
 data
 tmp
 tests/external_script_test
+prof
 
 # Standard Python ignores
 

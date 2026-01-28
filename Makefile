@@ -15,6 +15,9 @@ lint:
 	# exit-zero treats all errors as warnings. The GitHub editor is 127 chars wide
 	flake8 dille tests --count --exit-zero --max-complexity=15 --max-line-length=127 --statistics
 
+profile:
+	poetry run pytest tests --profile-svg
+
 test:
 	poetry run pytest .
 

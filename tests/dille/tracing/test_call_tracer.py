@@ -88,6 +88,6 @@ class TestCallTracer(pylint.testutils.CheckerTestCase):
         tracer.add_trace(fit_call)
         predict_call = self.body[3].value
         tracer.add_trace(predict_call)
-
+        # NOTE: This throws a bunch of errors, because the script we're using doesn't define X and y.
         call = tracer.get_constructor_of(predict_call)
         assert call == con_call.value
