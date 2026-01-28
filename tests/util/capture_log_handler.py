@@ -5,6 +5,8 @@ import regex as re
 
 
 class CaptureLogHandler(logging.Handler):
+    ALL = -1
+
     def __init__(self, levelno: int, ignore_pattern: str | re.Pattern | None = None):
         self._levelno = levelno
         self._ignore_pattern = ignore_pattern
@@ -12,12 +14,14 @@ class CaptureLogHandler(logging.Handler):
         super().__init__()
 
     def emit(self, record):
-        if record.levelno == self._levelno:
+        if self._levelno == CaptureErrorHandler.ALL or record.levelno == self._levelno:
             msg = self.format(record)
             if isinstance(self._ignore_pattern, str) and self._ignore_pattern in msg:
                 return
             elif self._ignore_pattern is not None and re.match(self._ignore_pattern, msg):
                 return
+            if self._levelno == CaptureErrorHandler.ALL:
+                self.messages.append((record.levelno, msg))
             else:
                 self.messages.append(msg)
 

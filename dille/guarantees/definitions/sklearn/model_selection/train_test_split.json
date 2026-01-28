@@ -9,10 +9,25 @@
                     "applies_to": [
                         "*"
                     ],
+                    "applies_not_to": [
+                        "row_count"
+                    ],
                     "description": "All properties are inherited.",
                     "concrete_definitions": [
                         {
                             "calculator": "dille.guarantees.calculators.basics.train_test_split_inherit_all_features"
+                        }
+                    ]
+                },
+                {
+                    "endpoint": "train_test_split",
+                    "applies_to": [
+                        "row_count"
+                    ],
+                    "description": "Is dependent on what value the data comes from, and the fraction of rows kept.",
+                    "concrete_definitions": [
+                        {
+                            "calculator": "dille.guarantees.calculators.sklearn.train_test_split_row_count"
                         }
                     ]
                 }

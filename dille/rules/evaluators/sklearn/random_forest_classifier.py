@@ -15,7 +15,8 @@ logger = logging.getLogger(__name__)
 
 def _map_max_features_to_number(max_features: str | int | float | None, column_count: int) -> int:
     """Helper method to parse the max_features hyperparameter to a number."""
-    MAPPING1 = {"sqrt": lambda x: np.sqrt(x), "log2": lambda x: np.log2(x), None: column_count}
+    MAPPING1 = {"sqrt": lambda x: np.sqrt(
+        x), "log2": lambda x: np.log2(x), None: column_count}
     MAPPING2 = {int: lambda x: x, float: lambda x: x * column_count}
     if max_features in MAPPING1:
         f = MAPPING1[max_features]
@@ -28,11 +29,18 @@ def _map_max_features_to_number(max_features: str | int | float | None, column_c
 
 
 def no_large_max_features(context: RuleEvaluationContext) -> bool:
-    hyperparams = context.call_tracer.get_constructor_kwargs_of_unsafe(context.call_node)
+    hyperparams = context.call_tracer.get_constructor_kwargs_of_unsafe(
+        context.call_node)
     max_features = hyperparams.get_const("max_features")
-    y = context.kwargs.get("y")
-    column_count = context.property_helper.get_property_unsafe(y, "column_count", None)
+    X = context.kwargs.get("X")
+    column_count = context.property_helper.get_property_unsafe(
+        X, "column_count", None)
     max_features = _map_max_features_to_number(max_features, column_count)
+    if max_features <= 4:
+        # This range captures where sqrt(max_features) >= 0.5 * max_features.
+        # I don't have real evidence why we should do this, but it solves a lot of false flags
+        # with narrow data frames and default hyperparameters.
+        return True
     # NOTE: I've got no real evidence for this threshold.
     SOME_THRESHOLD = 0.5
     reasonably_small = max_features < SOME_THRESHOLD * column_count
@@ -43,50 +51,60 @@ def no_large_max_features(context: RuleEvaluationContext) -> bool:
 
 
 def no_large_max_samples(context: RuleEvaluationContext) -> bool:
-    hyperparams = context.call_tracer.get_constructor_kwargs_of_unsafe(context.call_node)
+    hyperparams = context.call_tracer.get_constructor_kwargs_of_unsafe(
+        context.call_node)
     max_samples = hyperparams.get_const("max_samples")
     if max_samples is None:
         max_samples = 1.0
     y = context.kwargs.get("y")
-    row_count = context.property_helper.get_property_unsafe(y, "row_count", None)
+    row_count = context.property_helper.get_property_unsafe(
+        y, "row_count", None)
+    if isinstance(max_samples, float):
+        max_samples = max_samples * row_count
     # NOTE: I've got no real evidence for this threshold.
     SOME_THRESHOLD = 0.8
-    reasonably_small = max_samples > SOME_THRESHOLD * row_count
+    reasonably_small = max_samples < SOME_THRESHOLD * row_count
     return reasonably_small
 
 
 def no_high_uniqueness(context: RuleEvaluationContext) -> bool:
     y = context.kwargs.get("y")
-    nunique, row_count = context.property_helper.get_many_properties_unsafe(y, ["nunique", "row_count"], None)
+    nunique, row_count = context.property_helper.get_many_properties_unsafe(
+        y, ["nunique", "row_count"], None)
     # These thresholds are based on the sklearn implementation.
     MINIMUM_ROWS_THRESHOLD = 20
     UNIQUENESS_THRESHOLD = 0.5
     uniqueness = nunique / row_count
     low_enough = row_count <= MINIMUM_ROWS_THRESHOLD or uniqueness < UNIQUENESS_THRESHOLD
-    return not low_enough
+    return low_enough
 
 
 def active_tree_size_management(context: RuleEvaluationContext) -> bool:
     y = context.kwargs.get("y")
-    row_count = context.property_helper.get_property_unsafe(y, "row_count", None)
+    row_count = context.property_helper.get_property_unsafe(
+        y, "row_count", None)
     SOME_THRESHOLD = 100_000
     if row_count < SOME_THRESHOLD:
         return True
-    hyperparams = context.call_tracer.get_constructor_kwargs_of_unsafe(context.call_node)
+    hyperparams = context.call_tracer.get_constructor_kwargs_of_unsafe(
+        context.call_node)
     # These were taken from sklearn docs.
     target_params = ["max_leaf_nodes", "max_depth", "min_samples_leaf"]
-    is_managed = any(not hyperparams.is_default_kwarg(p) for p in target_params)
+    is_managed = any(not hyperparams.is_default_kwarg(p)
+                     for p in target_params)
     return is_managed
 
 
 def proportional_feature_count(context: RuleEvaluationContext) -> bool:
     y = context.kwargs.get("y")
-    column_count = context.property_helper.get_property_unsafe(y, "column_count", None)
+    column_count = context.property_helper.get_property_unsafe(
+        y, "column_count", None)
     # NOTE: I've got no real evidence for this threshold.
     SOME_THRESHOLD = 500
     if column_count < SOME_THRESHOLD:
         return True
-    hyperparams = context.call_tracer.get_constructor_kwargs_of_unsafe(context.call_node)
+    hyperparams = context.call_tracer.get_constructor_kwargs_of_unsafe(
+        context.call_node)
     max_features = hyperparams.get_const("max_features")
     max_features = _map_max_features_to_number(max_features, column_count)
     mf_ratio = max_features / column_count
@@ -102,7 +120,8 @@ def low_feature_correlation(context: RuleEvaluationContext) -> bool:
     corr_matrix = dict()
     columns = context.property_helper.get_property_unsafe(x, "columns", None)
     for feature in columns:
-        corr = context.property_helper.get_property_unsafe(x, "spearman", feature)
+        corr = context.property_helper.get_property_unsafe(
+            x, "spearman", feature)
         corr_matrix[feature] = corr
     # NOTE: I've got no real evidence for this threshold.
     SOME_THRESHOLD = 0.8
@@ -192,9 +211,12 @@ class PipelineConsistencyEvaluator:
         test_pipeline = test_pipeline.as_mapping()
 
         # We remove their intersect, as that's identical by definition.
-        shared_pipeline = {key for key in test_pipeline.keys() if key in train_pipeline}
-        self._train_pipeline = {key: value for key, value in train_pipeline.items() if key not in shared_pipeline}
-        self._test_pipeline = {key: value for key, value in test_pipeline.items() if key not in shared_pipeline}
+        shared_pipeline = {
+            key for key in test_pipeline.keys() if key in train_pipeline}
+        self._train_pipeline = {
+            key: value for key, value in train_pipeline.items() if key not in shared_pipeline}
+        self._test_pipeline = {
+            key: value for key, value in test_pipeline.items() if key not in shared_pipeline}
 
         # We grab the leaves so we can traverse backwards through the DAG.
         train_leaf = train_pipeline[get_semantic_node_id(xtrain)]
@@ -242,7 +264,8 @@ class PipelineConsistencyEvaluator:
         # We can choose train_step, as we know their ast_nodes are the same type. This is the only
         # thing that matters when resolving the command.
 
-        result = self._command_helper.call(command=train_step, train_step=train_step, test_step=test_step)
+        result = self._command_helper.call(
+            command=train_step, train_step=train_step, test_step=test_step)
 
         return result
 
@@ -258,7 +281,8 @@ class PipelineConsistencyEvaluator:
             # We don't know one of them, but we know the other, so they're certainly not consistent.
             return False
         if not (train_name in self._TRAIN_TRANSFORMATIONS and test_name in self._TEST_TRANSFORMATIONS):
-            raise DilleNotImplementedError(f"Unsupported transformation {train_name}, {test_name}")
+            raise DilleNotImplementedError(
+                f"Unsupported transformation {train_name}, {test_name}")
         # This is currently restricted to sklearn-like transformations, which all specify `self`.
         train_model_name = train_step.get_parent_from_keyword("self")
         test_model_name = test_step.get_parent_from_keyword("self")
@@ -267,11 +291,13 @@ class PipelineConsistencyEvaluator:
             return False
 
         if train_model_name.ast_node.name != test_model_name.ast_node.name:  # type: ignore
-            logger.info("Train and test data are not transformed using the same model.")
+            logger.info(
+                "Train and test data are not transformed using the same model.")
             return False
 
         # Verifies if the test data was transformed using the training data.
-        fit_call = self._context.call_tracer.get_last_call_of_type(test_step.ast_node, ["*.fit", "*.fit_transform"])
+        fit_call = self._context.call_tracer.get_last_call_of_type(
+            test_step.ast_node, ["*.fit", "*.fit_transform"])
         fit_kwargs: EnrichedKwargs = extract_call_arguments_from_call(
             fit_call, self._context.data_tracer, set_defaults=False
         )
@@ -286,7 +312,8 @@ class PipelineConsistencyEvaluator:
         # transformation on the training data.
         # We make the assumption here
         if len(train_dataset.parents) > 1:
-            raise DilleNotImplementedError("No support for data flow object with more than one parent.")
+            raise DilleNotImplementedError(
+                "No support for data flow object with more than one parent.")
         previous_train_step = train_dataset.parents[0]
         is_before_prev_transform = fit_dataset.lineno <= previous_train_step.ast_node.end_lineno  # type: ignore
         is_after_fit = fit_dataset.end_lineno >= train_step.ast_node.lineno and train_name != "fit_transform"  # type: ignore
@@ -330,7 +357,8 @@ def random_training_and_validation_data(context: RuleEvaluationContext) -> bool:
     last_fit = context.call_tracer.get_last_call_of_type(
         context.call_node, "sklearn.ensemble.RandomForestClassifier.fit"
     )
-    fit_kwargs: EnrichedKwargs = extract_call_arguments_from_call(last_fit, context.data_tracer, set_defaults=False)
+    fit_kwargs: EnrichedKwargs = extract_call_arguments_from_call(
+        last_fit, context.data_tracer, set_defaults=False)
     xtrain: nodes.Name = fit_kwargs.get("X")  # type: ignore
     pe = PipelineExtracter(context.data_tracer)
     # We extract the train and test pipelines pipelines.
@@ -345,20 +373,23 @@ def random_training_and_validation_data(context: RuleEvaluationContext) -> bool:
     train_split = [
         node
         for node in train_pipeline.values()
-        if isinstance(node.ast_node, nodes.Call) and node.ast_node.func.attrname == "train_test_split"
-    ]  # type: ignore
+        if isinstance(node.ast_node, nodes.Call)
+        and node.ast_node.func.attrname == "train_test_split"  # type: ignore
+    ]
     test_split = [
         node
         for node in test_pipeline.values()
-        if isinstance(node.ast_node, nodes.Call) and node.ast_node.func.attrname == "train_test_split"
-    ]  # type: ignore
+        if isinstance(node.ast_node, nodes.Call)
+        and node.ast_node.func.attrname == "train_test_split"  # type: ignore
+    ]
 
     if len(train_split) == 0 or len(test_split) == 0:
         return False
 
     # What does it mean when they have multiple splits in a single pipeline? Does this happen.
     if len(train_split) > 1 or len(test_split) > 1:
-        logger.info("Found an instance with multiple train_test splits in the pipeline.")
+        logger.info(
+            "Found an instance with multiple train_test splits in the pipeline.")
 
     def _is_same_node(node_a: PipelineNode, node_b: PipelineNode) -> bool:
         return (
@@ -375,15 +406,18 @@ def random_training_and_validation_data(context: RuleEvaluationContext) -> bool:
         return False
 
     if len(shared_train_test_split) > 1:
-        raise DilleNotImplementedError("No support for multiple shared train test splits.")
+        raise DilleNotImplementedError(
+            "No support for multiple shared train test splits.")
 
     shared_split = shared_train_test_split[0]
 
     children = list()
+    # TODO: I do this weird merge of the shared splits because of a caching bug in the PipelineExtracter
     children.extend(shared_split[0].children)  # type: ignore
     children.extend(shared_split[1].children)  # type: ignore
 
-    assigned_names = shared_split[0].ast_node.parent.targets[0].elts  # type: ignore
+    assigned_names = shared_split[0].ast_node.\
+        parent.targets[0].elts  # type: ignore
 
     picked_names = set()
     for child in children:

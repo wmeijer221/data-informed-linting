@@ -54,8 +54,8 @@
                                     }
                                 },
                                 {
-                                    "evaluator_function": "dille.rules.evaluators.basics.always_fails",
-                                    "without_constructor_parameter": {
+                                    "evaluator_function": "dille.rules.evaluators.basics.always_passes",
+                                    "with_constructor_parameter": {
                                         "max_depth": null
                                     }
                                 }
@@ -163,14 +163,28 @@
                         {
                             "rule_name": "Invalid n jobs hyperparameter",
                             "importance": "Critical",
-                            "description": "`n_jobs` must be greater than or equal to -1.",
-                            "evaluator_function": "dille.rules.evaluators.hyperparameters.hyperparameter_must_be_greater_than",
+                            "description": "`n_jobs` must be greater than or equal to -1 or None.",
                             "source": "scikit-learn",
+                            "evaluator_function": "dille.rules.evaluators.basics.stub",
                             "variables": {
-                                "threshold": -1,
-                                "parameter": "n_jobs",
-                                "inclusive": true
-                            }
+                                "operator": "or"
+                            },
+                            "sub_rules": [
+                                {
+                                    "evaluator_function": "dille.rules.evaluators.hyperparameters.hyperparameter_must_be_greater_than",
+                                    "variables": {
+                                        "threshold": -1,
+                                        "parameter": "n_jobs",
+                                        "inclusive": true
+                                    }
+                                },
+                                {
+                                    "evaluator_function": "dille.rules.evaluators.basics.always_passes",
+                                    "with_constructor_parameter": {
+                                        "n_jobs": null
+                                    }
+                                }
+                            ]
                         },
                         {
                             "rule_name": "Invalid class weight hyperparameter",
@@ -181,7 +195,7 @@
                             "variables": {
                                 "__comment": "This can also a dict (weights per class) or a list of dicts (multiclass/label)",
                                 "expected_hyperparameters": {
-                                    "max_features": [
+                                    "class_weight": [
                                         "balanced",
                                         "balanced_subsample",
                                         null
@@ -358,9 +372,6 @@
                             "evaluator_function": "dille.rules.evaluators.sklearn.random_forest_classifier.no_large_max_features",
                             "with_constructor_parameter": {
                                 "bootstrap": true
-                            },
-                            "variables": {
-                                "parameter": "max_features"
                             }
                         },
                         {
@@ -371,9 +382,6 @@
                             "evaluator_function": "dille.rules.evaluators.sklearn.random_forest_classifier.no_large_max_samples",
                             "with_constructor_parameter": {
                                 "bootstrap": true
-                            },
-                            "variables": {
-                                "parameter": "max_samples"
                             }
                         }
                     ]
@@ -466,7 +474,8 @@
                         {
                             "rule_name": "Use cross validation",
                             "importance": "High",
-                            "evaluator_function": "dille.rules.evaluators.basics.always_fails",
+                            "__comment": "This is not implemented yet",
+                            "evaluator_function": "dille.rules.evaluators.basics.always_passes",
                             "description": "Random forests can overfit when they are trained without cross-validation.",
                             "source": "scikit-learn, and 'B. Efron. 2020. Prediction, Estimation, and Attribution.'"
                         }
