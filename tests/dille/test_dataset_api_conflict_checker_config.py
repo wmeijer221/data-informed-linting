@@ -1,4 +1,4 @@
-from dille.dataset_api_conflict_checker_config import DatasetApiConflictCheckerConfig
+from dille.base.dataset_api_conflict_checker_config import DatasetApiConflictCheckerConfig
 
 
 def test_to_dict():

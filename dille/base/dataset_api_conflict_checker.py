@@ -15,7 +15,7 @@ from dille.tracing.data_tracer import DataTracer, DataTrace
 from dille.astroid.name import resolve_named_object, SUBSCRIPT_NAME_FORMAT
 from dille.util.json_directory_reader import JsonDirectoryReader, filter_underscored_files
 from dille.util.pylint_id_counter import PylintIDCounter
-from dille.dataset_api_conflict_checker_config import DatasetApiConflictCheckerConfig
+from dille.base.dataset_api_conflict_checker_config import DatasetApiConflictCheckerConfig
 from dille.data_loading.loaders.precomputed.writer import PrecomputeWriter
 
 # TODO: We could actively consider sklearn's pipelines somehow:
@@ -43,8 +43,8 @@ class DatasetApiConflictChecker(BaseChecker):
 
     name = "data-api-conflict"
     priority = -1
-    msgs = {}
-    options = ()
+    msgs = dict()
+    options = tuple()
 
     def __init__(self, linter, config: DatasetApiConflictCheckerConfig | None = None):
         self._config = config if config else DatasetApiConflictCheckerConfig()
@@ -85,6 +85,16 @@ class DatasetApiConflictChecker(BaseChecker):
         # # NOTE: `super` MUST be called after our initialization as it caches `msgs` etc.
         # # This means we have to set those properly upfront and cannot update them afterwards.
         super().__init__(linter)
+
+    def check_consistency(self) -> None:
+        """
+        We overwrite this method from the BaseChecker because the base implementation
+        assumes the prefix of the message ID is the same; i.e., if we use W52xx, then
+        all rules must start with W52, meaning we can have at most 100 rules. We have
+        400+ rules, so it's impossible to meet this assumption. Hence why we disabled
+        check_consistency.
+        """
+        pass
 
     def _set_rules_as_msgs(self):
         counter = PylintIDCounter(id_type="W", id_number=5200)

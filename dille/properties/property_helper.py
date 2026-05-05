@@ -13,7 +13,7 @@ from dille.astroid.name import resolve_named_object, SUBSCRIPT_NAME_FORMAT
 from dille.astroid.astroid_command_helper import AstroidCommandHelper
 from dille.exceptions.dille_not_implemented import DilleNotImplementedError
 from dille.exceptions.dille_exception import DilleException
-from dille.config_loading import DatasetApiConflictCheckerConfig
+from dille.base.config_loading import DatasetApiConflictCheckerConfig
 from dille.properties.property_container import PropertyContainer
 
 logger = logging.getLogger(__name__)

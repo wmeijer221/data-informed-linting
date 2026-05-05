@@ -6,7 +6,7 @@ from typing import get_type_hints
 
 import astroid
 
-from dille.dataset_api_conflict_checker import DatasetApiConflictCheckerConfig
+from dille.base.dataset_api_conflict_checker import DatasetApiConflictCheckerConfig
 from dille.rules.evaluator import RuleEvaluationContext
 from dille.rules.loading import RuleLoader
 from dille.rules.rule import Rule

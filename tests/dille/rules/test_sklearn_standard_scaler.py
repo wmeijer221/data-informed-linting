@@ -2,7 +2,7 @@
 
 import pylint.testutils
 
-from dille.dataset_api_conflict_checker import DatasetApiConflictChecker
+from dille.base.dataset_api_conflict_checker import DatasetApiConflictChecker
 
 from tests.resources.resource_management import load_data_based_script_as_ast
 from tests.util.regex_message_test import assert_adds_messages_strict, RegexMessageTest

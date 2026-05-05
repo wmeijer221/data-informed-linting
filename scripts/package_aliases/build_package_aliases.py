@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 from types import ModuleType
 
-from dille.dataset_api_conflict_checker import DatasetApiConflictCheckerConfig
+from dille.base.dataset_api_conflict_checker import DatasetApiConflictCheckerConfig
 from dille.definitions.definition import Definition
 from dille.guarantees.loading import GuaranteeLoader
 from dille.rules.loading import RuleLoader
@@ -26,25 +26,19 @@ def get_supported_modules():
     default_config = DatasetApiConflictCheckerConfig()
     g_loader = GuaranteeLoader(
         JsonDirectoryReader(
-            root=default_config.guarantee_definition_path,
-            is_nested=True,
-            path_filter=filter_underscored_files
+            root=default_config.guarantee_definition_path, is_nested=True, path_filter=filter_underscored_files
         )
     )
     guarantees = g_loader.load()
     r_loader = RuleLoader(
         JsonDirectoryReader(
-            root=default_config.rule_definition_path,
-            is_nested=True,
-            path_filter=filter_underscored_files
+            root=default_config.rule_definition_path, is_nested=True, path_filter=filter_underscored_files
         )
     )
     rules = r_loader.load()
-    definitions: Sequence[Definition] = list(
-        itertools.chain(guarantees, rules))
+    definitions: Sequence[Definition] = list(itertools.chain(guarantees, rules))
     modules = {definition.api.split(".")[0] for definition in definitions}
-    full_modules = {
-        f'{definition.api}.{definition.endpoint}' for definition in definitions}
+    full_modules = {f"{definition.api}.{definition.endpoint}" for definition in definitions}
     return modules, full_modules
 
 
@@ -104,17 +98,16 @@ def build_module_aliases_file(output_path: Path):
             continue
         sub_name = ".".join(parts[:-1])
         more_full_names.add(sub_name)
-    logger.info(f'Loaded {len(packages)} packages: {packages}')
+    logger.info(f"Loaded {len(packages)} packages: {packages}")
     package_aliases = dict()
     for package in packages:
         aliases = extract_public_aliases(package)
         # Tosses everything we don't use in Dille rules/guarantees.
-        aliases = {key: value for key, value in aliases.items()
-                   if key in full_names or value in more_full_names}
+        aliases = {key: value for key, value in aliases.items() if key in full_names or value in more_full_names}
         package_aliases[package] = aliases
-        logger.info(f'Loaded {len(aliases)} aliases for {package}')
+        logger.info(f"Loaded {len(aliases)} aliases for {package}")
     os.makedirs(output_path.parent, exist_ok=True)
-    with open(output_path, 'w+') as output_file:
+    with open(output_path, "w+") as output_file:
         j_data = json.dumps(package_aliases, indent=4)
         output_file.write(j_data)
 
@@ -125,7 +118,7 @@ def build_module_aliases():
     but uses the default output path.
     """
     output_path = DEFAULT_ALIAS_MAPPING_PATH
-    logger.info(f'{output_path=}')
+    logger.info(f"{output_path=}")
     build_module_aliases_file(output_path=output_path)
 
 

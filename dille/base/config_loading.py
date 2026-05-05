@@ -5,7 +5,7 @@ import os
 from typing import Any
 import toml
 
-from dille.dataset_api_conflict_checker_config import DatasetApiConflictCheckerConfig
+from dille.base.dataset_api_conflict_checker_config import DatasetApiConflictCheckerConfig
 
 
 from dille.exceptions.dille_exception import DilleException
@@ -28,8 +28,6 @@ def load_config(
     DatasetApiConflictCheckerConfig object.
     """
     if preloaded_config is None:
-        if config_path is None:
-            raise DilleException("Config path must be specified if preloaded_config is None")
         preloaded_config = _load_config_from_file_with_default(config_path)
     config = DatasetApiConflictCheckerConfig.from_dict(preloaded_config)
     _logger.info(f"{config=}")

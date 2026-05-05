@@ -2,7 +2,7 @@ from collections.abc import Callable
 
 import pandas as pd
 
-from dille.config_loading import DatasetApiConflictCheckerConfig
+from dille.base.config_loading import DatasetApiConflictCheckerConfig
 from dille.guarantees.calculator import GuaranteeCalculationContext
 from dille.data_loading.loaders.rapid_csv import PandasReadCSVSampledLoader
 from dille.data_loading.loaders.complete_dataset import PandasReadCSVCompleteDatasetLoader

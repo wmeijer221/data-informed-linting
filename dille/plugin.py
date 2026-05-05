@@ -1,4 +1,4 @@
-"""Main module for the plugin."""
+"""Main module for the Pylint plugin."""
 
 import logging
 from typing import TYPE_CHECKING
@@ -6,8 +6,8 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from pylint.lint import PyLinter
 
-from dille.dataset_api_conflict_checker import DatasetApiConflictChecker
-from dille.config_loading import load_config
+from dille.base.dataset_api_conflict_checker import DatasetApiConflictChecker
+from dille.base.config_loading import load_config
 
 logger = logging.getLogger(__name__)
 

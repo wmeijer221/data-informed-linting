@@ -32,21 +32,33 @@ poetry add dille
 
 ## Usage
 
-Since `dille` is a Pylint plugin, you can use it by loading the plugin when running Pylint.
+You can use `dille` either as a standalone command-line interface (CLI) tool or as a plugin for Pylint.
 
-### Basic Usage
+### Standalone CLI
+
+The easiest way to use `dille` is via its standalone CLI, which automatically wraps Pylint and loads the plugin. 
+
+```bash
+dille analyze your_script.py
+```
+
+**CLI Flags:**
+- `--dille-only`: Suppresses all standard Pylint messages (e.g., missing docstrings) and only reports `dille`-specific data-informed linting rules. This is highly recommended if you only want to see data-related faults.
+- `--verbose`: Enables verbose debug logging to help troubleshoot rule evaluation and parsing.
+
+Example:
+```bash
+dille analyze your_script.py --dille-only --verbose
+```
+
+### Pylint Plugin
+
+If you prefer to integrate `dille` into your existing Pylint workflow, you can load it as a plugin.
 
 ```bash
 pylint --load-plugins=dille your_script.py
 ```
 
-### Enabling Specific Checkers
-
-To enable specific checkers (e.g., `non-unique-returns`):
-
-```bash
-pylint --load-plugins=dille --enable=non-unique-returns your_script.py
-```
 
 ## Development
 

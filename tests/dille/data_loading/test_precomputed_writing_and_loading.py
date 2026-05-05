@@ -6,8 +6,8 @@ import astroid
 import astroid.nodes as nodes
 from pylint.testutils.output_line import MessageTest
 
-from dille.dataset_api_conflict_checker import DatasetApiConflictChecker
-from dille.dataset_api_conflict_checker_config import DatasetApiConflictCheckerConfig
+from dille.base.dataset_api_conflict_checker import DatasetApiConflictChecker
+from dille.base.dataset_api_conflict_checker_config import DatasetApiConflictCheckerConfig
 from dille.util.json_directory_reader import DirectoryReader
 
 from tests.resources.resource_management import load_data_based_script_as_ast, DEFAULT_GENERATED_DATASET_DIRECTORY

@@ -6,7 +6,7 @@ import astroid.nodes as nodes
 import pylint.testutils
 import regex as re
 
-from dille.dataset_api_conflict_checker import DatasetApiConflictChecker
+from dille.base.dataset_api_conflict_checker import DatasetApiConflictChecker
 from dille.util.json_directory_reader import DirectoryReader
 from dille.exceptions.dille_not_implemented import DilleNotImplementedError
 

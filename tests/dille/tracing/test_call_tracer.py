@@ -6,7 +6,7 @@ import pylint.testutils
 
 
 from dille.tracing.call_tracer import CallTracer, NoSuchCallException
-from dille.dataset_api_conflict_checker import DatasetApiConflictChecker
+from dille.base.dataset_api_conflict_checker import DatasetApiConflictChecker
 
 
 class TestCallTracer(pylint.testutils.CheckerTestCase):

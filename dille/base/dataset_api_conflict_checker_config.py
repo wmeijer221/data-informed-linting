@@ -8,6 +8,10 @@ from dille.exceptions.dille_exception import DilleException
 logger = logging.getLogger(__name__)
 
 
+_APP_ROOT = Path(__file__).parent.parent
+_PROJECT_ROOT = _APP_ROOT.parent
+
+
 @dataclass(frozen=True)
 class DatasetApiConflictCheckerConfig:
     data_backend: str = "complete_dataset"
@@ -25,8 +29,8 @@ class DatasetApiConflictCheckerConfig:
     # Data storage
     # TODO: This is currently not implemented
     create_precomputed_files_on_close: bool | str = False
-    global_precomputed_output_file_path: Path | None = (
-        Path(__file__).parent.parent.joinpath("data").joinpath("global_precomputed_properties.parquet")
+    global_precomputed_output_file_path: Path | None = _PROJECT_ROOT.joinpath("data").joinpath(
+        "global_precomputed_properties.parquet"
     )
 
     # Flag config
@@ -39,8 +43,8 @@ class DatasetApiConflictCheckerConfig:
     # Resources.
     global_precomputed_input_file_path: Path | None = None
     local_precomputed_properties_file_name_format: str = ".dille_precomputed_{file_name}.parquet"
-    rule_definition_path: Path = Path(__file__).parent.joinpath("rules").joinpath("definitions")
-    guarantee_definition_path: Path = Path(__file__).parent.joinpath("guarantees").joinpath("definitions")
+    rule_definition_path: Path = _APP_ROOT.joinpath("rules").joinpath("definitions")
+    guarantee_definition_path: Path = _APP_ROOT.joinpath("guarantees").joinpath("definitions")
 
     def __post_init__(self):
         if self.data_backend not in {"rapid_csv", "precomputed", "complete_dataset", "sampled_dataset"}:

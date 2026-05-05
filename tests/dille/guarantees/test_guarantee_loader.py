@@ -4,7 +4,7 @@ from collections.abc import Sequence, Callable
 import inspect
 from typing import get_type_hints
 
-from dille.dataset_api_conflict_checker import DatasetApiConflictCheckerConfig
+from dille.base.dataset_api_conflict_checker import DatasetApiConflictCheckerConfig
 from dille.guarantees.calculator import GuaranteeCalculationContext
 from dille.guarantees.loading import GuaranteeLoader
 from dille.guarantees.guarantee import Guarantee
