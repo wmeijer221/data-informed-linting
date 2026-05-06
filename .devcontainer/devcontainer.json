@@ -20,7 +20,16 @@
 				"ms-toolsai.datawrangler",
 				"ms-toolsai.jupyter",
 				"Gruntfuggly.todo-tree"
-			]
+			],
+			"settings": {
+				"python.defaultInterpreterPath": "/home/vscode/.venv/bin/python",
+				"python.terminal.activateEnvironment": true,
+				"python.testing.pytestArgs": [
+					"tests"
+				],
+				"python.testing.unittestEnabled": false,
+				"python.testing.pytestEnabled": true
+			}
 		}
 	}
 }
