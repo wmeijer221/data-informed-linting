@@ -1,4 +1,5 @@
 import logging
+import tempfile
 
 import astroid.nodes as nodes
 from pylint.checkers import BaseChecker
@@ -17,6 +18,7 @@ from dille.util.json_directory_reader import JsonDirectoryReader, filter_undersc
 from dille.util.pylint_id_counter import PylintIDCounter
 from dille.base.dataset_api_conflict_checker_config import DatasetApiConflictCheckerConfig
 from dille.data_loading.loaders.precomputed.writer import PrecomputeWriter
+from dille.ast_transformation.transform import MLCodeTransformer
 
 # TODO: We could actively consider sklearn's pipelines somehow:
 # https://scikit-learn.org/1.5/modules/generated/sklearn.pipeline.Pipeline.html#pipeline
@@ -40,6 +42,7 @@ class DatasetApiConflictChecker(BaseChecker):
     """
 
     # TODO: We probably want to separate BaseChecker interface methods and control logic into different classes (MVC-like).
+    # Preferably, this should ONLY be a checker; currently, it also does node transformation, and persistent state management
 
     name = "data-api-conflict"
     priority = -1
@@ -50,6 +53,8 @@ class DatasetApiConflictChecker(BaseChecker):
         self._config = config if config else DatasetApiConflictCheckerConfig()
         self._data_tracer = DataTracer()
         self._call_tracer = CallTracer(self._data_tracer)
+
+        self._tree_transformer = MLCodeTransformer()
 
         guarantee_reader = JsonDirectoryReader(
             self._config.guarantee_definition_path, path_filter=filter_underscored_files, is_nested=True
@@ -66,7 +71,7 @@ class DatasetApiConflictChecker(BaseChecker):
             config=self._config,
         )
 
-        # # TODO: Build the directory reader somewhere else and make it configurable.
+        # TODO: Build the directory reader somewhere else and make it configurable.
         rule_reader = JsonDirectoryReader(
             self._config.rule_definition_path, path_filter=filter_underscored_files, is_nested=True
         )
@@ -94,6 +99,8 @@ class DatasetApiConflictChecker(BaseChecker):
         400+ rules, so it's impossible to meet this assumption. Hence why we disabled
         check_consistency.
         """
+        # TODO: A lot of rules are semantically very similar; we should probably
+        # group their error codes somehow for clarity.
         pass
 
     def _set_rules_as_msgs(self):
@@ -127,6 +134,14 @@ class DatasetApiConflictChecker(BaseChecker):
             writer.write()
         except Exception as ex:
             logger.error(("Failed writing precomputed files", ex))
+
+    def visit_module(self, module: nodes.Module):
+        # We can write the transformed AST to file as a debug option.
+        if self._config.write_transformed_ast_to_tmp_file:
+            with tempfile.NamedTemporaryFile(mode="w", delete=True, suffix=".py") as f:
+                transformed_code = module.root().as_string()
+                f.write(transformed_code)
+                logger.info(f'Writing transformed code to temp file: "{f.name}"')
 
     def visit_assign(self, assign_node: nodes.Assign) -> None:
         for target in assign_node.targets:

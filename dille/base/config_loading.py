@@ -8,8 +8,6 @@ import toml
 from dille.base.dataset_api_conflict_checker_config import DatasetApiConflictCheckerConfig
 
 
-from dille.exceptions.dille_exception import DilleException
-
 _logger = logging.getLogger(__name__)
 
 

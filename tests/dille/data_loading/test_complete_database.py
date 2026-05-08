@@ -17,8 +17,8 @@ class TestCompleteDatabaseLoader:
     """Class which test hainIndexingPandasChecker."""
 
     def test_pandas_read_csv_returned_shape(self):
-        pycode = load_data_based_script("pd_load_data", ["numeric_uniform_dataset"])
-        tree = astroid.parse(pycode)
+        pycode, pycode_path = load_data_based_script("pd_load_data", ["numeric_uniform_dataset"])
+        tree = astroid.parse(pycode, path=pycode_path)
         call = tree.body[1].value
         func = import_object("pandas.read_csv")
         func_interface = get_function_interface(func)

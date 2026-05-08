@@ -1,4 +1,5 @@
 from collections.abc import Sequence
+from typing import Union
 from dataclasses import dataclass
 from typing import Optional
 
@@ -10,8 +11,8 @@ from pylint.testutils.output_line import MessageTest
 
 @dataclass
 class RegexMessageTest:
-    msg_id_pattern: str | re.Pattern
-    node: nodes.NodeNG
+    msg_id_pattern: Union[str, re.Pattern]
+    node: Optional[nodes.NodeNG] = None
     args: Optional[tuple] = None
     confidence: Optional[str] = None
     line: Optional[int] = None
@@ -22,18 +23,18 @@ class RegexMessageTest:
     def matches(self, actual_msg: MessageTest) -> bool:
         if not re.fullmatch(self.msg_id_pattern, actual_msg.msg_id):
             return False
-        if self.node != actual_msg.node:
+        if self.confidence is not None and self.confidence != actual_msg.confidence:
             return False
         if self.args is not None and self.args != actual_msg.args:
             return False
-        if self.confidence is not None and self.confidence != actual_msg.confidence:
+        if self.node is not None and self.node != actual_msg.node:
             return False
         return True
 
     @classmethod
     def from_node(
         cls,
-        msg_id_pattern: str | re.Pattern,
+        msg_id_pattern: Union[str, re.Pattern],
         node: nodes.NodeNG,
         args: Optional[tuple] = None,
         confidence: Optional[str] = None,

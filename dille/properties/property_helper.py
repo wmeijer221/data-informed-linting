@@ -171,7 +171,7 @@ class PropertyHelper:
     def _resolve_property_for_subscript(
         self, subscript_node: nodes.Subscript, context: CalculatePropertyContext
     ) -> Any:
-        if not isinstance(subscript_node.slice, (nodes.Const, nodes.List)):
+        if not isinstance(subscript_node.slice, (nodes.Const, nodes.List, nodes.Name)):
             raise DilleNotImplementedError("Cannot resolve subscript for slice type", subscript_node.slice)
 
         trace = self._data_tracer.get_trace(subscript_node)
@@ -259,47 +259,52 @@ class PropertyHelper:
     def _calculate_property_for_subscript(
         self, subscript_node: nodes.Subscript, context: CalculatePropertyContext
     ) -> Any:
-        if not isinstance(subscript_node.slice, (nodes.Const, nodes.List)):
+        if not isinstance(subscript_node.slice, (nodes.Const, nodes.List, nodes.Name)):
             raise DilleNotImplementedError("Slice is not an instance of List/Const", subscript_node.slice)
 
-        if isinstance(subscript_node.slice, nodes.List) and context.column_name is not None:
-            if not all(isinstance(ele, nodes.Const) for ele in subscript_node.slice.elts):
-                raise DilleNotImplementedError("Slice element is not Const", subscript_node.slice)
-            if all(context.column_name != ele.value for ele in subscript_node.slice.elts):
+        # Figures out what type of slice we're working with.
+        slice_ = self._data_tracer.resolve_name(subscript_node.slice)
+        if not isinstance(slice_, (nodes.Const, nodes.List)):
+            raise NotImplementedError(f"Expected Const or List, received {type(slice_)}")
+
+        # Resolves the slice.
+        if isinstance(slice_, nodes.List) and context.column_name is not None:
+            if not all(isinstance(ele, nodes.Const) for ele in slice_.elts):
+                raise DilleNotImplementedError("Slice element is not Const", slice_)
+            if all(context.column_name != ele.value for ele in slice_.elts):
                 raise DilleException("Specified column is not present in slice.")
             column = context.column_name
-        elif (
-            isinstance(subscript_node.slice, nodes.List)
-            and context.column_name is None
-            and len(subscript_node.slice.elts) == 1
-        ):
-            column = subscript_node.slice.elts[0]
+        elif isinstance(slice_, nodes.List) and context.column_name is None and len(slice_.elts) == 1:
+            column = slice_.elts[0]
             if not isinstance(column, nodes.Const):
-                raise DilleNotImplementedError("Singleton slice element is not a Const", subscript_node.slice)
+                raise DilleNotImplementedError("Singleton slice element is not a Const", slice_)
             column = column.value
-        elif isinstance(subscript_node.slice, nodes.Const):
-            column = subscript_node.slice.value
-        elif context.column_name is None and isinstance(subscript_node.slice, nodes.List):
-            if any(not isinstance(ele, nodes.Const) for ele in subscript_node.slice.elts):
+        elif isinstance(slice_, nodes.Const):
+            column = slice_.value
+        elif context.column_name is None and isinstance(slice_, nodes.List):
+            if any(not isinstance(ele, nodes.Const) for ele in slice_.elts):
                 raise DilleException("Combined slice elements must be Const")
             # TODO: I'm not sure if adding edge-cases like is the right thing to do.
             # Limiting it to columns is probably alright as that's intrinsic to the astroid object.
             if context.property_name == "columns":
-                columns = [ele.value for ele in subscript_node.slice.elts]
+                columns = [ele.value for ele in slice_.elts]
                 return columns
             elif context.property_name == "column_count":
-                column_count = len(subscript_node.slice.elts)
+                column_count = len(slice_.elts)
                 return column_count
             raise DilleNotImplementedError(
                 "No support when slice is astroid.nodes.List without specified column_name", subscript_node, context
             )
         else:
-            raise DilleNotImplementedError("Cannot resolve unsupported slice type", subscript_node.slice)
+            raise DilleNotImplementedError("Cannot resolve unsupported slice type", slice_)
 
         base_key = resolve_named_object(subscript_node.value)
         col_key = SUBSCRIPT_NAME_FORMAT.format(column)
         col_key = (*base_key, col_key)
         trace = self._data_tracer.get_trace_from_key(col_key)
+        if trace is None:
+            # Fallback behaviour when the column was not explicitly assigned.
+            trace = self._data_tracer.get_trace_from_key(base_key)
         if trace is None:
             raise NoSuchPropertyException("Could not find trace for node", subscript_node, context)
         inner_context = CalculatePropertyContext.from_context(context, column_name=column)

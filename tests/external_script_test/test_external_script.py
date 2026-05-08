@@ -1,6 +1,6 @@
 import astroid
 
-from dille.dataset_api_conflict_checker import DatasetApiConflictChecker, DatasetApiConflictCheckerConfig
+from dille.base.dataset_api_conflict_checker import DatasetApiConflictChecker, DatasetApiConflictCheckerConfig
 
 from tests.util.checker_test_case_with_args import CheckerTestCaseWithArgs
 

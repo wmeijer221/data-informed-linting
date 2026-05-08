@@ -18,7 +18,7 @@ def _get_named_object(node: NameType) -> Generator[str, None, None]:
                 raise DilleNotImplementedError("Cannot build name with slice", node.slice)
             keys = resolve_named_object(node.value)
             yield from keys
-            yield SUBSCRIPT_NAME_FORMAT.format(node.slice.value)
+            yield format_as_subscript(node.slice.value)
         case nodes.Attribute | nodes.AssignAttr:
             keys = resolve_named_object(node.expr)
             yield from keys
@@ -33,3 +33,8 @@ def resolve_named_object(node: NameType) -> Tuple[str]:
     name = _get_named_object(node)
     name = tuple(name)
     return name
+
+
+def format_as_subscript(name: str) -> str:
+    val = SUBSCRIPT_NAME_FORMAT.format(name)
+    return val

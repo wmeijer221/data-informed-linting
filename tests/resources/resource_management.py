@@ -198,12 +198,12 @@ def load_data_based_script(
         script = script_file.read()
     formatted_script = script.format(**dataset_keys)
 
-    return formatted_script
+    return formatted_script, script_path
 
 
 def load_data_based_script_as_ast(script_key: str, dataset_keys: Sequence[str] | Mapping[str, str]) -> nodes.Module:
-    script = load_data_based_script(script_key, dataset_keys)
-    body = astroid.parse(script)
+    script, script_path = load_data_based_script(script_key, dataset_keys)
+    body = astroid.parse(script, module_name=script_key, path=str(script_path))
     return body
 
 
@@ -249,8 +249,9 @@ def load_data_based_script_as_ast_body(
     astroid.nodes.NodeNG
         The body of the parsed script as an AST (Abstract Syntax Tree).
     """
-    script = load_data_based_script(script_key, dataset_keys)
-    body = astroid.parse(script).body
+    script, script_path = load_data_based_script(script_key, dataset_keys)
+    ast = astroid.parse(script, module_name=script_key, path=str(script_path))
+    body = ast.body
     return body
 
 

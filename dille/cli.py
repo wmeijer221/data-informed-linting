@@ -1,6 +1,5 @@
 """Main module for the CLI app"""
 
-import sys
 import logging
 from typing import List
 
@@ -31,6 +30,9 @@ def analyze(
     Run the dille linter on the specified files or directories.
     This acts as a wrapper around pylint, automatically loading the dille plugin.
     """
+
+    # TODO: Add option to analyze notebooks, parsing them automatically.
+
     if verbose:
         logging.basicConfig(level=logging.DEBUG, force=True, format=LOG_FORMAT)
     else:
