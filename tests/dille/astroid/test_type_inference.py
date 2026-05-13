@@ -21,16 +21,17 @@ class TestSklearnLogisticRegression(pylint.testutils.CheckerTestCase):
 
         resolver = CallNameResolver(data_tracer=data_tracer)
 
-        name = resolver.resolve(tree.body[11].value)
+        # TODO: This indexing is SUPER fragile, and should be replaced. Update it throughout the script
+        name = resolver.resolve(tree.body[-1].value)
         assert name == "sklearn.metrics.accuracy_score"
 
-        name = resolver.resolve(tree.body[8].value)
+        name = resolver.resolve(tree.body[-4].value)
         assert name == "sklearn.linear_model.LogisticRegression"
 
-        name = resolver.resolve(tree.body[7].value)
+        name = resolver.resolve(tree.body[-5].value)
         assert name == "sklearn.model_selection.train_test_split"
 
-        name = resolver.resolve(tree.body[4].value)
+        name = resolver.resolve(tree.body[-10].value)
         assert name == "pandas.read_csv"
 
     def test_resolve_from_name(self):
@@ -43,10 +44,10 @@ class TestSklearnLogisticRegression(pylint.testutils.CheckerTestCase):
 
         resolver = CallNameResolver(data_tracer=data_tracer)
 
-        name = resolver.resolve(tree.body[10].value)
+        name = resolver.resolve(tree.body[-2].value)
         assert name == "sklearn.linear_model.LogisticRegression.predict"
 
-        name = resolver.resolve(tree.body[9].value)
+        name = resolver.resolve(tree.body[-3].value)
         assert name == "sklearn.linear_model.LogisticRegression.fit"
 
     def test_resolve_from_return_type(self):
@@ -61,13 +62,13 @@ class TestSklearnLogisticRegression(pylint.testutils.CheckerTestCase):
 
         resolver = CallNameResolver(data_tracer=data_tracer)
 
-        name = resolver.resolve(tree.body[1].value)
+        name = resolver.resolve(tree.body[2].value)
         assert name == "pandas.read_csv"
 
-        name = resolver.resolve(tree.body[2].value)
+        name = resolver.resolve(tree.body[4].value)
         assert name == "pandas.DataFrame.dropna"
 
-        name = resolver.resolve(tree.body[3].value)
+        name = resolver.resolve(tree.body[5].value)
         assert name == "pandas.DataFrame.describe"
 
     def test_resolve_from_subscript_return_type(self):
@@ -82,13 +83,17 @@ class TestSklearnLogisticRegression(pylint.testutils.CheckerTestCase):
 
         resolver = CallNameResolver(data_tracer=data_tracer)
 
-        name = resolver.resolve(tree.body[1].value)
+        name = resolver.resolve(tree.body[2].value)
         assert name == "pandas.read_csv"
 
         # TODO: This is technically incorrect, and really should be `pandas.Series.dropna`;
         # ditto for the next assertion. See the note in `type_inference.py` for details.
-        name = resolver.resolve(tree.body[5].value)
+        name = resolver.resolve(tree.body[8].value)
         assert name == "pandas.DataFrame.dropna"
 
-        name = resolver.resolve(tree.body[7].value)
+        # TODO: This is not correct either as the iloc should not be there.
+        name = resolver.resolve(tree.body[-1].value)
+        assert name == "pandas.DataFrame.iloc.describe"
+
+        name = resolver.resolve(tree.body[-2].value)
         assert name == "pandas.DataFrame.describe"
