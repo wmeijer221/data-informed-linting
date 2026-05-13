@@ -38,16 +38,16 @@ def _wrap_nodes(*args, func, is_nested: bool, **kwargs):
     assert "node" in kwargs, 'Missing "node" argument.'
     node = kwargs["node"]
     func_class = _get_func_class(func)
-    root = _to_root_details(node, func_class)
+    root_details = _to_root_details(node, func_class)
     new_nodes = func(*args, **kwargs)
     _new_nodes = new_nodes if isinstance(new_nodes, list) else [new_nodes]
     for ele in _new_nodes:
         if ele is None:
             continue
         if not hasattr(node, ROOT_KEY) or getattr(node, ROOT_KEY)[TRANS_KEY] == func_class:
-            setattr(node, ROOT_KEY, root)
+            setattr(node, ROOT_KEY, root_details)
         if is_nested:
-            _recursively_apply_trace(ele, node, func_class)
+            _recursively_apply_trace(ele, root_details, func_class)
     return new_nodes
 
 
@@ -65,8 +65,8 @@ def _to_root_details(node: nodes.NodeNG, func_class: str) -> dict:
     return details
 
 
-def _recursively_apply_trace(node: nodes.NodeNG, root: nodes.NodeNG, func_class: str):
+def _recursively_apply_trace(node: nodes.NodeNG, root_details: dict, func_class: str):
     if not hasattr(node, ROOT_KEY) or getattr(node, ROOT_KEY)[TRANS_KEY] == func_class:
-        setattr(node, ROOT_KEY, root)
+        setattr(node, ROOT_KEY, root_details)
         for child in node.get_children():
-            _recursively_apply_trace(child, root, func_class)
+            _recursively_apply_trace(child, root_details, func_class)

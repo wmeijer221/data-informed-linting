@@ -1,4 +1,5 @@
 from collections.abc import Sequence, Callable
+from typing import Optional
 import logging
 from functools import partial
 from pathlib import Path
@@ -9,6 +10,7 @@ import astroid.nodes as nodes
 from dille.ast_transformation.astroid_transformer import AstroidTransformer
 from dille.ast_transformation.steps.identity_tracer import IdentityTracer
 from dille.ast_transformation.steps.self_defined_function_unfolder import SelfDefinedFunctionUnfolder
+from dille.ast_transformation.steps.inplace_to_explicit_assignments import InplaceToExplicitAssignment
 
 logger = logging.getLogger(__name__)
 
@@ -18,30 +20,33 @@ _IS_PROCESSED_ATTR = "__dille_ast_processed"
 class MLCodeTransformer:
     _transformers: Sequence[AstroidTransformer]
 
-    def __init__(self):
-        self._transformers = [
-            # Doesn't transform anything, but allows us to trace the code back to the original script.
-            IdentityTracer(),
-            # # Extracts function and class definitions to a seprate file
-            # sdf_transform := ExtractSelfDefinedFunctionsAndClasses(),
-            # Removes all self-defined functions from the code and writes their logic inline.
-            SelfDefinedFunctionUnfolder(),
-            # # Removes all inplace assignments.
-            # InplaceToExplicitAssignment(),
-            # # Unrolls well-defined loops (the ones we know the length / content of).
-            # WellDefinedLoopUnroller(),
-            # # Extracts all arguments from calls to resolve nesting.
-            # cae_transform_1 := CallArgumentExtractor(),
-            # # Expands all imports, removing alias usage and import from clauses.
-            # ImportExpander(),
-            # # Splits function and subscript chains into separate lines.
-            # ChainSplitter(),
-            # # We call the argument extractor again, because the chain spliter sometimes
-            # # reveals new targets.
-            # CallArgumentExtractor(cae_transform_1.counter),
-            # # Remove self-defined classes
-            # ClassRemover(),
-        ]
+    def __init__(self, transformers: Optional[Sequence[AstroidTransformer]] = None):
+        if transformers is not None:
+            self._transformers = transformers
+        else:
+            self._transformers = [
+                # Doesn't transform anything, but allows us to trace the code back to the original script.
+                IdentityTracer(),
+                # # Extracts function and class definitions to a seprate file
+                # sdf_transform := ExtractSelfDefinedFunctionsAndClasses(),
+                # Removes all self-defined functions from the code and writes their logic inline.
+                SelfDefinedFunctionUnfolder(),
+                # Removes all inplace assignments.
+                InplaceToExplicitAssignment(),
+                # # Unrolls well-defined loops (the ones we know the length / content of).
+                # WellDefinedLoopUnroller(),
+                # # Extracts all arguments from calls to resolve nesting.
+                # cae_transform_1 := CallArgumentExtractor(),
+                # # Expands all imports, removing alias usage and import from clauses.
+                # ImportExpander(),
+                # # Splits function and subscript chains into separate lines.
+                # ChainSplitter(),
+                # # We call the argument extractor again, because the chain spliter sometimes
+                # # reveals new targets.
+                # CallArgumentExtractor(cae_transform_1.counter),
+                # # Remove self-defined classes
+                # ClassRemover(),
+            ]
         self._registered_transforms = list()
         astroid.MANAGER.clear_cache()
         self._register_transform(nodes.Module, self._transform_module)
@@ -80,8 +85,9 @@ class MLCodeTransformer:
         self._deregister_all_transforms()
         # TODO: We're currently dumping the code to string
         # and then reloading it because the line numbers etc.
-        # are broken after rewriting. this is probably not the
-        # best way to implement this.
+        # are broken after rewriting. This is probably not the
+        # best way to implement this, but ensuring correctness
+        # while transforming is a quite complex task.
         source = node.as_string()
         fixed_module = astroid.parse(source, node.name, node.file)
         return fixed_module
