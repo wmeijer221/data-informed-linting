@@ -169,3 +169,17 @@ for x in [1, 2]:
         assert "for x" not in transformed
         assert "for y" not in transformed
         assert transformed.count("print") == 4
+
+    def test_deeply_nested_loops(self):
+        """Tests unrolling of 3 levels of nested loops."""
+        source = """
+for x in [1, 2]:
+    for y in [1]:
+        for z in [1, 2, 3]:
+            print(x, y, z)
+"""
+        transformed = self._transform(source)
+        assert "for x" not in transformed
+        assert "for y" not in transformed
+        assert "for z" not in transformed
+        assert transformed.count("print") == 6

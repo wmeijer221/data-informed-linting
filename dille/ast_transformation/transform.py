@@ -11,6 +11,7 @@ from dille.ast_transformation.astroid_transformer import AstroidTransformer
 from dille.ast_transformation.steps.identity_tracer import IdentityTracer
 from dille.ast_transformation.steps.self_defined_function_unfolder import SelfDefinedFunctionUnfolder
 from dille.ast_transformation.steps.inplace_to_explicit_assignments import InplaceToExplicitAssignment
+from dille.ast_transformation.steps.well_defined_loop_unroller import WellDefinedLoopUnroller
 
 logger = logging.getLogger(__name__)
 
@@ -33,8 +34,8 @@ class MLCodeTransformer:
                 SelfDefinedFunctionUnfolder(),
                 # Removes all inplace assignments.
                 InplaceToExplicitAssignment(),
-                # # Unrolls well-defined loops (the ones we know the length / content of).
-                # WellDefinedLoopUnroller(),
+                # Unrolls well-defined loops (the ones we know the length / content of).
+                WellDefinedLoopUnroller(),
                 # # Extracts all arguments from calls to resolve nesting.
                 # cae_transform_1 := CallArgumentExtractor(),
                 # # Expands all imports, removing alias usage and import from clauses.
