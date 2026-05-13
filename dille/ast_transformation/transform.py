@@ -13,6 +13,7 @@ from dille.ast_transformation.steps.self_defined_function_unfolder import SelfDe
 from dille.ast_transformation.steps.inplace_to_explicit_assignments import InplaceToExplicitAssignment
 from dille.ast_transformation.steps.well_defined_loop_unroller import WellDefinedLoopUnroller
 from dille.ast_transformation.steps.import_expander import ImportExpander
+from dille.ast_transformation.steps.class_remover import ClassRemover
 from dille.ast_transformation.steps.call_argument_extracter import CallArgumentExtractor
 from dille.ast_transformation.steps.chain_splitter import ChainSplitter
 
@@ -33,6 +34,8 @@ class MLCodeTransformer:
                 IdentityTracer(),
                 # Removes all self-defined functions from the code and writes their logic inline.
                 SelfDefinedFunctionUnfolder(),
+                # Removes all class definitions.
+                ClassRemover(),
                 # Removes all inplace assignments.
                 InplaceToExplicitAssignment(),
                 # Expands imports such that aliases are removed.
@@ -100,7 +103,8 @@ class MLCodeTransformer:
         # If it's processed already, we ignore it, to avoid
         # processing it multiple times.
         result = inner_callback(node=node)
-        self._mark_as_processed(result)
+        if result is not None:
+            self._mark_as_processed(result)
         return result
 
     def _is_processed(self, node: nodes.NodeNG) -> bool:
