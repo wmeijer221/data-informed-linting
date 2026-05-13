@@ -12,6 +12,8 @@ from dille.ast_transformation.steps.identity_tracer import IdentityTracer
 from dille.ast_transformation.steps.self_defined_function_unfolder import SelfDefinedFunctionUnfolder
 from dille.ast_transformation.steps.inplace_to_explicit_assignments import InplaceToExplicitAssignment
 from dille.ast_transformation.steps.well_defined_loop_unroller import WellDefinedLoopUnroller
+from dille.ast_transformation.steps.call_argument_extracter import CallArgumentExtractor
+from dille.ast_transformation.steps.chain_splitter import ChainSplitter
 
 logger = logging.getLogger(__name__)
 
@@ -28,25 +30,16 @@ class MLCodeTransformer:
             self._transformers = [
                 # Doesn't transform anything, but allows us to trace the code back to the original script.
                 IdentityTracer(),
-                # # Extracts function and class definitions to a seprate file
-                # sdf_transform := ExtractSelfDefinedFunctionsAndClasses(),
                 # Removes all self-defined functions from the code and writes their logic inline.
                 SelfDefinedFunctionUnfolder(),
                 # Removes all inplace assignments.
                 InplaceToExplicitAssignment(),
                 # Unrolls well-defined loops (the ones we know the length / content of).
                 WellDefinedLoopUnroller(),
-                # # Extracts all arguments from calls to resolve nesting.
-                # cae_transform_1 := CallArgumentExtractor(),
-                # # Expands all imports, removing alias usage and import from clauses.
-                # ImportExpander(),
-                # # Splits function and subscript chains into separate lines.
-                # ChainSplitter(),
-                # # We call the argument extractor again, because the chain spliter sometimes
-                # # reveals new targets.
-                # CallArgumentExtractor(cae_transform_1.counter),
-                # # Remove self-defined classes
-                # ClassRemover(),
+                # Extracts all arguments from calls to resolve nesting.
+                CallArgumentExtractor(),
+                # Splits function and subscript chains into separate lines.
+                ChainSplitter(),
             ]
         self._registered_transforms = list()
         astroid.MANAGER.clear_cache()
@@ -78,11 +71,12 @@ class MLCodeTransformer:
         self._mark_as_processed(node)
         # Registers custom transformations.
         self._register_all_transforms()
+        
         # Forces the other nodes to be transformed.
-        astroid.MANAGER.visit_transforms(node)
+        for child in node.body:
+            self._apply_transforms_recursive(child)
+            
         # Deregister transformations again
-        # NOTE: This removes the MLTransformer itself too; rendering it
-        # essentially useless afterwards.
         self._deregister_all_transforms()
         # TODO: We're currently dumping the code to string
         # and then reloading it because the line numbers etc.
@@ -93,14 +87,15 @@ class MLCodeTransformer:
         fixed_module = astroid.parse(source, node.name, node.file)
         return fixed_module
 
+    def _apply_transforms_recursive(self, node: nodes.NodeNG):
+        """Recursively applies transforms to the node and its children."""
+        astroid.MANAGER.visit_transforms(node)
+        for child in node.get_children():
+            self._apply_transforms_recursive(child)
+
     def _filter_callbacks(self, node: nodes.NodeNG, inner_callback: Callable):
         # If it's processed already, we ignore it, to avoid
         # processing it multiple times.
-        if self._is_processed(node):
-            return node
-        root = node.root()
-        if root.file is None or not Path(root.file).exists():
-            return node
         result = inner_callback(node=node)
         self._mark_as_processed(result)
         return result

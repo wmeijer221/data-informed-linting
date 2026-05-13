@@ -1,7 +1,7 @@
 import astroid
 import astroid.nodes as nodes
 from collections.abc import Sequence
-from typing import Optional
+from typing import Optional, Union
 from copy import deepcopy
 
 from dille.ast_transformation.astroid_transformer import AstroidTransformer
@@ -29,7 +29,7 @@ class InplaceToExplicitAssignment(AstroidTransformer):
         ]
 
     @trace_new_nodes
-    def rewrite_inplace_to_assignment(self, node: nodes.Call) -> nodes.Assign | nodes.Call:
+    def rewrite_inplace_to_assignment(self, node: nodes.Call) -> Union[nodes.Assign, nodes.Call]:
         # Check if any of the configured inplace keys are present and set to True
         inplace_keyword: Optional[nodes.Keyword] = None
         for kw in node.keywords:

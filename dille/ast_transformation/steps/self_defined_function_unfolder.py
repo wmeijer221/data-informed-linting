@@ -1,5 +1,6 @@
 import astroid.nodes as nodes
 from copy import deepcopy
+from typing import Union
 
 from dille.ast_transformation.astroid_transformer import AstroidTransformer
 from dille.ast_transformation.util.trace_decorator import trace_new_nodes
@@ -52,7 +53,7 @@ class SelfDefinedFunctionUnfolder(AstroidTransformer):
         return empty_node
 
     @trace_new_nodes
-    def visit_statement(self, node: nodes.Assign | nodes.AugAssign | nodes.AnnAssign | nodes.Expr):
+    def visit_statement(self, node: Union[nodes.Assign, nodes.AugAssign, nodes.AnnAssign, nodes.Expr]):
         """Unfolds self-defined function calls and replaces the node in the parent's body."""
         if not (
             isinstance(node.value, nodes.Call)
