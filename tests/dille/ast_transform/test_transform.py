@@ -63,3 +63,17 @@ class TestAstTransform(CheckerTestCaseWithArgs):
         # Should still detect the imbalance (since it fits in the loop)
         expected_msg = RegexMessageTest(msg_id_pattern=IMBALANCE_RULE_ID)
         assert_adds_messages(self, expected_msg, ignore_position=True)
+
+    def test_alias_expansion_rf(self):
+        """Tests that import aliases are correctly expanded and don't break the checker."""
+        ast = load_data_based_script_as_ast("alias_expansion_rf", ["numeric_uniform_dataset", "imbalanced_binary_labels"])
+        
+        # Apply transformation pipeline
+        transformer = MLCodeTransformer()
+        ast = transformer._transform_module(ast)
+        
+        self.walk(ast)
+        
+        # Should detect the imbalance despite aliases
+        expected_msg = RegexMessageTest(msg_id_pattern=IMBALANCE_RULE_ID)
+        assert_adds_messages(self, expected_msg, ignore_position=True)

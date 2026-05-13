@@ -12,6 +12,7 @@ from dille.ast_transformation.steps.identity_tracer import IdentityTracer
 from dille.ast_transformation.steps.self_defined_function_unfolder import SelfDefinedFunctionUnfolder
 from dille.ast_transformation.steps.inplace_to_explicit_assignments import InplaceToExplicitAssignment
 from dille.ast_transformation.steps.well_defined_loop_unroller import WellDefinedLoopUnroller
+from dille.ast_transformation.steps.import_expander import ImportExpander
 from dille.ast_transformation.steps.call_argument_extracter import CallArgumentExtractor
 from dille.ast_transformation.steps.chain_splitter import ChainSplitter
 
@@ -34,6 +35,8 @@ class MLCodeTransformer:
                 SelfDefinedFunctionUnfolder(),
                 # Removes all inplace assignments.
                 InplaceToExplicitAssignment(),
+                # Expands imports such that aliases are removed.
+                ImportExpander(),
                 # Unrolls well-defined loops (the ones we know the length / content of).
                 WellDefinedLoopUnroller(),
                 # Extracts all arguments from calls to resolve nesting.
