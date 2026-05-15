@@ -34,4 +34,4 @@ jobs:
     - name: Build package
       run: |
         poetry build
-        pip install ./dist/dille-0.9.9.tar.gz
+        pip install ./dist/dille-0.10.0.tar.gz
