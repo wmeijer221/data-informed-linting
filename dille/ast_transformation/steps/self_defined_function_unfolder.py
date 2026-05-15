@@ -325,8 +325,6 @@ def make_assign(target_name, value_node):
     if value_node is None:
         value_node = nodes.Const(None)
     assign = nodes.Assign(lineno=None, col_offset=None, parent=None, end_lineno=None, end_col_offset=None)
-    target = nodes.AssignName(
-        target_name, parent=assign, lineno=None, col_offset=None, end_lineno=None, end_col_offset=None
-    )
+    target = nodes.AssignName(target_name, parent=assign, lineno=None, col_offset=None, end_lineno=None, end_col_offset=None)
     assign.postinit(targets=[target], value=value_node, type_annotation=None)
     return assign

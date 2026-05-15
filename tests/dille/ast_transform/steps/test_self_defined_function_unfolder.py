@@ -38,10 +38,7 @@ print(y)
             )
             is not None
         )
-        assert (
-            re.search(rf"{self.get_var_pattern('return')} = {self.get_var_pattern('c')}", transformed_source)
-            is not None
-        )
+        assert re.search(rf"{self.get_var_pattern('return')} = {self.get_var_pattern('c')}", transformed_source) is not None
         assert re.search(rf"y = {self.get_var_pattern('return')}", transformed_source) is not None
 
     def test_unfolding_complex_signature(self):
@@ -93,16 +90,11 @@ res = outer(5)
         assert re.search(rf"{self.get_var_pattern('y')} = 5", transformed_source) is not None
         assert re.search(rf"{self.get_var_pattern('x')} = {self.get_var_pattern('y')}", transformed_source) is not None
         assert (
-            re.search(rf"{self.get_var_pattern('return')} = {self.get_var_pattern('x')} \* 2", transformed_source)
-            is not None
+            re.search(rf"{self.get_var_pattern('return')} = {self.get_var_pattern('x')} \* 2", transformed_source) is not None
         )
+        assert re.search(rf"{self.get_var_pattern('z')} = {self.get_var_pattern('return')}", transformed_source) is not None
         assert (
-            re.search(rf"{self.get_var_pattern('z')} = {self.get_var_pattern('return')}", transformed_source)
-            is not None
-        )
-        assert (
-            re.search(rf"{self.get_var_pattern('return')} = {self.get_var_pattern('z')} \+ 1", transformed_source)
-            is not None
+            re.search(rf"{self.get_var_pattern('return')} = {self.get_var_pattern('z')} \+ 1", transformed_source) is not None
         )
         assert re.search(rf"res = {self.get_var_pattern('return')}", transformed_source) is not None
 
@@ -149,8 +141,7 @@ val += add_five(val)
 
         assert re.search(rf"{self.get_var_pattern('x')} = val", transformed_source) is not None
         assert (
-            re.search(rf"{self.get_var_pattern('return')} = {self.get_var_pattern('x')} \+ 5", transformed_source)
-            is not None
+            re.search(rf"{self.get_var_pattern('return')} = {self.get_var_pattern('x')} \+ 5", transformed_source) is not None
         )
         assert re.search(rf"val \+= {self.get_var_pattern('return')}", transformed_source) is not None
 
@@ -167,8 +158,7 @@ res: int = simple_func(10)
 
         # Check local variable renaming with type hint
         assert (
-            re.search(rf"{self.get_var_pattern('y')}: int = {self.get_var_pattern('x')} \+ 5", transformed_source)
-            is not None
+            re.search(rf"{self.get_var_pattern('y')}: int = {self.get_var_pattern('x')} \+ 5", transformed_source) is not None
         )
         # Check return value assignment with type hint
         assert re.search(rf"res: int = {self.get_var_pattern('return')}", transformed_source) is not None

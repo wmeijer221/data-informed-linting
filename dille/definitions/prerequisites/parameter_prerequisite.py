@@ -46,13 +46,9 @@ class ConstructorParameterPrerequisite:
     without_constructor_parameter: Optional[dict[str, Any]] = None
 
     def __post_init__(self):
-        if self.with_set_constructor_parameter is not None and not isinstance(
-            self.with_set_constructor_parameter, list
-        ):
+        if self.with_set_constructor_parameter is not None and not isinstance(self.with_set_constructor_parameter, list):
             raise DilleException("with_set_constructor_parameter must be None or a list")
-        if self.without_set_constructor_parameter is not None and not isinstance(
-            self.without_set_constructor_parameter, list
-        ):
+        if self.without_set_constructor_parameter is not None and not isinstance(self.without_set_constructor_parameter, list):
             raise DilleException("without_set_constructor_parameter must be None or a list")
         if self.with_constructor_parameter is not None and not isinstance(self.with_constructor_parameter, dict):
             raise DilleException("with_constructor_parameter must be None or a dict")

@@ -93,9 +93,7 @@ def _has_expected_parameters(call_node: nodes.Call, context: RuleEvaluationConte
 
 
 @dataframe_rule()
-def property_less_than_constructor_hyperparameter(
-    context: RuleEvaluationContext, target: nodes.NodeNG, column: str
-) -> bool:
+def property_less_than_constructor_hyperparameter(context: RuleEvaluationContext, target: nodes.NodeNG, column: str) -> bool:
     constr_call = context.call_tracer.get_constructor_of(context.call_node)
     constr_kwargs = extract_call_arguments_from_call(constr_call, context.data_tracer)
     target_parameter = context.rule.get_variable("parameter")
@@ -112,9 +110,7 @@ def property_less_than_constructor_hyperparameter(
 
 
 @dataframe_rule()
-def property_greater_than_constructor_hyperparameter(
-    context: RuleEvaluationContext, target: nodes.NodeNG, column: str
-) -> bool:
+def property_greater_than_constructor_hyperparameter(context: RuleEvaluationContext, target: nodes.NodeNG, column: str) -> bool:
     # TODO: Replace these methods with operators, like we're doing in `_evaluate_comparison` for the prerequisites.
     constr_call = context.call_tracer.get_constructor_of(context.call_node)
     constr_kwargs = extract_call_arguments_from_call(constr_call, context.data_tracer)

@@ -54,9 +54,7 @@ class PrecomputeWriter:
                 ):
                     continue
                 # Now we're extracting the properties.
-                kwargs = extract_call_arguments_from_call(
-                    trace._node.parent.value, self._data_tracer, set_defaults=True
-                )
+                kwargs = extract_call_arguments_from_call(trace._node.parent.value, self._data_tracer, set_defaults=True)
                 filepath = kwargs.get_const(key="filepath_or_buffer")
                 props = CompoundDictionary()
                 for comp_key, value in trace._properties.items():

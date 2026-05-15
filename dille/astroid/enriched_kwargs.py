@@ -61,9 +61,7 @@ class EnrichedKwargs(Kwargs):
         return const
 
 
-def extract_call_arguments_from_call(
-    node: nodes.Call, data_tracer: DataTracer, set_defaults: bool = True
-) -> EnrichedKwargs:
+def extract_call_arguments_from_call(node: nodes.Call, data_tracer: DataTracer, set_defaults: bool = True) -> EnrichedKwargs:
     """Factory method to load `EnrichedKwargs` intead of `Kwargs` objects."""
     # TODO: We can't utilize caching here right now, so it's disabled, but it would be better if we did.
     resolver = CallNameResolver(data_tracer, use_cache=False)

@@ -120,9 +120,7 @@ class CallArgumentExtractor(AstroidTransformer):
                 new_name = self._next_name()
                 assigns.append(self._make_assign(new_name, safe_deepcopy(arg)))
                 new_args.append(
-                    nodes.Name(
-                        name=new_name, lineno=None, col_offset=None, parent=None, end_lineno=None, end_col_offset=None
-                    )
+                    nodes.Name(name=new_name, lineno=None, col_offset=None, parent=None, end_lineno=None, end_col_offset=None)
                 )
 
         for kw in call.keywords:
@@ -146,8 +144,6 @@ class CallArgumentExtractor(AstroidTransformer):
     def _make_assign(self, name: str, value: nodes.NodeNG) -> nodes.Assign:
         """Helper to create a standard assignment node."""
         assign = nodes.Assign(lineno=None, col_offset=None, parent=None, end_lineno=None, end_col_offset=None)
-        target = nodes.AssignName(
-            name=name, parent=assign, lineno=None, col_offset=None, end_lineno=None, end_col_offset=None
-        )
+        target = nodes.AssignName(name=name, parent=assign, lineno=None, col_offset=None, end_lineno=None, end_col_offset=None)
         assign.postinit(targets=[target], value=value, type_annotation=None)
         return assign

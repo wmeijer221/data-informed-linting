@@ -183,9 +183,7 @@ def no_high_dimensionality(context: RuleEvaluationContext) -> bool:
 
 
 @dataframe_rule(mn=None, mx=None)
-def no_unequal_scales(
-    context: RuleEvaluationContext, node: nodes.NodeNG, column: str, mn: Number | None, mx: Number | None
-):
+def no_unequal_scales(context: RuleEvaluationContext, node: nodes.NodeNG, column: str, mn: Number | None, mx: Number | None):
     l2_norm = context.property_helper.get_properties(node=node, properties="l2_norm", column_name=column)
     mn = l2_norm if mn is None else min(mn, l2_norm)
     mx = l2_norm if mx is None else max(mx, l2_norm)
@@ -196,9 +194,7 @@ def no_unequal_scales(
 
 
 @dataframe_rule(mn=None, mx=None)
-def no_unequal_ranges(
-    context: RuleEvaluationContext, node: nodes.NodeNG, column: str, mn: Number | None, mx: Number | None
-):
+def no_unequal_ranges(context: RuleEvaluationContext, node: nodes.NodeNG, column: str, mn: Number | None, mx: Number | None):
     _mn, _mx = context.property_helper.get_properties(node=node, properties=["min", "max"], column_name=column)
     has_equal_ranges = (mn is None or mx is None) or (_mn == mn and _mx == mx)
     mn = _mn if mn is None else min(_mn, mn)
@@ -260,9 +256,7 @@ def is_normally_distributed(context: RuleEvaluationContext, node: nodes.NodeNG, 
         has_outliers = max_iqr_helper(context, node, column)
         if not has_outliers:
             # Second check using Anderson-Darling test, if there are no outliers.
-            anderson_stats = context.property_helper.get_properties(
-                node=node, properties="anderson", column_name=column
-            )
+            anderson_stats = context.property_helper.get_properties(node=node, properties="anderson", column_name=column)
             and_p_value = _get_pvalue_from_anderson_results(anderson_stats)
             # Applying bonferroni correction as we're doing two tests on the same data.
             is_normal = and_p_value <= (max_p_value / 2) and norm_p_value <= (max_p_value / 2)

@@ -45,9 +45,7 @@ def _evaluate_rule_for_columns(
     return True
 
 
-def _evaluate_rule_for_dataframe(
-    context: RuleEvaluationContext, rule_method: RuleMethod, kwargs: Mapping[str, Any]
-) -> bool:
+def _evaluate_rule_for_dataframe(context: RuleEvaluationContext, rule_method: RuleMethod, kwargs: Mapping[str, Any]) -> bool:
     """
     Iterates through all relevant referenced dataframes and validates
     whether they follow the set prerequisite.

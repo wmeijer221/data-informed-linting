@@ -84,9 +84,7 @@ def filter_underscored_files(path: Path) -> bool:
     return is_kept
 
 
-def create_filter_with_filename(
-    blacklist: Optional[Set] = None, whitelist: Optional[Set] = None
-) -> Callable[[Path], bool]:
+def create_filter_with_filename(blacklist: Optional[Set] = None, whitelist: Optional[Set] = None) -> Callable[[Path], bool]:
     f = partial(filter_with_filename, blacklist=blacklist, whitelist=whitelist)
     return f
 

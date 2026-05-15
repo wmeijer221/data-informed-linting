@@ -122,7 +122,7 @@ def get_displayed_metrics(df: pd.DataFrame):
 
 def plot_complexity_over_time(df: pd.DataFrame, output_dir: Path):
     # 1. Parse versions into a sortable and plottable format
-    # We create a numeric coordinate: Major.Minor + (Patch / 10) 
+    # We create a numeric coordinate: Major.Minor + (Patch / 10)
     # This keeps patches between the integer-like spacing of minor versions
     def version_to_coord(v_str):
         parts = [int(p) for p in v_str.split(".")]
@@ -133,7 +133,7 @@ def plot_complexity_over_time(df: pd.DataFrame, output_dir: Path):
         return parts[0] + (parts[1] * 1.0) + (parts[2] * 0.1)
 
     unique_versions = sorted(df["version"].unique(), key=lambda x: [int(i) for i in x.split(".")])
-    
+
     version_coords = [version_to_coord(v) for v in unique_versions]
 
     locs, slocs, mis, mi_stds = [], [], [], []
@@ -146,40 +146,36 @@ def plot_complexity_over_time(df: pd.DataFrame, output_dir: Path):
         mi_stds.append(displayed["mi_std"])
 
     # Create plotting DataFrame
-    plot_df = pd.DataFrame({
-        "coord": version_coords, 
-        "label": unique_versions, 
-        "loc": locs, 
-        "sloc": slocs, 
-        "mi": mis, 
-        "mi_std": mi_stds
-    })
+    plot_df = pd.DataFrame(
+        {"coord": version_coords, "label": unique_versions, "loc": locs, "sloc": slocs, "mi": mis, "mi_std": mi_stds}
+    )
 
     fig, ax1 = plt.subplots(figsize=(12, 6))
 
     # Plot LOC/SLOC on numerical X-axis
-    ax1.plot(plot_df["coord"], plot_df["loc"], label="LOC", color="tab:blue", marker='o', markersize=4)
-    ax1.plot(plot_df["coord"], plot_df["sloc"], label="SLOC", color="tab:green", marker='o', markersize=4)
-    
+    ax1.plot(plot_df["coord"], plot_df["loc"], label="LOC", color="tab:blue", marker="o", markersize=4)
+    ax1.plot(plot_df["coord"], plot_df["sloc"], label="SLOC", color="tab:green", marker="o", markersize=4)
+
     ax1.set_ylabel("LOC / SLOC")
     ax1.set_xlabel("Dille Version")
     ax1.set_ylim(bottom=0, top=max(locs) + 2000)
 
     # Force the X-ticks to show the actual version strings at the calculated coordinates
     ax1.set_xticks(plot_df["coord"])
-    ax1.set_xticklabels(plot_df["label"], rotation=45, ha='right')
+    ax1.set_xticklabels(plot_df["label"], rotation=45, ha="right")
 
     ax2 = ax1.twinx()
 
     # Plot MI and its std band
     ax2.plot(plot_df["coord"], plot_df["mi"], label="Maintainability Index", color="tab:red", linewidth=2)
     ax2.fill_between(
-        plot_df["coord"], 
-        plot_df["mi"] - plot_df["mi_std"], 
-        plot_df["mi"] + plot_df["mi_std"], 
-        color="tab:red", alpha=0.15
+        plot_df["coord"],
+        plot_df["mi"] - plot_df["mi_std"],
+        plot_df["mi"] + plot_df["mi_std"],
+        color="tab:red",
+        alpha=0.15,
     )
-    
+
     ax2.set_ylabel("Maintainability Index (MI)")
     ax2.set_ylim(bottom=0, top=100)
     ax2.tick_params(axis="y", labelcolor="tab:red")

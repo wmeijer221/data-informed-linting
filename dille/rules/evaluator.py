@@ -41,9 +41,7 @@ class RuleEvalState(Enum):
             return RuleEvalState.Error
         # Standard boolean logic for PASSED/FAILED
         return (
-            RuleEvalState.Passed
-            if (self == RuleEvalState.Passed and other == RuleEvalState.Passed)
-            else RuleEvalState.Failed
+            RuleEvalState.Passed if (self == RuleEvalState.Passed and other == RuleEvalState.Passed) else RuleEvalState.Failed
         )
 
     def __or__(self, other):
@@ -53,11 +51,7 @@ class RuleEvalState(Enum):
         if self == RuleEvalState.Error or other == RuleEvalState.Error:
             return RuleEvalState.Error
         # Standard boolean logic for PASSED/FAILED
-        return (
-            RuleEvalState.Passed
-            if (self == RuleEvalState.Passed or other == RuleEvalState.Passed)
-            else RuleEvalState.Failed
-        )
+        return RuleEvalState.Passed if (self == RuleEvalState.Passed or other == RuleEvalState.Passed) else RuleEvalState.Failed
 
     def __invert__(self):  # This handles the 'not' operation using the ~ operator
         if self == RuleEvalState.Error:

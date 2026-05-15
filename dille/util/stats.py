@@ -12,9 +12,7 @@ def safe_is_nan(ele: Any) -> bool:
         return False
 
 
-def aggregate_t_test(
-    mean1: Number, std1: Number, n1: Number, mean2: Number, std2: Number, n2: Number
-) -> Tuple[Number, Number]:
+def aggregate_t_test(mean1: Number, std1: Number, n1: Number, mean2: Number, std2: Number, n2: Number) -> Tuple[Number, Number]:
     """
     Performs a t-test using precomputed aggregate
     statistics and returns the results.

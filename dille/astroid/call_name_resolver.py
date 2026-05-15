@@ -74,8 +74,7 @@ class CallNameResolver:
             name = ".".join(module_parts)
             return name
         elif latest_import is not None and (
-            latest_assigned_value is None
-            or get_timestamp_from(latest_import) > get_timestamp_from(latest_assigned_value)
+            latest_assigned_value is None or get_timestamp_from(latest_import) > get_timestamp_from(latest_assigned_value)
         ):
             # If import is the only thing, or if it happened after the last name assignment.
             module_name = ".".join(module_parts)

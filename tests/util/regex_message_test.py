@@ -56,9 +56,7 @@ class RegexMessageTest:
         return instance
 
 
-def assert_not_adds_messages(
-    self: CheckerTestCase, *expected_messages: RegexMessageTest, ignore_position: bool = False
-):
+def assert_not_adds_messages(self: CheckerTestCase, *expected_messages: RegexMessageTest, ignore_position: bool = False):
     got_msg = self.linter.release_messages()
     assert_not_adds_messages_from(got_msg, *expected_messages, ignore_position=ignore_position)
 
@@ -101,9 +99,7 @@ def assert_not_adds_any_messages(self: CheckerTestCase):
     assert len(got) == 0, f"Messages should be empty, but received: {got}."
 
 
-def assert_adds_messages_strict(
-    self: CheckerTestCase, *expected_messages: RegexMessageTest, ignore_position: bool = False
-):
+def assert_adds_messages_strict(self: CheckerTestCase, *expected_messages: RegexMessageTest, ignore_position: bool = False):
     got_messages = self.linter.release_messages()
     no_msg = "No message."
     expected = "\n".join(repr(m) for m in expected_messages) or no_msg

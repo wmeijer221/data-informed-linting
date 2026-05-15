@@ -166,9 +166,7 @@ class CallTracer:
             raise ValueError("last_constr must be astroid.nodes.Call")
         return last_constr
 
-    def get_last_call_kwargs_of_type(
-        self, call_node: nodes.Call, method_name: str | Sequence[str]
-    ) -> Optional[EnrichedKwargs]:
+    def get_last_call_kwargs_of_type(self, call_node: nodes.Call, method_name: str | Sequence[str]) -> Optional[EnrichedKwargs]:
         """
         Helper method that calls `get_last_call_of_type`
         and immediately extracts its kwargs.
@@ -194,9 +192,7 @@ def _get_name_from_call(call_node: nodes.Call):
         obj_name.append(root.attrname)
         root = root.expr
     if not isinstance(root, (nodes.Name)):
-        raise DilleNotImplementedError(
-            f"Unsupported root type {type(root)};" "supported root types are astroid.nodes.Name."
-        )
+        raise DilleNotImplementedError(f"Unsupported root type {type(root)};" "supported root types are astroid.nodes.Name.")
     obj_name.append(root.name)
     obj_name.reverse()
     return obj_name

@@ -36,7 +36,7 @@ Name(19,19:25,30) "Xtest"
 
 
 def generate_reverse_puml(text):
-    lines = [l for l in text.split('\n') if l.strip()]
+    lines = [l for l in text.split("\n") if l.strip()]
     nodes = {}  # ID -> Label
     edges = set()
     stack = []
@@ -44,8 +44,8 @@ def generate_reverse_puml(text):
     for line in lines:
         content = line.strip()
         # Create a safe ID
-        node_id = "node_" + re.sub(r'[^a-zA-Z0-9]', '_', content)
-        indent = len(line) - len(line.lstrip('\t '))
+        node_id = "node_" + re.sub(r"[^a-zA-Z0-9]", "_", content)
+        indent = len(line) - len(line.lstrip("\t "))
 
         nodes[node_id] = content
 
@@ -65,7 +65,7 @@ def generate_reverse_puml(text):
         "skinparam node {",
         "  BackgroundColor White",
         "  BorderColor Black",
-        "}"
+        "}",
     ]
 
     # Define Nodes

@@ -19,9 +19,7 @@ class PandasReadCSVCompleteDatasetLoader:
             if func_id != "pandas.read_csv":
                 raise NotImplementedError("There is no RapidCSV implementation for anything other than pandas.read_csv")
         else:
-            logger.error(
-                "`PandasReadCSVLoader `is being used without `GuaranteeCalculationContext`; That should not happen."
-            )
+            logger.error("`PandasReadCSVLoader `is being used without `GuaranteeCalculationContext`; That should not happen.")
 
         kwargs = kwargs if kwargs else context.kwargs
         filepath = kwargs.get_const(key="filepath_or_buffer")

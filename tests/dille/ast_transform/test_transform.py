@@ -66,9 +66,7 @@ class TestAstTransform(CheckerTestCaseWithArgs):
 
     def test_alias_expansion_rf(self):
         """Tests that import aliases are correctly expanded and don't break the checker."""
-        ast = load_data_based_script_as_ast(
-            "alias_expansion_rf", ["numeric_uniform_dataset", "imbalanced_binary_labels"]
-        )
+        ast = load_data_based_script_as_ast("alias_expansion_rf", ["numeric_uniform_dataset", "imbalanced_binary_labels"])
 
         # Apply transformation pipeline
         transformer = MLCodeTransformer()

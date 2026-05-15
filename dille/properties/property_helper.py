@@ -100,9 +100,7 @@ class PropertyHelper:
             return columns
 
         if not isinstance(properties, str) and any(prop == "columns" for prop in properties):
-            raise ValueError(
-                "The 'columns' property must be specified as a string, " "not as an element of a sequence."
-            )
+            raise ValueError("The 'columns' property must be specified as a string, " "not as an element of a sequence.")
 
         if column_name is None and properties != "columns":
             # We're getting the property with an arbitrary column.
@@ -168,9 +166,7 @@ class PropertyHelper:
             properties[prop_key] = prop
         return prop
 
-    def _resolve_property_for_subscript(
-        self, subscript_node: nodes.Subscript, context: CalculatePropertyContext
-    ) -> Any:
+    def _resolve_property_for_subscript(self, subscript_node: nodes.Subscript, context: CalculatePropertyContext) -> Any:
         if not isinstance(subscript_node.slice, (nodes.Const, nodes.List, nodes.Name)):
             raise DilleNotImplementedError("Cannot resolve subscript for slice type", subscript_node.slice)
 
@@ -256,9 +252,7 @@ class PropertyHelper:
         prop = self._guarantee_calculator.calculate(request)
         return prop
 
-    def _calculate_property_for_subscript(
-        self, subscript_node: nodes.Subscript, context: CalculatePropertyContext
-    ) -> Any:
+    def _calculate_property_for_subscript(self, subscript_node: nodes.Subscript, context: CalculatePropertyContext) -> Any:
         if not isinstance(subscript_node.slice, (nodes.Const, nodes.List, nodes.Name)):
             raise DilleNotImplementedError("Slice is not an instance of List/Const", subscript_node.slice)
 

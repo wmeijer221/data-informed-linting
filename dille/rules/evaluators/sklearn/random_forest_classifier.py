@@ -197,9 +197,7 @@ class PipelineConsistencyEvaluator:
         last_fit = self._context.call_tracer.get_last_call_of_type(
             self._context.call_node, "sklearn.ensemble.RandomForestClassifier.fit"
         )
-        fit_kwargs: EnrichedKwargs = extract_call_arguments_from_call(
-            last_fit, self._context.data_tracer, set_defaults=False
-        )
+        fit_kwargs: EnrichedKwargs = extract_call_arguments_from_call(last_fit, self._context.data_tracer, set_defaults=False)
         xtrain: nodes.Name = fit_kwargs.get("X")  # type: ignore
         pe = PipelineExtracter(self._context.data_tracer)
         # We extract the train and test pipelines pipelines.
@@ -301,9 +299,7 @@ class PipelineConsistencyEvaluator:
 
         # Verifies if the test data was transformed using the training data.
         fit_call = self._context.call_tracer.get_last_call_of_type(test_step.ast_node, ["*.fit", "*.fit_transform"])
-        fit_kwargs: EnrichedKwargs = extract_call_arguments_from_call(
-            fit_call, self._context.data_tracer, set_defaults=False
-        )
+        fit_kwargs: EnrichedKwargs = extract_call_arguments_from_call(fit_call, self._context.data_tracer, set_defaults=False)
         if not fit_kwargs.has("X"):
             raise DilleNotImplementedError("No support for transforms with data argument names other than 'X'")
         # TODO: It's not the standard that this argument is called `X`. Some libraries use another
@@ -343,8 +339,7 @@ class PipelineConsistencyEvaluator:
         """
         if type(node_a.ast_node) is not type(node_b.ast_node):
             logger.info(
-                "Structural test failed: train and test leaves do not have"
-                f"same type {node_a.ast_node=}, {node_b.ast_node}"
+                "Structural test failed: train and test leaves do not have" f"same type {node_a.ast_node=}, {node_b.ast_node}"
             )
             return False
         if len(node_a.parents) != len(node_b.parents):
@@ -364,9 +359,7 @@ def identical_train_an_test_pipelines(context: RuleEvaluationContext) -> bool:
 
 def random_training_and_validation_data(context: RuleEvaluationContext) -> bool:
     xtest: nodes.Name = context.kwargs.get("X")  # type: ignore
-    last_fit = context.call_tracer.get_last_call_of_type(
-        context.call_node, "sklearn.ensemble.RandomForestClassifier.fit"
-    )
+    last_fit = context.call_tracer.get_last_call_of_type(context.call_node, "sklearn.ensemble.RandomForestClassifier.fit")
     if last_fit is None:
         raise DilleException("Could not find a last fit call.")
     if not isinstance(last_fit, nodes.Call):
@@ -404,9 +397,7 @@ def random_training_and_validation_data(context: RuleEvaluationContext) -> bool:
     if len(train_split) > 1 or len(test_split) > 1:
         logger.info("Found an instance with multiple train_test splits in the pipeline.")
 
-    shared_train_test_split = [
-        (trs, tes) for trs, tes in itertools.product(train_split, test_split) if _is_same_node(trs, tes)
-    ]
+    shared_train_test_split = [(trs, tes) for trs, tes in itertools.product(train_split, test_split) if _is_same_node(trs, tes)]
 
     # If they have different splits, they could still yield the
     # same results if their seeds are the same.

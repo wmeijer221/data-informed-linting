@@ -136,14 +136,8 @@ class RapidCsvSampler:
             >>>     print(row)
         """
 
-        if (
-            sample_size <= 0
-            and (sample_fraction <= 0 or sample_fraction > 1)
-            or (sample_size > 0 and sample_fraction > 0)
-        ):
-            raise ValueError(
-                f"Specified sample size/fraction is incorrect: {sample_size=}, {sample_fraction=}, {self._path=}."
-            )
+        if sample_size <= 0 and (sample_fraction <= 0 or sample_fraction > 1) or (sample_size > 0 and sample_fraction > 0):
+            raise ValueError(f"Specified sample size/fraction is incorrect: {sample_size=}, {sample_fraction=}, {self._path=}.")
 
         if self._with_header and self._header is None:
             self.read_header()

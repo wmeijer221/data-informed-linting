@@ -43,10 +43,7 @@ class GuaranteeRequest:
             )
 
     def __str__(self):
-        out = (
-            f"{self.call_node} for property '{self.property_name}' "
-            + f"(idx={self.output_idx}, col={self.target_column})"
-        )
+        out = f"{self.call_node} for property '{self.property_name}' " + f"(idx={self.output_idx}, col={self.target_column})"
         return out
 
 
@@ -85,9 +82,7 @@ class GuaranteeCalculator:
             if guarantee.applies_not_to is None or request.property_name not in guarantee.applies_not_to
         ]
         guarantees = [
-            ele
-            for ele in guarantees
-            if self._prerequisite_evaluator.meets_parameter_set_to_requirement(ele, request.call_node)
+            ele for ele in guarantees if self._prerequisite_evaluator.meets_parameter_set_to_requirement(ele, request.call_node)
         ]
         guarantees = [
             ele

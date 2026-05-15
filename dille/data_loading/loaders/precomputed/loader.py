@@ -66,9 +66,7 @@ class PrecomputedLoader:
             self._loaded_props = None
             return
         if not os.path.exists(self._precomputed_properties_path):
-            raise DilleException(
-                f"Global precomputed properties file does not exist: {self._precomputed_properties_path}"
-            )
+            raise DilleException(f"Global precomputed properties file does not exist: {self._precomputed_properties_path}")
         data = self._loader.read(self._precomputed_properties_path)
         data = {key: CompoundDictionary(initial_dict=sub_dict) for key, sub_dict in data.items()}
         self._loaded_props = data

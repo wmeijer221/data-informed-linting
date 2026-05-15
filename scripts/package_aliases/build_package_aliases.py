@@ -25,15 +25,11 @@ def get_supported_modules():
     """Gets all module names that are supported by Dille."""
     default_config = DatasetApiConflictCheckerConfig()
     g_loader = GuaranteeLoader(
-        JsonDirectoryReader(
-            root=default_config.guarantee_definition_path, is_nested=True, path_filter=filter_underscored_files
-        )
+        JsonDirectoryReader(root=default_config.guarantee_definition_path, is_nested=True, path_filter=filter_underscored_files)
     )
     guarantees = g_loader.load()
     r_loader = RuleLoader(
-        JsonDirectoryReader(
-            root=default_config.rule_definition_path, is_nested=True, path_filter=filter_underscored_files
-        )
+        JsonDirectoryReader(root=default_config.rule_definition_path, is_nested=True, path_filter=filter_underscored_files)
     )
     rules = r_loader.load()
     definitions: Sequence[Definition] = list(itertools.chain(guarantees, rules))

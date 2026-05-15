@@ -34,9 +34,7 @@ def mean_is_offset_mean(context: GuaranteeCalculationContext) -> float:
     transform_mean = context.property_helper.get_properties(
         node=transform_data, properties="mean", column_name=context.target_column
     )
-    fit_mean = context.property_helper.get_properties(
-        node=fit_data, properties="mean", column_name=context.target_column
-    )
+    fit_mean = context.property_helper.get_properties(node=fit_data, properties="mean", column_name=context.target_column)
     new_mean = transform_mean - fit_mean
     return new_mean
 
@@ -111,9 +109,7 @@ def std_scaled_l2_norm(context: GuaranteeCalculationContext):
     transform_data = context.kwargs.get(transform_data)
     if not isinstance(transform_data, nodes.NodeNG):
         raise ValueError("transform_data must be astroid.nodes.NodeNG")
-    fit_l2 = context.property_helper.get_properties(
-        node=fit_data, properties="l2_norm", column_name=context.target_column
-    )
+    fit_l2 = context.property_helper.get_properties(node=fit_data, properties="l2_norm", column_name=context.target_column)
     transform_std = context.property_helper.get_properties(
         node=transform_data, properties="std", column_name=context.target_column
     )

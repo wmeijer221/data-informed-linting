@@ -4,21 +4,14 @@ build-backend = "poetry.core.masonry.api"
 
 
 [tool.black]
-line-length = 120
+line-length = 128
 target-version = ['py310', 'py311', 'py312']
+include = '\/(dille|tests|scripts)\/.*\.py$'
 exclude = '''
 /(
-    \.eggs
-  | \.git
-  | \.hg
-  | \.mypy_cache
-  | \.tox
-  | \.venv
-  | _build
-  | buck-out
-  | build
-  | dist
-  | scripts
+    \.git
+    | \.venv
+    | _build
 )/
 '''
 
@@ -81,11 +74,15 @@ push = true
 
 [tool.bumpver.file_patterns]
 "pyproject.toml" = ['current_version = "{version}"', 'version = "{version}"']
-"README.md" = ['\[!\[GitHub release\](https://img.shields.io/badge/Release-{version}-8A2BE2)\](https://github.com/wmeijer221/data-informed-linting/releases/tag/{version})']
+"README.md" = [
+  '\[!\[GitHub release\](https://img.shields.io/badge/Release-{version}-8A2BE2)\](https://github.com/wmeijer221/data-informed-linting/releases/tag/{version})',
+]
 "dille/__init__.py" = ['__version__ = "{version}"']
 "Makefile" = ['pip install ./dist/dille-{version}.tar.gz']
 ".github/workflows/ci.yml" = ['pip install ./dist/dille-{version}.tar.gz']
-"scripts/project_complexity/update_complexity_metrics.py" = ['dille_version = "{version}"']
+"scripts/project_complexity/update_complexity_metrics.py" = [
+  'dille_version = "{version}"',
+]
 
 
 [tool.pytest.ini_options]

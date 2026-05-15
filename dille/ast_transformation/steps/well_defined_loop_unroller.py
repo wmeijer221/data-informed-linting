@@ -209,8 +209,7 @@ class WellDefinedLoopUnroller(AstroidTransformer):
                 if len(call.args) > 1 and isinstance(call.args[1], nodes.Const):
                     start = call.args[1].value
                 return [
-                    (nodes.Const(i + start, lineno=None, col_offset=None, parent=None), elt)
-                    for i, elt in enumerate(inner_elts)
+                    (nodes.Const(i + start, lineno=None, col_offset=None, parent=None), elt) for i, elt in enumerate(inner_elts)
                 ]
         return None
 
@@ -264,9 +263,7 @@ class WellDefinedLoopUnroller(AstroidTransformer):
 
     def _make_assign(self, name: str, value: Any) -> nodes.Assign:
         assign = nodes.Assign(lineno=None, col_offset=None, parent=None, end_lineno=None, end_col_offset=None)
-        target = nodes.AssignName(
-            name=name, parent=assign, lineno=None, col_offset=None, end_lineno=None, end_col_offset=None
-        )
+        target = nodes.AssignName(name=name, parent=assign, lineno=None, col_offset=None, end_lineno=None, end_col_offset=None)
 
         if isinstance(value, (tuple, list)):
             val_node = nodes.Tuple(lineno=None, col_offset=None, parent=None, end_lineno=None, end_col_offset=None)

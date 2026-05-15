@@ -114,9 +114,7 @@ class PrerequisiteEvaluator:
         )
         return passed
 
-    def meets_constructor_set_requirement(
-        self, prereq: ConstructorParameterPrerequisite | Any, call_node: nodes.Call
-    ) -> bool:
+    def meets_constructor_set_requirement(self, prereq: ConstructorParameterPrerequisite | Any, call_node: nodes.Call) -> bool:
         if not isinstance(prereq, ConstructorParameterPrerequisite):
             return True
         if prereq.with_set_constructor_parameter is None and prereq.without_set_constructor_parameter is None:
@@ -129,9 +127,7 @@ class PrerequisiteEvaluator:
         )
         return meets_req
 
-    def meets_parameter_set_requirement(
-        self, prereq: ConstructorParameterPrerequisite | Any, call_node: nodes.Call
-    ) -> bool:
+    def meets_parameter_set_requirement(self, prereq: ConstructorParameterPrerequisite | Any, call_node: nodes.Call) -> bool:
         if not isinstance(prereq, CallParameterPrerequisite):
             return True
         meets_req = self._meets_parameter_set_requirement(

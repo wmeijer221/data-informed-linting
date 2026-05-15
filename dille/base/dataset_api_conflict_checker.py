@@ -75,9 +75,7 @@ class DatasetApiConflictChecker(BaseChecker):
         rule_reader = JsonDirectoryReader(
             self._config.rule_definition_path, path_filter=filter_underscored_files, is_nested=True
         )
-        self._rules = RuleLoader(
-            rule_reader, load_depricated=self._config.load_depricated_rules
-        ).load_per_api_endpoint()
+        self._rules = RuleLoader(rule_reader, load_depricated=self._config.load_depricated_rules).load_per_api_endpoint()
         self._rule_evaluator = RuleEvaluator(
             self._data_tracer,
             self._call_tracer,

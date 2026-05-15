@@ -140,9 +140,7 @@ class DefinitionLoader(Generic[TDefinition]):
             self._load_depricated
             and len(depr := [definition for definition in loaded_definitions if definition.is_depricated]) > 0
         ):
-            logger.warning(
-                f"Deprication warning: {len(depr)} out of {len(loaded_definitions)} definitions are depricated."
-            )
+            logger.warning(f"Deprication warning: {len(depr)} out of {len(loaded_definitions)} definitions are depricated.")
         return loaded_definitions
 
     def _parse_definitions(self, raw_definitions: Mapping[Mapping]) -> Sequence[TDefinition]:
@@ -180,9 +178,7 @@ class DefinitionLoader(Generic[TDefinition]):
             api_params = {key: value for key, value in api.items() if key != self._endpoint_key}
 
             for endpoint_definitions in api[self._endpoint_key]:
-                endpoint_params = {
-                    key: value for key, value in endpoint_definitions.items() if key != self._concrete_key
-                }
+                endpoint_params = {key: value for key, value in endpoint_definitions.items() if key != self._concrete_key}
 
                 for concrete_definition in endpoint_definitions[self._concrete_key]:
                     complete_definition = dict()

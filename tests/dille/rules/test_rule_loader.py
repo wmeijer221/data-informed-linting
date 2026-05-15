@@ -21,9 +21,7 @@ class TestRuleLoader:
 
     def setup_method(self):
         default_config = DatasetApiConflictCheckerConfig()
-        reader = JsonDirectoryReader(
-            default_config.rule_definition_path, path_filter=filter_underscored_files, is_nested=True
-        )
+        reader = JsonDirectoryReader(default_config.rule_definition_path, path_filter=filter_underscored_files, is_nested=True)
         self.rule_reader = RuleLoader(reader)
 
     def test_load_rules(self):
@@ -118,9 +116,7 @@ class TestRuleLoader:
             kwargs = extract_call_arguments(call, interface, set_defaults=True)
 
             for key in keys:
-                assert kwargs.has(
-                    key
-                ), f'Rule {str(rule)} specifies constructor parameter "{key}", which could not be found.'
+                assert kwargs.has(key), f'Rule {str(rule)} specifies constructor parameter "{key}", which could not be found.'
 
 
 class TestRuleLoaderNoDepricated(TestRuleLoader):
@@ -128,9 +124,7 @@ class TestRuleLoaderNoDepricated(TestRuleLoader):
 
     def setup_method(self):
         default_config = DatasetApiConflictCheckerConfig()
-        reader = JsonDirectoryReader(
-            default_config.rule_definition_path, path_filter=filter_underscored_files, is_nested=True
-        )
+        reader = JsonDirectoryReader(default_config.rule_definition_path, path_filter=filter_underscored_files, is_nested=True)
         self.rule_reader = RuleLoader(reader, load_depricated=False)
 
     def test_load_rules(self):
