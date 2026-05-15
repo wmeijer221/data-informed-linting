@@ -11,7 +11,6 @@ from dille import LOG_FORMAT
 from dille.base.dataset_api_conflict_checker import DatasetApiConflictChecker
 from dille.base.config_loading import load_config
 
-
 app = typer.Typer(help="dille: Data-Informed Static Analysis")
 
 

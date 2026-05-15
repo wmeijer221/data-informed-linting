@@ -10,7 +10,6 @@ from tests.util.dille_output_definition_ids import get_pattern_for_definition
 from tests.util.checker_test_case_with_args import CheckerTestCaseWithArgs
 from tests.util.ast_node_finder import find_node, string_match
 
-
 SPARSE_DATA_RULE_ID = get_pattern_for_definition("Sparse Data Is Incompatible With Centering")
 DENSE_DATA_RULE_ID = get_pattern_for_definition("Dense Output Warning")
 

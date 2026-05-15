@@ -2,7 +2,6 @@ from functools import wraps
 
 import astroid.nodes as nodes
 
-
 ROOT_KEY = "__dille_ast_transform_source"
 
 TRANS_KEY = "transformer_class"

@@ -7,7 +7,6 @@ import toml
 
 from dille.base.dataset_api_conflict_checker_config import DatasetApiConflictCheckerConfig
 
-
 _logger = logging.getLogger(__name__)
 
 

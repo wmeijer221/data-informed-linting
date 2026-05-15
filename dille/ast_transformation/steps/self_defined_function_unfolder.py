@@ -5,7 +5,6 @@ from dille.ast_transformation.astroid_transformer import AstroidTransformer
 from dille.ast_transformation.util.copy import safe_deepcopy
 from dille.ast_transformation.util.trace_decorator import trace_new_nodes
 
-
 _VARNAME_FORMAT = "_dil_sdf_{infix}_{counter}"
 
 
