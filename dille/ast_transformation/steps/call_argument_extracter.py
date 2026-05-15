@@ -1,9 +1,9 @@
 import astroid.nodes as nodes
-from copy import deepcopy
-from typing import Any, Tuple, Union
+from typing import Tuple, Union, List
 
 from dille.ast_transformation.astroid_transformer import AstroidTransformer
-from dille.ast_transformation.util.trace_decorator import trace_new_nodes
+from dille.ast_transformation.util.trace_decorator import trace_new_nodes, set_trace
+from dille.ast_transformation.util.copy import safe_deepcopy
 
 
 class CallArgumentExtractor(AstroidTransformer):
@@ -39,55 +39,77 @@ class CallArgumentExtractor(AstroidTransformer):
     @trace_new_nodes
     def visit_statement(self, node: Union[nodes.Assign, nodes.AnnAssign, nodes.AugAssign, nodes.Expr]):
         """Extracts arguments from function calls and replaces the node in the parent's body."""
-        if not (hasattr(node, "value") and isinstance(node.value, nodes.Call)):
+
+        assert node.parent is not None
+        node_with_body = node.parent
+
+        all_stmts, success = self._extract_statements(node, node_with_body)
+        
+        if not success:
             return node
+
+        # Replace the original node in the parent's body
+        if not (hasattr(node_with_body, "body")
+                and isinstance(body := getattr(node_with_body, "body"), list)):
+            raise ValueError("Missing body field in parent node")
+        
+        start_idx = body.index(node)
+        start_idx += 1
+        for idx, stmt in enumerate(all_stmts, start=start_idx):
+            body.insert(idx, stmt)
+            stmt.parent = node_with_body
+            # The trace is set separately as it is directly
+            # directly injected into the parent's body.
+            set_trace(node, stmt, self.visit_statement)
+
+        # The stub replaces the original call.
+        stub = nodes.EmptyNode()
+        return stub
+    
+    def _extract_statements(self, node: Union[nodes.Assign, nodes.AnnAssign, nodes.AugAssign, nodes.Expr], stmt_parent: nodes.NodeNG) -> Tuple[List[nodes.Assign], bool]:
+        # TODO: We should probably implement something like the following; feels like an edge-case though.
+        # while (isinstance(node_with_body, Union[nodes.Assign, nodes.AnnAssign, nodes.AugAssign, nodes.Expr])):
+        #     node_with_body = node_with_body.parent
+        # assert node_with_body is not None
+
+        if not (hasattr(node, "value") and isinstance(node.value, nodes.Call)):
+            return node, False
 
         call = node.value
         # Extract arguments and keywords that are not already names
         assigns, new_args, new_keywords = self._extract_args(call)
 
         if not assigns:
-            return node
+            return node, False
 
         # Recursively process the new assignments to handle nested calls
         all_stmts = list()
         for assign in assigns:
-            res = self.visit_statement(node=assign)
+            assign.parent = stmt_parent
+            res, _ = self._extract_statements(node=assign, stmt_parent=stmt_parent)
             if isinstance(res, list):
                 all_stmts.extend(res)
             elif res is not None:
                 all_stmts.append(res)
 
         # Create a new version of the original statement with the simplified call
-        new_node = deepcopy(node)
-        new_call = deepcopy(call)
-        
+        new_node = safe_deepcopy(node)
+        new_call = safe_deepcopy(call)
+
         # Update call arguments and keywords
         new_call.postinit(
-            func=deepcopy(call.func),
+            func=safe_deepcopy(call.func),
             args=new_args,
             keywords=new_keywords
         )
         new_node.value = new_call
 
         # For AnnAssign and AugAssign, we need to preserve their specific fields
-        # deepcopy(node) already does this, but we update the value.
+        # safe_deepcopy(node) already does this, but we update the value.
         all_stmts.append(new_node)
 
-        # Replace the original node in the parent's body
-        if hasattr(node.parent, "body") and isinstance(node.parent.body, list):
-            body = node.parent.body
-            try:
-                idx = body.index(node)
-                body[idx : idx + 1] = all_stmts
-                for stmt in all_stmts:
-                    stmt.parent = node.parent
-                return all_stmts[0]
-            except ValueError:
-                pass
-        
-        # If no parent or not in a body, just return the list of statements (needed for recursion)
-        return all_stmts
+        return all_stmts, True
+
 
     def _extract_args(self, call: nodes.Call) -> Tuple[list[nodes.Assign], list[nodes.NodeNG], list[nodes.Keyword]]:
         """Identifies non-Name arguments and creates assignments for them."""
@@ -97,27 +119,33 @@ class CallArgumentExtractor(AstroidTransformer):
 
         for arg in call.args:
             if isinstance(arg, nodes.Name):
-                new_args.append(deepcopy(arg))
+                new_args.append(safe_deepcopy(arg))
             else:
                 new_name = self._next_name()
-                assigns.append(self._make_assign(new_name, deepcopy(arg)))
-                new_args.append(nodes.Name(name=new_name, lineno=None, col_offset=None, parent=None, end_lineno=None, end_col_offset=None))
+                assigns.append(self._make_assign(new_name, safe_deepcopy(arg)))
+                new_args.append(nodes.Name(name=new_name, lineno=None, col_offset=None,
+                                parent=None, end_lineno=None, end_col_offset=None))
 
         for kw in call.keywords:
             if isinstance(kw.value, nodes.Name):
-                new_keywords.append(deepcopy(kw))
+                new_keywords.append(safe_deepcopy(kw))
             else:
                 new_name = self._next_name()
-                assigns.append(self._make_assign(new_name, deepcopy(kw.value)))
-                new_kw = nodes.Keyword(arg=kw.arg, lineno=None, col_offset=None, parent=None, end_lineno=None, end_col_offset=None)
-                new_kw.postinit(value=nodes.Name(name=new_name, lineno=None, col_offset=None, parent=None, end_lineno=None, end_col_offset=None))
+                assigns.append(self._make_assign(
+                    new_name, safe_deepcopy(kw.value)))
+                new_kw = nodes.Keyword(
+                    arg=kw.arg, lineno=None, col_offset=None, parent=None, end_lineno=None, end_col_offset=None)
+                new_kw.postinit(value=nodes.Name(name=new_name, lineno=None,
+                                col_offset=None, parent=None, end_lineno=None, end_col_offset=None))
                 new_keywords.append(new_kw)
 
         return assigns, new_args, new_keywords
 
     def _make_assign(self, name: str, value: nodes.NodeNG) -> nodes.Assign:
         """Helper to create a standard assignment node."""
-        assign = nodes.Assign(lineno=None, col_offset=None, parent=None, end_lineno=None, end_col_offset=None)
-        target = nodes.AssignName(name=name, parent=assign, lineno=None, col_offset=None, end_lineno=None, end_col_offset=None)
+        assign = nodes.Assign(lineno=None, col_offset=None,
+                              parent=None, end_lineno=None, end_col_offset=None)
+        target = nodes.AssignName(name=name, parent=assign, lineno=None,
+                                  col_offset=None, end_lineno=None, end_col_offset=None)
         assign.postinit(targets=[target], value=value, type_annotation=None)
         return assign

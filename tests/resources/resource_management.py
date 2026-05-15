@@ -201,7 +201,8 @@ def load_data_based_script(
     return formatted_script, script_path
 
 
-def load_data_based_script_as_ast(script_key: str, dataset_keys: Sequence[str] | Mapping[str, str]) -> nodes.Module:
+def load_data_based_script_as_ast(script_key: str, dataset_keys: Sequence[str] | Mapping[str, str], /) -> nodes.Module:
+    # NOTE: This method's parameters are positional-only because our bulk tests depend on them being positional.
     script, script_path = load_data_based_script(script_key, dataset_keys)
     body = astroid.parse(script, module_name=script_key, path=str(script_path))
     return body

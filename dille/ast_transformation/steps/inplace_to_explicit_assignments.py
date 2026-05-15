@@ -2,8 +2,8 @@ import astroid
 import astroid.nodes as nodes
 from collections.abc import Sequence
 from typing import Optional, Union
-from copy import deepcopy
 
+from dille.ast_transformation.util.copy import safe_deepcopy
 from dille.ast_transformation.astroid_transformer import AstroidTransformer
 from dille.ast_transformation.util.trace_decorator import trace_new_nodes
 
@@ -54,7 +54,7 @@ class InplaceToExplicitAssignment(AstroidTransformer):
         target = self._create_assignment_target(caller_node)
 
         # Create a new call node without the inplace keyword
-        new_call = deepcopy(node)
+        new_call = safe_deepcopy(node)
         new_call.keywords = [kw for kw in new_call.keywords if kw.arg != inplace_keyword.arg]
 
         # Create the assignment
@@ -97,7 +97,7 @@ class InplaceToExplicitAssignment(AstroidTransformer):
                 end_lineno=node.end_lineno,
                 end_col_offset=node.end_col_offset,
             )
-            new_node.postinit(expr=deepcopy(node.expr))
+            new_node.postinit(expr=safe_deepcopy(node.expr))
             return new_node
         if isinstance(node, nodes.Subscript):
             new_node = nodes.Subscript(
@@ -108,9 +108,7 @@ class InplaceToExplicitAssignment(AstroidTransformer):
                 end_lineno=node.end_lineno,
                 end_col_offset=node.end_col_offset,
             )
-            new_node.postinit(value=deepcopy(node.value), slice=deepcopy(node.slice))
+            new_node.postinit(value=safe_deepcopy(node.value), slice=safe_deepcopy(node.slice))
             return new_node
 
-        # For other types, we just deepcopy and hope for the best,
-        # or we could raise an error if we want to be strict.
-        return deepcopy(node)
+        raise ValueError(f"Received unsupported node {node}")

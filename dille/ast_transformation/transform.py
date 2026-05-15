@@ -1,8 +1,7 @@
 from collections.abc import Sequence, Callable
-from typing import Optional
+from typing import Optional, List, Type
 import logging
 from functools import partial
-from pathlib import Path
 
 import astroid
 import astroid.nodes as nodes
@@ -21,6 +20,25 @@ logger = logging.getLogger(__name__)
 
 _IS_PROCESSED_ATTR = "__dille_ast_processed"
 
+DEFAULT_TRANSFORMER_TYPES: List[Type[AstroidTransformer]] = [
+    # Doesn't transform anything, but allows us to trace the code back to the original script.
+    IdentityTracer,
+    # Removes all self-defined functions from the code and writes their logic inline.
+    SelfDefinedFunctionUnfolder,
+    # Removes all inplace assignments.
+    InplaceToExplicitAssignment,
+    # Unrolls well-defined loops (the ones we know the length / content of).
+    WellDefinedLoopUnroller,
+    # Extracts all arguments from calls to resolve nesting.
+    CallArgumentExtractor,
+    # Expands imports such that aliases are removed.
+    ImportExpander,
+    # Splits function and subscript chains into separate lines.
+    ChainSplitter,
+    # Removes all class definitions.
+    ClassRemover,
+]
+
 
 class MLCodeTransformer:
     _transformers: Sequence[AstroidTransformer]
@@ -30,27 +48,13 @@ class MLCodeTransformer:
             self._transformers = transformers
         else:
             self._transformers = [
-                # Doesn't transform anything, but allows us to trace the code back to the original script.
-                IdentityTracer(),
-                # Removes all self-defined functions from the code and writes their logic inline.
-                SelfDefinedFunctionUnfolder(),
-                # Removes all class definitions.
-                ClassRemover(),
-                # Removes all inplace assignments.
-                InplaceToExplicitAssignment(),
-                # Expands imports such that aliases are removed.
-                ImportExpander(),
-                # Unrolls well-defined loops (the ones we know the length / content of).
-                WellDefinedLoopUnroller(),
-                # Extracts all arguments from calls to resolve nesting.
-                CallArgumentExtractor(),
-                # Splits function and subscript chains into separate lines.
-                ChainSplitter(),
+                AstroidTransformer_()
+                for AstroidTransformer_ in DEFAULT_TRANSFORMER_TYPES
             ]
+
         self._registered_transforms = list()
         astroid.MANAGER.clear_cache()
         self._register_transform(nodes.Module, self._transform_module)
-        # I'm not sure this is the right wayt o do this
 
     def _register_all_transforms(self):
         for t in self._transformers:
@@ -64,7 +68,8 @@ class MLCodeTransformer:
 
     def _register_transform(self, node_type, callback):
         _callback = partial(self._filter_callbacks, inner_callback=callback)
-        astroid.MANAGER.register_transform(node_type, _callback)  # type: ignore
+        astroid.MANAGER.register_transform(
+            node_type, _callback)  # type: ignore
         self._registered_transforms.append((node_type, _callback))
 
     def _deregister_transform(self, node_type, callback):
@@ -77,11 +82,11 @@ class MLCodeTransformer:
         self._mark_as_processed(node)
         # Registers custom transformations.
         self._register_all_transforms()
-        
+
         # Forces the other nodes to be transformed.
         for child in node.body:
             self._apply_transforms_recursive(child)
-            
+
         # Deregister transformations again
         self._deregister_all_transforms()
         # TODO: We're currently dumping the code to string
@@ -90,7 +95,8 @@ class MLCodeTransformer:
         # best way to implement this, but ensuring correctness
         # while transforming is a quite complex task.
         source = node.as_string()
-        fixed_module = astroid.parse(source, node.name, node.file)
+        fixed_module = astroid.parse(
+            source, node.name, node.file, apply_transforms=False)
         return fixed_module
 
     def _apply_transforms_recursive(self, node: nodes.NodeNG):

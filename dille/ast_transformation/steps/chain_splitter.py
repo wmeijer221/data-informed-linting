@@ -1,10 +1,10 @@
 import astroid.nodes as nodes
 from copy import deepcopy
-from typing import Optional, Sequence, Any, List, Tuple, Union
+from typing import Optional, List, Union
 
 from dille.ast_transformation.astroid_transformer import AstroidTransformer
 from dille.ast_transformation.util.trace_decorator import trace_new_nodes
-
+from dille.ast_transformation.util.copy import safe_deepcopy
 
 class ChainSplitter(AstroidTransformer):
     """
@@ -47,7 +47,7 @@ class ChainSplitter(AstroidTransformer):
         # The last assignment in the list contains the final expression.
         final_assign = chain_assigns.pop()
         
-        new_node = deepcopy(node)
+        new_node = safe_deepcopy(node)
         new_node.value = final_assign.value
         
         output = [*chain_assigns, new_node]
@@ -76,7 +76,7 @@ class ChainSplitter(AstroidTransformer):
         curr_iter_node = node
         
         while curr_iter_node is not None:
-            node_copy = deepcopy(curr_iter_node)
+            node_copy = safe_deepcopy(curr_iter_node)
             curr = previous = node_copy
             
             # Traverse down the chain

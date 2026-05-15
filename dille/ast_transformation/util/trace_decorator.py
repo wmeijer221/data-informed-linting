@@ -33,6 +33,10 @@ def non_recursive_trace_new_nodes(func):
 
     return wrapper
 
+def set_trace(old_node, new_node, func, is_nested: bool = True):
+    func_class = _get_func_class(func)
+    root_details = _to_root_details(old_node, func_class)
+    _set_traces(func_class, root_details, is_nested, new_node)
 
 def _wrap_nodes(*args, func, is_nested: bool, **kwargs):
     assert "node" in kwargs, 'Missing "node" argument.'
@@ -40,15 +44,19 @@ def _wrap_nodes(*args, func, is_nested: bool, **kwargs):
     func_class = _get_func_class(func)
     root_details = _to_root_details(node, func_class)
     new_nodes = func(*args, **kwargs)
+    _set_traces(func_class, root_details, is_nested, new_nodes)
+    return new_nodes
+
+
+def _set_traces(func_class, root_details, is_nested, new_nodes):
     _new_nodes = new_nodes if isinstance(new_nodes, list) else [new_nodes]
     for ele in _new_nodes:
         if ele is None:
             continue
-        if not hasattr(node, ROOT_KEY) or getattr(node, ROOT_KEY)[TRANS_KEY] == func_class:
-            setattr(node, ROOT_KEY, root_details)
+        if not hasattr(ele, ROOT_KEY) or getattr(ele, ROOT_KEY)[TRANS_KEY] == func_class:
+            setattr(ele, ROOT_KEY, root_details)
         if is_nested:
             _recursively_apply_trace(ele, root_details, func_class)
-    return new_nodes
 
 
 def _get_func_class(func):

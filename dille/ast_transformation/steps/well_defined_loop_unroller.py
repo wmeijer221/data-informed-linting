@@ -1,8 +1,8 @@
 import astroid.nodes as nodes
 from collections.abc import Sequence
-from typing import Tuple, Optional, Any
-from copy import deepcopy
+from typing import Optional, Any
 
+from dille.ast_transformation.util.copy import safe_deepcopy
 from dille.ast_transformation.astroid_transformer import AstroidTransformer
 from dille.ast_transformation.util.trace_decorator import trace_new_nodes
 
@@ -254,7 +254,7 @@ class WellDefinedLoopUnroller(AstroidTransformer):
             unrolled.extend(target_assigns)
 
             for body_node in node.body:
-                body_copy = deepcopy(body_node)
+                body_copy = safe_deepcopy(body_node)
                 self._replace_names(body_copy, mapping)
                 unrolled.append(body_copy)
 
@@ -266,9 +266,9 @@ class WellDefinedLoopUnroller(AstroidTransformer):
         
         if isinstance(value, (tuple, list)):
             val_node = nodes.Tuple(lineno=None, col_offset=None, parent=None, end_lineno=None, end_col_offset=None)
-            val_node.postinit(elts=[deepcopy(v) if isinstance(v, nodes.NodeNG) else nodes.Const(v, lineno=None, col_offset=None, parent=None) for v in value])
+            val_node.postinit(elts=[safe_deepcopy(v) if isinstance(v, nodes.NodeNG) else nodes.Const(v, lineno=None, col_offset=None, parent=None) for v in value])
         else:
-            val_node = deepcopy(value) if isinstance(value, nodes.NodeNG) else nodes.Const(value, lineno=None, col_offset=None, parent=None)
+            val_node = safe_deepcopy(value) if isinstance(value, nodes.NodeNG) else nodes.Const(value, lineno=None, col_offset=None, parent=None)
 
         assign.postinit(targets=[target], value=val_node, type_annotation=None)
         return assign

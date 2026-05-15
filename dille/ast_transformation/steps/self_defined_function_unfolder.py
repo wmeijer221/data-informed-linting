@@ -1,8 +1,8 @@
 import astroid.nodes as nodes
-from copy import deepcopy
 from typing import Union
 
 from dille.ast_transformation.astroid_transformer import AstroidTransformer
+from dille.ast_transformation.util.copy import safe_deepcopy
 from dille.ast_transformation.util.trace_decorator import trace_new_nodes
 
 
@@ -42,9 +42,9 @@ class SelfDefinedFunctionUnfolder(AstroidTransformer):
     @trace_new_nodes
     def visit_functiondef(self, node: nodes.FunctionDef):
         """Stores self-defined functions for later inlining."""
-        # We deepcopy the node to ensure we keep a pristine version of the function
+        # We safe_deepcopy the node to ensure we keep a pristine version of the function
         # body that isn't modified by in-place tree transformations.
-        self._self_defined_functions[node.name] = deepcopy(node)
+        self._self_defined_functions[node.name] = safe_deepcopy(node)
         # We replace FuncDef with EmptyNode in the module's body.
         # Note that `node.parent.body.remove(node)` does not work,
         # as that causes astroid to skip the following node in the
@@ -101,14 +101,14 @@ class SelfDefinedFunctionUnfolder(AstroidTransformer):
             for i, arg in enumerate(pos_and_normal_args):
                 if i >= pad_len:
                     default_idx = i - pad_len
-                    arg_defaults[arg.name] = deepcopy(args.defaults[default_idx])
+                    arg_defaults[arg.name] = safe_deepcopy(args.defaults[default_idx])
                 else:
                     arg_defaults[arg.name] = None
 
         if args.kwonlyargs:
             for i, arg in enumerate(args.kwonlyargs):
                 if args.kw_defaults and args.kw_defaults[i] is not None:
-                    arg_defaults[arg.name] = deepcopy(args.kw_defaults[i])
+                    arg_defaults[arg.name] = safe_deepcopy(args.kw_defaults[i])
                 else:
                     arg_defaults[arg.name] = None
 
@@ -135,7 +135,7 @@ class SelfDefinedFunctionUnfolder(AstroidTransformer):
         if call.keywords:
             # Apply explicit keyword arguments
             for keyword in call.keywords:
-                val_copy = deepcopy(keyword.value)
+                val_copy = safe_deepcopy(keyword.value)
                 if keyword.arg in specified_args:
                     specified_args[keyword.arg] = val_copy
                 else:
@@ -145,7 +145,7 @@ class SelfDefinedFunctionUnfolder(AstroidTransformer):
             # Apply positional arguments
             for i, argument in enumerate(call.args):
                 if i < len(pos_and_normal_args):
-                    specified_args[pos_and_normal_args[i].name] = deepcopy(argument)
+                    specified_args[pos_and_normal_args[i].name] = safe_deepcopy(argument)
 
         varargs = list()
         # Extract remaining varargs
@@ -213,7 +213,7 @@ class SelfDefinedFunctionUnfolder(AstroidTransformer):
         all_rewritten = list()
         try:
             for part in func.body:
-                part_copy = deepcopy(part)
+                part_copy = safe_deepcopy(part)
                 rewritten_parts = self._visit_node(part_copy)
                 if isinstance(rewritten_parts, list):
                     all_rewritten.extend(rewritten_parts)
@@ -312,7 +312,7 @@ class SelfDefinedFunctionUnfolder(AstroidTransformer):
         )
         assign.postinit(targets=[target], value=val_copy, type_annotation=None)
 
-        new_root = deepcopy(self._current_root_element)
+        new_root = safe_deepcopy(self._current_root_element)
         new_root.value = nodes.Name(method_name, None, None, None, end_lineno=None, end_col_offset=None)
 
         return [assign, new_root]
