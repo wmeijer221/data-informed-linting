@@ -1,7 +1,7 @@
 import astroid
-import pytest
 from dille.ast_transformation.transform import MLCodeTransformer
 from dille.ast_transformation.steps.import_expander import ImportExpander
+
 
 def test_import_alias_expansion():
     code = """
@@ -12,12 +12,13 @@ a = np.array([1, 2])
     transformer = MLCodeTransformer()
     transformer._transformers = [ImportExpander()]
     module = transformer._transform_module(module)
-    
+
     expected = """
 import numpy
 a = numpy.array([1, 2])
 """
     assert module.as_string().strip() == expected.strip()
+
 
 def test_import_from_alias_expansion():
     code = """
@@ -28,12 +29,13 @@ ss = Scaler()
     transformer = MLCodeTransformer()
     transformer._transformers = [ImportExpander()]
     module = transformer._transform_module(module)
-    
+
     expected = """
 import sklearn.preprocessing
 ss = sklearn.preprocessing.StandardScaler()
 """
     assert module.as_string().strip() == expected.strip()
+
 
 def test_multiple_imports_expansion():
     code = """
@@ -45,13 +47,14 @@ e = environ["HOME"]
     transformer = MLCodeTransformer()
     transformer._transformers = [ImportExpander()]
     module = transformer._transform_module(module)
-    
+
     expected = """
 import os
 p = os.path.join('a', 'b')
 e = os.environ['HOME']
 """
     assert module.as_string().strip() == expected.strip()
+
 
 def test_nested_alias_expansion():
     code = """
@@ -62,7 +65,7 @@ f(np.array([1, 2]), x[np.mean])
     transformer = MLCodeTransformer()
     transformer._transformers = [ImportExpander()]
     module = transformer._transform_module(module)
-    
+
     expected = """
 import numpy
 f(numpy.array([1, 2]), x[numpy.mean])

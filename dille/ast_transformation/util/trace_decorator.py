@@ -1,4 +1,3 @@
-from copy import copy
 from functools import wraps
 
 import astroid.nodes as nodes
@@ -33,10 +32,12 @@ def non_recursive_trace_new_nodes(func):
 
     return wrapper
 
+
 def set_trace(old_node, new_node, func, is_nested: bool = True):
     func_class = _get_func_class(func)
     root_details = _to_root_details(old_node, func_class)
     _set_traces(func_class, root_details, is_nested, new_node)
+
 
 def _wrap_nodes(*args, func, is_nested: bool, **kwargs):
     assert "node" in kwargs, 'Missing "node" argument.'

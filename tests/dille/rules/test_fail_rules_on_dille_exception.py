@@ -11,8 +11,7 @@ from tests.util.checker_test_case_with_args import CheckerTestCaseWithArgs
 from tests.util.ast_node_finder import find_node, string_match
 
 
-SPARSE_DATA_RULE_ID = get_pattern_for_definition(
-    "Sparse Data Is Incompatible With Centering")
+SPARSE_DATA_RULE_ID = get_pattern_for_definition("Sparse Data Is Incompatible With Centering")
 DENSE_DATA_RULE_ID = get_pattern_for_definition("Dense Output Warning")
 
 
@@ -20,25 +19,21 @@ class TestFailRulesOnDilleException(CheckerTestCaseWithArgs):
     """Class which test ChainIndexingPandasChecker."""
 
     CHECKER_CLASS = DatasetApiConflictChecker
-    CHECKER_KWARGS = {"config": DatasetApiConflictCheckerConfig(
-        fail_rules_on_dille_exception=True)}
+    CHECKER_KWARGS = {"config": DatasetApiConflictCheckerConfig(fail_rules_on_dille_exception=True)}
 
     def test_violation_unimplemented_rules(self):
         """Message should be added if there is a chain indexing on pandas dataframe."""
 
-        ast = load_data_based_script_as_ast("simple_standard_scaler", [
-                                            "numeric_uniform_dataset"])
+        ast = load_data_based_script_as_ast("simple_standard_scaler", ["numeric_uniform_dataset"])
         self.walk(ast)
 
         # NOTE: This test case is dependent on the two rules that look at densities not being implemented.
-        ss_fit_call_expr: nodes.Expr = find_node(
-            ast.body, is_included_filter=string_match('ss.fit'))
+        ss_fit_call_expr: nodes.Expr = find_node(ast.body, is_included_filter=string_match("ss.fit"))
         expected_msg1 = RegexMessageTest.from_node(
             msg_id_pattern=SPARSE_DATA_RULE_ID,
             node=ss_fit_call_expr.value,
         )
-        ss_transform_call_assign: nodes.Assign = find_node(
-            ast.body, is_included_filter=string_match('ss.transform'))
+        ss_transform_call_assign: nodes.Assign = find_node(ast.body, is_included_filter=string_match("ss.transform"))
         expected_msg2 = RegexMessageTest.from_node(
             msg_id_pattern=DENSE_DATA_RULE_ID,
             node=ss_transform_call_assign.value,

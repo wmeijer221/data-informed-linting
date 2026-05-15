@@ -1,6 +1,5 @@
 """Tests for AST transformations, specifically the InplaceToExplicitAssignment."""
 
-import astroid
 from dille.ast_transformation.steps.inplace_to_explicit_assignments import InplaceToExplicitAssignment
 
 from tests.util.transformer_test_case import TransformerTestCase
@@ -54,7 +53,7 @@ class TestInplaceToExplicitAssignment(TransformerTestCase):
         # Default should NOT transform it
         transformed_default = self._transform(source)
         assert "inplace_flag=True" in transformed_default
-        
+
         # Configured should transform it
         transformed_custom = self._transform(source, inplace_keys=["inplace_flag"])
         assert "df = df.sort_values(by='a')" in transformed_custom

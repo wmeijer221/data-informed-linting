@@ -1,7 +1,7 @@
-import astroid
 import re
 from dille.ast_transformation.steps.chain_splitter import ChainSplitter
 from tests.util.transformer_test_case import TransformerTestCase
+
 
 class TestChainSplitter(TransformerTestCase):
     def _transform(self, source: str) -> str:

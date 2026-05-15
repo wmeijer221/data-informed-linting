@@ -1,5 +1,5 @@
 import astroid.nodes as nodes
-from typing import Tuple, Union, Dict, Optional
+from typing import Dict
 
 from dille.ast_transformation.astroid_transformer import AstroidTransformer
 from dille.ast_transformation.util.trace_decorator import trace_new_nodes
@@ -28,7 +28,7 @@ class ImportExpander(AstroidTransformer):
     def visit_import(self, node: nodes.Import):
         new_aliases = {alias[1]: alias[0] for alias in node.names if alias[1] is not None}
         self._alias_map.update(new_aliases)
-        
+
         # Remove aliases from the import statement itself
         new_names = [(alias[0], None) for alias in node.names]
         node.names = new_names
@@ -42,7 +42,7 @@ class ImportExpander(AstroidTransformer):
             key = asname if asname is not None else name
             new_aliases[key] = fullname
         self._alias_map.update(new_aliases)
-        
+
         # Convert 'from x import y as z' to 'import x'
         new_import = nodes.Import(
             names=[(node.modname, None)],
@@ -50,9 +50,9 @@ class ImportExpander(AstroidTransformer):
             col_offset=node.col_offset,
             parent=node.parent,
             end_lineno=node.end_lineno,
-            end_col_offset=node.end_col_offset
+            end_col_offset=node.end_col_offset,
         )
-        
+
         # Replace the node in the parent body
         if hasattr(node.parent, "body") and isinstance(node.parent.body, list):
             try:
@@ -60,41 +60,41 @@ class ImportExpander(AstroidTransformer):
                 node.parent.body[idx] = new_import
             except ValueError:
                 pass
-        
+
         return new_import
 
     @trace_new_nodes
     def visit_name(self, node: nodes.Name):
         if node.name in self._alias_map:
             fullname = self._alias_map[node.name]
-            
+
             # Create an attribute chain for the fullname
             parts = fullname.split(".")
             new_node = nodes.Name(
-                name=parts[0], 
-                lineno=node.lineno, 
-                col_offset=node.col_offset, 
+                name=parts[0],
+                lineno=node.lineno,
+                col_offset=node.col_offset,
                 parent=node.parent,
                 end_lineno=node.end_lineno,
-                end_col_offset=node.end_col_offset
+                end_col_offset=node.end_col_offset,
             )
-            
+
             for part in parts[1:]:
                 parent = new_node
                 new_node = nodes.Attribute(
-                    attrname=part, 
-                    lineno=node.lineno, 
-                    col_offset=node.col_offset, 
+                    attrname=part,
+                    lineno=node.lineno,
+                    col_offset=node.col_offset,
                     parent=node.parent,
                     end_lineno=node.end_lineno,
-                    end_col_offset=node.end_col_offset
+                    end_col_offset=node.end_col_offset,
                 )
                 new_node.postinit(expr=parent)
-            
+
             # Replace the node in the parent
             self._replace_node(node, new_node)
             return new_node
-            
+
         return node
 
     def _replace_node(self, old_node: nodes.NodeNG, new_node: nodes.NodeNG):

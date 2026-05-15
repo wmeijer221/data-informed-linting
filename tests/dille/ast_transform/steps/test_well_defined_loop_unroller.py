@@ -1,7 +1,7 @@
-import astroid
 import re
 from dille.ast_transformation.steps.well_defined_loop_unroller import WellDefinedLoopUnroller
 from tests.util.transformer_test_case import TransformerTestCase
+
 
 class TestWellDefinedLoopUnroller(TransformerTestCase):
     def _transform(self, source: str) -> str:

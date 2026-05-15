@@ -47,10 +47,7 @@ class MLCodeTransformer:
         if transformers is not None:
             self._transformers = transformers
         else:
-            self._transformers = [
-                AstroidTransformer_()
-                for AstroidTransformer_ in DEFAULT_TRANSFORMER_TYPES
-            ]
+            self._transformers = [AstroidTransformer_() for AstroidTransformer_ in DEFAULT_TRANSFORMER_TYPES]
 
         self._registered_transforms = list()
         astroid.MANAGER.clear_cache()
@@ -68,8 +65,7 @@ class MLCodeTransformer:
 
     def _register_transform(self, node_type, callback):
         _callback = partial(self._filter_callbacks, inner_callback=callback)
-        astroid.MANAGER.register_transform(
-            node_type, _callback)  # type: ignore
+        astroid.MANAGER.register_transform(node_type, _callback)  # type: ignore
         self._registered_transforms.append((node_type, _callback))
 
     def _deregister_transform(self, node_type, callback):
@@ -95,8 +91,7 @@ class MLCodeTransformer:
         # best way to implement this, but ensuring correctness
         # while transforming is a quite complex task.
         source = node.as_string()
-        fixed_module = astroid.parse(
-            source, node.name, node.file, apply_transforms=False)
+        fixed_module = astroid.parse(source, node.name, node.file, apply_transforms=False)
         return fixed_module
 
     def _apply_transforms_recursive(self, node: nodes.NodeNG):

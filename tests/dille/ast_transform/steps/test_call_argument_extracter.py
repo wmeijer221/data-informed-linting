@@ -1,7 +1,7 @@
-import astroid
 import re
 from dille.ast_transformation.steps.call_argument_extracter import CallArgumentExtractor
 from tests.util.transformer_test_case import TransformerTestCase
+
 
 class TestCallArgumentExtractor(TransformerTestCase):
     def _transform(self, source: str) -> str:
@@ -82,12 +82,12 @@ f(x)
         assert re.search(rf"{self.get_var_pattern()} = 2", transformed) is not None
         assert re.search(rf"{self.get_var_pattern()} = h\({self.get_var_pattern()}\)", transformed) is not None
         assert re.search(rf"a = f\({self.get_var_pattern()}, {self.get_var_pattern()}\)", transformed) is not None
-        
+
         # Verify second line
         assert re.search(rf"{self.get_var_pattern()} = 3", transformed) is not None
         assert re.search(rf"{self.get_var_pattern()} = i\({self.get_var_pattern()}\)", transformed) is not None
         assert re.search(rf"obj\.method\(x, {self.get_var_pattern()}\)", transformed) is not None
-        
+
         # Verify the rest remains intact
         assert "x = 10" in transformed
         assert "f(x)" in transformed

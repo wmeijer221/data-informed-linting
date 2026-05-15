@@ -19,12 +19,10 @@ class TestSklearnLogisticRegression(CheckerTestCase):
     def test_violate_high_correlation(self):
         """Message should be added if there is a chain indexing on pandas dataframe."""
 
-        ast = load_data_based_script_as_ast(
-            "simple_logit", ["spearman_correlated_data"])
+        ast = load_data_based_script_as_ast("simple_logit", ["spearman_correlated_data"])
         self.walk(ast)
 
-        lr_fit_call_expr: nodes.Expr = find_node(
-            ast.body, is_included_filter=string_match('model.fit'))
+        lr_fit_call_expr: nodes.Expr = find_node(ast.body, is_included_filter=string_match("model.fit"))
         expected_msg_corr = RegexMessageTest.from_node(
             msg_id_pattern=NO_HIGH_CORRELATION_NAME,
             node=lr_fit_call_expr.value,

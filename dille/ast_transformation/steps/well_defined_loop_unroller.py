@@ -135,7 +135,7 @@ class WellDefinedLoopUnroller(AstroidTransformer):
             if isinstance(seq, (nodes.List, nodes.Tuple, nodes.Set)):
                 return seq.elts
             if isinstance(seq, nodes.Dict):
-                return [k for k, v in seq.items]
+                return [k for k, _ in seq.items]
 
         # Sequence concatenation
         if isinstance(iter_node, nodes.BinOp) and iter_node.op == "+":
@@ -148,7 +148,7 @@ class WellDefinedLoopUnroller(AstroidTransformer):
         if isinstance(iter_node, nodes.Call):
             if isinstance(iter_node.func, nodes.Attribute):
                 return self._get_elts_from_dict_method(iter_node)
-            
+
             if isinstance(iter_node.func, nodes.Name):
                 func_name = iter_node.func.name
                 if func_name == "range":
@@ -208,8 +208,10 @@ class WellDefinedLoopUnroller(AstroidTransformer):
                 start = 0
                 if len(call.args) > 1 and isinstance(call.args[1], nodes.Const):
                     start = call.args[1].value
-                return [(nodes.Const(i + start, lineno=None, col_offset=None, parent=None), elt) 
-                        for i, elt in enumerate(inner_elts)]
+                return [
+                    (nodes.Const(i + start, lineno=None, col_offset=None, parent=None), elt)
+                    for i, elt in enumerate(inner_elts)
+                ]
         return None
 
     def _get_elts_from_zip(self, call: nodes.Call) -> Optional[Sequence]:
@@ -262,13 +264,28 @@ class WellDefinedLoopUnroller(AstroidTransformer):
 
     def _make_assign(self, name: str, value: Any) -> nodes.Assign:
         assign = nodes.Assign(lineno=None, col_offset=None, parent=None, end_lineno=None, end_col_offset=None)
-        target = nodes.AssignName(name=name, parent=assign, lineno=None, col_offset=None, end_lineno=None, end_col_offset=None)
-        
+        target = nodes.AssignName(
+            name=name, parent=assign, lineno=None, col_offset=None, end_lineno=None, end_col_offset=None
+        )
+
         if isinstance(value, (tuple, list)):
             val_node = nodes.Tuple(lineno=None, col_offset=None, parent=None, end_lineno=None, end_col_offset=None)
-            val_node.postinit(elts=[safe_deepcopy(v) if isinstance(v, nodes.NodeNG) else nodes.Const(v, lineno=None, col_offset=None, parent=None) for v in value])
+            val_node.postinit(
+                elts=[
+                    (
+                        safe_deepcopy(v)
+                        if isinstance(v, nodes.NodeNG)
+                        else nodes.Const(v, lineno=None, col_offset=None, parent=None)
+                    )
+                    for v in value
+                ]
+            )
         else:
-            val_node = safe_deepcopy(value) if isinstance(value, nodes.NodeNG) else nodes.Const(value, lineno=None, col_offset=None, parent=None)
+            val_node = (
+                safe_deepcopy(value)
+                if isinstance(value, nodes.NodeNG)
+                else nodes.Const(value, lineno=None, col_offset=None, parent=None)
+            )
 
         assign.postinit(targets=[target], value=val_node, type_annotation=None)
         return assign

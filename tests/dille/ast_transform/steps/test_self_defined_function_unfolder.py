@@ -1,7 +1,6 @@
 """Tests for AST transformations, specifically the SelfDefinedFunctionUnfolder."""
 
 import re
-import astroid
 
 from dille.ast_transformation.steps.self_defined_function_unfolder import SelfDefinedFunctionUnfolder
 from tests.util.transformer_test_case import TransformerTestCase
@@ -92,9 +91,7 @@ res = outer(5)
 
         # Verify unfolding of outer(5)
         assert re.search(rf"{self.get_var_pattern('y')} = 5", transformed_source) is not None
-        assert (
-            re.search(rf"{self.get_var_pattern('x')} = {self.get_var_pattern('y')}", transformed_source) is not None
-        )
+        assert re.search(rf"{self.get_var_pattern('x')} = {self.get_var_pattern('y')}", transformed_source) is not None
         assert (
             re.search(rf"{self.get_var_pattern('return')} = {self.get_var_pattern('x')} \* 2", transformed_source)
             is not None

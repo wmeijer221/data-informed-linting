@@ -14,7 +14,7 @@ class CallArgumentExtractor(AstroidTransformer):
     `a = f(g(h(x='asdf')))` where each of these statements it put on a
     separate line.
 
-    This transformer correctly handles calls within function definitions and 
+    This transformer correctly handles calls within function definitions and
     other nested scopes by identifying statements in any block-level context.
     """
 
@@ -44,15 +44,14 @@ class CallArgumentExtractor(AstroidTransformer):
         node_with_body = node.parent
 
         all_stmts, success = self._extract_statements(node, node_with_body)
-        
+
         if not success:
             return node
 
         # Replace the original node in the parent's body
-        if not (hasattr(node_with_body, "body")
-                and isinstance(body := getattr(node_with_body, "body"), list)):
+        if not (hasattr(node_with_body, "body") and isinstance(body := getattr(node_with_body, "body"), list)):
             raise ValueError("Missing body field in parent node")
-        
+
         start_idx = body.index(node)
         start_idx += 1
         for idx, stmt in enumerate(all_stmts, start=start_idx):
@@ -65,8 +64,10 @@ class CallArgumentExtractor(AstroidTransformer):
         # The stub replaces the original call.
         stub = nodes.EmptyNode()
         return stub
-    
-    def _extract_statements(self, node: Union[nodes.Assign, nodes.AnnAssign, nodes.AugAssign, nodes.Expr], stmt_parent: nodes.NodeNG) -> Tuple[List[nodes.Assign], bool]:
+
+    def _extract_statements(
+        self, node: Union[nodes.Assign, nodes.AnnAssign, nodes.AugAssign, nodes.Expr], stmt_parent: nodes.NodeNG
+    ) -> Tuple[List[nodes.Assign], bool]:
         # TODO: We should probably implement something like the following; feels like an edge-case though.
         # while (isinstance(node_with_body, Union[nodes.Assign, nodes.AnnAssign, nodes.AugAssign, nodes.Expr])):
         #     node_with_body = node_with_body.parent
@@ -97,11 +98,7 @@ class CallArgumentExtractor(AstroidTransformer):
         new_call = safe_deepcopy(call)
 
         # Update call arguments and keywords
-        new_call.postinit(
-            func=safe_deepcopy(call.func),
-            args=new_args,
-            keywords=new_keywords
-        )
+        new_call.postinit(func=safe_deepcopy(call.func), args=new_args, keywords=new_keywords)
         new_node.value = new_call
 
         # For AnnAssign and AugAssign, we need to preserve their specific fields
@@ -109,7 +106,6 @@ class CallArgumentExtractor(AstroidTransformer):
         all_stmts.append(new_node)
 
         return all_stmts, True
-
 
     def _extract_args(self, call: nodes.Call) -> Tuple[list[nodes.Assign], list[nodes.NodeNG], list[nodes.Keyword]]:
         """Identifies non-Name arguments and creates assignments for them."""
@@ -123,29 +119,35 @@ class CallArgumentExtractor(AstroidTransformer):
             else:
                 new_name = self._next_name()
                 assigns.append(self._make_assign(new_name, safe_deepcopy(arg)))
-                new_args.append(nodes.Name(name=new_name, lineno=None, col_offset=None,
-                                parent=None, end_lineno=None, end_col_offset=None))
+                new_args.append(
+                    nodes.Name(
+                        name=new_name, lineno=None, col_offset=None, parent=None, end_lineno=None, end_col_offset=None
+                    )
+                )
 
         for kw in call.keywords:
             if isinstance(kw.value, nodes.Name):
                 new_keywords.append(safe_deepcopy(kw))
             else:
                 new_name = self._next_name()
-                assigns.append(self._make_assign(
-                    new_name, safe_deepcopy(kw.value)))
+                assigns.append(self._make_assign(new_name, safe_deepcopy(kw.value)))
                 new_kw = nodes.Keyword(
-                    arg=kw.arg, lineno=None, col_offset=None, parent=None, end_lineno=None, end_col_offset=None)
-                new_kw.postinit(value=nodes.Name(name=new_name, lineno=None,
-                                col_offset=None, parent=None, end_lineno=None, end_col_offset=None))
+                    arg=kw.arg, lineno=None, col_offset=None, parent=None, end_lineno=None, end_col_offset=None
+                )
+                new_kw.postinit(
+                    value=nodes.Name(
+                        name=new_name, lineno=None, col_offset=None, parent=None, end_lineno=None, end_col_offset=None
+                    )
+                )
                 new_keywords.append(new_kw)
 
         return assigns, new_args, new_keywords
 
     def _make_assign(self, name: str, value: nodes.NodeNG) -> nodes.Assign:
         """Helper to create a standard assignment node."""
-        assign = nodes.Assign(lineno=None, col_offset=None,
-                              parent=None, end_lineno=None, end_col_offset=None)
-        target = nodes.AssignName(name=name, parent=assign, lineno=None,
-                                  col_offset=None, end_lineno=None, end_col_offset=None)
+        assign = nodes.Assign(lineno=None, col_offset=None, parent=None, end_lineno=None, end_col_offset=None)
+        target = nodes.AssignName(
+            name=name, parent=assign, lineno=None, col_offset=None, end_lineno=None, end_col_offset=None
+        )
         assign.postinit(targets=[target], value=value, type_annotation=None)
         return assign

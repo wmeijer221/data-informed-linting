@@ -117,10 +117,10 @@ def assert_adds_messages_strict(
 
         if ignore_position:
             continue
-        
+
         if expected_msg.line is None or expected_msg.col_offset is None:
             raise ValueError("Line and column number are not set for expected message.")
-        
+
         assert expected_msg.line == gotten_msg.line, msg
         assert expected_msg.col_offset == gotten_msg.col_offset, msg
         assert expected_msg.end_line == gotten_msg.end_line, msg

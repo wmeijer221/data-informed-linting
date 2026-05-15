@@ -15,7 +15,7 @@ class ClassRemover(AstroidTransformer):
 
     @trace_new_nodes
     def visit_class_def(self, node: nodes.ClassDef):
-        # To remove a node in astroid during visit_transforms, 
+        # To remove a node in astroid during visit_transforms,
         # we need to remove it from its parent's body.
         if hasattr(node.parent, "body") and isinstance(node.parent.body, list):
             try:
