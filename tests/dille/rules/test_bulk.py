@@ -3,22 +3,22 @@ from pathlib import Path
 
 import astroid
 import astroid.nodes as nodes
-import pylint.testutils
 import regex as re
 
-from dille.base.dataset_api_conflict_checker import DatasetApiConflictChecker
 from dille.util.json_directory_reader import DirectoryReader
 from dille.exceptions.dille_not_implemented import DilleNotImplementedError
 
-from tests.resources.resource_management import load_data_based_script_as_ast
+from tests.util.checker_test_case_with_args import DilleCheckerTestCase
+from tests.resources.resource_management import load_data_based_script
 from tests.util.capture_log_handler import CaptureLogHandler
 
 logger = logging.getLogger(__name__)
 
 
-class _BulkExecutor(pylint.testutils.CheckerTestCase):
+_SOURCE_METHODS = {"load_data_based_script", "load_data_based_script_as_ast"}
 
-    CHECKER_CLASS = DatasetApiConflictChecker
+
+class _BulkExecutor(DilleCheckerTestCase):
 
     def execute(self) -> None:
         self._collect_test_args()
@@ -36,11 +36,7 @@ class _BulkExecutor(pylint.testutils.CheckerTestCase):
             tree = astroid.parse(py_code)
             calls = tree.nodes_of_class(nodes.Call)
             for call in calls:
-                if not hasattr(call.func, "name") or call.func.name not in {
-                    "load_data_based_script",
-                    "load_data_based_script_as_ast",
-                    "load_data_based_script_as_ast_body",
-                }:
+                if not hasattr(call.func, "name") or call.func.name not in _SOURCE_METHODS:
                     continue
 
                 script = call.args[0]
@@ -72,8 +68,8 @@ class _BulkExecutor(pylint.testutils.CheckerTestCase):
             tracer = CaptureLogHandler(CaptureLogHandler.ALL)
             with tracer.listen(logger):
                 super().setup_method()
-                tree = load_data_based_script_as_ast(script, list(datasets))
-                self.walk(tree)
+                source = load_data_based_script(script, list(datasets))
+                _ = self.walk_script(source)
             self.logs.append(tracer.messages)
 
 
@@ -115,8 +111,12 @@ class TestBulk:
         violation_regex = re.compile(
             r'^Call to "(?P<class_name>[\w\.]+)" violated (?P<rule_count>\d+) rules: (?P<violations>.*)$'
         )
+        total_flags = 0
         for i, logs in enumerate(self._bulk_executor.logs):
             logs = [log for levelno, log in logs if levelno == logging.INFO and violation_regex.search(log)]
+            flag_count = len(logs)
+            total_flags += flag_count
             logger.info(f"({i}) Found {len(logs)} violations.")
 
-        pass
+        # Sanity check to make sure that we actually tested something.
+        assert total_flags > 0

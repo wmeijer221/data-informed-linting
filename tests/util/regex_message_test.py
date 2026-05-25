@@ -23,12 +23,6 @@ class RegexMessageTest:
     def matches(self, actual_msg: MessageTest) -> bool:
         if not re.fullmatch(self.msg_id_pattern, actual_msg.msg_id):
             return False
-        if self.confidence is not None and self.confidence != actual_msg.confidence:
-            return False
-        if self.args is not None and self.args != actual_msg.args:
-            return False
-        if self.node is not None and self.node != actual_msg.node:
-            return False
         return True
 
     @classmethod

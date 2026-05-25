@@ -2,9 +2,9 @@ import astroid.nodes as nodes
 from collections.abc import Sequence
 from typing import Optional, Any
 
-from dille.ast_transformation.util.copy import safe_deepcopy
+from dille.ast_transformation.util.safe_deepcopy import safe_deepcopy
 from dille.ast_transformation.astroid_transformer import AstroidTransformer
-from dille.ast_transformation.util.trace_decorator import trace_new_nodes
+from dille.ast_transformation.util.trace_origin_decorator import link_new_nodes_to_origin
 
 
 class WellDefinedLoopUnroller(AstroidTransformer):
@@ -39,29 +39,29 @@ class WellDefinedLoopUnroller(AstroidTransformer):
         self._counter += 1
         return name
 
-    @trace_new_nodes
+    @link_new_nodes_to_origin
     def visit_assign(self, node: nodes.Assign):
         self._prune_sequences(node)
         self._handle_assignment(node.targets, node.value)
         return node
 
-    @trace_new_nodes
+    @link_new_nodes_to_origin
     def visit_ann_assign(self, node: nodes.AnnAssign):
         self._prune_sequences(node)
         self._handle_assignment([node.target], node.value)
         return node
 
-    @trace_new_nodes
+    @link_new_nodes_to_origin
     def visit_aug_assign(self, node: nodes.AugAssign):
         self._prune_sequences(node)
         return node
 
-    @trace_new_nodes
+    @link_new_nodes_to_origin
     def visit_expr(self, node: nodes.Expr):
         self._prune_sequences(node)
         return node
 
-    @trace_new_nodes
+    @link_new_nodes_to_origin
     def visit_for(self, node: nodes.For):
         self._prune_sequences(node)
 

@@ -12,7 +12,7 @@ from dille.data_loading.loaders.sampling.rapid_csv_sampler import RapidCsvSample
 
 from tests.resources.resource_management import (
     get_dataset_path,
-    load_data_based_script,
+    load_data_based_script_and_path,
 )
 
 
@@ -34,7 +34,7 @@ class TestTestDatasetRead:
         assert df.shape[1] == 100
 
     def test_pandas_read_csv_returned_shape(self):
-        pycode, pycode_path = load_data_based_script("pd_load_data", ["numeric_uniform_dataset"])
+        pycode, pycode_path = load_data_based_script_and_path("pd_load_data", ["numeric_uniform_dataset"])
         tree = astroid.parse(pycode, path=pycode_path)
         call = tree.body[1].value
         func = import_object("pandas.read_csv")

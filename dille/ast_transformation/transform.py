@@ -7,7 +7,7 @@ import astroid
 import astroid.nodes as nodes
 
 from dille.ast_transformation.astroid_transformer import AstroidTransformer
-from dille.ast_transformation.steps.identity_tracer import IdentityTracer
+from dille.ast_transformation.steps.origin_tracer import OriginTracer
 from dille.ast_transformation.steps.self_defined_function_unfolder import SelfDefinedFunctionUnfolder
 from dille.ast_transformation.steps.inplace_to_explicit_assignments import InplaceToExplicitAssignment
 from dille.ast_transformation.steps.well_defined_loop_unroller import WellDefinedLoopUnroller
@@ -15,6 +15,7 @@ from dille.ast_transformation.steps.import_expander import ImportExpander
 from dille.ast_transformation.steps.class_remover import ClassRemover
 from dille.ast_transformation.steps.call_argument_extracter import CallArgumentExtractor
 from dille.ast_transformation.steps.chain_splitter import ChainSplitter
+from dille.ast_transformation.util.trace_origin_decorator import has_origin, get_origin, set_origin
 
 logger = logging.getLogger(__name__)
 
@@ -22,7 +23,7 @@ _IS_PROCESSED_ATTR = "__dille_ast_processed"
 
 DEFAULT_TRANSFORMER_TYPES: List[Type[AstroidTransformer]] = [
     # Doesn't transform anything, but allows us to trace the code back to the original script.
-    IdentityTracer,
+    OriginTracer,
     # Removes all self-defined functions from the code and writes their logic inline.
     SelfDefinedFunctionUnfolder,
     # Removes all inplace assignments.
@@ -80,25 +81,30 @@ class MLCodeTransformer:
         self._register_all_transforms()
 
         # Forces the other nodes to be transformed.
-        for child in node.body:
-            self._apply_transforms_recursive(child)
+        for idx, child in enumerate(node.body):
+            # This needs to be manually overwritten as we're using a custom
+            # traversal method.
+            new_child = self._apply_transforms_recursive(child)
+            assert isinstance(new_child, nodes.NodeNG)
+            node.body[idx] = new_child
 
         # Deregister transformations again
         self._deregister_all_transforms()
-        # TODO: We're currently dumping the code to string
-        # and then reloading it because the line numbers etc.
-        # are broken after rewriting. This is probably not the
-        # best way to implement this, but ensuring correctness
-        # while transforming is a quite complex task.
+
+        # Parsing to source and back is not ideal, but keeping the AST in
+        # a correct state is really hard to do.
         source = node.as_string()
-        fixed_module = astroid.parse(source, node.name, node.file, apply_transforms=False)
-        return fixed_module
+        fixed_node: nodes.Module = astroid.parse(source, node.name, node.file, apply_transforms=False)
+        self._transfer_node_origins(node, fixed_node)
+
+        return fixed_node
 
     def _apply_transforms_recursive(self, node: nodes.NodeNG):
         """Recursively applies transforms to the node and its children."""
-        astroid.MANAGER.visit_transforms(node)
+        replaced_node = astroid.MANAGER.visit_transforms(node)
         for child in node.get_children():
-            self._apply_transforms_recursive(child)
+            _ = self._apply_transforms_recursive(child)
+        return replaced_node
 
     def _filter_callbacks(self, node: nodes.NodeNG, inner_callback: Callable):
         # If it's processed already, we ignore it, to avoid
@@ -114,3 +120,29 @@ class MLCodeTransformer:
 
     def _mark_as_processed(self, node: nodes.NodeNG):
         setattr(node, _IS_PROCESSED_ATTR, True)
+
+    def _transfer_node_origins(self, original_module: nodes.NodeNG, new_module: nodes.NodeNG):
+        """
+        Does a rudimentary attempt at copying the AST origin from the transformed AST
+        to the parsed AST. Assumes the two are isomorphic in terms of node types and
+        child structure (ignoring "EmptyNode" object), and prints a message when that
+        assumption is violated.
+        """
+
+        org_children = original_module.get_children()
+        org_children = (child for child in org_children if not isinstance(child, nodes.EmptyNode))
+        new_children = new_module.get_children()
+
+        for org_child, new_child in zip(org_children, new_children):
+            if type(org_child) is not type(new_child):
+                logger.warning(f"Node types were not equal {type(org_child)} =/= {type(new_child)}")
+                continue
+
+            if not has_origin(org_child):
+                logger.warning(f"Could not find trace for {type(org_child)} node")
+                continue
+
+            # Copies the trace from the original child to the new one.
+            origin_details = get_origin(org_child)
+            set_origin(new_child, origin_details)
+            self._transfer_node_origins(org_child, new_child)

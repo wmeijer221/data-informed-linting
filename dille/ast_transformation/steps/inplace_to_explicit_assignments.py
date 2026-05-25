@@ -3,9 +3,9 @@ import astroid.nodes as nodes
 from collections.abc import Sequence
 from typing import Optional, Union
 
-from dille.ast_transformation.util.copy import safe_deepcopy
+from dille.ast_transformation.util.safe_deepcopy import safe_deepcopy
 from dille.ast_transformation.astroid_transformer import AstroidTransformer
-from dille.ast_transformation.util.trace_decorator import trace_new_nodes
+from dille.ast_transformation.util.trace_origin_decorator import link_new_nodes_to_origin
 
 DEFAULT_INPLACE_KEYS = ("inplace",)
 
@@ -28,7 +28,7 @@ class InplaceToExplicitAssignment(AstroidTransformer):
             (nodes.Call, self.rewrite_inplace_to_assignment),
         ]
 
-    @trace_new_nodes
+    @link_new_nodes_to_origin
     def rewrite_inplace_to_assignment(self, node: nodes.Call) -> Union[nodes.Assign, nodes.Call]:
         # Check if any of the configured inplace keys are present and set to True
         inplace_keyword: Optional[nodes.Keyword] = None

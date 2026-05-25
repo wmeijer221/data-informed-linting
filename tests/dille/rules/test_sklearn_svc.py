@@ -1,11 +1,10 @@
 """Class which test ChainIndexingPandasChecker."""
 
-from pylint.testutils import CheckerTestCase
 import astroid.nodes as nodes
 
-from dille.base.dataset_api_conflict_checker import DatasetApiConflictChecker
 
-from tests.resources.resource_management import load_data_based_script_as_ast
+from tests.util.checker_test_case_with_args import DilleCheckerTestCase
+from tests.resources.resource_management import load_data_based_script
 from tests.util.regex_message_test import assert_adds_messages, RegexMessageTest
 from tests.util.dille_output_definition_ids import get_pattern_for_definition
 from tests.util.ast_node_finder import find_node, string_match
@@ -16,16 +15,14 @@ IMBALANCE_RULE_ID = get_pattern_for_definition("Target Classes Must Be Balanced"
 FUNCTION_SHAPE_RULE_ID = get_pattern_for_definition("Decision Function Shape Configuration")
 
 
-class TestSklearnSVC(CheckerTestCase):
+class TestSklearnSVC(DilleCheckerTestCase):
     """Class which test ChainIndexingPandasChecker."""
-
-    CHECKER_CLASS = DatasetApiConflictChecker
 
     def test_violate_svc_range_is_equal(self):
         """Message should be added if there is a chain indexing on pandas dataframe."""
 
-        ast = load_data_based_script_as_ast("simple_svm", ["numeric_unequally_scaled_dataset", "binary_labels"])
-        self.walk(ast)
+        script = load_data_based_script("simple_svm", ["numeric_unequally_scaled_dataset", "binary_labels"])
+        ast = self.walk_script(script)
 
         svc_fit_call_expr: nodes.Expr = find_node(ast.body, is_included_filter=string_match("svc.fit"))
         expected_msg_range = RegexMessageTest.from_node(
@@ -41,8 +38,8 @@ class TestSklearnSVC(CheckerTestCase):
     def test_violate_svc_class_imbalance(self):
         """Message should be added if there is a chain indexing on pandas dataframe."""
 
-        ast = load_data_based_script_as_ast("simple_svm", ["numeric_uniform_dataset", "imbalanced_binary_labels"])
-        self.walk(ast)
+        script = load_data_based_script("simple_svm", ["numeric_uniform_dataset", "imbalanced_binary_labels"])
+        ast = self.walk_script(script)
 
         svc_fit_call_expr: nodes.Expr = find_node(ast.body, is_included_filter=string_match("svc.fit"))
         expected_msg = RegexMessageTest.from_node(
@@ -52,8 +49,8 @@ class TestSklearnSVC(CheckerTestCase):
         assert_adds_messages(self, expected_msg)
 
     def test_svm_predict(self):
-        ast = load_data_based_script_as_ast("simple_svm_predict", ["numeric_uniform_dataset", "multiclass_labels"])
-        self.walk(ast)
+        script = load_data_based_script("simple_svm_predict", ["numeric_uniform_dataset", "multiclass_labels"])
+        ast = self.walk_script(script)
 
         svc_fit_call_expr: nodes.Expr = find_node(ast.body, is_included_filter=string_match("svc.predict"))
         expected_msg = RegexMessageTest.from_node(

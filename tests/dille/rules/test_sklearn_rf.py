@@ -1,11 +1,11 @@
 """Class which test ChainIndexingPandasChecker."""
 
-import pylint.testutils
 import astroid.nodes as nodes
 
-from dille.base.dataset_api_conflict_checker import DatasetApiConflictChecker
-
-from tests.resources.resource_management import load_data_based_script_as_ast
+from tests.resources.resource_management import load_data_based_script
+from tests.util.ast_node_finder import find_node, string_match
+from tests.util.checker_test_case_with_args import DilleCheckerTestCase
+from tests.util.dille_output_definition_ids import get_pattern_for_definition
 from tests.util.regex_message_test import (
     assert_adds_messages,
     assert_adds_messages_from,
@@ -13,8 +13,6 @@ from tests.util.regex_message_test import (
     assert_not_adds_messages_from,
     RegexMessageTest,
 )
-from tests.util.ast_node_finder import find_node, string_match
-from tests.util.dille_output_definition_ids import get_pattern_for_definition
 
 IMBALANCE_RULE_ID = get_pattern_for_definition("Target Classes Must Be Balanced")
 
@@ -22,23 +20,21 @@ NONLEAKY_RULE_ID = get_pattern_for_definition("Non-leaky preprocessing")
 TRAIN_TEST_RULE_ID = get_pattern_for_definition("Random training and validation data")
 
 
-class TestSklearnRandomForest(pylint.testutils.CheckerTestCase):
+class TestSklearnRandomForest(DilleCheckerTestCase):
     """Class which test ChainIndexingPandasChecker."""
-
-    CHECKER_CLASS = DatasetApiConflictChecker
 
     def test_non_violate_rf_class_imbalance(self):
         """Message should be added if there is a chain indexing on pandas dataframe."""
 
-        ast = load_data_based_script_as_ast("simple_rf", ["numeric_uniform_dataset", "binary_labels"])
-        self.walk(ast)
+        script = load_data_based_script("simple_rf", ["numeric_uniform_dataset", "binary_labels"])
+        _ = self.walk_script(script)
         assert_not_adds_messages_with_pattern(self, IMBALANCE_RULE_ID)
 
     def test_violate_rf_class_imbalance(self):
         """Message should be added if there is a chain indexing on pandas dataframe."""
 
-        ast = load_data_based_script_as_ast("simple_rf", ["numeric_uniform_dataset", "imbalanced_binary_labels"])
-        self.walk(ast)
+        script = load_data_based_script("simple_rf", ["numeric_uniform_dataset", "imbalanced_binary_labels"])
+        ast = self.walk_script(script)
 
         rf_fit_call_expr = find_node(ast.body, is_included_filter=string_match("rf.fit"))
         expected_msg = RegexMessageTest.from_node(msg_id_pattern=IMBALANCE_RULE_ID, node=rf_fit_call_expr.value)
@@ -47,15 +43,15 @@ class TestSklearnRandomForest(pylint.testutils.CheckerTestCase):
     def test_identical_train_an_test_pipelines_is_correct(self):
         """Message should be added if there is a chain indexing on pandas dataframe."""
 
-        ast = load_data_based_script_as_ast("simple_rf_3", ["numeric_uniform_dataset", "binary_labels"])
-        self.walk(ast)
+        script = load_data_based_script("simple_rf_3", ["numeric_uniform_dataset", "binary_labels"])
+        _ = self.walk_script(script)
         assert_not_adds_messages_with_pattern(self, NONLEAKY_RULE_ID)  # type: ignore
 
     def test_identical_train_an_test_pipelines_is_incorrect(self):
         """Message should be added if there is a chain indexing on pandas dataframe."""
 
-        ast = load_data_based_script_as_ast("simple_rf_2", ["numeric_uniform_dataset", "binary_labels"])
-        self.walk(ast)
+        script = load_data_based_script("simple_rf_2", ["numeric_uniform_dataset", "binary_labels"])
+        ast = self.walk_script(script)
 
         rf_predict_call_expr: nodes.Expr = find_node(ast.body, is_included_filter=string_match("rf.predict"))
         expected_msg = RegexMessageTest.from_node(
@@ -66,8 +62,8 @@ class TestSklearnRandomForest(pylint.testutils.CheckerTestCase):
     def test_rf_train_test_split_with_train_data(self):
         """Tests whether the train-test-split fault is detected when the data is not split."""
 
-        ast = load_data_based_script_as_ast("simple_rf_train_test_split", ["numeric_uniform_dataset", "binary_labels"])
-        self.walk(ast)
+        script = load_data_based_script("simple_rf_train_test_split", ["numeric_uniform_dataset", "binary_labels"])
+        ast = self.walk_script(script)
 
         split_call_expr: nodes.Expr = find_node(ast.body, is_included_filter=string_match("rf3.predict"))
         expected_msg_3 = RegexMessageTest.from_node(msg_id_pattern=TRAIN_TEST_RULE_ID, node=split_call_expr.value)
@@ -76,8 +72,8 @@ class TestSklearnRandomForest(pylint.testutils.CheckerTestCase):
 
     def test_rf_train_test_split_no_random_split(self):
         """Tests whether the train-test-split fault is not detected when the data is split."""
-        ast = load_data_based_script_as_ast("simple_rf_train_test_split", ["numeric_uniform_dataset", "binary_labels"])
-        self.walk(ast)
+        script = load_data_based_script("simple_rf_train_test_split", ["numeric_uniform_dataset", "binary_labels"])
+        ast = self.walk_script(script)
 
         got_msg = self.linter.release_messages()
 
@@ -95,8 +91,8 @@ class TestSklearnRandomForest(pylint.testutils.CheckerTestCase):
         Tests whether the train-test-split fault is not detected when the data is
         split, and the train data is used to evaluate.
         """
-        ast = load_data_based_script_as_ast("simple_rf_train_test_split", ["numeric_uniform_dataset", "binary_labels"])
-        self.walk(ast)
+        script = load_data_based_script("simple_rf_train_test_split", ["numeric_uniform_dataset", "binary_labels"])
+        ast = self.walk_script(script)
 
         got_msg = self.linter.release_messages()
 
@@ -108,8 +104,8 @@ class TestSklearnRandomForest(pylint.testutils.CheckerTestCase):
         assert_not_adds_messages_from(got_msg, expected_msg_2)
 
     def test_multi_split_rf(self):
-        ast = load_data_based_script_as_ast("multi_fit_rf", ["numeric_uniform_dataset", "binary_labels"])
-        self.walk(ast)
+        script = load_data_based_script("multi_fit_rf", ["numeric_uniform_dataset", "binary_labels"])
+        ast = self.walk_script(script)
         got_msg = self.linter.release_messages()
 
         # pred_node = ast.body[16]

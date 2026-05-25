@@ -2,7 +2,7 @@ import astroid.nodes as nodes
 from typing import Dict
 
 from dille.ast_transformation.astroid_transformer import AstroidTransformer
-from dille.ast_transformation.util.trace_decorator import trace_new_nodes
+from dille.ast_transformation.util.trace_origin_decorator import link_new_nodes_to_origin
 
 
 class ImportExpander(AstroidTransformer):
@@ -24,7 +24,7 @@ class ImportExpander(AstroidTransformer):
             (nodes.Name, self.visit_name),
         ]
 
-    @trace_new_nodes
+    @link_new_nodes_to_origin
     def visit_import(self, node: nodes.Import):
         new_aliases = {alias[1]: alias[0] for alias in node.names if alias[1] is not None}
         self._alias_map.update(new_aliases)
@@ -34,7 +34,7 @@ class ImportExpander(AstroidTransformer):
         node.names = new_names
         return node
 
-    @trace_new_nodes
+    @link_new_nodes_to_origin
     def visit_import_from(self, node: nodes.ImportFrom):
         new_aliases = dict()
         for name, asname in node.names:
@@ -63,7 +63,7 @@ class ImportExpander(AstroidTransformer):
 
         return new_import
 
-    @trace_new_nodes
+    @link_new_nodes_to_origin
     def visit_name(self, node: nodes.Name):
         if node.name in self._alias_map:
             fullname = self._alias_map[node.name]

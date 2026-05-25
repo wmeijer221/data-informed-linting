@@ -2,8 +2,8 @@ import astroid.nodes as nodes
 from typing import Optional, List, Union
 
 from dille.ast_transformation.astroid_transformer import AstroidTransformer
-from dille.ast_transformation.util.trace_decorator import trace_new_nodes
-from dille.ast_transformation.util.copy import safe_deepcopy
+from dille.ast_transformation.util.trace_origin_decorator import link_new_nodes_to_origin
+from dille.ast_transformation.util.safe_deepcopy import safe_deepcopy
 
 
 class ChainSplitter(AstroidTransformer):
@@ -34,7 +34,7 @@ class ChainSplitter(AstroidTransformer):
         self._counter += 1
         return name
 
-    @trace_new_nodes
+    @link_new_nodes_to_origin
     def visit_statement(self, node: Union[nodes.Assign, nodes.AnnAssign, nodes.AugAssign, nodes.Expr]):
         """Identifies chains and splits them into multiple statements."""
         if not (hasattr(node, "value") and isinstance(node.value, (nodes.Call, nodes.Subscript, nodes.Attribute))):

@@ -6,12 +6,11 @@ import astroid
 import astroid.nodes as nodes
 from pylint.testutils.output_line import MessageTest
 
-from dille.base.dataset_api_conflict_checker import DatasetApiConflictChecker
 from dille.base.dataset_api_conflict_checker_config import DatasetApiConflictCheckerConfig
 from dille.util.json_directory_reader import DirectoryReader
 
 from tests.resources.resource_management import load_data_based_script_as_ast, DEFAULT_GENERATED_DATASET_DIRECTORY
-from tests.util.checker_test_case_with_args import CheckerTestCaseWithArgs
+from tests.util.checker_test_case_with_args import DilleCheckerTestCase
 from tests.util.dille_output_definition_ids import get_pattern_for_definition
 
 GLOBAL_PRECOMPUTE_FILE_PATH = (
@@ -20,48 +19,46 @@ GLOBAL_PRECOMPUTE_FILE_PATH = (
 
 NO_HIGH_CORRELATION_NAME = get_pattern_for_definition("No High Correlation")
 
-SAMPLED_GLOBAL_CONFIG = DatasetApiConflictCheckerConfig.from_dict(
-    {
-        "data_backend": "sampled_dataset",
-        "create_precomputed_files_on_close": True,
-        "global_precomputed_output_file_path": GLOBAL_PRECOMPUTE_FILE_PATH,
-        "global_precomputed_input_file_path": GLOBAL_PRECOMPUTE_FILE_PATH,
-    }
+SAMPLED_GLOBAL_CONFIG = DatasetApiConflictCheckerConfig(
+    data_backend="sampled_dataset",
+    create_precomputed_files_on_close=True,
+    global_precomputed_output_file_path=GLOBAL_PRECOMPUTE_FILE_PATH,
+    global_precomputed_input_file_path=GLOBAL_PRECOMPUTE_FILE_PATH,
+    load_depricated_guarantees=True,
+    load_depricated_rules=True,
 )
 
-PRECOMP_GLOBAL_CONFIG = DatasetApiConflictCheckerConfig.from_dict(
-    {
-        "data_backend": "precomputed",
-        "create_precomputed_files_on_close": False,
-        "global_precomputed_output_file_path": GLOBAL_PRECOMPUTE_FILE_PATH,
-        "global_precomputed_input_file_path": GLOBAL_PRECOMPUTE_FILE_PATH,
-    }
-)
-
-
-SAMPLED_LOCAL_CONFIG = DatasetApiConflictCheckerConfig.from_dict(
-    {
-        "data_backend": "sampled_dataset",
-        "create_precomputed_files_on_close": True,
-        "global_precomputed_output_file_path": None,
-        "global_precomputed_input_file_path": None,
-    }
-)
-
-PRECOMP_LOCAL_CONFIG = DatasetApiConflictCheckerConfig.from_dict(
-    {
-        "data_backend": "precomputed",
-        "create_precomputed_files_on_close": False,
-        "global_precomputed_output_file_path": None,
-        "global_precomputed_input_file_path": None,
-    }
+PRECOMP_GLOBAL_CONFIG = DatasetApiConflictCheckerConfig(
+    data_backend="precomputed",
+    create_precomputed_files_on_close=False,
+    global_precomputed_output_file_path=GLOBAL_PRECOMPUTE_FILE_PATH,
+    global_precomputed_input_file_path=GLOBAL_PRECOMPUTE_FILE_PATH,
+    load_depricated_guarantees=True,
+    load_depricated_rules=True,
 )
 
 
-class TestPrecomputedWritingAndLoading(CheckerTestCaseWithArgs):
+SAMPLED_LOCAL_CONFIG = DatasetApiConflictCheckerConfig(
+    data_backend="sampled_dataset",
+    create_precomputed_files_on_close=True,
+    global_precomputed_output_file_path=None,
+    global_precomputed_input_file_path=None,
+    load_depricated_guarantees=True,
+    load_depricated_rules=True,
+)
+
+PRECOMP_LOCAL_CONFIG = DatasetApiConflictCheckerConfig(
+    data_backend="precomputed",
+    create_precomputed_files_on_close=False,
+    global_precomputed_output_file_path=None,
+    global_precomputed_input_file_path=None,
+    load_depricated_guarantees=True,
+    load_depricated_rules=True,
+)
+
+
+class TestPrecomputedWritingAndLoading(DilleCheckerTestCase):
     """Class which test ChainIndexingPandasChecker."""
-
-    CHECKER_CLASS = DatasetApiConflictChecker
 
     CHECKER_KWARGS = {"config": SAMPLED_GLOBAL_CONFIG}
 

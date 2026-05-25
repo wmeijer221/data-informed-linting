@@ -126,7 +126,7 @@ def get_dataset_path(
     return generator.file_path
 
 
-def load_data_based_script(
+def load_data_based_script_and_path(
     script_key: str,
     dataset_keys: Sequence[str] | Mapping[str, str],
     generator_package: str = DEFAULT_GENERATOR_PACKAGE,
@@ -203,57 +203,22 @@ def load_data_based_script(
 
 def load_data_based_script_as_ast(script_key: str, dataset_keys: Sequence[str] | Mapping[str, str], /) -> nodes.Module:
     # NOTE: This method's parameters are positional-only because our bulk tests depend on them being positional.
-    script, script_path = load_data_based_script(script_key, dataset_keys)
-    body = astroid.parse(script, module_name=script_key, path=str(script_path))
+    script, script_path = load_data_based_script_and_path(script_key, dataset_keys)
+    # Transforms are intentionally not applies, as otherwise you need to add a load of
+    # boilerplate code in tests to account for line tracing; the transforms are handled
+    # in the `CheckerTestCaseWithArgs` class.
+    body = astroid.parse(script, module_name=script_key, path=str(script_path), apply_transforms=False)
     return body
 
 
-def load_data_based_script_as_ast_body(
-    script_key: str, dataset_keys: Sequence[str] | Mapping[str, str]
-) -> Sequence[nodes.NodeNG]:
-    """
-    Load a script that references configurable dataset paths.
-    Wrapper function of `load_data_based_script`.
-
-    This function retrieves a script template identified by `script_key` and replaces
-    placeholders within the script (e.g., `{DATASET_PATH}`) with actual paths to
-    generated datasets. The dataset paths are resolved based on the provided dataset
-    keys and the output directory where the datasets are stored.
-
-    Parameters
-    ----------
-    script_key : str
-        A unique identifier for the script to load. This typically maps to a filename
-        or a template script within the `script_directory`.
-
-    dataset_keys : Sequence[str] | Mapping[str, str]
-        A list or mapping of dataset identifiers.
-        - If a sequence is provided, each dataset key is assumed to map to `data_path_{i}`
-        where i is the index of the dataset in the sequence.
-        - If a mapping is provided, it maps logical names used in the script template
-          to actual dataset keys (i.e., `{placeholder}` → `dataset_key`).
-
-    generator_package : str, optional
-        The import path to the package containing the dataset generators.
-        Defaults to `DEFAULT_GENERATOR_PACKAGE`.
-
-    dataset_directory : Path, optional
-        The root directory where the generated datasets are stored.
-        Defaults to `DEFAULT_GENERATED_DATASET_DIRECTORY`.
-
-    script_directory : Path, optional
-        The directory where template scripts are stored.
-        Defaults to `DEFAULT_TEST_SCRIPT_DIRECTORY`.
-
-    Returns
-    -------
-    astroid.nodes.NodeNG
-        The body of the parsed script as an AST (Abstract Syntax Tree).
-    """
-    script, script_path = load_data_based_script(script_key, dataset_keys)
-    ast = astroid.parse(script, module_name=script_key, path=str(script_path))
-    body = ast.body
-    return body
+def load_data_based_script(script_key: str, dataset_keys: Sequence[str] | Mapping[str, str], /) -> str:
+    # NOTE: This method's parameters are positional-only because our bulk tests depend on them being positional.
+    script, _ = load_data_based_script_and_path(script_key, dataset_keys)
+    # Transforms are intentionally not applies, as otherwise you need to add a load of
+    # boilerplate code in tests to account for line tracing; the transforms are handled
+    # in the `CheckerTestCaseWithArgs` class.
+    # body = astroid.parse(script, module_name=script_key, path=str(script_path), apply_transforms=False)
+    return script
 
 
 def get_precomputed_path(precomputed_key: str, dataset_directory: Path = DEFAULT_PRECOMPUTED_DIRECTORY) -> Path:

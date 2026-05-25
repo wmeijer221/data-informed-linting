@@ -1,5 +1,3 @@
-
-
 import logging
 from typing import List, Optional, Dict
 
@@ -17,7 +15,7 @@ def analyze(
     verbose: bool = False,
     # TODO: This doesn't really work, as the checker loads a different
     # DatasetApiConflictChecker under the hood, so the config isn't passed.
-    config: Optional[Dict] = None
+    config: Optional[Dict] = None,
 ):
     """
     Run the dille linter on the specified files or directories.

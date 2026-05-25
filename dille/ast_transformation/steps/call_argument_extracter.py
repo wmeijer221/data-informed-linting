@@ -2,8 +2,8 @@ import astroid.nodes as nodes
 from typing import Tuple, Union, List
 
 from dille.ast_transformation.astroid_transformer import AstroidTransformer
-from dille.ast_transformation.util.trace_decorator import trace_new_nodes, set_trace
-from dille.ast_transformation.util.copy import safe_deepcopy
+from dille.ast_transformation.util.trace_origin_decorator import link_new_nodes_to_origin, transfer_origin_details
+from dille.ast_transformation.util.safe_deepcopy import safe_deepcopy
 
 
 class CallArgumentExtractor(AstroidTransformer):
@@ -36,7 +36,7 @@ class CallArgumentExtractor(AstroidTransformer):
         self._counter += 1
         return name
 
-    @trace_new_nodes
+    @link_new_nodes_to_origin
     def visit_statement(self, node: Union[nodes.Assign, nodes.AnnAssign, nodes.AugAssign, nodes.Expr]):
         """Extracts arguments from function calls and replaces the node in the parent's body."""
 
@@ -59,7 +59,7 @@ class CallArgumentExtractor(AstroidTransformer):
             stmt.parent = node_with_body
             # The trace is set separately as it is directly
             # directly injected into the parent's body.
-            set_trace(node, stmt, self.visit_statement)
+            transfer_origin_details(node, stmt, self.visit_statement)
 
         # The stub replaces the original call.
         stub = nodes.EmptyNode()

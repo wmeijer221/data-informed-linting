@@ -5,23 +5,30 @@ from functools import partial
 from astroid.nodes import NodeNG
 
 
-def find_node(nodes: Sequence[NodeNG], is_included_filter: Callable[[NodeNG], bool]) -> NodeNG:
-    nodes_gen = _find_nodes(nodes, is_included_filter=is_included_filter)
+def find_node(nodes: Sequence[NodeNG], is_included_filter: Callable[[NodeNG], bool], enter_body: bool = True) -> NodeNG:
+    nodes_gen = _find_nodes(nodes, is_included_filter, enter_body)
     node = next(nodes_gen)
     return node
 
 
-def find_k_nodes(nodes: Sequence[NodeNG], k: int, is_included_filter: Callable[[NodeNG], bool]) -> List[NodeNG]:
-    nodes_gen = _find_nodes(nodes, is_included_filter)
+def find_k_nodes(
+    nodes: Sequence[NodeNG], k: int, is_included_filter: Callable[[NodeNG], bool], enter_body: bool = True
+) -> List[NodeNG]:
+    nodes_gen = _find_nodes(nodes, is_included_filter, enter_body)
     nodes = list(nodes_gen)
     if len(nodes) != k:
         raise ValueError(f"Expected {k} elements but received {len(nodes)}.")
     return nodes
 
 
-def _find_nodes(nodes: Sequence[NodeNG], is_included_filter: Callable[[NodeNG], bool]) -> Generator[NodeNG, None, None]:
+def _find_nodes(
+    nodes: Sequence[NodeNG], is_included_filter: Callable[[NodeNG], bool], enter_body: bool
+) -> Generator[NodeNG, None, None]:
     for node in nodes:
-        if is_included_filter(node):
+        if enter_body and hasattr(node, "body"):
+            body = getattr(node, "body")
+            yield from _find_nodes(body, is_included_filter, enter_body)
+        elif is_included_filter(node):
             yield node
 
 

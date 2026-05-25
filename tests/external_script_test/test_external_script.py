@@ -1,25 +1,25 @@
 import astroid
 from pathlib import Path
 
-from dille.base.dataset_api_conflict_checker import DatasetApiConflictChecker, DatasetApiConflictCheckerConfig
+from dille.base.dataset_api_conflict_checker import DatasetApiConflictCheckerConfig
 from dille.api import analyze
 
-from tests.util.checker_test_case_with_args import CheckerTestCaseWithArgs
+from tests.util.checker_test_case_with_args import DilleCheckerTestCase
 
 SCRIPT = """
 """
 
 SCRIPT_PATH = Path(__file__).parent.joinpath("files")
-SCRIPT_PATH = SCRIPT_PATH.joinpath('.')
+SCRIPT_PATH = SCRIPT_PATH.joinpath(".")
 
-class TestExternalScript(CheckerTestCaseWithArgs):
+
+class TestExternalScript(DilleCheckerTestCase):
     """
     Utility test case that allows you to run the linter with a specific external script.
     If you want to use this, either don't push the changes to this script, or copy it to
     `test_external_script_copy.py`. That file is ignored by the .gitignore.
     """
 
-    CHECKER_CLASS = DatasetApiConflictChecker
     CHECKER_KWARGS = {
         "config": DatasetApiConflictCheckerConfig(
             data_backend="complete_dataset",
@@ -39,5 +39,3 @@ class TestExternalScript(CheckerTestCaseWithArgs):
         detected_faults = analyze([str(SCRIPT_PATH)], dille_only=True, verbose=True)
         print(detected_faults)
         assert len(detected_faults) > 0
-
-        
