@@ -23,8 +23,8 @@ class DatasetApiConflictCheckerConfig:
     sample_size: int = 400
     p_value: float = 0.05
 
-    load_depricated_guarantees: bool = True
-    load_depricated_rules: bool = True
+    load_depricated_guarantees: bool = False
+    load_depricated_rules: bool = False
 
     # Data storage
     # TODO: This is currently not implemented

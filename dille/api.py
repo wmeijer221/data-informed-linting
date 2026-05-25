@@ -1,7 +1,7 @@
 
 
 import logging
-from typing import List
+from typing import List, Optional, Dict
 
 from pylint.lint import PyLinter
 from pylint.reporters.json_reporter import JSONReporter
@@ -15,6 +15,9 @@ def analyze(
     paths: List[str],
     dille_only: bool = False,
     verbose: bool = False,
+    # TODO: This doesn't really work, as the checker loads a different
+    # DatasetApiConflictChecker under the hood, so the config isn't passed.
+    config: Optional[Dict] = None
 ):
     """
     Run the dille linter on the specified files or directories.
@@ -35,9 +38,9 @@ def analyze(
     linter.load_plugin_modules(["dille"])
 
     if dille_only:
-        config = load_config()
+        checker_config = load_config(preloaded_config=config)
         # Instantiate checker to get the dynamically generated message prefixes
-        checker = DatasetApiConflictChecker(linter=linter, config=config)
+        checker = DatasetApiConflictChecker(linter=linter, config=checker_config)
         enable_names = list(checker.msgs.keys())
 
         linter.disable("all")
