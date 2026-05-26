@@ -70,7 +70,7 @@ class WellDefinedLoopUnroller(AstroidTransformer):
             return node
 
         elts = self._get_elts_to_unroll(node.iter)
-        if elts is not None:
+        if elts is not None and len(elts) > 0:
             unrolled = self._unroll(node, elts)
             if hasattr(node.parent, "body") and isinstance(node.parent.body, list):
                 body = node.parent.body

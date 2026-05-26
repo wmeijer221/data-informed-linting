@@ -115,11 +115,11 @@ class DataTracer:
         trace = self._get_trace_with_key(key)
         return trace
 
-    def _get_trace_of_assignname(self, assign_name: nodes.AssignName):
+    def _get_trace_of_assignname(self, assign_name: nodes.AssignName) -> DataTrace:
         trace = self._get_trace_of_name(assign_name)
         return trace
 
-    def _get_trace_of_subscript(self, subscript: nodes.Subscript) -> Mapping[Tuple[str], DataTrace]:
+    def _get_trace_of_subscript(self, subscript: nodes.Subscript) -> DataTrace | Mapping[Tuple[str], DataTrace]:
         # Figures out what slice to use.
         slice_ = self.resolve_name(subscript.slice)
         # Finds the trace for the slice.
@@ -149,6 +149,16 @@ class DataTracer:
             if value is None:
                 all_traces[key] = base_trace
 
+        # HACK: Workaround for the TODO I wrote at the top.
+        if isinstance(slice_, nodes.Const):
+            key_suffix = format_as_subscript(slice_.value)
+            key = (*base_key, key_suffix)
+            trace = all_traces[key]
+            return trace
+
+        # TODO: This method really should only return DataTrace objects;
+        # it currently violates the interface contract. if we reach this
+        # point, we're returning a dict...
         return all_traces
 
     def resolve_name(self, name: nodes.Name | nodes.NodeNG) -> Optional[nodes.NodeNG]:

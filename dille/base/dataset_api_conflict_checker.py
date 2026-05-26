@@ -196,6 +196,7 @@ class DatasetApiConflictChecker(BaseChecker):
         base_key = resolve_named_object(subscript_node.value)
         base_node = self._data_tracer.get_trace(subscript_node.value)
         if not isinstance(base_node, DataTrace):
+            # TODO: This sometimes happens in assert statements, returning None.
             raise ValueError("returned base_node is not a DataTrace object")
         base_node = base_node._node
         for col in cols:
