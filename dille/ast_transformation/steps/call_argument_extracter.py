@@ -142,7 +142,6 @@ class CallArgumentExtractor(AstroidTransformer):
                 assert call.parent.parent is not None
                 assign = self._make_assign(new_name, safe_deepcopy(kw.value), call.parent.parent)
                 assigns.append(assign)
-                assert kw.arg is not None
                 new_kw = build_keyword(parent=call, arg=kw.arg)
                 name = build_name(parent=new_kw, value=new_name)
                 new_kw.postinit(value=name)

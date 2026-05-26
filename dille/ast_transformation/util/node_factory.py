@@ -1,6 +1,7 @@
 from typing import Any, List, Tuple
 
 import astroid.nodes as nodes
+from astroid.const import Context
 
 
 def build_tuple(parent: nodes.NodeNG) -> nodes.Tuple:
@@ -40,7 +41,7 @@ def build_assign(parent: nodes.NodeNG) -> nodes.Assign:
     return node
 
 
-def build_keyword(parent: nodes.NodeNG, arg: str) -> nodes.Keyword:
+def build_keyword(parent: nodes.NodeNG, arg: str | None) -> nodes.Keyword:
     node = nodes.Keyword(
         parent=parent, arg=arg, lineno=None, col_offset=None, end_lineno=None, end_col_offset=None
     )
@@ -74,7 +75,7 @@ def build_assign_attr(parent: nodes.NodeNG, attrname: str) -> nodes.AssignAttr:
     return node
 
 
-def build_subscript(parent: nodes.NodeNG, ctx) -> nodes.Subscript:
+def build_subscript(parent: nodes.NodeNG, ctx: Context) -> nodes.Subscript:
     node = nodes.Subscript(
         ctx=ctx,
         parent=parent,

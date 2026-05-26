@@ -71,3 +71,22 @@ import numpy
 f(numpy.array([1, 2]), x[numpy.mean])
 """
     assert module.as_string().strip() == expected.strip()
+
+
+def test_identical_object_name_expansion():
+    code = """
+import numpy as np
+from tqdm import tqdm
+iterator = tqdm(np.array([1, 2]))
+"""
+    module = astroid.parse(code)
+    transformer = MLCodeTransformer()
+    transformer._transformers = [ImportExpander()]
+    module = transformer._transform_module(module)
+
+    expected = """
+import numpy
+import tqdm
+iterator = tqdm.tqdm(numpy.array([1, 2]))
+"""
+    assert module.as_string().strip() == expected.strip()
