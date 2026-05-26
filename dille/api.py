@@ -5,7 +5,7 @@ import os
 from pylint.lint import PyLinter
 from pylint.reporters.json_reporter import JSONReporter
 
-from dille import LOG_FORMAT
+from dille import LOG_FORMAT, register
 from dille.base.dataset_api_conflict_checker import DatasetApiConflictChecker
 from dille.base.config_loading import load_config
 
@@ -14,8 +14,6 @@ def analyze(
     paths: List[str],
     dille_only: bool = False,
     verbose: bool = False,
-    # TODO: This doesn't really work, as the checker loads a different
-    # DatasetApiConflictChecker under the hood, so the config isn't passed.
     config: Optional[Dict] = None,
 ):
     """
@@ -38,7 +36,7 @@ def analyze(
     linter.set_reporter(reporter)
 
     # Load plugins programmatically
-    linter.load_plugin_modules(["dille"])
+    register(linter, preloaded_config=config)
 
     if dille_only:
         checker_config = load_config(preloaded_config=config)
