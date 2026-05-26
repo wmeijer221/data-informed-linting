@@ -54,15 +54,18 @@ class ChainSplitter(AstroidTransformer):
         output = [*chain_assigns, new_node]
 
         # Replace the original node in the parent's body
-        if hasattr(node.parent, "body") and isinstance(body := getattr(node.parent, "body"), list):
-            try:
-                idx = body.index(node)
-                body[idx: idx + 1] = output
-                for stmt in output:
-                    stmt.parent = node.parent
-                return output[0]
-            except ValueError:
-                pass
+        assert hasattr(node.parent, "body")
+        body = getattr(node.parent, "body")
+        assert isinstance(body, list)
+
+        if isinstance(node.parent, nodes.If) and node not in body:
+            body = node.parent.orelse
+
+        idx = body.index(node)
+        body[idx: idx + 1] = output
+        for stmt in output:
+            stmt.parent = node.parent
+        return output[0]
 
         return output
 
