@@ -6,6 +6,7 @@ from typing import Optional, Union
 from dille.ast_transformation.util.safe_deepcopy import safe_deepcopy
 from dille.ast_transformation.astroid_transformer import AstroidTransformer
 from dille.ast_transformation.util.trace_origin_decorator import link_new_nodes_to_origin
+from dille.ast_transformation.util.node_factory import *
 
 DEFAULT_INPLACE_KEYS = ("inplace",)
 
@@ -52,67 +53,30 @@ class InplaceToExplicitAssignment(AstroidTransformer):
             # we don't know what to assign it back to without more context.
             return node
 
-        caller_node = call.func.expr
-
-        # Create the assignment target based on the caller node
-        target = self._create_assignment_target(caller_node)
+        # Create the assignment
+        assert node.parent is not None
+        assignment = build_assign(parent=node.parent)
 
         # Create a new call node without the inplace keyword
-        new_call: nodes.Call = safe_deepcopy(call) # type: ignore
+        new_call: nodes.Call = safe_deepcopy(call)  # type: ignore
         new_call.keywords = [kw for kw in new_call.keywords if kw.arg != inplace_keyword.arg]
+        new_call.parent = assignment
 
-        # Create the assignment
-        assignment = nodes.Assign(
-            parent=node.parent,
-            lineno=call.lineno,
-            col_offset=call.col_offset,
-            end_lineno=call.end_lineno,
-            end_col_offset=call.end_col_offset,
-        )
+        # Create the assignment target based on the caller node
+        if isinstance(call.func.expr, nodes.Name):
+            target = build_assign_name(parent=assignment, value=call.func.expr.name)
+        elif isinstance(call.func.expr, nodes.Attribute):
+            target = build_assign_attr(
+                parent=assignment, attrname=call.func.expr.attrname
+            )
+            target.postinit(expr=safe_deepcopy(call.func.expr.expr))
+        elif isinstance(call.func.expr, nodes.Subscript):
+            target = build_subscript(parent=assignment, ctx=astroid.Context.Store)
+            target.postinit(value=safe_deepcopy(call.func.expr.value), slice=safe_deepcopy(call.func.expr.slice))
+        else:
+            raise ValueError(f"Received unsupported node {call.func.expr}")
+
         # Note: In astroid, we often use postinit for complex nodes
         assignment.postinit(targets=[target], value=new_call, type_annotation=None)
 
-        # Update parent pointers if possible (though trace_new_nodes might handle this)
-        target.parent = assignment
-        new_call.parent = assignment
-
         return assignment
-
-    def _create_assignment_target(self, node: nodes.NodeNG) -> nodes.NodeNG:
-        """
-        Converts a node used in a 'Load' context into a suitable 'Store' context node
-        for an assignment target.
-        """
-        if isinstance(node, nodes.Name):
-            return nodes.AssignName(
-                name=node.name,
-                parent=None,
-                lineno=node.lineno,
-                col_offset=node.col_offset,
-                end_lineno=node.end_lineno,
-                end_col_offset=node.end_col_offset,
-            )
-        if isinstance(node, nodes.Attribute):
-            new_node = nodes.AssignAttr(
-                attrname=node.attrname,
-                parent=None,
-                lineno=node.lineno,
-                col_offset=node.col_offset,
-                end_lineno=node.end_lineno,
-                end_col_offset=node.end_col_offset,
-            )
-            new_node.postinit(expr=safe_deepcopy(node.expr))
-            return new_node
-        if isinstance(node, nodes.Subscript):
-            new_node = nodes.Subscript(
-                ctx=astroid.Context.Store,
-                parent=None,
-                lineno=node.lineno,
-                col_offset=node.col_offset,
-                end_lineno=node.end_lineno,
-                end_col_offset=node.end_col_offset,
-            )
-            new_node.postinit(value=safe_deepcopy(node.value), slice=safe_deepcopy(node.slice))
-            return new_node
-
-        raise ValueError(f"Received unsupported node {node}")

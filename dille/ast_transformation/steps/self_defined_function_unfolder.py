@@ -4,6 +4,7 @@ from typing import Union
 from dille.ast_transformation.astroid_transformer import AstroidTransformer
 from dille.ast_transformation.util.safe_deepcopy import safe_deepcopy
 from dille.ast_transformation.util.trace_origin_decorator import link_new_nodes_to_origin
+from dille.ast_transformation.util.node_factory import *
 
 _VARNAME_FORMAT = "_dil_sdf_{infix}_{counter}"
 
@@ -43,12 +44,13 @@ class SelfDefinedFunctionUnfolder(AstroidTransformer):
         """Stores self-defined functions for later inlining."""
         # We safe_deepcopy the node to ensure we keep a pristine version of the function
         # body that isn't modified by in-place tree transformations.
-        self._self_defined_functions[node.name] = safe_deepcopy(node)
+        self._self_defined_functions[node.name] = node
         # We replace FuncDef with EmptyNode in the module's body.
         # Note that `node.parent.body.remove(node)` does not work,
         # as that causes astroid to skip the following node in the
         # module's body...
-        empty_node = nodes.EmptyNode()
+        assert node.parent is not None
+        empty_node = build_empty_node(node.parent)
         return empty_node
 
     @link_new_nodes_to_origin
@@ -73,7 +75,7 @@ class SelfDefinedFunctionUnfolder(AstroidTransformer):
             try:
                 idx = body.index(node)
                 # Replace the original node with the unfolded statements
-                body[idx : idx + 1] = unfolded
+                body[idx: idx + 1] = unfolded
                 for child in unfolded:
                     child.parent = node.parent
                 return unfolded[0]
@@ -149,7 +151,7 @@ class SelfDefinedFunctionUnfolder(AstroidTransformer):
         varargs = list()
         # Extract remaining varargs
         if call.args and len(call.args) > len(pos_and_normal_args):
-            varargs = call.args[len(pos_and_normal_args) :]
+            varargs = call.args[len(pos_and_normal_args):]
 
         return specified_args, varargs, kwargs
 
@@ -167,23 +169,26 @@ class SelfDefinedFunctionUnfolder(AstroidTransformer):
         new_names = list()
         for arg, value in specified.items():
             new_name = self._next_name(infix=arg)
-            assigns.append(make_assign(new_name, value))
+            assert root_element.parent is not None
+            assigns.append(make_assign(new_name, value, root_element.parent))
             new_names.append(new_name)
 
         # Assign varargs to a tuple
         if varargs and func.args.vararg:
             vararg_name = self._next_name(infix=func.args.vararg)
-            tup = nodes.Tuple(lineno=None, col_offset=None, parent=None, end_lineno=None, end_col_offset=None)
+            assert root_element.parent is not None
+            tup = build_tuple(parent=root_element.parent)
             tup.postinit(elts=varargs)
-            assigns.append(make_assign(vararg_name, tup))
+            assigns.append(make_assign(vararg_name, tup, root_element.parent))
             new_names.append(vararg_name)
 
         # Assign kwargs to a dict
         if kwargs and func.args.kwarg:
             kwarg_name = self._next_name(infix=func.args.kwarg)
-            dict_node = nodes.Dict(lineno=None, col_offset=None, parent=None, end_lineno=None, end_col_offset=None)
-            dict_node.postinit(items=[(nodes.Const(k), v) for k, v in kwargs.items()])
-            assigns.append(make_assign(kwarg_name, dict_node))
+            assert root_element.parent is not None
+            dict_node = build_dict(parent=root_element.parent)
+            dict_node.postinit(items=[(build_const(parent=dict_node, value=k), v) for k, v in kwargs.items()])
+            assigns.append(make_assign(kwarg_name, dict_node, root_element.parent))
             new_names.append(kwarg_name)
 
         # Build old-to-new variable name mapping
@@ -288,42 +293,43 @@ class SelfDefinedFunctionUnfolder(AstroidTransformer):
         if node.name in self._current_name_mapping:
             new_name = self._current_name_mapping[node.name]
             # Replace the name but keep the context
-            return nodes.Name(new_name, None, None, None, end_lineno=None, end_col_offset=None)
+            assert node.parent is not None
+            name = build_name(parent=node.parent, value=new_name)
+            return name
         return node
 
     def _visit_AssignName(self, node: nodes.AssignName):
         """Renames variable assignments based on the mapping."""
         if node.name in self._current_name_mapping:
             new_name = self._current_name_mapping[node.name]
-            return nodes.AssignName(
-                new_name, parent=node.parent, lineno=None, col_offset=None, end_lineno=None, end_col_offset=None
-            )
+            assert node.parent is not None
+            assign_name = build_assign_name(parent=node.parent, value=new_name)
+            return assign_name
         return node
 
     def _visit_Return(self, node: nodes.Return):
         """Rewrites a return statement into a local assignment and emits the updated parent statement."""
         method_name = self._next_name("return")
-        val_copy = self._visit_node(node.value) if node.value else nodes.Const(None)
 
-        assign = nodes.Assign(lineno=None, col_offset=None, parent=None, end_lineno=None, end_col_offset=None)
-        target = nodes.AssignName(
-            method_name, parent=assign, lineno=None, col_offset=None, end_lineno=None, end_col_offset=None
-        )
+        assert self._current_root_element is not None
+        assert self._current_root_element.parent is not None
+        assign = build_assign(parent=self._current_root_element.parent)
+        target = build_assign_name(parent=assign, value=method_name)
+        val_copy = self._visit_node(node.value) if node.value else build_const(parent=assign, value=None)
         assign.postinit(targets=[target], value=val_copy, type_annotation=None)
 
-        new_root = safe_deepcopy(self._current_root_element)
-        new_root.value = nodes.Name(method_name, None, None, None, end_lineno=None, end_col_offset=None)
+        self._current_root_element.value = build_name(parent=self._current_root_element, value=method_name)
 
-        return [assign, new_root]
+        return [assign, self._current_root_element]
 
     def _visit_FunctionDef(self, node: nodes.FunctionDef):
         return node
 
 
-def make_assign(target_name, value_node):
+def make_assign(target_name: str, value_node: nodes.NodeNG, parent: nodes.NodeNG) -> nodes.Assign:
+    assign = build_assign(parent=parent)
+    target = build_assign_name(parent=assign, value=target_name)
     if value_node is None:
-        value_node = nodes.Const(None)
-    assign = nodes.Assign(lineno=None, col_offset=None, parent=None, end_lineno=None, end_col_offset=None)
-    target = nodes.AssignName(target_name, parent=assign, lineno=None, col_offset=None, end_lineno=None, end_col_offset=None)
+        value_node = build_const(parent=assign, value=None)
     assign.postinit(targets=[target], value=value_node, type_annotation=None)
     return assign

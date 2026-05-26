@@ -70,6 +70,7 @@ class ImportExpander(AstroidTransformer):
 
             # Create an attribute chain for the fullname
             parts = fullname.split(".")
+            # TODO: Use the node factory here.
             new_node = nodes.Name(
                 name=parts[0],
                 lineno=node.lineno,

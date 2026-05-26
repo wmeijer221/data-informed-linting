@@ -5,6 +5,7 @@ from typing import Optional, Any
 from dille.ast_transformation.util.safe_deepcopy import safe_deepcopy
 from dille.ast_transformation.astroid_transformer import AstroidTransformer
 from dille.ast_transformation.util.trace_origin_decorator import link_new_nodes_to_origin
+from dille.ast_transformation.util.node_factory import *
 
 
 class WellDefinedLoopUnroller(AstroidTransformer):
@@ -77,7 +78,7 @@ class WellDefinedLoopUnroller(AstroidTransformer):
                 try:
                     idx = body.index(node)
                     # Replace the original node with the unrolled statements
-                    body[idx : idx + 1] = unrolled
+                    body[idx: idx + 1] = unrolled
                     for child in unrolled:
                         child.parent = node.parent
                     return unrolled[0]
@@ -177,13 +178,12 @@ class WellDefinedLoopUnroller(AstroidTransformer):
         return None
 
     def _get_elts_from_range(self, call: nodes.Call) -> Optional[Sequence]:
-        try:
-            args = [a.value for a in call.args if isinstance(a, nodes.Const)]
-            if len(args) == len(call.args) and 1 <= len(args) <= 3:
-                r = range(*args)
-                return [nodes.Const(v, lineno=None, col_offset=None, parent=None) for v in r]
-        except (ValueError, TypeError):
-            pass
+        assert call.parent is not None
+        args = [a.value for a in call.args if isinstance(a, nodes.Const)]
+        if len(args) == len(call.args) and 1 <= len(args) <= 3:
+            r = range(*args)
+            new_args = [build_const(parent=call.parent, value=v) for v in r]
+            return new_args
         return None
 
     def _get_elts_from_reversed(self, call: nodes.Call) -> Optional[Sequence]:
@@ -208,9 +208,11 @@ class WellDefinedLoopUnroller(AstroidTransformer):
                 start = 0
                 if len(call.args) > 1 and isinstance(call.args[1], nodes.Const):
                     start = call.args[1].value
-                return [
-                    (nodes.Const(i + start, lineno=None, col_offset=None, parent=None), elt) for i, elt in enumerate(inner_elts)
+                assert call.parent is not None
+                new_args = [
+                    (build_const(parent=call.parent, value=i + start), elt) for i, elt in enumerate(inner_elts)
                 ]
+                return new_args
         return None
 
     def _get_elts_from_zip(self, call: nodes.Call) -> Optional[Sequence]:
@@ -236,7 +238,8 @@ class WellDefinedLoopUnroller(AstroidTransformer):
             if isinstance(node.target, nodes.AssignName):
                 new_name = self._next_name(node.target.name)
                 mapping[node.target.name] = new_name
-                target_assigns.append(self._make_assign(new_name, elt))
+                assert node.parent is not None
+                target_assigns.append(self._make_assign(new_name, elt, node.parent))
             elif isinstance(node.target, nodes.Tuple):
                 targets = node.target.elts
                 if isinstance(elt, (tuple, list)):
@@ -244,13 +247,16 @@ class WellDefinedLoopUnroller(AstroidTransformer):
                         if isinstance(target, nodes.AssignName):
                             new_name = self._next_name(target.name)
                             mapping[target.name] = new_name
-                            target_assigns.append(self._make_assign(new_name, sub_elt))
+                            assert node.parent is not None
+                            target_assigns.append(self._make_assign(new_name, sub_elt, node.parent))
                 elif isinstance(elt, (nodes.Tuple, nodes.List)):
                     for target, sub_elt in zip(targets, elt.elts):
                         if isinstance(target, nodes.AssignName):
                             new_name = self._next_name(target.name)
                             mapping[target.name] = new_name
-                            target_assigns.append(self._make_assign(new_name, sub_elt))
+                            assert node.parent is not None
+                            assign = self._make_assign(new_name, sub_elt, node.parent)
+                            target_assigns.append(assign)
 
             unrolled.extend(target_assigns)
 
@@ -261,18 +267,18 @@ class WellDefinedLoopUnroller(AstroidTransformer):
 
         return unrolled
 
-    def _make_assign(self, name: str, value: Any) -> nodes.Assign:
-        assign = nodes.Assign(lineno=None, col_offset=None, parent=None, end_lineno=None, end_col_offset=None)
-        target = nodes.AssignName(name=name, parent=assign, lineno=None, col_offset=None, end_lineno=None, end_col_offset=None)
+    def _make_assign(self, name: str, value: Any, parent: nodes.NodeNG) -> nodes.Assign:
+        assign = build_assign(parent=parent)
+        target = build_assign_name(parent=assign, value=name)
 
         if isinstance(value, (tuple, list)):
-            val_node = nodes.Tuple(lineno=None, col_offset=None, parent=None, end_lineno=None, end_col_offset=None)
+            val_node = build_tuple(parent=assign)
             val_node.postinit(
                 elts=[
                     (
                         safe_deepcopy(v)
                         if isinstance(v, nodes.NodeNG)
-                        else nodes.Const(v, lineno=None, col_offset=None, parent=None)
+                        else build_const(parent=val_node, value=v)
                     )
                     for v in value
                 ]
@@ -281,7 +287,7 @@ class WellDefinedLoopUnroller(AstroidTransformer):
             val_node = (
                 safe_deepcopy(value)
                 if isinstance(value, nodes.NodeNG)
-                else nodes.Const(value, lineno=None, col_offset=None, parent=None)
+                else build_const(parent=assign, value=value)
             )
 
         assign.postinit(targets=[target], value=val_node, type_annotation=None)

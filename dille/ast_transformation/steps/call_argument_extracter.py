@@ -4,6 +4,7 @@ from typing import Tuple, Union, List
 from dille.ast_transformation.astroid_transformer import AstroidTransformer
 from dille.ast_transformation.util.trace_origin_decorator import link_new_nodes_to_origin, transfer_origin_details
 from dille.ast_transformation.util.safe_deepcopy import safe_deepcopy
+from dille.ast_transformation.util.node_factory import *
 
 
 class CallArgumentExtractor(AstroidTransformer):
@@ -51,7 +52,7 @@ class CallArgumentExtractor(AstroidTransformer):
         # Replace the original node in the parent's body
         if not hasattr(node_with_body, "body"):
             raise ValueError("Missing body field in parent node")
-        
+
         body = getattr(node_with_body, "body")
         if not isinstance(body, list):
             raise ValueError("Missing body field in parent node")
@@ -69,7 +70,7 @@ class CallArgumentExtractor(AstroidTransformer):
             transfer_origin_details(node, stmt, self.visit_statement)
 
         # The stub replaces the original call.
-        stub = nodes.EmptyNode(parent=node.parent)
+        stub = build_empty_node(node.parent)
         return stub
 
     def _extract_statements(
@@ -125,32 +126,33 @@ class CallArgumentExtractor(AstroidTransformer):
                 new_args.append(safe_deepcopy(arg))
             else:
                 new_name = self._next_name()
-                assigns.append(self._make_assign(new_name, safe_deepcopy(arg)))
-                new_args.append(
-                    nodes.Name(name=new_name, lineno=None, col_offset=None, parent=None, end_lineno=None, end_col_offset=None)
-                )
+                assert call.parent is not None
+                assert call.parent.parent is not None
+                assign = self._make_assign(new_name, safe_deepcopy(arg), call.parent.parent)
+                assigns.append(assign)
+                name = build_name(parent=call, value=new_name)
+                new_args.append(name)
 
         for kw in call.keywords:
             if isinstance(kw.value, nodes.Name):
                 new_keywords.append(safe_deepcopy(kw))
             else:
                 new_name = self._next_name()
-                assigns.append(self._make_assign(new_name, safe_deepcopy(kw.value)))
-                new_kw = nodes.Keyword(
-                    arg=kw.arg, lineno=None, col_offset=None, parent=None, end_lineno=None, end_col_offset=None
-                )
-                new_kw.postinit(
-                    value=nodes.Name(
-                        name=new_name, lineno=None, col_offset=None, parent=None, end_lineno=None, end_col_offset=None
-                    )
-                )
+                assert call.parent is not None
+                assert call.parent.parent is not None
+                assign = self._make_assign(new_name, safe_deepcopy(kw.value), call.parent.parent)
+                assigns.append(assign)
+                assert kw.arg is not None
+                new_kw = build_keyword(parent=call, arg=kw.arg)
+                name = build_name(parent=new_kw, value=new_name)
+                new_kw.postinit(value=name)
                 new_keywords.append(new_kw)
 
         return assigns, new_args, new_keywords
 
-    def _make_assign(self, name: str, value: nodes.NodeNG) -> nodes.Assign:
+    def _make_assign(self, name: str, value: nodes.NodeNG, parent: nodes.NodeNG) -> nodes.Assign:
         """Helper to create a standard assignment node."""
-        assign = nodes.Assign(lineno=None, col_offset=None, parent=None, end_lineno=None, end_col_offset=None)
-        target = nodes.AssignName(name=name, parent=assign, lineno=None, col_offset=None, end_lineno=None, end_col_offset=None)
+        assign = build_assign(parent=parent)
+        target = build_assign_name(parent=assign, value=name)
         assign.postinit(targets=[target], value=value, type_annotation=None)
         return assign

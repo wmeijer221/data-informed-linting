@@ -1,0 +1,83 @@
+from typing import Any, List, Tuple
+
+import astroid.nodes as nodes
+
+
+def build_tuple(parent: nodes.NodeNG) -> nodes.Tuple:
+    node = nodes.Tuple(parent=parent, lineno=None, col_offset=None, end_lineno=None, end_col_offset=None)
+    return node
+
+
+def build_dict(parent: nodes.NodeNG) -> nodes.Dict:
+    node = nodes.Dict(parent=parent, lineno=None, col_offset=None, end_lineno=None, end_col_offset=None)
+    return node
+
+
+def build_const(parent: nodes.NodeNG, value: Any) -> nodes.Const:
+    node = nodes.Const(value, parent=parent)
+    return node
+
+
+def build_empty_node(parent: nodes.NodeNG) -> nodes.EmptyNode:
+    node = nodes.EmptyNode(parent=parent)
+    return node
+
+
+def build_name(parent: nodes.NodeNG, value: str) -> nodes.Name:
+    node = nodes.Name(value, parent=parent, lineno=None, col_offset=None, end_lineno=None, end_col_offset=None)
+    return node
+
+
+def build_assign_name(parent: nodes.NodeNG, value: str) -> nodes.AssignName:
+    node = nodes.AssignName(
+        value, parent=parent, lineno=None, col_offset=None, end_lineno=None, end_col_offset=None
+    )
+    return node
+
+
+def build_assign(parent: nodes.NodeNG) -> nodes.Assign:
+    node = nodes.Assign(parent=parent, lineno=None, col_offset=None, end_lineno=None, end_col_offset=None)
+    return node
+
+
+def build_keyword(parent: nodes.NodeNG, arg: str) -> nodes.Keyword:
+    node = nodes.Keyword(
+        parent=parent, arg=arg, lineno=None, col_offset=None, end_lineno=None, end_col_offset=None
+    )
+    return node
+
+
+def build_import(parent: nodes.NodeNG, names: List[Tuple[str, str | None]]) -> nodes.Import:
+    node = nodes.Import(
+        names=names,
+        parent=parent,
+        lineno=None, col_offset=None, end_lineno=None, end_col_offset=None
+    )
+    return node
+
+
+def build_attribute(parent: nodes.NodeNG, attrname: str) -> nodes.Attribute:
+    node = nodes.Attribute(
+        attrname=attrname,
+        parent=parent,
+        lineno=None, col_offset=None, end_lineno=None, end_col_offset=None
+    )
+    return node
+
+
+def build_assign_attr(parent: nodes.NodeNG, attrname: str) -> nodes.AssignAttr:
+    node = nodes.AssignAttr(
+        attrname=attrname,
+        parent=parent,
+        lineno=None, col_offset=None, end_lineno=None, end_col_offset=None
+    )
+    return node
+
+
+def build_subscript(parent: nodes.NodeNG, ctx) -> nodes.Subscript:
+    node = nodes.Subscript(
+        ctx=ctx,
+        parent=parent,
+        lineno=None, col_offset=None, end_lineno=None, end_col_offset=None
+    )
+    return node

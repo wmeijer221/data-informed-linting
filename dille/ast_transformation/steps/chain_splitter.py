@@ -4,6 +4,7 @@ from typing import Optional, List, Union
 from dille.ast_transformation.astroid_transformer import AstroidTransformer
 from dille.ast_transformation.util.trace_origin_decorator import link_new_nodes_to_origin
 from dille.ast_transformation.util.safe_deepcopy import safe_deepcopy
+from dille.ast_transformation.util.node_factory import *
 
 
 class ChainSplitter(AstroidTransformer):
@@ -47,17 +48,16 @@ class ChainSplitter(AstroidTransformer):
         # The last assignment in the list contains the final expression.
         final_assign = chain_assigns.pop()
 
-        new_node = safe_deepcopy(node)
+        new_node = node
         new_node.value = final_assign.value
 
         output = [*chain_assigns, new_node]
 
         # Replace the original node in the parent's body
-        if hasattr(node.parent, "body") and isinstance(node.parent.body, list):
-            body = node.parent.body
+        if hasattr(node.parent, "body") and isinstance(body := getattr(node.parent, "body"), list):
             try:
                 idx = body.index(node)
-                body[idx : idx + 1] = output
+                body[idx: idx + 1] = output
                 for stmt in output:
                     stmt.parent = node.parent
                 return output[0]
@@ -76,7 +76,7 @@ class ChainSplitter(AstroidTransformer):
         curr_iter_node = node
 
         while curr_iter_node is not None:
-            node_copy = safe_deepcopy(curr_iter_node)
+            node_copy = curr_iter_node
             curr = previous = node_copy
 
             # Traverse down the chain
@@ -99,9 +99,8 @@ class ChainSplitter(AstroidTransformer):
             # Updates intermediate chains to use the "previous" assignment
             prev_chain_name = chain_name
             new_id = self._next_name()
-            chain_name = nodes.Name(
-                name=new_id, lineno=None, col_offset=None, parent=None, end_lineno=None, end_col_offset=None
-            )
+            assert node.parent is not None
+            chain_name = build_name(parent=node.parent, value=new_id)
 
             if isinstance(previous, nodes.Call):
                 # If the call's function was an attribute, we keep the attribute name
@@ -117,10 +116,8 @@ class ChainSplitter(AstroidTransformer):
 
             # Builds assignment.
             target_id = prev_chain_name.name if prev_chain_name is not None else self._next_name()
-            target = nodes.AssignName(
-                name=target_id, lineno=None, col_offset=None, parent=None, end_lineno=None, end_col_offset=None
-            )
-            new_assign = nodes.Assign(lineno=None, col_offset=None, parent=None, end_lineno=None, end_col_offset=None)
+            new_assign = build_assign(parent=node.parent)
+            target = build_assign_name(parent=new_assign, value=target_id)
             new_assign.postinit(targets=[target], value=node_copy, type_annotation=None)
             assigns.append(new_assign)
 
