@@ -49,8 +49,15 @@ class CallArgumentExtractor(AstroidTransformer):
             return node
 
         # Replace the original node in the parent's body
-        if not (hasattr(node_with_body, "body") and isinstance(body := getattr(node_with_body, "body"), list)):
+        if not hasattr(node_with_body, "body"):
             raise ValueError("Missing body field in parent node")
+        
+        body = getattr(node_with_body, "body")
+        if not isinstance(body, list):
+            raise ValueError("Missing body field in parent node")
+
+        if isinstance(node_with_body, nodes.If) and node not in body:
+            body = getattr(node_with_body, "orelse")
 
         start_idx = body.index(node)
         start_idx += 1

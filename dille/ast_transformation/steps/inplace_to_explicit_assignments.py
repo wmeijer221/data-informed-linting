@@ -63,7 +63,7 @@ class InplaceToExplicitAssignment(AstroidTransformer):
 
         # Create the assignment
         assignment = nodes.Assign(
-            parent=None,
+            parent=node.parent,
             lineno=call.lineno,
             col_offset=call.col_offset,
             end_lineno=call.end_lineno,
