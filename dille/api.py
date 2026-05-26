@@ -1,5 +1,6 @@
 import logging
 from typing import List, Optional, Dict
+import os
 
 from pylint.lint import PyLinter
 from pylint.reporters.json_reporter import JSONReporter
@@ -20,6 +21,10 @@ def analyze(
     """
     Run the dille linter on the specified files or directories.
     """
+
+    for path in paths:
+        if not os.path.exists(path):
+            raise FileNotFoundError(path)
 
     if verbose:
         logging.basicConfig(level=logging.DEBUG, force=True, format=LOG_FORMAT)

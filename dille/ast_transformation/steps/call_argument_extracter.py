@@ -62,7 +62,7 @@ class CallArgumentExtractor(AstroidTransformer):
             transfer_origin_details(node, stmt, self.visit_statement)
 
         # The stub replaces the original call.
-        stub = nodes.EmptyNode()
+        stub = nodes.EmptyNode(parent=node.parent)
         return stub
 
     def _extract_statements(
