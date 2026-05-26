@@ -103,6 +103,9 @@ class MLCodeTransformer:
         """Recursively applies transforms to the node and its children."""
         replaced_node = astroid.MANAGER.visit_transforms(node)
         for child in node.get_children():
+            # The parent node is not always set when updating the AST,
+            # while astroid does check this, so we set it here.
+            child.parent = node
             _ = self._apply_transforms_recursive(child)
         return replaced_node
 

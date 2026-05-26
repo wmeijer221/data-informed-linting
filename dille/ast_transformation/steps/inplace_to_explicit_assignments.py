@@ -25,14 +25,18 @@ class InplaceToExplicitAssignment(AstroidTransformer):
 
     def get_registrations(self):
         return [
-            (nodes.Call, self.rewrite_inplace_to_assignment),
+            (nodes.Expr, self.rewrite_inplace_to_assignment),
         ]
 
     @link_new_nodes_to_origin
-    def rewrite_inplace_to_assignment(self, node: nodes.Call) -> Union[nodes.Assign, nodes.Call]:
+    def rewrite_inplace_to_assignment(self, node: nodes.Expr) -> Union[nodes.Assign, nodes.Expr]:
+        if not isinstance(node.value, nodes.Call):
+            return node
+        call = node.value
+
         # Check if any of the configured inplace keys are present and set to True
         inplace_keyword: Optional[nodes.Keyword] = None
-        for kw in node.keywords:
+        for kw in call.keywords:
             if kw.arg in self._inplace_keys:
                 # We check if the value is truthy (usually True)
                 if isinstance(kw.value, nodes.Const) and kw.value.value is True:
@@ -43,27 +47,27 @@ class InplaceToExplicitAssignment(AstroidTransformer):
             return node
 
         # Ensure we are calling a method on an object (Attribute)
-        if not isinstance(node.func, nodes.Attribute):
+        if not isinstance(call.func, nodes.Attribute):
             # If it's just a function call like drop(df, inplace=True),
             # we don't know what to assign it back to without more context.
             return node
 
-        caller_node = node.func.expr
+        caller_node = call.func.expr
 
         # Create the assignment target based on the caller node
         target = self._create_assignment_target(caller_node)
 
         # Create a new call node without the inplace keyword
-        new_call = safe_deepcopy(node)
+        new_call: nodes.Call = safe_deepcopy(call) # type: ignore
         new_call.keywords = [kw for kw in new_call.keywords if kw.arg != inplace_keyword.arg]
 
         # Create the assignment
         assignment = nodes.Assign(
             parent=None,
-            lineno=node.lineno,
-            col_offset=node.col_offset,
-            end_lineno=node.end_lineno,
-            end_col_offset=node.end_col_offset,
+            lineno=call.lineno,
+            col_offset=call.col_offset,
+            end_lineno=call.end_lineno,
+            end_col_offset=call.end_col_offset,
         )
         # Note: In astroid, we often use postinit for complex nodes
         assignment.postinit(targets=[target], value=new_call, type_annotation=None)

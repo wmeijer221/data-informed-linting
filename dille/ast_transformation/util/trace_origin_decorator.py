@@ -44,20 +44,20 @@ def link_new_nodes_to_origin(func):
     """
 
     @wraps(func)
-    def wrapper(*args, **kwargs):
+    def _link_new_nodes_to_origin(*args, **kwargs):
         result = _set_origin_wrapper(func=func, is_nested=True, *args, **kwargs)
         return result
 
-    return wrapper
+    return _link_new_nodes_to_origin
 
 
 def non_recursive_trace_new_nodes(func):
     @wraps(func)
-    def wrapper(*args, **kwargs):
+    def _non_recursive_trace_new_nodes(*args, **kwargs):
         result = _set_origin_wrapper(func=func, is_nested=False, *args, **kwargs)
         return result
 
-    return wrapper
+    return _non_recursive_trace_new_nodes
 
 
 def transfer_origin_details(old_node: nodes.NodeNG, new_node: nodes.NodeNG, transform: Callable, is_nested: bool = True):
