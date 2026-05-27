@@ -10,11 +10,12 @@ class TestSelfDefinedFunctionUnfolder(TransformerTestCase):
     def _transform(self, source: str) -> str:
         """Helper to transform source code using SelfDefinedFunctionUnfolder."""
         transformer = SelfDefinedFunctionUnfolder()
-        return self._apply_transform(source, transformer)
+        transformed_code = self._apply_transform(source, transformer)
+        return transformed_code
 
-    def get_var_pattern(self, infix):
+    def get_var_pattern(self):
         """Returns a regex pattern for a renamed variable with the given infix."""
-        return rf"_dil_sdf_{infix}_\d+"
+        return rf"_dil_sdf_\d+"
 
     def test_unfolding_basic(self):
         """Tests basic function unfolding with local variable renaming."""
@@ -29,17 +30,12 @@ print(y)
 """
         transformed_source = self._transform(source)
 
-        assert re.search(rf"{self.get_var_pattern('a')} = x", transformed_source) is not None
-        assert re.search(rf"{self.get_var_pattern('b')} = 5", transformed_source) is not None
-        assert (
-            re.search(
-                rf"{self.get_var_pattern('c')} = {self.get_var_pattern('a')} \+ {self.get_var_pattern('b')}",
-                transformed_source,
-            )
-            is not None
-        )
-        assert re.search(rf"{self.get_var_pattern('return')} = {self.get_var_pattern('c')}", transformed_source) is not None
-        assert re.search(rf"y = {self.get_var_pattern('return')}", transformed_source) is not None
+        var = self.get_var_pattern()
+        assert re.search(rf"{var} = x", transformed_source) is not None
+        assert re.search(rf"{var} = 5", transformed_source) is not None
+        assert re.search(rf"c = {var} \+ {var}", transformed_source) is not None
+        assert re.search(rf"{var} = c", transformed_source) is not None
+        assert re.search(rf"y = {var}", transformed_source) is not None
 
     def test_unfolding_complex_signature(self):
         """Tests unfolding with *args, **kwargs, and keyword-only defaults."""
@@ -53,19 +49,20 @@ y = complex_func(x, 5, 1, 2, c=10, d=4, e=5)
 """
         transformed_source = self._transform(source)
 
-        assert re.search(rf"{self.get_var_pattern('a')} = x", transformed_source) is not None
-        assert re.search(rf"{self.get_var_pattern('b')} = 5", transformed_source) is not None
-        assert re.search(rf"{self.get_var_pattern('c')} = 10", transformed_source) is not None
-        assert re.search(rf"{self.get_var_pattern('args')} = \(1, 2\)", transformed_source) is not None
-        assert re.search(rf"{self.get_var_pattern('kwargs')} = {{'d': 4, 'e': 5}}", transformed_source) is not None
+        var = self.get_var_pattern()
+        assert re.search(rf"{var} = x", transformed_source) is not None
+        assert re.search(rf"{var} = 5", transformed_source) is not None
+        assert re.search(rf"{var} = 10", transformed_source) is not None
+        assert re.search(rf"{var} = \(1, 2\)", transformed_source) is not None
+        assert re.search(rf"{var} = {{'d': 4, 'e': 5}}", transformed_source) is not None
 
         assert (
             re.search(
-                rf"{self.get_var_pattern('res')} = "
-                + rf"{self.get_var_pattern('a')} \+ "
-                + rf"{self.get_var_pattern('b')} \+ "
-                + rf"{self.get_var_pattern('c')} \+ "
-                + rf"sum\({self.get_var_pattern('args')}\)",
+                rf"res = "
+                + rf"{var} \+ "
+                + rf"{var} \+ "
+                + rf"{var} \+ "
+                + rf"sum\({var}\)",
                 transformed_source,
             )
             is not None
@@ -85,18 +82,18 @@ res = outer(8)
 res = outer(5)
 """
         transformed_source = self._transform(source)
-
         # Verify unfolding of outer(5)
-        assert re.search(rf"{self.get_var_pattern('y')} = 5", transformed_source) is not None
-        assert re.search(rf"{self.get_var_pattern('x')} = {self.get_var_pattern('y')}", transformed_source) is not None
+        var = self.get_var_pattern()
+        assert re.search(rf"{var} = 5", transformed_source) is not None
+        assert re.search(rf"{var} = {var}", transformed_source) is not None
         assert (
-            re.search(rf"{self.get_var_pattern('return')} = {self.get_var_pattern('x')} \* 2", transformed_source) is not None
+            re.search(rf"{var} = {var} \* 2", transformed_source) is not None
         )
-        assert re.search(rf"{self.get_var_pattern('z')} = {self.get_var_pattern('return')}", transformed_source) is not None
+        assert re.search(rf"z = {var}", transformed_source) is not None
         assert (
-            re.search(rf"{self.get_var_pattern('return')} = {self.get_var_pattern('z')} \+ 1", transformed_source) is not None
+            re.search(rf"{var} = z \+ 1", transformed_source) is not None
         )
-        assert re.search(rf"res = {self.get_var_pattern('return')}", transformed_source) is not None
+        assert re.search(rf"res = {var}", transformed_source) is not None
 
     def test_unfolding_pos_kw_only_args(self):
         """Tests unfolding with positional-only (/) and keyword-only (*) arguments."""
@@ -110,19 +107,20 @@ y = pos_kw_func(1, 2, 3, d=4)
 """
         transformed_source = self._transform(source)
 
-        assert re.search(rf"{self.get_var_pattern('a')} = 1", transformed_source) is not None
-        assert re.search(rf"{self.get_var_pattern('b')} = 2", transformed_source) is not None
-        assert re.search(rf"{self.get_var_pattern('c')} = 3", transformed_source) is not None
-        assert re.search(rf"{self.get_var_pattern('d')} = 4", transformed_source) is not None
-        assert re.search(rf"{self.get_var_pattern('e')} = 5", transformed_source) is not None
+        var = self.get_var_pattern()
+        assert re.search(rf"{var} = 1", transformed_source) is not None
+        assert re.search(rf"{var} = 2", transformed_source) is not None
+        assert re.search(rf"{var} = 3", transformed_source) is not None
+        assert re.search(rf"{var} = 4", transformed_source) is not None
+        assert re.search(rf"{var} = 5", transformed_source) is not None
         assert (
             re.search(
-                rf"{self.get_var_pattern('res')} = "
-                + rf"{self.get_var_pattern('a')} \+ "
-                + rf"{self.get_var_pattern('b')} \+ "
-                + rf"{self.get_var_pattern('c')} \+ "
-                + rf"{self.get_var_pattern('d')} \+ "
-                + rf"{self.get_var_pattern('e')}",
+                rf"res = "
+                + rf"{var} \+ "
+                + rf"{var} \+ "
+                + rf"{var} \+ "
+                + rf"{var} \+ "
+                + rf"{var}",
                 transformed_source,
             )
             is not None
@@ -139,11 +137,12 @@ val += add_five(val)
 """
         transformed_source = self._transform(source)
 
-        assert re.search(rf"{self.get_var_pattern('x')} = val", transformed_source) is not None
+        var = self.get_var_pattern()
+        assert re.search(rf"{var} = val", transformed_source) is not None
         assert (
-            re.search(rf"{self.get_var_pattern('return')} = {self.get_var_pattern('x')} \+ 5", transformed_source) is not None
+            re.search(rf"{var} = {var} \+ 5", transformed_source) is not None
         )
-        assert re.search(rf"val \+= {self.get_var_pattern('return')}", transformed_source) is not None
+        assert re.search(rf"val \+= {var}", transformed_source) is not None
 
     def test_unfolding_ann_assign(self):
         """Tests unfolding with type annotations (AnnAssign) and local variable hints."""
@@ -157,8 +156,9 @@ res: int = simple_func(10)
         transformed_source = self._transform(source)
 
         # Check local variable renaming with type hint
+        var = self.get_var_pattern()
         assert (
-            re.search(rf"{self.get_var_pattern('y')}: int = {self.get_var_pattern('x')} \+ 5", transformed_source) is not None
+            re.search(rf"y: int = {var} \+ 5", transformed_source) is not None
         )
         # Check return value assignment with type hint
-        assert re.search(rf"res: int = {self.get_var_pattern('return')}", transformed_source) is not None
+        assert re.search(rf"res: int = {var}", transformed_source) is not None

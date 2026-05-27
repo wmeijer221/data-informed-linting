@@ -1,12 +1,15 @@
 import astroid.nodes as nodes
-from typing import Union
+from typing import Union, List, Optional, Dict
 
 from dille.ast_transformation.astroid_transformer import AstroidTransformer
-from dille.ast_transformation.util.safe_deepcopy import safe_deepcopy
+from dille.ast_transformation.util.safe_deepcopy import uncached_safe_deepcopy
 from dille.ast_transformation.util.trace_origin_decorator import link_new_nodes_to_origin
-from dille.ast_transformation.util.node_factory import *
+from dille.ast_transformation.util.node_factory import build_empty_node, build_name, build_assign, build_const, build_assign_name, build_dict, build_tuple
+from dille.ast_transformation.util.body import *
 
-_VARNAME_FORMAT = "_dil_sdf_{infix}_{counter}"
+_VARNAME_FORMAT = "_dil_sdf_{counter}"
+
+_FunctionArguments: TypeAlias = Dict[str, Optional[nodes.NodeNG | List[nodes.NodeNG] | Dict[str, nodes.NodeNG]]]
 
 
 class SelfDefinedFunctionUnfolder(AstroidTransformer):
@@ -15,35 +18,27 @@ class SelfDefinedFunctionUnfolder(AstroidTransformer):
     executed in-line rather than through a function call.
     """
 
-    def __init__(self, counter_start: int = 0):
-        self._self_defined_functions = dict()
-        self._counter = counter_start
-
-        # State for the custom visitor
-        self._current_name_mapping = dict()
-        self._current_root_element = None
+    def __init__(self):
+        self._name_counter: int = 0
+        self._self_defined_functions: Dict[str, nodes.FunctionDef] = dict()
+        self._processed_call_nodes: set[int] = set()
+        self._to_be_removed_assignments: set[int] = set()
 
     def get_registrations(self):
         """Registers callbacks for AST nodes that may contain function calls."""
         return [
-            (nodes.FunctionDef, self.visit_functiondef),
-            (nodes.Assign, self.visit_statement),
-            (nodes.AugAssign, self.visit_statement),
-            (nodes.AnnAssign, self.visit_statement),
-            (nodes.Expr, self.visit_statement),
+            (nodes.FunctionDef, self._collect_function_definition),
+            (nodes.Call, self._unfold_call_to_sdf),
+            (nodes.Assign, self._remove_assignmentlike_when_purged),
+            (nodes.AnnAssign, self._remove_assignmentlike_when_purged),
+            (nodes.AugAssign, self._remove_assignmentlike_when_purged),
+            (nodes.Expr, self._remove_assignmentlike_when_purged),
+            (nodes.With, self._remove_assignmentlike_when_purged),
         ]
 
-    def _next_name(self, infix):
-        """Generates a unique variable name to avoid collisions."""
-        name = _VARNAME_FORMAT.format(infix=infix, counter=self._counter)
-        self._counter += 1
-        return name
-
     @link_new_nodes_to_origin
-    def visit_functiondef(self, node: nodes.FunctionDef):
+    def _collect_function_definition(self, node: nodes.FunctionDef):
         """Stores self-defined functions for later inlining."""
-        # We safe_deepcopy the node to ensure we keep a pristine version of the function
-        # body that isn't modified by in-place tree transformations.
         self._self_defined_functions[node.name] = node
         # We replace FuncDef with EmptyNode in the module's body.
         # Note that `node.parent.body.remove(node)` does not work,
@@ -53,283 +48,234 @@ class SelfDefinedFunctionUnfolder(AstroidTransformer):
         empty_node = build_empty_node(node.parent)
         return empty_node
 
+    def _remove_assignmentlike_when_purged(self, node: AssignmentLike):
+        """
+        Purges statements from the body if their call_arguments were extracted.
+        if we don't do this, the statement will be added twice: before and after
+        the created variable assignments.
+        """
+        if id(node) in self._to_be_removed_assignments:
+            assert node.parent is not None
+            stub = build_empty_node(parent=node.parent)
+            self._to_be_removed_assignments.remove(id(node))
+            return stub
+        else:
+            return node
+
     @link_new_nodes_to_origin
-    def visit_statement(self, node: Union[nodes.Assign, nodes.AugAssign, nodes.AnnAssign, nodes.Expr]):
+    def _unfold_call_to_sdf(self, node: nodes.Call):
         """Unfolds self-defined function calls and replaces the node in the parent's body."""
-        if not (
-            isinstance(node.value, nodes.Call)
-            and isinstance(node.value.func, nodes.Name)
-            and node.value.func.name in self._self_defined_functions
-        ):
+
+        # If we dealt with it before, we ignore it to not process it twice.
+        if id(node) in self._processed_call_nodes:
             return node
 
-        func = self._self_defined_functions[node.value.func.name]
-        unfolded = self._unfold_function(node.value, func, node)
+        # If the function is not self-defined, we don't care.
+        if not isinstance(node.func, nodes.Name) or node.func.name not in self._self_defined_functions:
+            return node
 
-        # After unfolding, we must apply the current mapping context (if any)
-        # to the unfolded nodes to ensure names from the caller's scope are renamed.
-        unfolded = self._visit_node(unfolded)
+        # Constructs call argument mapping
+        sdf_template = self._self_defined_functions[node.func.name]
+        call_arguments = self._get_default_arguments(sdf_template)
+        self._apply_specified_arguments(call_arguments, sdf_template, node)
 
-        if hasattr(node.parent, "body"):
-            body = node.parent.body
-            try:
-                idx = body.index(node)
-                # Replace the original node with the unfolded statements
-                body[idx: idx + 1] = unfolded
-                for child in unfolded:
-                    child.parent = node.parent
-                return unfolded[0]
-            except ValueError:
-                pass
+        # Creates corresponding assignments.
+        node_with_body, statement_root = get_body_and_root_statement(node)
+        mapping_to_new_assignments = self._create_assignments(call_arguments, node_with_body)
+
+        # Unpacks the function body, and creates a variable for the returned value.
+        unfolded_function_body, return_variable_name = self._unfold_sdf(
+            mapping_to_new_assignments, node_with_body, sdf_template)
+
+        assert isinstance(node.parent, AssignmentLike)
+        call_replacement = build_name(parent=node.parent, value=return_variable_name)
+        node.parent.value = call_replacement
+
+        # Injects the new statements into the encapsulating body,
+        # including the current call node, as it needs to be added
+        # at the end of the new statements.
+        new_statements = [
+            *mapping_to_new_assignments.values(),
+            *unfolded_function_body,
+            node.parent
+        ]
+        inject_into_body(node_with_body, statement_root, new_statements)
+
+        self._processed_call_nodes.add(id(node))
+        self._to_be_removed_assignments.add(id(node.parent))
         return node
 
-    def _get_kwargs_and_defaults(self, func: nodes.FunctionDef):
-        """Extracts default values for function arguments."""
-        arg_defaults = dict()
-        args = func.args
+    def _get_default_arguments(self, func: nodes.FunctionDef) -> _FunctionArguments:
+        """Helper method to extract default arguments from the function definition."""
+        default_arguments: _FunctionArguments = {arg: None for arg in func.argnames()}
+        arguments = func.args
 
-        pos_and_normal_args = list()
-        if getattr(args, "posonlyargs", None):
-            pos_and_normal_args.extend(args.posonlyargs)
-        if args.args:
-            pos_and_normal_args.extend(args.args)
+        # If there are specified positional arguments and
+        # positional defaults, we update them.
+        if arguments.defaults is not None:
+            # We collect all the positional arguments; posonly args
+            # always come first.
+            positional_args = list()
+            if arguments.posonlyargs is not None:
+                positional_args.extend(arguments.posonlyargs)
+            if arguments.args is not None:
+                positional_args.extend(arguments.args)
+            # The defaults are the last n elements of the positional arguments.
+            defaults_offset = len(positional_args) - len(arguments.defaults)
+            for arg, default in zip(positional_args[defaults_offset:], arguments.defaults):
+                default_arguments[arg.name] = default
 
-        num_args = len(pos_and_normal_args)
-        num_defaults = len(args.defaults) if args.defaults else 0
-        pad_len = num_args - num_defaults
+        # Updates the keyword only arguments.
+        if arguments.kw_defaults is not None and arguments.kwonlyargs is not None:
+            for arg, default in zip(arguments.kwonlyargs, arguments.kw_defaults):
+                default_arguments[arg.name] = default
 
-        if pos_and_normal_args:
-            for i, arg in enumerate(pos_and_normal_args):
-                if i >= pad_len:
-                    default_idx = i - pad_len
-                    arg_defaults[arg.name] = safe_deepcopy(args.defaults[default_idx])
-                else:
-                    arg_defaults[arg.name] = None
+        # Adds entries for vararg and kwarg.
+        if arguments.vararg_node is not None:
+            default_arguments[arguments.vararg_node.name] = None
 
-        if args.kwonlyargs:
-            for i, arg in enumerate(args.kwonlyargs):
-                if args.kw_defaults and args.kw_defaults[i] is not None:
-                    arg_defaults[arg.name] = safe_deepcopy(args.kw_defaults[i])
-                else:
-                    arg_defaults[arg.name] = None
+        if arguments.kwarg_node is not None:
+            default_arguments[arguments.kwarg_node.name] = None
 
-        return arg_defaults
+        return default_arguments
 
-    def _get_kwargs_and_specified(self, call: nodes.Call, func: nodes.FunctionDef):
-        """Matches provided call arguments against the function signature."""
-        args = func.args
+    def _apply_specified_arguments(self, default_arguments: _FunctionArguments, func: nodes.FunctionDef, call: nodes.Call):
+        arguments = func.args
 
-        pos_and_normal_args = list()
-        if getattr(args, "posonlyargs", None):
-            pos_and_normal_args.extend(args.posonlyargs)
-        if args.args:
-            pos_and_normal_args.extend(args.args)
+        # We grab all the positional arguments.
+        posarg_names: List[nodes.AssignName] = list()
+        if arguments.posonlyargs is not None:
+            posarg_names.extend(arguments.posonlyargs)
+        if arguments.args is not None:
+            posarg_names.extend(arguments.args)
+        # The first N arguments, correspond to non-varargs entries.
+        args_offset = len(posarg_names)
+        args = call.args[:args_offset]
+        # Sets the known positional arguments.
+        for arg_name, arg in zip(posarg_names, args):
+            default_arguments[arg_name.name] = arg
+        # Sets the varargs
+        if isinstance(arguments.vararg_node, nodes.AssignName):
+            default_arguments[arguments.vararg_node.name] = call.args[args_offset:]
 
-        all_arg_names = list()
-        all_arg_names.extend(a.name for a in pos_and_normal_args)
-        if args.kwonlyargs:
-            all_arg_names.extend(a.name for a in args.kwonlyargs)
-
-        specified_args = {name: None for name in all_arg_names}
+        # We set the keyword arguments.
         kwargs = dict()
+        for keyword in call.keywords:
+            if keyword.arg in default_arguments:
+                default_arguments[keyword.arg] = keyword.value
+            else:
+                kwargs[keyword.arg] = keyword.value
+        # We set the kwargs
+        if arguments.kwarg_node is not None:
+            default_arguments[arguments.kwarg_node.name] = kwargs
 
-        if call.keywords:
-            # Apply explicit keyword arguments
-            for keyword in call.keywords:
-                val_copy = safe_deepcopy(keyword.value)
-                if keyword.arg in specified_args:
-                    specified_args[keyword.arg] = val_copy
-                else:
-                    kwargs[keyword.arg] = val_copy
-
-        if call.args:
-            # Apply positional arguments
-            for i, argument in enumerate(call.args):
-                if i < len(pos_and_normal_args):
-                    specified_args[pos_and_normal_args[i].name] = safe_deepcopy(argument)
-
-        varargs = list()
-        # Extract remaining varargs
-        if call.args and len(call.args) > len(pos_and_normal_args):
-            varargs = call.args[len(pos_and_normal_args):]
-
-        return specified_args, varargs, kwargs
-
-    def _unfold_function(self, call: nodes.Call, func: nodes.FunctionDef, root_element: nodes.NodeNG):
-        """Unrolls function calls by creating variable assignments and inlining the body."""
-        # Merge defaults and specified arguments
-        specified = self._get_kwargs_and_defaults(func)
-        actually_specified, varargs, kwargs = self._get_kwargs_and_specified(call, func)
-        for arg, value in actually_specified.items():
-            if value is not None:
-                specified[arg] = value
-
-        # Create explicit assignment nodes for each argument
-        assigns = list()
-        new_names = list()
-        for arg, value in specified.items():
-            new_name = self._next_name(infix=arg)
-            assert root_element.parent is not None
-            assigns.append(make_assign(new_name, value, root_element.parent))
-            new_names.append(new_name)
-
-        # Assign varargs to a tuple
-        if varargs and func.args.vararg:
-            vararg_name = self._next_name(infix=func.args.vararg)
-            assert root_element.parent is not None
-            tup = build_tuple(parent=root_element.parent)
-            tup.postinit(elts=varargs)
-            assigns.append(make_assign(vararg_name, tup, root_element.parent))
-            new_names.append(vararg_name)
-
-        # Assign kwargs to a dict
-        if kwargs and func.args.kwarg:
-            kwarg_name = self._next_name(infix=func.args.kwarg)
-            assert root_element.parent is not None
-            dict_node = build_dict(parent=root_element.parent)
-            dict_node.postinit(items=[(build_const(parent=dict_node, value=k), v) for k, v in kwargs.items()])
-            assigns.append(make_assign(kwarg_name, dict_node, root_element.parent))
-            new_names.append(kwarg_name)
-
-        # Build old-to-new variable name mapping
-        old_names = list(specified.keys())
-        if varargs and func.args.vararg:
-            old_names.append(func.args.vararg)
-        if kwargs and func.args.kwarg:
-            old_names.append(func.args.kwarg)
-
-        name_mapping = dict(zip(old_names, new_names))
-
-        # Also map any local variables assigned in the function to unique names.
-        # We use func.locals to find all names defined in this function scope.
-        for name in func.locals.keys():
-            if name not in name_mapping:
-                name_mapping[name] = self._next_name(infix=name)
-
-        # Save old visitor state and apply new mapping context
-        old_mapping = self._current_name_mapping
-        old_root = self._current_root_element
-
-        self._current_name_mapping = name_mapping
-        self._current_root_element = root_element
-
-        # Traverse the function body using the active mappings
-        all_rewritten = list()
-        try:
-            for part in func.body:
-                part_copy = safe_deepcopy(part)
-                rewritten_parts = self._visit_node(part_copy)
-                if isinstance(rewritten_parts, list):
-                    all_rewritten.extend(rewritten_parts)
-                elif rewritten_parts is not None:
-                    all_rewritten.append(rewritten_parts)
-        finally:
-            # Restore state
-            self._current_name_mapping = old_mapping
-            self._current_root_element = old_root
-
-        # Restore state
-        self._current_name_mapping = old_mapping
-        self._current_root_element = old_root
-
-        # Return the argument assignments followed by the unrolled body
-        # (Recursive calls are already handled by _visit_node)
-        return assigns + all_rewritten
-
-    def _visit_node(self, node):
-        """Custom visitor for walking through the body and applying transformations."""
-        if node is None:
-            return None
-
-        # Handle lists of nodes (e.g., node.body)
-        if isinstance(node, list):
-            new_list = list()
-            for item in node:
-                res = self._visit_node(item)
-                # Flatten nodes if multiple were returned
-                if isinstance(res, list):
-                    new_list.extend(res)
-                elif res is not None:
-                    new_list.append(res)
-            return new_list
-
-        # Ignore primitives (str, int)
-        if not isinstance(node, nodes.NodeNG):
-            return node
-
-        # Dispatch specific visitor method
-        method_name = f"_visit_{node.__class__.__name__}"
-        if hasattr(self, method_name):
-            return getattr(self, method_name)(node)
-
-        # Recursively walk astroid fields
-        astroid_fields = getattr(node, "_astroid_fields", ())
-        other_fields = getattr(node, "_other_fields", ())
-
-        for field in astroid_fields + other_fields:
-            value = getattr(node, field, None)
-
+    def _create_assignments(self, call_arguments: _FunctionArguments, node_with_body: NodeWithBody) -> Dict[str, nodes.Assign]:
+        new_assignments = dict()
+        args_key: Optional[str] = None
+        kwargs_key: Optional[str] = None
+        for key, value in call_arguments.items():
+            # We skip these for now to handle them separately.
             if isinstance(value, list):
-                new_val = list()
-                for child in value:
-                    res = self._visit_node(child)
-                    if isinstance(res, list):
-                        new_val.extend(res)
-                    elif res is not None:
-                        new_val.append(res)
-                setattr(node, field, new_val)
+                args_key = key
+                continue
+            elif isinstance(value, dict):
+                kwargs_key = key
+                continue
+            # We construct assignments for the rest.
+            new_name = self._next_name()
+            new_arg_assignment = build_assign(parent=node_with_body)
+            if value is None:
+                value = build_const(parent=new_arg_assignment, value=None)
+            new_arg_assign_name = build_assign_name(parent=new_arg_assignment, value=new_name)
+            new_arg_assignment.postinit(targets=[new_arg_assign_name], value=value, type_annotation=None)
+            value.parent = new_arg_assignment
+            new_assignments[key] = new_arg_assignment
 
-            elif isinstance(value, nodes.NodeNG):
-                res = self._visit_node(value)
-                if isinstance(res, list):
-                    setattr(node, field, res[0] if res else None)
-                else:
-                    setattr(node, field, res)
+        # Add the assignment for the args entry.
+        if args_key is not None:
+            new_args_name = self._next_name()
+            new_args_assignment = build_assign(parent=node_with_body)
+            new_args_assign_name = build_assign_name(parent=new_args_assignment, value=new_args_name)
+            args_value = build_tuple(parent=new_args_assignment)
+            elts: List[nodes.NodeNG] = call_arguments[args_key]  # type: ignore
+            args_value.postinit(elts=elts)  # type: ignore
+            new_args_assignment.postinit(targets=[new_args_assign_name], value=args_value, type_annotation=None)
+            new_assignments[args_key] = new_args_assignment
 
-        return node
+        # Add the assignment for the kwargs entry
+        if kwargs_key is not None:
+            new_kwargs_name = self._next_name()
+            new_kwargs_assignment = build_assign(parent=node_with_body)
+            new_kwargs_assign_name = build_assign_name(parent=new_kwargs_assignment, value=new_kwargs_name)
+            kwargs_value = build_dict(parent=new_kwargs_assignment)
+            kw_items = [
+                (
+                    build_const(parent=kwargs_value, value=key),
+                    value
+                )
+                for key, value in call_arguments[kwargs_key].items()  # type: ignore
+            ]
+            kwargs_value.postinit(items=kw_items)  # type: ignore
+            new_kwargs_assignment.postinit(targets=[new_kwargs_assign_name], value=kwargs_value, type_annotation=None)
+            new_assignments[kwargs_key] = new_kwargs_assignment
 
-    def _visit_Name(self, node: nodes.Name):
-        """Renames variable usages based on the mapping."""
-        if node.name in self._current_name_mapping:
-            new_name = self._current_name_mapping[node.name]
-            # Replace the name but keep the context
-            assert node.parent is not None
-            name = build_name(parent=node.parent, value=new_name)
-            return name
-        return node
+        return new_assignments
 
-    def _visit_AssignName(self, node: nodes.AssignName):
-        """Renames variable assignments based on the mapping."""
-        if node.name in self._current_name_mapping:
-            new_name = self._current_name_mapping[node.name]
-            assert node.parent is not None
-            assign_name = build_assign_name(parent=node.parent, value=new_name)
-            return assign_name
-        return node
+    def _unfold_sdf(self, mapping_to_new_assignments: Dict[str, nodes.Assign], node_with_body: NodeWithBody, func: nodes.FunctionDef) -> Tuple[List[nodes.NodeNG], str]:
+        # This must be uncached, as otherwise multiple calls to the
+        # same SDF will return the same body, which we'll end up manipulating.
+        func_copy = uncached_safe_deepcopy(func)  # type: ignore
 
-    def _visit_Return(self, node: nodes.Return):
-        """Rewrites a return statement into a local assignment and emits the updated parent statement."""
-        method_name = self._next_name("return")
+        for node in func_copy.body:
+            node.parent = node_with_body
 
-        assert self._current_root_element is not None
-        assert self._current_root_element.parent is not None
-        assign = build_assign(parent=self._current_root_element.parent)
-        target = build_assign_name(parent=assign, value=method_name)
-        val_copy = self._visit_node(node.value) if node.value else build_const(parent=assign, value=None)
-        assign.postinit(targets=[target], value=val_copy, type_annotation=None)
+        # Creates a task list with nodes to visit and works on it.
+        todo_list: set[nodes.NodeNG] = set()
+        todo_list.add(func_copy)
 
-        self._current_root_element.value = build_name(parent=self._current_root_element, value=method_name)
+        # TODO: We _might_ want to consider replacing function-local
+        # variables as well... Alternatively, we might be able to get
+        # away without replacing ANY variable names as well...
+        while len(todo_list) > 0:
+            current = todo_list.pop()
+            # Add new tasks.
+            todo_list.update(current.get_children())
+            # Updates names if relevant.
+            if isinstance(current, Union[nodes.Name, nodes.AssignName]) and current.name in mapping_to_new_assignments:
+                new_name_node = mapping_to_new_assignments[current.name].targets
+                assert len(new_name_node) == 1
+                new_name_node = new_name_node[0]
+                assert isinstance(new_name_node, nodes.AssignName)
+                # We can simply change the name as we copied the funcdef.
+                current.name = new_name_node.name
 
-        return [assign, self._current_root_element]
+        # We reconstruct the return statement if it exists,
+        # or build one if it doesn't.
+        new_return_name = self._next_name()
+        new_return_assignment = build_assign(parent=node_with_body)
+        new_return_assign_name = build_assign_name(parent=new_return_assignment, value=new_return_name)
+        return_value = None
+        if len(func_copy.body) > 0:
+            return_statement = func_copy.body[-1]
+            if isinstance(return_statement, nodes.Return):
+                return_value = return_statement.value
+        has_return_value = return_value is not None
+        if not has_return_value:
+            return_value = build_const(parent=new_return_assignment, value=None)
 
-    def _visit_FunctionDef(self, node: nodes.FunctionDef):
-        return node
+        new_return_assignment.postinit(targets=[new_return_assign_name], value=return_value, type_annotation=None)
+        return_value.parent = new_return_assignment
 
+        if has_return_value:
+            func_copy.body[-1] = new_return_assignment
+        else:
+            func_copy.body.append(new_return_assignment)
 
-def make_assign(target_name: str, value_node: nodes.NodeNG, parent: nodes.NodeNG) -> nodes.Assign:
-    assign = build_assign(parent=parent)
-    target = build_assign_name(parent=assign, value=target_name)
-    if value_node is None:
-        value_node = build_const(parent=assign, value=None)
-    assign.postinit(targets=[target], value=value_node, type_annotation=None)
-    return assign
+        new_body = func_copy.body
+        return new_body, new_return_name
+
+    def _next_name(self) -> str:
+        """Generates a unique variable name to avoid collisions."""
+        name = _VARNAME_FORMAT.format(counter=self._name_counter)
+        self._name_counter += 1
+        return name

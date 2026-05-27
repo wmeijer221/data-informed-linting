@@ -1,14 +1,26 @@
 from copy import deepcopy
-from typing import Dict
+from typing import Dict, TypeVar
 from functools import lru_cache
 
 from dille.ast_transformation.util.trace_origin_decorator import has_origin, get_origin
 
 from astroid.nodes import NodeNG
 
+TNodeNG = TypeVar("TNodeNG", bound=NodeNG)
+
 
 @lru_cache
-def safe_deepcopy(node: NodeNG) -> NodeNG:
+def safe_deepcopy(node: TNodeNG) -> TNodeNG:
+    """
+    Utility method that performs a copy one NodeNG
+    without causing an infinite recursion problem.
+    Results are cached.
+    """
+    node_copy = uncached_safe_deepcopy(node)
+    return node_copy
+
+
+def uncached_safe_deepcopy(node: TNodeNG) -> TNodeNG:
     """
     Utility method that performs a copy one NodeNG
     without causing an infinite recursion problem.

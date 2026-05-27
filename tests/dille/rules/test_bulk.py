@@ -28,7 +28,7 @@ class _BulkExecutor(DilleCheckerTestCase):
         """Scan all functions in this module to collect unique load_data_based_script_as_ast calls."""
 
         collected_args = set()
-        path = Path(r"tests/dille/rules")
+        path = Path(r"tests/dille/rules/test_individual_rules")
         reader = DirectoryReader(path)
         for file_path in reader.load():
             with open(file_path, "r") as py_path:

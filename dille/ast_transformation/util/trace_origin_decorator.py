@@ -11,7 +11,8 @@ from dataclasses import dataclass
 
 import astroid.nodes as nodes
 
-_NODE_TRACE_KEY = "__dille_ast_node_origin"
+
+_NODE_ORIGINS: dict[int, "OriginDetails"] = dict()
 
 
 @dataclass(frozen=True)
@@ -21,19 +22,19 @@ class OriginDetails:
 
 
 def has_origin(node: nodes.NodeNG) -> bool:
-    _has_trace = hasattr(node, _NODE_TRACE_KEY)
+    _has_trace = id(node) in _NODE_ORIGINS
     return _has_trace
 
 
 def get_origin(node: nodes.NodeNG) -> OriginDetails:
-    if not has_origin:
+    if not has_origin(node):
         raise ValueError("Requesting trace for node that doesn't have one.")
-    details = getattr(node, _NODE_TRACE_KEY)
+    details = _NODE_ORIGINS[id(node)]
     return details
 
 
 def set_origin(node: nodes.NodeNG, details: OriginDetails):
-    setattr(node, _NODE_TRACE_KEY, details)
+    _NODE_ORIGINS[id(node)] = details
 
 
 def link_new_nodes_to_origin(func):
@@ -51,13 +52,13 @@ def link_new_nodes_to_origin(func):
     return _link_new_nodes_to_origin
 
 
-def non_recursive_trace_new_nodes(func):
+def non_recursive_link_new_nodes_to_origin(func):
     @wraps(func)
-    def _non_recursive_trace_new_nodes(*args, **kwargs):
+    def _non_recursive_link_new_nodes_to_origin(*args, **kwargs):
         result = _set_origin_wrapper(func=func, is_nested=False, *args, **kwargs)
         return result
 
-    return _non_recursive_trace_new_nodes
+    return _non_recursive_link_new_nodes_to_origin
 
 
 def transfer_origin_details(old_node: nodes.NodeNG, new_node: nodes.NodeNG, transform: Callable, is_nested: bool = True):
@@ -66,12 +67,12 @@ def transfer_origin_details(old_node: nodes.NodeNG, new_node: nodes.NodeNG, tran
     _set_origin(transform_class, origin_details, is_nested, new_node)
 
 
-def _set_origin_wrapper(*args, func, is_nested: bool, **kwargs):
+def _set_origin_wrapper(*args, func: Callable, is_nested: bool, **kwargs):
     assert "node" in kwargs, 'Missing "node" argument.'
+    new_nodes = func(*args, **kwargs)
     node = kwargs["node"]
     func_class = _get_transform_name(func)
     root_details = _get_origin_details(node, func_class)
-    new_nodes = func(*args, **kwargs)
     _set_origin(func_class, root_details, is_nested, new_nodes)
     return new_nodes
 

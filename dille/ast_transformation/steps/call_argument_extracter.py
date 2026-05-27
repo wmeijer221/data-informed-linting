@@ -1,10 +1,11 @@
+from typing import List
+
 import astroid.nodes as nodes
-from typing import Tuple, Union, List
 
 from dille.ast_transformation.astroid_transformer import AstroidTransformer
-from dille.ast_transformation.util.trace_origin_decorator import link_new_nodes_to_origin, transfer_origin_details
-from dille.ast_transformation.util.safe_deepcopy import safe_deepcopy
-from dille.ast_transformation.util.node_factory import *
+from dille.ast_transformation.util.trace_origin_decorator import link_new_nodes_to_origin
+from dille.ast_transformation.util.node_factory import build_name, build_assign, build_assign_name, build_empty_node
+from dille.ast_transformation.util.body import NodeWithBody, inject_into_body, get_body_and_root_statement
 
 
 class CallArgumentExtractor(AstroidTransformer):
@@ -20,138 +21,121 @@ class CallArgumentExtractor(AstroidTransformer):
     """
 
     def __init__(self):
-        self._counter = 0
+        self._name_counter: int = 0
+        self._processed_call_nodes: set[int] = set()
+        self._affected_nodes_with_bodies: set[int] = set()
+        self._root_node_to_new_statements_mapping: dict[int, list[nodes.NodeNG]] = dict()
 
     def get_registrations(self):
         """Registers callbacks for AST nodes that may contain function calls."""
-        return [
-            (nodes.Assign, self.visit_statement),
-            (nodes.AnnAssign, self.visit_statement),
-            (nodes.AugAssign, self.visit_statement),
-            (nodes.Expr, self.visit_statement),
+        registrations: List = [
+            (nodes.Call, self._extract_call_arguments),
         ]
+        for ele in [
+            nodes.Module,
+            nodes.FunctionDef,
+            nodes.ClassDef,
+            nodes.If,
+            nodes.For,
+            nodes.While,
+            nodes.Try,
+            nodes.TryStar,
+            nodes.With,
+        ]:
+            registrations.append((ele, self._inject_created_statements))
+        return registrations
+
+    def _inject_created_statements(self, node: NodeWithBody):
+        """
+        Purges statements from the body if their call_arguments were extracted.
+        if we don't do this, the statement will be added twice: before and after
+        the created variable assignments.
+        """
+
+        node_id = id(node)
+        if node_id not in self._affected_nodes_with_bodies:
+            return node
+
+        for root_id in self._root_node_to_new_statements_mapping.keys():
+            root_index = None
+            for idx, element, in enumerate(node.body):
+                if id(element) == root_id:
+                    root_index = idx
+                    break
+            # If we didnt' find it, it must be of another body.
+            if root_index is None:
+                continue
+            # Adds the relevant nodes.
+            root_node = node.body[root_index]
+            statements = self._root_node_to_new_statements_mapping[root_id]
+            # Adds the node again, as we need to run it AFTER
+            # all the new statements.
+            statements.append(root_node)
+            inject_into_body(node, root_node, statements)
+            # Purges the original node as it's added at the end as well.
+            node.body[idx] = build_empty_node(parent=node)
+            # Bookkeeping, so we don't add them twice.
+            self._root_node_to_new_statements_mapping[root_id].clear()
+
+        return node
+
+    @link_new_nodes_to_origin
+    def _extract_call_arguments(self, node: nodes.Call):
+        """Extracts arguments from function calls and replaces the node in the parent's body."""
+
+        if id(node) in self._processed_call_nodes:
+            return node
+
+        node_with_body, statement_root = get_body_and_root_statement(node)
+
+        # Builds new statements.
+        new_statements = self._extract_statements(node, node_with_body)
+
+        # Adds the new statements to the list of to-be-added statements,
+        # which are added when the entire body is dealt with.
+        root_id = id(statement_root)
+        if root_id not in self._root_node_to_new_statements_mapping:
+            self._root_node_to_new_statements_mapping[root_id] = list()
+        self._root_node_to_new_statements_mapping[root_id].extend(new_statements)
+
+        self._affected_nodes_with_bodies.add(id(node_with_body))
+        self._processed_call_nodes.add(id(node))
+        return node
+
+    def _extract_statements(self, call: nodes.Call, node_with_body: NodeWithBody) -> List[nodes.NodeNG]:
+        new_assignments = list()
+
+        # Updates the positional arguments.
+        for arg_idx, original_arg in enumerate(call.args):
+            # If it's already a name, so there's no need to extract it.
+            if not isinstance(original_arg, nodes.Name):
+                new_arg_name, new_arg_assignment = self._build_assignment(call, node_with_body, original_arg)
+                call.args[arg_idx] = new_arg_name
+                new_assignments.append(new_arg_assignment)
+
+        # Updates the keyword arguments.
+        for keyword in call.keywords:
+            if not isinstance(keyword.value, nodes.Name):
+                original_arg = keyword.value
+                new_arg_name, new_kwarg_assignment = self._build_assignment(call, node_with_body, original_arg)
+                keyword.value = new_arg_name
+                new_arg_name.parent = keyword
+                new_assignments.append(new_kwarg_assignment)
+
+        return new_assignments
+
+    def _build_assignment(self, arg_parent: nodes.Call, node_with_body: NodeWithBody, original_arg: nodes.NodeNG):
+        """Factory helper method for building the assignment of an argument to a named variable."""
+        new_name = self._next_name()
+        new_arg_name = build_name(parent=arg_parent, value=new_name)
+        new_arg_assignment = build_assign(parent=node_with_body)
+        new_arg_assign_name = build_assign_name(parent=new_arg_assignment, value=new_name)
+        new_arg_assignment.postinit(targets=[new_arg_assign_name], value=original_arg, type_annotation=None)
+        original_arg.parent = new_arg_assignment
+        return new_arg_name, new_arg_assignment
 
     def _next_name(self) -> str:
         """Generates a unique variable name to avoid collisions."""
-        name = f"_dil_cae_{self._counter}"
-        self._counter += 1
+        name = f"_dil_cae_{self._name_counter}"
+        self._name_counter += 1
         return name
-
-    @link_new_nodes_to_origin
-    def visit_statement(self, node: Union[nodes.Assign, nodes.AnnAssign, nodes.AugAssign, nodes.Expr]):
-        """Extracts arguments from function calls and replaces the node in the parent's body."""
-
-        assert node.parent is not None
-        node_with_body = node.parent
-
-        all_stmts, success = self._extract_statements(node, node_with_body)
-
-        if not success:
-            return node
-
-        # Replace the original node in the parent's body
-        if not hasattr(node_with_body, "body"):
-            raise ValueError("Missing body field in parent node")
-
-        body = getattr(node_with_body, "body")
-        if not isinstance(body, list):
-            raise ValueError("Missing body field in parent node")
-
-        if isinstance(node_with_body, nodes.If) and node not in body:
-            body = getattr(node_with_body, "orelse")
-
-        start_idx = body.index(node)
-        start_idx += 1
-        for idx, stmt in enumerate(all_stmts, start=start_idx):
-            body.insert(idx, stmt)
-            stmt.parent = node_with_body
-            # The trace is set separately as it is directly
-            # directly injected into the parent's body.
-            transfer_origin_details(node, stmt, self.visit_statement)
-
-        # The stub replaces the original call.
-        stub = build_empty_node(node.parent)
-        return stub
-
-    def _extract_statements(
-        self, node: Union[nodes.Assign, nodes.AnnAssign, nodes.AugAssign, nodes.Expr], stmt_parent: nodes.NodeNG
-    ) -> Tuple[List[nodes.Assign], bool]:
-        # TODO: We should probably implement something like the following; feels like an edge-case though.
-        # while (isinstance(node_with_body, Union[nodes.Assign, nodes.AnnAssign, nodes.AugAssign, nodes.Expr])):
-        #     node_with_body = node_with_body.parent
-        # assert node_with_body is not None
-
-        if not (hasattr(node, "value") and isinstance(node.value, nodes.Call)):
-            return node, False
-
-        call = node.value
-        # Extract arguments and keywords that are not already names
-        assigns, new_args, new_keywords = self._extract_args(call)
-
-        if not assigns:
-            return node, False
-
-        # Recursively process the new assignments to handle nested calls
-        all_stmts = list()
-        for assign in assigns:
-            assign.parent = stmt_parent
-            res, _ = self._extract_statements(node=assign, stmt_parent=stmt_parent)
-            if isinstance(res, list):
-                all_stmts.extend(res)
-            elif res is not None:
-                all_stmts.append(res)
-
-        # Create a new version of the original statement with the simplified call
-        new_node = safe_deepcopy(node)
-        new_call = safe_deepcopy(call)
-
-        # Update call arguments and keywords
-        new_call.postinit(func=safe_deepcopy(call.func), args=new_args, keywords=new_keywords)
-        new_node.value = new_call
-
-        # For AnnAssign and AugAssign, we need to preserve their specific fields
-        # safe_deepcopy(node) already does this, but we update the value.
-        all_stmts.append(new_node)
-
-        return all_stmts, True
-
-    def _extract_args(self, call: nodes.Call) -> Tuple[list[nodes.Assign], list[nodes.NodeNG], list[nodes.Keyword]]:
-        """Identifies non-Name arguments and creates assignments for them."""
-        assigns = list()
-        new_args = list()
-        new_keywords = list()
-
-        for arg in call.args:
-            if isinstance(arg, nodes.Name):
-                new_args.append(safe_deepcopy(arg))
-            else:
-                new_name = self._next_name()
-                assert call.parent is not None
-                assert call.parent.parent is not None
-                assign = self._make_assign(new_name, safe_deepcopy(arg), call.parent.parent)
-                assigns.append(assign)
-                name = build_name(parent=call, value=new_name)
-                new_args.append(name)
-
-        for kw in call.keywords:
-            if isinstance(kw.value, nodes.Name):
-                new_keywords.append(safe_deepcopy(kw))
-            else:
-                new_name = self._next_name()
-                assert call.parent is not None
-                assert call.parent.parent is not None
-                assign = self._make_assign(new_name, safe_deepcopy(kw.value), call.parent.parent)
-                assigns.append(assign)
-                new_kw = build_keyword(parent=call, arg=kw.arg)
-                name = build_name(parent=new_kw, value=new_name)
-                new_kw.postinit(value=name)
-                new_keywords.append(new_kw)
-
-        return assigns, new_args, new_keywords
-
-    def _make_assign(self, name: str, value: nodes.NodeNG, parent: nodes.NodeNG) -> nodes.Assign:
-        """Helper to create a standard assignment node."""
-        assign = build_assign(parent=parent)
-        target = build_assign_name(parent=assign, value=name)
-        assign.postinit(targets=[target], value=value, type_annotation=None)
-        return assign

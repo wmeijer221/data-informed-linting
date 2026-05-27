@@ -5,9 +5,6 @@ from dille.ast_transformation.astroid_transformer import AstroidTransformer
 from dille.ast_transformation.util.trace_origin_decorator import link_new_nodes_to_origin
 
 
-_IS_PROCESSED_FLAG = "__dille_is_processed_by_import_expander"
-
-
 class ImportExpander(AstroidTransformer):
     """
     Expands imports such that aliases are removed, and all
@@ -16,6 +13,8 @@ class ImportExpander(AstroidTransformer):
     For example `from sklearn.preprocessing import StandardScaler as Scaler; ss = Scaler()`
     is transformed to `import sklearn.preprocessing; ss = sklearn.preprocessing.StandardScaler()`
     """
+
+    _processed: set[int] = set()
 
     def __init__(self):
         self._alias_map: Dict[str, str] = dict()
@@ -70,7 +69,7 @@ class ImportExpander(AstroidTransformer):
     def visit_name(self, node: nodes.Name):
         # Necessary guard to prevent infinite recursion when the imported object has
         # the same name as its corresponding library... Looking at you, tqdm...
-        if hasattr(node, _IS_PROCESSED_FLAG):
+        if id(node) in self._processed:
             return node
 
         if node.name in self._alias_map:
@@ -88,7 +87,7 @@ class ImportExpander(AstroidTransformer):
                 end_col_offset=node.end_col_offset,
             )
 
-            setattr(new_node, _IS_PROCESSED_FLAG, True)
+            self._processed.add(id(new_node))
 
             for part in parts[1:]:
                 parent = new_node

@@ -27,6 +27,12 @@ class TestAstTransform(DilleCheckerTestCase):
         )
     }
 
+    def walk(self, node: nodes.NodeNG):
+        super().walk(node)
+        # Storing this for debugging, so you can see the code
+        # when you set a break point elsewhere.
+        self._source = node.as_string()
+
     def test_violate_rf_class_imbalance(self):
         """Message should be added if there is a chain indexing on pandas dataframe."""
 

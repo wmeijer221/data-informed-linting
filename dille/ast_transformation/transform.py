@@ -19,7 +19,6 @@ from dille.ast_transformation.util.trace_origin_decorator import has_origin, get
 
 logger = logging.getLogger(__name__)
 
-_IS_PROCESSED_ATTR = "__dille_ast_processed"
 
 DEFAULT_TRANSFORMER_TYPES: List[Type[AstroidTransformer]] = [
     # Doesn't transform anything, but allows us to trace the code back to the original script.
@@ -43,6 +42,7 @@ DEFAULT_TRANSFORMER_TYPES: List[Type[AstroidTransformer]] = [
 
 class MLCodeTransformer:
     _transformers: Sequence[AstroidTransformer]
+    _processed: set[int] = set()
 
     def __init__(self, transformers: Optional[Sequence[AstroidTransformer]] = None):
         if transformers is not None:
@@ -84,7 +84,8 @@ class MLCodeTransformer:
         for idx, child in enumerate(node.body):
             # This needs to be manually overwritten as we're using a custom
             # traversal method.
-            new_child = self._apply_transforms_recursive(child)
+            # new_child = self._apply_transforms_recursive(child)
+            new_child = astroid.MANAGER.visit_transforms(child)
             assert isinstance(new_child, nodes.NodeNG)
             node.body[idx] = new_child
 
@@ -112,17 +113,20 @@ class MLCodeTransformer:
     def _filter_callbacks(self, node: nodes.NodeNG, inner_callback: Callable):
         # If it's processed already, we ignore it, to avoid
         # processing it multiple times.
+        if self._is_processed(node):
+            return node
         result = inner_callback(node=node)
         if result is not None:
+            self._mark_as_processed(node)
             self._mark_as_processed(result)
         return result
 
     def _is_processed(self, node: nodes.NodeNG) -> bool:
-        _is_processed = getattr(node, _IS_PROCESSED_ATTR, False)
+        _is_processed = (node) in self._processed
         return _is_processed
 
     def _mark_as_processed(self, node: nodes.NodeNG):
-        setattr(node, _IS_PROCESSED_ATTR, True)
+        self._processed.add(id(node))
 
     def _transfer_node_origins(self, original_module: nodes.NodeNG, new_module: nodes.NodeNG):
         """
