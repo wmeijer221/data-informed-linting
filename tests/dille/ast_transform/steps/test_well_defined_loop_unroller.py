@@ -19,6 +19,13 @@ class TestWellDefinedLoopUnroller(TransformerTestCase):
 for x in [1, 2]:
     print(x)
 """
+        expectations = [
+            ()
+        ]
+
+
+
+
         transformed = self._transform(source)
         # Check if x is replaced and print is repeated
         assert re.search(rf"{self.get_var_pattern('x')} = 1", transformed) is not None

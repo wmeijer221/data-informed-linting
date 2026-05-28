@@ -1,9 +1,8 @@
 """Tests for AST transformations, specifically the SelfDefinedFunctionUnfolder."""
 
-import re
-
 from dille.ast_transformation.steps.self_defined_function_unfolder import SelfDefinedFunctionUnfolder
 from tests.util.transformer_test_case import TransformerTestCase
+from tests.dille.ast_transform.steps.util import assert_line_count_equals, assert_statement_order_exactly_once
 
 
 class TestSelfDefinedFunctionUnfolder(TransformerTestCase):
@@ -17,39 +16,6 @@ class TestSelfDefinedFunctionUnfolder(TransformerTestCase):
         """Returns a regex pattern for a renamed variable with the given infix."""
         return rf"_dil_sdf_\d+"
 
-    def _test_line_count(self, source: str, expected_line_count: int):
-        """
-        Helper method to test the expected line count.
-        Note  to self: the expected line count is equal to the number of lines
-        in the SDF plus the number of passed method arguments (excluding names),
-        plus any other statement in the script.
-        """
-        line_count = sum(
-            [1 for line in source.splitlines()
-             if len(line.strip()) > 0]
-        )
-        assert line_count == expected_line_count
-
-    def _test_statement_order_exactly_once(self, source: str, *statements: str):
-        """
-        Utility script that tests the order of two statements,
-        which are separated by arbitrarytext (including new lines),
-        such that this order appears exactly once.
-        """
-
-        # Check the uniqueness of the individual statements.
-        var = self._get_var_pattern()
-        for statement in statements:
-            # This is replaced, because group 1 doesn't exist.
-            unique_statement = statement.replace(r'\1', rf"{var}")
-            find = re.findall(unique_statement, source)
-            assert len(find) == 1, unique_statement
-
-        # Test order
-        ord_regex = rf".*".join(statements)
-        find = re.findall(ord_regex, source, re.DOTALL)
-        assert len(find) == 1, ord_regex
-
     def test_unfolding_basic(self):
         """Tests basic function unfolding with local variable renaming."""
         source = """
@@ -62,7 +28,7 @@ y = my_func(x, b=5)
 print(y)
 """
         transformed = self._transform(source)
-        self._test_line_count(transformed, expected_line_count=7)
+        assert_line_count_equals(transformed, expected_line_count=7)
 
         var = self._get_var_pattern()
         expectations = [
@@ -82,7 +48,7 @@ print(y)
         ]
 
         for statements in expectations:
-            self._test_statement_order_exactly_once(transformed, *statements)
+            assert_statement_order_exactly_once(transformed, var, *statements)
 
     def test_unfolding_complex_signature(self):
         """Tests unfolding with *args, **kwargs, and keyword-only defaults."""
@@ -95,7 +61,7 @@ x = 10
 y = complex_func(x, 5, 1, 2, c=10, d=4, e=5)
 """
         transformed = self._transform(source)
-        self._test_line_count(transformed, expected_line_count=9)
+        assert_line_count_equals(transformed, expected_line_count=9)
 
         var = self._get_var_pattern()
         expectations = [
@@ -120,7 +86,7 @@ y = complex_func(x, 5, 1, 2, c=10, d=4, e=5)
         ]
 
         for statements in expectations:
-            self._test_statement_order_exactly_once(transformed, *statements)
+            assert_statement_order_exactly_once(transformed, var, *statements)
 
     def test_unfolding_nested_calls(self):
         """Tests recursive unfolding of nested function calls."""
@@ -135,7 +101,7 @@ def outer(y):
 res = outer(8)
 """
         transformed = self._transform(source)
-        self._test_line_count(transformed, expected_line_count=6)
+        assert_line_count_equals(transformed, expected_line_count=6)
 
         var = self._get_var_pattern()
         expectations = [
@@ -151,7 +117,7 @@ res = outer(8)
         ]
 
         for statements in expectations:
-            self._test_statement_order_exactly_once(transformed, *statements)
+            assert_statement_order_exactly_once(transformed, var, *statements)
 
     def test_unfolding_pos_kw_only_args(self):
         """Tests unfolding with positional-only (/) and keyword-only (*) arguments."""
@@ -164,7 +130,7 @@ x = 10
 y = pos_kw_func(1, 2, 3, d=4)
 """
         transformed = self._transform(source)
-        self._test_line_count(transformed, expected_line_count=9)
+        assert_line_count_equals(transformed, expected_line_count=9)
 
         var = self._get_var_pattern()
         expectations = [
@@ -183,7 +149,7 @@ y = pos_kw_func(1, 2, 3, d=4)
         ]
 
         for statements in expectations:
-            self._test_statement_order_exactly_once(transformed, *statements)
+            assert_statement_order_exactly_once(transformed, var, *statements)
 
     def test_unfolding_aug_assign(self):
         """Tests unfolding when the call is part of an augmented assignment (+=)."""
@@ -195,7 +161,7 @@ val = 10
 val += add_five(val)
 """
         transformed = self._transform(source)
-        self._test_line_count(transformed, expected_line_count=4)
+        assert_line_count_equals(transformed, expected_line_count=4)
 
         var = self._get_var_pattern()
         expectations = [
@@ -210,7 +176,7 @@ val += add_five(val)
         ]
 
         for statements in expectations:
-            self._test_statement_order_exactly_once(transformed, *statements)
+            assert_statement_order_exactly_once(transformed, var, *statements)
 
     def test_unfolding_ann_assign(self):
         """Tests unfolding with type annotations (AnnAssign) and local variable hints."""
@@ -222,7 +188,7 @@ def simple_func(x: int) -> int:
 res: int = simple_func(10)
 """
         transformed = self._transform(source)
-        self._test_line_count(transformed, expected_line_count=4)
+        assert_line_count_equals(transformed, expected_line_count=4)
 
         var = self._get_var_pattern()
         expectations = [
@@ -234,4 +200,4 @@ res: int = simple_func(10)
         ]
 
         for statements in expectations:
-            self._test_statement_order_exactly_once(transformed, *statements)
+            assert_statement_order_exactly_once(transformed, var, *statements)
