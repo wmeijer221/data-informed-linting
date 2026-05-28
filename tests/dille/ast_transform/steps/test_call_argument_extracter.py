@@ -153,7 +153,6 @@ f(x)
 
         var = self._get_var_pattern()
 
-        var = r"_dil_cae_\d+"
         expecations = [
             # Primitives line 1
             rf"({var}) = 'A'.*q\(a=\1\)",
@@ -179,3 +178,14 @@ f(x)
     def _get_var_pattern(self):
         """Returns a regex pattern for a renamed variable."""
         return r"_dil_cae_\d+"
+
+    def _test_statement_order_exactly_once(self, source: str, first_statement: str, second_statement: str):
+        """
+        Utility script that tests the order of two statements,
+        which are separated by arbitrarytext (including new lines),
+        such that this order appears exactly once.
+        """
+        # TODO: use this in the tests.
+        ord_regex = rf"{first_statement}.*{second_statement}"
+        find = re.findall(ord_regex, source, re.DOTALL)
+        assert len(find) == 1, ord_regex
