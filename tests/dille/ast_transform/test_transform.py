@@ -42,7 +42,7 @@ class TestAstTransform(DilleCheckerTestCase):
         )  # type: ignore
 
         # Apply transformation pipeline
-        transformer = MLCodeTransformer()
+        transformer = MLCodeTransformer(transformers=[Origint])
         ast = transformer._transform_module(ast)
 
         self.walk(ast)

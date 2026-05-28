@@ -22,45 +22,61 @@ class SelfDefinedFunctionUnfolder(AstroidTransformer):
         self._name_counter: int = 0
         self._self_defined_functions: Dict[str, nodes.FunctionDef] = dict()
         self._processed_call_nodes: set[int] = set()
-        self._to_be_removed_assignments: set[int] = set()
+        self._affected_nodes_with_bodies: set[int] = set()
+        self._root_node_to_new_statements_mapping: dict[int, list[nodes.NodeNG]] = dict()
 
     def get_registrations(self):
         """Registers callbacks for AST nodes that may contain function calls."""
         return [
-            (nodes.FunctionDef, self._collect_function_definition),
             (nodes.Call, self._unfold_call_to_sdf),
-            (nodes.Assign, self._remove_assignmentlike_when_purged),
-            (nodes.AnnAssign, self._remove_assignmentlike_when_purged),
-            (nodes.AugAssign, self._remove_assignmentlike_when_purged),
-            (nodes.Expr, self._remove_assignmentlike_when_purged),
-            (nodes.With, self._remove_assignmentlike_when_purged),
+            # The order of _inject_created_statements and
+            # _register_self_defined_function matters, as
+            # acquiring the right function def is dependent
+            # on injecting its inner statements.
+            (NodeWithBody, self._inject_created_statements),
+            (nodes.FunctionDef, self._register_self_defined_function),
         ]
 
     @link_new_nodes_to_origin
-    def _collect_function_definition(self, node: nodes.FunctionDef):
+    def _register_self_defined_function(self, node: nodes.FunctionDef):
         """Stores self-defined functions for later inlining."""
         self._self_defined_functions[node.name] = node
         # We replace FuncDef with EmptyNode in the module's body.
-        # Note that `node.parent.body.remove(node)` does not work,
-        # as that causes astroid to skip the following node in the
-        # module's body...
         assert node.parent is not None
         empty_node = build_empty_node(node.parent)
         return empty_node
 
-    def _remove_assignmentlike_when_purged(self, node: AssignmentLike):
+    def _inject_created_statements(self, node: NodeWithBody):
         """
-        Purges statements from the body if their call_arguments were extracted.
-        if we don't do this, the statement will be added twice: before and after
-        the created variable assignments.
+        Injects created statements into body if their call_arguments were extracted.
         """
-        if id(node) in self._to_be_removed_assignments:
-            assert node.parent is not None
-            stub = build_empty_node(parent=node.parent)
-            self._to_be_removed_assignments.remove(id(node))
-            return stub
-        else:
+
+        node_id = id(node)
+        if node_id not in self._affected_nodes_with_bodies:
             return node
+
+        for root_id in self._root_node_to_new_statements_mapping.keys():
+            root_index = None
+            for idx, element, in enumerate(node.body):
+                if id(element) == root_id:
+                    root_index = idx
+                    break
+            # If we didnt' find it, it must be of another body.
+            if root_index is None:
+                continue
+            # Adds the relevant nodes.
+            root_node = node.body[root_index]
+            statements = self._root_node_to_new_statements_mapping[root_id]
+            # Adds the node again, as we need to run it AFTER
+            # all the new statements.
+            statements.append(root_node)
+            inject_into_body(node, root_node, statements)
+            # Purges the original node as it's added at the end as well.
+            node.body[idx] = build_empty_node(parent=node)
+            # Bookkeeping, so we don't add them twice.
+            self._root_node_to_new_statements_mapping[root_id].clear()
+
+        return node
 
     @link_new_nodes_to_origin
     def _unfold_call_to_sdf(self, node: nodes.Call):
@@ -96,13 +112,18 @@ class SelfDefinedFunctionUnfolder(AstroidTransformer):
         # at the end of the new statements.
         new_statements = [
             *mapping_to_new_assignments.values(),
-            *unfolded_function_body,
-            node.parent
+            *unfolded_function_body
         ]
-        inject_into_body(node_with_body, statement_root, new_statements)
 
+        # Adds the new statements to the list of to-be-added statements,
+        # which are added when the entire body is dealt with.
+        root_id = id(statement_root)
+        if root_id not in self._root_node_to_new_statements_mapping:
+            self._root_node_to_new_statements_mapping[root_id] = list()
+        self._root_node_to_new_statements_mapping[root_id].extend(new_statements)
+
+        self._affected_nodes_with_bodies.add(id(node_with_body))
         self._processed_call_nodes.add(id(node))
-        self._to_be_removed_assignments.add(id(node.parent))
         return node
 
     def _get_default_arguments(self, func: nodes.FunctionDef) -> _FunctionArguments:

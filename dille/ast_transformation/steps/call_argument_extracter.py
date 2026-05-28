@@ -28,28 +28,14 @@ class CallArgumentExtractor(AstroidTransformer):
 
     def get_registrations(self):
         """Registers callbacks for AST nodes that may contain function calls."""
-        registrations: List = [
+        return [
             (nodes.Call, self._extract_call_arguments),
+            (NodeWithBody, self._inject_created_statements)
         ]
-        for ele in [
-            nodes.Module,
-            nodes.FunctionDef,
-            nodes.ClassDef,
-            nodes.If,
-            nodes.For,
-            nodes.While,
-            nodes.Try,
-            nodes.TryStar,
-            nodes.With,
-        ]:
-            registrations.append((ele, self._inject_created_statements))
-        return registrations
 
     def _inject_created_statements(self, node: NodeWithBody):
         """
-        Purges statements from the body if their call_arguments were extracted.
-        if we don't do this, the statement will be added twice: before and after
-        the created variable assignments.
+        Injects created statements into body if their call_arguments were extracted.
         """
 
         node_id = id(node)

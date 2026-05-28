@@ -1,11 +1,12 @@
-from typing import Type, Tuple
+from typing import Type, Tuple, TypeAlias, Union
 from collections.abc import Sequence, Callable
 
 from astroid.nodes import NodeNG
 
 
-TransformerMethod = Callable[[NodeNG], NodeNG]
-TransformerRegistration = Tuple[Type[NodeNG], TransformerMethod]
+NodeNGType: TypeAlias = Type[NodeNG]
+TransformerMethod: TypeAlias = Callable[[NodeNG], NodeNG]
+TransformerRegistration = Tuple[Union[NodeNGType, Union[NodeNGType]], TransformerMethod]
 
 
 class AstroidTransformer:

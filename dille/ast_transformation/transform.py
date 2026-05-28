@@ -1,5 +1,6 @@
 from collections.abc import Sequence, Callable
-from typing import Optional, List, Type
+from typing import Optional, List, Type, Union, get_args
+from typing import get_origin as get_origin_type
 import logging
 from functools import partial
 
@@ -55,10 +56,22 @@ class MLCodeTransformer:
         self._register_transform(nodes.Module, self._transform_module)
 
     def _register_all_transforms(self):
-        for t in self._transformers:
-            registrations = t.get_registrations()
-            for node_type, callback in registrations:
-                self._register_transform(node_type, callback)
+        for transformer in self._transformers:
+            registrations = transformer.get_registrations()
+            for ConcreteNodeNGType, callback in registrations:
+                if isinstance(ConcreteNodeNGType, Type) and issubclass(ConcreteNodeNGType, nodes.NodeNG):
+                    # Registers a single transform.
+                    self._register_transform(ConcreteNodeNGType, callback)
+                else:
+                    # Registers a transforms for each type in the Union.
+                    origin_type = get_origin_type(ConcreteNodeNGType)
+                    if not (origin_type is Union or str(origin_type) == "<node: Union>"):
+                        raise ValueError(f"Expected Union[Type[NodeNG]], received {origin_type}")
+                    unified_types = get_args(ConcreteNodeNGType)
+                    for InnerConcreteNodeNGType in unified_types:
+                        if not issubclass(InnerConcreteNodeNGType, nodes.NodeNG):
+                            raise ValueError(f"Expected Type[NodeNG], received {InnerConcreteNodeNGType}")
+                        self._register_transform(InnerConcreteNodeNGType, callback)
 
     def _deregister_all_transforms(self):
         for node_type, callback in self._registered_transforms:
