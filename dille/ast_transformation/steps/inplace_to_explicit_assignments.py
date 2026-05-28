@@ -1,14 +1,14 @@
-import astroid
-import astroid.nodes as nodes
 from collections.abc import Sequence
 from typing import Optional, Union
 
-from dille.ast_transformation.util.safe_deepcopy import safe_deepcopy
+from astroid import Context
+import astroid.nodes as nodes
+
 from dille.ast_transformation.astroid_transformer import AstroidTransformer
 from dille.ast_transformation.util.trace_origin_decorator import link_new_nodes_to_origin
-from dille.ast_transformation.util.node_factory import *
+from dille.ast_transformation.util.node_factory import build_assign, build_assign_name, build_assign_attr, build_subscript
 
-DEFAULT_INPLACE_KEYS = ("inplace",)
+_DEFAULT_INPLACE_KEYS = ("inplace",)
 
 
 class InplaceToExplicitAssignment(AstroidTransformer):
@@ -22,7 +22,7 @@ class InplaceToExplicitAssignment(AstroidTransformer):
     """
 
     def __init__(self, inplace_keys: Optional[Sequence[str]] = None):
-        self._inplace_keys = inplace_keys if inplace_keys is not None else DEFAULT_INPLACE_KEYS
+        self._inplace_keys = inplace_keys if inplace_keys is not None else _DEFAULT_INPLACE_KEYS
 
     def get_registrations(self):
         return [
@@ -30,7 +30,7 @@ class InplaceToExplicitAssignment(AstroidTransformer):
         ]
 
     @link_new_nodes_to_origin
-    def rewrite_inplace_to_assignment(self, node: nodes.Expr) -> Union[nodes.Assign, nodes.Expr]:
+    def rewrite_inplace_to_assignment(self, node: nodes.Expr) -> Union[nodes.Expr, nodes.Assign]:
         if not isinstance(node.value, nodes.Call):
             return node
         call = node.value
@@ -39,7 +39,7 @@ class InplaceToExplicitAssignment(AstroidTransformer):
         inplace_keyword: Optional[nodes.Keyword] = None
         for kw in call.keywords:
             if kw.arg in self._inplace_keys:
-                # We check if the value is truthy (usually True)
+                # We check if the value is truthy.
                 if isinstance(kw.value, nodes.Const) and kw.value.value is True:
                     inplace_keyword = kw
                     break
@@ -47,10 +47,12 @@ class InplaceToExplicitAssignment(AstroidTransformer):
         if not inplace_keyword:
             return node
 
-        # Ensure we are calling a method on an object (Attribute)
+        # We assume the assigned value is the object itself, meaning the call
+        # must be to an attribute of it.
         if not isinstance(call.func, nodes.Attribute):
-            # If it's just a function call like drop(df, inplace=True),
-            # we don't know what to assign it back to without more context.
+            return node
+        # We need the the expression to which the call is made to be some assignable object.
+        if not isinstance(call.func.expr, Union[nodes.Name, nodes.Attribute, nodes.Subscript]):
             return node
 
         # Create the assignment
@@ -58,9 +60,8 @@ class InplaceToExplicitAssignment(AstroidTransformer):
         assignment = build_assign(parent=node.parent)
 
         # Create a new call node without the inplace keyword
-        new_call: nodes.Call = safe_deepcopy(call)  # type: ignore
-        new_call.keywords = [kw for kw in new_call.keywords if kw.arg != inplace_keyword.arg]
-        new_call.parent = assignment
+        call.keywords = [kw for kw in call.keywords if kw != inplace_keyword]
+        call.parent = assignment
 
         # Create the assignment target based on the caller node
         if isinstance(call.func.expr, nodes.Name):
@@ -69,14 +70,15 @@ class InplaceToExplicitAssignment(AstroidTransformer):
             target = build_assign_attr(
                 parent=assignment, attrname=call.func.expr.attrname
             )
-            target.postinit(expr=safe_deepcopy(call.func.expr.expr))
+            target.postinit(expr=call.func.expr.expr)
+            call.func.expr.expr.parent = target
         elif isinstance(call.func.expr, nodes.Subscript):
-            target = build_subscript(parent=assignment, ctx=astroid.Context.Store)
-            target.postinit(value=safe_deepcopy(call.func.expr.value), slice=safe_deepcopy(call.func.expr.slice))
-        else:
-            raise ValueError(f"Received unsupported node {call.func.expr}")
+            target = build_subscript(parent=assignment, ctx=Context.Store)
+            target.postinit(value=call.func.expr.value, slice=call.func.expr.slice)
+            call.func.expr.value.parent = target
+            call.func.expr.slice.parent = target
 
         # Note: In astroid, we often use postinit for complex nodes
-        assignment.postinit(targets=[target], value=new_call, type_annotation=None)
+        assignment.postinit(targets=[target], value=call, type_annotation=None)
 
         return assignment
