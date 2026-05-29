@@ -64,6 +64,11 @@ class BodyInjectionTransformer(AstroidTransformer):
         root_id = id(statement_root)
         if root_id not in self.__root_node_to_new_statements_mapping:
             self.__root_node_to_new_statements_mapping[root_id] = list()
+        # Removing empty nodes because it makes no sense to copy them.
+        new_statements = [
+            statement for statement in new_statements
+            if not isinstance(statement, nodes.EmptyNode)
+        ]
         self.__root_node_to_new_statements_mapping[root_id].extend(new_statements)
 
     def __inject_created_statements(self, node: NodeWithBody) -> nodes.NodeNG:
@@ -75,6 +80,7 @@ class BodyInjectionTransformer(AstroidTransformer):
         if node_id not in self.__affected_nodes_with_bodies:
             return node
 
+        processed = set()
         for root_id in self.__root_node_to_new_statements_mapping.keys():
             root_index = None
             for idx, element, in enumerate(node.body):
@@ -94,8 +100,12 @@ class BodyInjectionTransformer(AstroidTransformer):
             inject_into_body(node, root_node, statements)
             # Purges the original node as it's added at the end as well.
             node.body[idx] = build_empty_node(parent=node)
-            # Bookkeeping, so we don't add them twice.
-            self.__root_node_to_new_statements_mapping[root_id].clear()
+            processed.add(root_id)
+
+        # Bookkeeping, so we don't add nodes twice.
+        for ele_id in processed:
+            del self.__root_node_to_new_statements_mapping[ele_id]
+        self.__affected_nodes_with_bodies.remove(node_id)
 
         return node
 
@@ -109,12 +119,6 @@ def inject_into_body(node_with_body: NodeWithBody, start_statement: nodes.NodeNG
         body = node_with_body.body
     # Inject statements.
     start_idx = body.index(start_statement)
-    # Don't try to add something like the following, it
-    # doesn't work as it's automatically overwritten by
-    # astroid later on.
-    # if remove_start_statement:
-    #     stub = build_empty_node(parent=node_with_body)
-    #     body[start_idx] = stub
     start_idx += 1
     for idx, stmt in enumerate(new_statements, start=start_idx):
         body.insert(idx, stmt)

@@ -29,12 +29,19 @@ class WellDefinedLoopUnroller(BodyInjectionTransformer):
     def get_registrations(self):
         return [
             (Assignment, self._register_assignment),
-            (nodes.For, self._unroll_for_loop),
-            self._get_injection_registration(),
             (LoopBreakStatement, self._remove_loop_breaks),
+            # The order of these two matter: injection MUST
+            # happen before unrolling.
+            self._get_injection_registration(),
+            (nodes.For, self._unroll_for_loop),
         ]
 
     def _register_assignment(self, node: Assignment):
+        # TODO: This could be expanded with tracking name to name assignments.
+        # TODO: This could be expanded with list concatenations: x = [1] + [2]
+        # TODO: This could be expanded with removing names of which the contents
+        # are altered, invalidating how well-defined it is.
+        
         # Figures out what's being assigned.
         if isinstance(node, nodes.AnnAssign):
             targets = [node.target]
@@ -114,6 +121,7 @@ class WellDefinedLoopUnroller(BodyInjectionTransformer):
                 elements_iter = self._build_dict_method_elements(reference)
             elif isinstance(reference.func, nodes.Name):
                 match(reference.func.name):
+                    # TODO:  This could be expanded with `sort`, `reversed`, etc.
                     case "range":
                         elements_iter = self._build_range_elements(reference)
                     case "enumerate":

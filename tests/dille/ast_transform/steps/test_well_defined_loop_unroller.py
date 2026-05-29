@@ -279,7 +279,7 @@ for {eles} in zip({sources}):
 
             for statements in expectations:
                 assert_statement_order_exactly_once(transformed, "", *statements)
-            
+
             # element assignments.
             expectations = [
                 (rf"{ele_var} = \d+",) for ele_var in ele_vars
@@ -299,112 +299,62 @@ for {eles} in zip({sources}):
                 find = re.findall(statements, transformed, re.DOTALL)
                 assert len(find) == 1, statements
 
+    def test_nested_loop(self):
+        max_n_nested_loops = 3
+        number_of_elements_in_list = 3
 
+        for n_loops in range(2, max_n_nested_loops + 1):
+            # Builds script.
+            lists_with_elements = [[(i * j) for i in range(1, number_of_elements_in_list + 1)] for j in range(1, n_loops + 1)]
+            lists_with_elements_str = [str(ele) for ele in lists_with_elements]
+            list_var_names = [f'test_list_{i}' for i in range(n_loops)]
+            list_ele_names = [f'test_ele_{i}' for i in range(n_loops)]
+            source = "\n".join(f"{list_var_names[i]} = {lists_with_elements_str[i]}" for i in range(n_loops)) + "\n"
+            for i in range(n_loops):
+                source += f"{"    " * i}for {list_ele_names[i]} in {list_var_names[i]}:\n"
+                source += f"{"    " * (i + 1)}print({list_ele_names[i]})\n"
+            all_list_eles = ", ".join(ele for ele in list_ele_names)
+            source += f"{"    " * n_loops}print({all_list_eles})\n"
 
-#     def test_pruning_reassignment(self):
-#         """Tests that sequences are NOT unrolled if they are reassigned."""
-#         source = """
-# items = [1, 2]
-# items = get_other_items()
-# for x in items:
-#     print(x)
-# """
-#         transformed = self._transform(source)
-#         # Should NOT be unrolled
-#         assert "for x in items" in transformed
+            # Makes list references regex-friendly.
+            lists_with_elements_str = [ele.replace("[", r"\[").replace("]", r"\]") for ele in lists_with_elements_str]
 
-#     def test_range_unrolling(self):
-#         """Tests unrolling with range()."""
-#         source = "for i in range(2): print(i)"
-#         transformed = self._transform(source)
-#         assert re.search(rf"{self.get_var_pattern('i')} = 0", transformed) is not None
-#         assert re.search(rf"{self.get_var_pattern('i')} = 1", transformed) is not None
+            transformed = self._transform(source)
 
-#     def test_reversed_unrolling(self):
-#         """Tests unrolling with reversed()."""
-#         source = "for x in reversed([1, 2]): print(x)"
-#         transformed = self._transform(source)
-#         # Order should be 2, then 1
-#         matches = list(re.finditer(rf"{self.get_var_pattern('x')} = (\d+)", transformed))
-#         assert matches[0].group(1) == "2"
-#         assert matches[1].group(1) == "1"
+            # Valides script.
+            expected_line_count = (
+                # list assignments.
+                n_loops
+                # list element assignments + the print statements.
+                + sum(
+                    2 * (number_of_elements_in_list ** k)
+                    for k in range(1, n_loops + 1)
+                )
+                # extra print statements in the inner-most loops.
+                + (number_of_elements_in_list**n_loops))
+            assert_line_count_equals(transformed, expected_line_count)
 
-#     def test_sorted_unrolling(self):
-#         """Tests unrolling with sorted()."""
-#         source = "for x in sorted([2, 1]): print(x)"
-#         transformed = self._transform(source)
-#         # Order should be 1, then 2
-#         matches = list(re.finditer(rf"{self.get_var_pattern('x')} = (\d+)", transformed))
-#         assert matches[0].group(1) == "1"
-#         assert matches[1].group(1) == "2"
+            for i in range(n_loops):
+                # Assigning specific value to the var.
+                expectations = [
+                    rf"{var_ele} = {val}(?:(?!{var_ele} =).)*print\({var_ele}\)" for var_ele, val in zip(list_ele_names, lists_with_elements[i])
+                ]
+                for l, statement in enumerate(expectations):
+                    expected_count = number_of_elements_in_list ** l
+                    find = re.findall(statement, transformed, re.DOTALL)
+                    assert len(find) == expected_count, statement
 
-#     def test_concatenation_unrolling(self):
-#         """Tests unrolling with list concatenation."""
-#         source = "for x in [1] + [2]: print(x)"
-#         transformed = self._transform(source)
-#         assert re.search(rf"{self.get_var_pattern('x')} = 1", transformed) is not None
-#         assert re.search(rf"{self.get_var_pattern('x')} = 2", transformed) is not None
+                # Total assignments to a var.
+                expectations = [
+                    rf"{var_ele} = \d+(?:(?!{var_ele} =).)*print\({var_ele}\)" for var_ele in list_ele_names
+                ]
+                for l, statement in enumerate(expectations, start=1):
+                    expected_count = number_of_elements_in_list ** l
+                    find = re.findall(statement, transformed, re.DOTALL)
+                    assert len(find) == expected_count, statement
 
-#     def test_break_safety(self):
-#         """Tests that loops with break are NOT unrolled."""
-#         source = """
-# for x in [1, 2]:
-#     if x == 1:
-#         break
-#     print(x)
-# """
-#         transformed = self._transform(source)
-#         assert "for x in [1, 2]:" in transformed
-
-#     def test_continue_safety(self):
-#         """Tests that loops with continue are NOT unrolled."""
-#         source = """
-# for x in [1, 2]:
-#     if x == 1:
-#         continue
-#     print(x)
-# """
-#         transformed = self._transform(source)
-#         assert "for x in [1, 2]:" in transformed
-
-#     def test_unrolling_names(self):
-#         """Tests unrolling where the list elements are variable names."""
-#         source = """
-# a = SomeObject()
-# b = SomeObject()
-# q = [a, b]
-# for r in q:
-#     r.some_call()
-# """
-#         transformed = self._transform(source)
-#         # We expect r to be replaced by unique names assigned to a and b
-#         assert re.search(rf"{self.get_var_pattern('r')} = a", transformed) is not None
-#         assert re.search(rf"{self.get_var_pattern('r')} = b", transformed) is not None
-#         assert ".some_call()" in transformed
-
-#     def test_nested_loops(self):
-#         """Tests unrolling of nested loops."""
-#         source = """
-# for x in [1, 2]:
-#     for y in [3, 4]:
-#         print(x, y)
-# """
-#         transformed = self._transform(source)
-#         # Check that both x and y loops are unrolled
-#         assert "for x" not in transformed
-#         assert "for y" not in transformed
-#         assert transformed.count("print") == 4
-
-#     def test_deeply_nested_loops(self):
-#         """Tests unrolling of 3 levels of nested loops."""
-#         source = """
-# for x in [1, 2]:
-#     for y in [1]:
-#         for z in [1, 2, 3]:
-#             print(x, y, z)
-# """
-#         transformed = self._transform(source)
-#         assert "for x" not in transformed
-#         assert "for y" not in transformed
-#         assert "for z" not in transformed
-#         assert transformed.count("print") == 6
+                statement = ", ".join(list_ele_names)
+                statement = rf"print\({statement}\)"
+                find = re.findall(statement, transformed)
+                expected = number_of_elements_in_list ** n_loops
+                assert len(find) == expected, statement
