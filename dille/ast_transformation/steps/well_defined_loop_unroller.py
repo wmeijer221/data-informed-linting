@@ -41,7 +41,7 @@ class WellDefinedLoopUnroller(BodyInjectionTransformer):
         # TODO: This could be expanded with list concatenations: x = [1] + [2]
         # TODO: This could be expanded with removing names of which the contents
         # are altered, invalidating how well-defined it is.
-        
+
         # Figures out what's being assigned.
         if isinstance(node, nodes.AnnAssign):
             targets = [node.target]
