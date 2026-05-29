@@ -1,7 +1,7 @@
 import astroid.nodes as nodes
 from typing import Union, List, Optional, Dict, TypeAlias, Tuple
 
-from dille.ast_transformation.body_transformer import BodyInjectionTransformer
+from dille.ast_transformation.body_injection_transformer import BodyInjectionTransformer
 from dille.ast_transformation.util.safe_deepcopy import uncached_safe_deepcopy
 from dille.ast_transformation.util.trace_origin_decorator import link_new_nodes_to_origin
 from dille.ast_transformation.util.node_factory import build_empty_node, build_name, build_assign, build_const, build_assign_name, build_dict, build_tuple

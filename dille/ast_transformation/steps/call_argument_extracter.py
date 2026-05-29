@@ -2,7 +2,7 @@ from typing import List
 
 import astroid.nodes as nodes
 
-from dille.ast_transformation.body_transformer import BodyInjectionTransformer
+from dille.ast_transformation.body_injection_transformer import BodyInjectionTransformer
 from dille.ast_transformation.util.trace_origin_decorator import link_new_nodes_to_origin
 from dille.ast_transformation.util.node_factory import build_name, build_assign, build_assign_name
 from dille.ast_transformation.util.body import NodeWithBody, get_body_and_root_statement_through_assignmentlike

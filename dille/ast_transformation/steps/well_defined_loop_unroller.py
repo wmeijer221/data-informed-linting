@@ -4,7 +4,7 @@ from itertools import chain
 import astroid.nodes as nodes
 
 from dille.ast_transformation.util.safe_deepcopy import uncached_safe_deepcopy
-from dille.ast_transformation.body_transformer import BodyInjectionTransformer
+from dille.ast_transformation.body_injection_transformer import BodyInjectionTransformer
 from dille.ast_transformation.util.node_factory import build_pass, build_const, build_tuple, build_assign
 from dille.ast_transformation.util.body import NodeWithBody, get_body_and_root_statement
 from dille.ast_transformation.util.body import NodeWithBody
