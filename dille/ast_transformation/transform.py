@@ -7,7 +7,7 @@ from functools import partial
 import astroid
 import astroid.nodes as nodes
 
-from dille.ast_transformation.astroid_transformer import AstroidTransformer
+from dille.ast_transformation.astroid_transformer import AstroidTransformer, TransformerRegistration
 from dille.ast_transformation.steps.origin_tracer import OriginTracer
 from dille.ast_transformation.steps.self_defined_function_unfolder import SelfDefinedFunctionUnfolder
 from dille.ast_transformation.steps.inplace_to_explicit_assignments import InplaceToExplicitAssignment
@@ -58,20 +58,26 @@ class MLCodeTransformer:
     def _register_all_transforms(self):
         for transformer in self._transformers:
             registrations = transformer.get_registrations()
-            for ConcreteNodeNGType, callback in registrations:
-                if isinstance(ConcreteNodeNGType, Type) and issubclass(ConcreteNodeNGType, nodes.NodeNG):
-                    # Registers a single transform.
-                    self._register_transform(ConcreteNodeNGType, callback)
-                else:
-                    # Registers a transforms for each type in the Union.
-                    origin_type = get_origin_type(ConcreteNodeNGType)
-                    if not (origin_type is Union or str(origin_type) == "<node: Union>"):
-                        raise ValueError(f"Expected Union[Type[NodeNG]], received {origin_type}")
-                    unified_types = get_args(ConcreteNodeNGType)
-                    for InnerConcreteNodeNGType in unified_types:
-                        if not issubclass(InnerConcreteNodeNGType, nodes.NodeNG):
-                            raise ValueError(f"Expected Type[NodeNG], received {InnerConcreteNodeNGType}")
-                        self._register_transform(InnerConcreteNodeNGType, callback)
+            for registration in registrations:
+                self._register_additional_transformer(registration)
+            # TODO: add a method to deregister existing transforms as well?
+            transformer.set_register_additional_transformer_callback(self._register_additional_transformer)
+
+    def _register_additional_transformer(self, registration: TransformerRegistration):
+        ConcreteNodeNGType, callback = registration
+        if isinstance(ConcreteNodeNGType, Type) and issubclass(ConcreteNodeNGType, nodes.NodeNG):
+            # Registers a single transform.
+            self._register_transform(ConcreteNodeNGType, callback)
+        else:
+            # Registers a transforms for each type in the Union.
+            origin_type = get_origin_type(ConcreteNodeNGType)
+            if not (origin_type is Union or str(origin_type) == "<node: Union>"):
+                raise ValueError(f"Expected Union[Type[NodeNG]], received {origin_type}")
+            unified_types = get_args(ConcreteNodeNGType)
+            for InnerConcreteNodeNGType in unified_types:
+                if not issubclass(InnerConcreteNodeNGType, nodes.NodeNG):
+                    raise ValueError(f"Expected Type[NodeNG], received {InnerConcreteNodeNGType}")
+                self._register_transform(InnerConcreteNodeNGType, callback)
 
     def _deregister_all_transforms(self):
         for node_type, callback in self._registered_transforms:

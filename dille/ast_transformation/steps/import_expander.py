@@ -1,8 +1,13 @@
+from typing import Dict, Union, TypeAlias, Set, Type, Tuple, List
+from itertools import pairwise
+
 import astroid.nodes as nodes
-from typing import Dict
 
 from dille.ast_transformation.astroid_transformer import AstroidTransformer
-from dille.ast_transformation.util.trace_origin_decorator import link_new_nodes_to_origin
+from dille.ast_transformation.util.node_factory import build_import, build_name, build_attribute
+
+
+Import: TypeAlias = Union[nodes.Import, nodes.ImportFrom]
 
 
 class ImportExpander(AstroidTransformer):
@@ -14,118 +19,126 @@ class ImportExpander(AstroidTransformer):
     is transformed to `import sklearn.preprocessing; ss = sklearn.preprocessing.StandardScaler()`
     """
 
-    _processed: set[int] = set()
-
-    def __init__(self):
-        self._alias_map: Dict[str, str] = dict()
+    def __init__(self) -> None:
+        self._alias_to_fullname_mapping: Dict[str, list[str]] = dict()
+        self._processed_names = set()
+        self._affected_node_to_new_child_mapping: dict[int, List[Tuple[nodes.Name, nodes.Name]]] = dict()
+        self._additional_registration_types: Set[Type[nodes.NodeNG]] = set()
 
     def get_registrations(self):
         return [
-            (nodes.Import, self.visit_import),
-            (nodes.ImportFrom, self.visit_import_from),
-            (nodes.Name, self.visit_name),
+            (Import, self._register_import),
+            (nodes.Name, self._update_import_reference)
         ]
 
-    @link_new_nodes_to_origin
-    def visit_import(self, node: nodes.Import):
-        new_aliases = {alias[1]: alias[0] for alias in node.names if alias[1] is not None}
-        self._alias_map.update(new_aliases)
+    def _register_import(self, node: Import) -> nodes.Import:
+        if isinstance(node, nodes.Import):
+            new_aliases = {alias[1]: alias[0] for alias in node.names if alias[1] is not None}
+            new_names = set(alias[0] for alias in node.names)
+            new_names = [(alias, None) for alias in new_names]
+            node.names = new_names  # type: ignore
+            updated_import = node
+        else:
+            new_aliases = dict()
+            modnames: Set[str] = set()
+            for name, asname in node.names:
+                fullname = f"{node.modname}.{name}"
+                key = asname if asname is not None else name
+                new_aliases[key] = fullname
+                assert node.modname is not None
+                modnames.add(node.modname)
+            new_names = list((alias, None) for alias in modnames)
+            assert node.parent is not None
+            updated_import = build_import(node.parent, new_names)  # type: ignore
 
-        # Remove aliases from the import statement itself
-        new_names = [(alias[0], None) for alias in node.names]
-        node.names = new_names
-        return node
+        # We split it up, as we used the individual components
+        # when replacing the names.
+        new_aliases = {
+            key: list(reversed((value.split("."))))
+            for key, value in new_aliases.items()
+        }
+        self._alias_to_fullname_mapping.update(new_aliases)
+        return updated_import
 
-    @link_new_nodes_to_origin
-    def visit_import_from(self, node: nodes.ImportFrom):
-        new_aliases = dict()
-        for name, asname in node.names:
-            fullname = f"{node.modname}.{name}"
-            key = asname if asname is not None else name
-            new_aliases[key] = fullname
-        self._alias_map.update(new_aliases)
-
-        # Convert 'from x import y as z' to 'import x'
-        new_import = nodes.Import(
-            names=[(node.modname, None)],
-            lineno=node.lineno,
-            col_offset=node.col_offset,
-            parent=node.parent,
-            end_lineno=node.end_lineno,
-            end_col_offset=node.end_col_offset,
-        )
-
-        # Replace the node in the parent body
-        if hasattr(node.parent, "body") and isinstance(node.parent.body, list):
-            try:
-                idx = node.parent.body.index(node)
-                node.parent.body[idx] = new_import
-            except ValueError:
-                pass
-
-        return new_import
-
-    @link_new_nodes_to_origin
-    def visit_name(self, node: nodes.Name):
-        # Necessary guard to prevent infinite recursion when the imported object has
-        # the same name as its corresponding library... Looking at you, tqdm...
-        if id(node) in self._processed:
+    def _update_import_reference(self, node: nodes.Name) -> nodes.Name:
+        # Necessary to prevent infinite loops when dealing with,
+        # e.g., `from tqdm import tqdm`
+        if id(node) in self._processed_names:
             return node
 
-        if node.name in self._alias_map:
-            fullname = self._alias_map[node.name]
+        # We don't care if we don't know the name.
+        if not node.name in self._alias_to_fullname_mapping:
+            return node
 
-            # Create an attribute chain for the fullname
-            parts = fullname.split(".")
-            # TODO: Use the node factory here.
-            new_node = nodes.Name(
-                name=parts[0],
-                lineno=node.lineno,
-                col_offset=node.col_offset,
-                parent=node.parent,
-                end_lineno=node.end_lineno,
-                end_col_offset=node.end_col_offset,
-            )
+        fullname = self._alias_to_fullname_mapping[node.name]
 
-            self._processed.add(id(new_node))
+        # Builds new attributes + name
+        assert node.parent is not None
+        current = node.parent
+        new_parts = list()
+        for part in fullname[:-1]:
+            current = build_attribute(parent=nodes.SYNTHETIC_ROOT, attrname=part)
+            new_parts.append(current)
+        new_name = build_name(parent=nodes.SYNTHETIC_ROOT, value=fullname[-1])
+        new_parts.append(new_name)
 
-            for part in parts[1:]:
-                parent = new_node
-                new_node = nodes.Attribute(
-                    attrname=part,
-                    lineno=node.lineno,
-                    col_offset=node.col_offset,
-                    parent=node.parent,
-                    end_lineno=node.end_lineno,
-                    end_col_offset=node.end_col_offset,
-                )
-                new_node.postinit(expr=parent)
+        # Fixes expressions
+        for attr, expr in pairwise(new_parts):
+            assert isinstance(attr, nodes.Attribute)
+            attr.postinit(expr=expr)
+            expr.parent = attr
 
-            # Replace the node in the parent
-            self._replace_node(node, new_node)
-            return new_node
+        root_part = new_parts[0]
+
+        self._processed_names.add(id(new_name))
+        self._register_affected_node(node.parent, node, root_part)
 
         return node
 
-    def _replace_node(self, old_node: nodes.NodeNG, new_node: nodes.NodeNG):
-        """Helper to replace a node in its parent."""
-        parent = old_node.parent
-        if parent is None:
-            return
+    def _register_affected_node(self, affected_node: nodes.NodeNG, old_name: nodes.Name, new_name: nodes.Name):
+        affected_node_id = id(affected_node)
+        if affected_node_id not in self._affected_node_to_new_child_mapping:
+            self._affected_node_to_new_child_mapping[affected_node_id] = list()
+        new_entry = (old_name, new_name)
+        self._affected_node_to_new_child_mapping[affected_node_id].append(new_entry)
 
-        for field, value in parent.__dict__.items():
-            if value is old_node:
-                setattr(parent, field, new_node)
-                return
-            elif isinstance(value, list):
-                if old_node in value:
-                    idx = value.index(old_node)
-                    value[idx] = new_node
-                    return
-            elif isinstance(value, tuple):
-                if old_node in value:
-                    new_list = list(value)
-                    idx = new_list.index(old_node)
-                    new_list[idx] = new_node
-                    setattr(parent, field, tuple(new_list))
-                    return
+        # Registers new callback iff a callback for that type doesn't already exist.
+        ParentNodeType = type(affected_node)
+        if ParentNodeType not in self._additional_registration_types:
+            self._additional_registration_types.add(ParentNodeType)
+            self._register_additional_transformer((ParentNodeType, self._update_child_of_affected_nodes))
+
+    def _update_child_of_affected_nodes(self, node: nodes.NodeNG) -> nodes.NodeNG:
+        if id(node) not in self._affected_node_to_new_child_mapping:
+            return node
+
+        success = False
+        replacements = self._affected_node_to_new_child_mapping[id(node)]
+        fields = [*node._astroid_fields, *node._other_fields, *node._other_other_fields]
+
+        for old_node, new_node in replacements:
+            for attrname in fields:
+                value = getattr(node, attrname)
+                if value is old_node:
+                    # Overwrites it when a regular attribute
+                    setattr(node, attrname, new_node)
+                    success = True
+                    break
+                elif isinstance(value, list):
+                    # Injects it when it isn't.
+                    for index, item in enumerate(value):
+                        if item is old_node:
+                            value[index] = new_node
+                            success = True
+                            break
+                    if success:
+                        break
+
+            assert success
+
+        # Clean up
+        del self._affected_node_to_new_child_mapping[id(node)]
+        # TODO: when the dict is empty, there's no need to continue listening
+        # for a particular node, so we could potentially remove it?
+
+        return node

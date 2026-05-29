@@ -12,12 +12,13 @@ a = np.array([1, 2])
     transformer = MLCodeTransformer()
     transformer._transformers = [ImportExpander()]
     module = transformer._transform_module(module)
+    transformed = module.as_string().strip()
 
     expected = """
 import numpy
 a = numpy.array([1, 2])
 """
-    assert module.as_string().strip() == expected.strip()
+    assert transformed == expected.strip()
 
 
 def test_import_from_alias_expansion():
@@ -29,12 +30,13 @@ ss = Scaler()
     transformer = MLCodeTransformer()
     transformer._transformers = [ImportExpander()]
     module = transformer._transform_module(module)
+    transformed = module.as_string().strip()
 
     expected = """
 import sklearn.preprocessing
 ss = sklearn.preprocessing.StandardScaler()
 """
-    assert module.as_string().strip() == expected.strip()
+    assert transformed == expected.strip()
 
 
 def test_multiple_imports_expansion():
@@ -47,13 +49,14 @@ e = environ["HOME"]
     transformer = MLCodeTransformer()
     transformer._transformers = [ImportExpander()]
     module = transformer._transform_module(module)
+    transformed = module.as_string().strip()
 
     expected = """
 import os
 p = os.path.join('a', 'b')
 e = os.environ['HOME']
 """
-    assert module.as_string().strip() == expected.strip()
+    assert transformed == expected.strip()
 
 
 def test_nested_alias_expansion():
@@ -65,12 +68,13 @@ f(np.array([1, 2]), x[np.mean])
     transformer = MLCodeTransformer()
     transformer._transformers = [ImportExpander()]
     module = transformer._transform_module(module)
+    transformed = module.as_string().strip()
 
     expected = """
 import numpy
 f(numpy.array([1, 2]), x[numpy.mean])
 """
-    assert module.as_string().strip() == expected.strip()
+    assert transformed == expected.strip()
 
 
 def test_identical_object_name_expansion():
@@ -83,10 +87,11 @@ iterator = tqdm(np.array([1, 2]))
     transformer = MLCodeTransformer()
     transformer._transformers = [ImportExpander()]
     module = transformer._transform_module(module)
+    transformed = module.as_string().strip()
 
     expected = """
 import numpy
 import tqdm
 iterator = tqdm.tqdm(numpy.array([1, 2]))
 """
-    assert module.as_string().strip() == expected.strip()
+    assert transformed == expected.strip()
