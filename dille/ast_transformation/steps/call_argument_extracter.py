@@ -2,13 +2,13 @@ from typing import List
 
 import astroid.nodes as nodes
 
-from dille.ast_transformation.astroid_transformer import AstroidTransformer
+from dille.ast_transformation.body_transformer import BodyInjectionTransformer
 from dille.ast_transformation.util.trace_origin_decorator import link_new_nodes_to_origin
-from dille.ast_transformation.util.node_factory import build_name, build_assign, build_assign_name, build_empty_node
-from dille.ast_transformation.util.body import NodeWithBody, inject_into_body, get_body_and_root_statement
+from dille.ast_transformation.util.node_factory import build_name, build_assign, build_assign_name
+from dille.ast_transformation.util.body import NodeWithBody, get_body_and_root_statement_through_assignmentlike
 
 
-class CallArgumentExtractor(AstroidTransformer):
+class CallArgumentExtractor(BodyInjectionTransformer):
     """
     Replaces all arguments in a call with assigned names,
     and creates their respective assignments. This transformation
@@ -21,71 +21,23 @@ class CallArgumentExtractor(AstroidTransformer):
     """
 
     def __init__(self):
+        super().__init__(add_root_node_to_injection=True)
         self._name_counter: int = 0
-        self._processed_call_nodes: set[int] = set()
-        self._affected_nodes_with_bodies: set[int] = set()
-        self._root_node_to_new_statements_mapping: dict[int, list[nodes.NodeNG]] = dict()
 
     def get_registrations(self):
         """Registers callbacks for AST nodes that may contain function calls."""
         return [
             (nodes.Call, self._extract_call_arguments),
-            (NodeWithBody, self._inject_created_statements)
+            self._get_injection_registration()
         ]
-
-    def _inject_created_statements(self, node: NodeWithBody):
-        """
-        Injects created statements into body if their call_arguments were extracted.
-        """
-
-        node_id = id(node)
-        if node_id not in self._affected_nodes_with_bodies:
-            return node
-
-        for root_id in self._root_node_to_new_statements_mapping.keys():
-            root_index = None
-            for idx, element, in enumerate(node.body):
-                if id(element) == root_id:
-                    root_index = idx
-                    break
-            # If we didnt' find it, it must be of another body.
-            if root_index is None:
-                continue
-            # Adds the relevant nodes.
-            root_node = node.body[root_index]
-            statements = self._root_node_to_new_statements_mapping[root_id]
-            # Adds the node again, as we need to run it AFTER
-            # all the new statements.
-            statements.append(root_node)
-            inject_into_body(node, root_node, statements)
-            # Purges the original node as it's added at the end as well.
-            node.body[idx] = build_empty_node(parent=node)
-            # Bookkeeping, so we don't add them twice.
-            self._root_node_to_new_statements_mapping[root_id].clear()
-
-        return node
 
     @link_new_nodes_to_origin
     def _extract_call_arguments(self, node: nodes.Call):
         """Extracts arguments from function calls and replaces the node in the parent's body."""
 
-        if id(node) in self._processed_call_nodes:
-            return node
-
-        node_with_body, statement_root = get_body_and_root_statement(node)
-
-        # Builds new statements.
+        node_with_body, statement_root = get_body_and_root_statement_through_assignmentlike(node)
         new_statements = self._extract_statements(node, node_with_body)
-
-        # Adds the new statements to the list of to-be-added statements,
-        # which are added when the entire body is dealt with.
-        root_id = id(statement_root)
-        if root_id not in self._root_node_to_new_statements_mapping:
-            self._root_node_to_new_statements_mapping[root_id] = list()
-        self._root_node_to_new_statements_mapping[root_id].extend(new_statements)
-
-        self._affected_nodes_with_bodies.add(id(node_with_body))
-        self._processed_call_nodes.add(id(node))
+        self._register_new_nodes_and_affected_bodies(node_with_body, statement_root, new_statements)
         return node
 
     def _extract_statements(self, call: nodes.Call, node_with_body: NodeWithBody) -> List[nodes.NodeNG]:

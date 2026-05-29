@@ -11,7 +11,7 @@ class TestCallArgumentExtractor(TransformerTestCase):
         """Helper to transform source code using CallArgumentExtractor."""
         transformer = CallArgumentExtractor()
         return self._apply_transform(source, transformer)
-
+    
     def test_basic_extraction(self):
         """Tests extraction of a constant argument."""
         source = "f(1)"

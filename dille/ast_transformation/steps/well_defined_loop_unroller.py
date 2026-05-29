@@ -1,302 +1,276 @@
+from typing import Optional, TypeAlias, Union, Iterable, List, Tuple
+from itertools import chain
+
 import astroid.nodes as nodes
-from collections.abc import Sequence
-from typing import Optional, Any
 
-from dille.ast_transformation.util.safe_deepcopy import safe_deepcopy
-from dille.ast_transformation.astroid_transformer import AstroidTransformer
-from dille.ast_transformation.util.trace_origin_decorator import link_new_nodes_to_origin
-from dille.ast_transformation.util.node_factory import *
+from dille.ast_transformation.util.safe_deepcopy import uncached_safe_deepcopy
+from dille.ast_transformation.body_transformer import BodyInjectionTransformer
+from dille.ast_transformation.util.node_factory import build_pass, build_const, build_tuple, build_assign
+from dille.ast_transformation.util.body import NodeWithBody, get_body_and_root_statement
+from dille.ast_transformation.util.body import NodeWithBody
+
+Assignment: TypeAlias = Union[nodes.Assign, nodes.AnnAssign]
+WellDefinedIterable: TypeAlias = Union[nodes.Dict, nodes.List, nodes.Tuple]
+
+LoopBreakStatement: TypeAlias = Union[nodes.Continue, nodes.Break]
 
 
-class WellDefinedLoopUnroller(AstroidTransformer):
+class WellDefinedLoopUnroller(BodyInjectionTransformer):
     """
     Unwraps well-defined for-loops that iterate over a literal or tracked sequence.
-
-    Example:
-        for x in [1, 2]:
-            print(x)
-        ->
-        _dil_wdl_x_0 = 1
-        print(_dil_wdl_x_0)
-        _dil_wdl_x_1 = 2
-        print(_dil_wdl_x_1)
     """
 
     def __init__(self):
-        self._well_defined_sequences = dict()
-        self._counter = 0
+        super().__init__(add_root_node_to_injection=False)
+        self._name_counter = 0
+        self._well_defined_iterables: dict[str, WellDefinedIterable] = dict()
+        self._known_constants: dict[str, nodes.Const] = dict()
 
     def get_registrations(self):
         return [
-            (nodes.Assign, self.visit_assign),
-            (nodes.AnnAssign, self.visit_ann_assign),
-            (nodes.AugAssign, self.visit_aug_assign),
-            (nodes.For, self.visit_for),
-            (nodes.Expr, self.visit_expr),
+            (Assignment, self._register_assignment),
+            (nodes.For, self._unroll_for_loop),
+            self._get_injection_registration(),
+            (LoopBreakStatement, self._remove_loop_breaks),
         ]
 
-    def _next_name(self, infix: str) -> str:
-        name = f"_dil_wdl_{infix}_{self._counter}"
-        self._counter += 1
-        return name
-
-    @link_new_nodes_to_origin
-    def visit_assign(self, node: nodes.Assign):
-        self._prune_sequences(node)
-        self._handle_assignment(node.targets, node.value)
-        return node
-
-    @link_new_nodes_to_origin
-    def visit_ann_assign(self, node: nodes.AnnAssign):
-        self._prune_sequences(node)
-        self._handle_assignment([node.target], node.value)
-        return node
-
-    @link_new_nodes_to_origin
-    def visit_aug_assign(self, node: nodes.AugAssign):
-        self._prune_sequences(node)
-        return node
-
-    @link_new_nodes_to_origin
-    def visit_expr(self, node: nodes.Expr):
-        self._prune_sequences(node)
-        return node
-
-    @link_new_nodes_to_origin
-    def visit_for(self, node: nodes.For):
-        self._prune_sequences(node)
-
-        # Safety check: avoid unrolling if there is a break or continue in this loop
-        if self._has_unsafe_control_flow(node):
-            return node
-
-        elts = self._get_elts_to_unroll(node.iter)
-        if elts is not None and len(elts) > 0:
-            unrolled = self._unroll(node, elts)
-            if hasattr(node.parent, "body") and isinstance(node.parent.body, list):
-                body = node.parent.body
-                try:
-                    idx = body.index(node)
-                    # Replace the original node with the unrolled statements
-                    body[idx: idx + 1] = unrolled
-                    for child in unrolled:
-                        child.parent = node.parent
-                    return unrolled[0]
-                except ValueError:
-                    pass
-        return node
-
-    def _has_unsafe_control_flow(self, loop_node: nodes.For) -> bool:
-        """Detects break or continue statements that apply to this loop."""
-        for child in loop_node.nodes_of_class((nodes.Break, nodes.Continue)):
-            curr = child.parent
-            while curr and not isinstance(curr, (nodes.For, nodes.While)):
-                curr = curr.parent
-            if curr == loop_node:
-                return True
-        return False
-
-    def _handle_assignment(self, targets: Sequence[nodes.NodeNG], value: nodes.NodeNG):
-        real_value = value
-        if isinstance(value, nodes.Name) and value.name in self._well_defined_sequences:
-            real_value = self._well_defined_sequences[value.name]
-
-        if isinstance(real_value, (nodes.List, nodes.Tuple, nodes.Set, nodes.Dict)):
-            for target in targets:
-                if isinstance(target, nodes.AssignName):
-                    self._well_defined_sequences[target.name] = real_value
-
-    def _prune_sequences(self, node: nodes.NodeNG):
-        # Remove sequences from tracking if they are reassigned or potentially modified
-        if isinstance(node, (nodes.Assign, nodes.AnnAssign, nodes.AugAssign)):
-            targets = node.targets if hasattr(node, "targets") else [node.target]
-            for target in targets:
-                for name_node in target.nodes_of_class(nodes.AssignName):
-                    if name_node.name in self._well_defined_sequences:
-                        del self._well_defined_sequences[name_node.name]
-
-        if isinstance(node, nodes.Expr) and isinstance(node.value, nodes.Call):
-            call = node.value
-            if isinstance(call.func, nodes.Attribute) and isinstance(call.func.expr, nodes.Name):
-                name = call.func.expr.name
-                if name in self._well_defined_sequences:
-                    if call.func.attrname not in ("items", "keys", "values"):
-                        del self._well_defined_sequences[name]
-
-    def _get_elts_to_unroll(self, iter_node: nodes.NodeNG) -> Optional[Sequence]:
-        # Directly literal
-        if isinstance(iter_node, (nodes.List, nodes.Tuple, nodes.Set)):
-            return iter_node.elts
-        if isinstance(iter_node, nodes.Dict):
-            return [k for k, v in iter_node.items]
-
-        # Named reference
-        if isinstance(iter_node, nodes.Name) and iter_node.name in self._well_defined_sequences:
-            seq = self._well_defined_sequences[iter_node.name]
-            if isinstance(seq, (nodes.List, nodes.Tuple, nodes.Set)):
-                return seq.elts
-            if isinstance(seq, nodes.Dict):
-                return [k for k, _ in seq.items]
-
-        # Sequence concatenation
-        if isinstance(iter_node, nodes.BinOp) and iter_node.op == "+":
-            left_elts = self._get_elts_to_unroll(iter_node.left)
-            right_elts = self._get_elts_to_unroll(iter_node.right)
-            if left_elts is not None and right_elts is not None:
-                return list(left_elts) + list(right_elts)
-
-        # Call logic extracted to separate methods
-        if isinstance(iter_node, nodes.Call):
-            if isinstance(iter_node.func, nodes.Attribute):
-                return self._get_elts_from_dict_method(iter_node)
-
-            if isinstance(iter_node.func, nodes.Name):
-                func_name = iter_node.func.name
-                if func_name == "range":
-                    return self._get_elts_from_range(iter_node)
-                if func_name == "reversed":
-                    return self._get_elts_from_reversed(iter_node)
-                if func_name == "sorted":
-                    return self._get_elts_from_sorted(iter_node)
-                if func_name == "enumerate":
-                    return self._get_elts_from_enumerate(iter_node)
-                if func_name == "zip":
-                    return self._get_elts_from_zip(iter_node)
-
-        return None
-
-    def _get_elts_from_dict_method(self, call: nodes.Call) -> Optional[Sequence]:
-        attr = call.func.attrname
-        seq = self._get_sequence_from_expr(call.func.expr)
-        if isinstance(seq, nodes.Dict):
-            if attr == "items":
-                return seq.items
-            if attr == "keys":
-                return [k for k, v in seq.items]
-            if attr == "values":
-                return [v for k, v in seq.items]
-        return None
-
-    def _get_elts_from_range(self, call: nodes.Call) -> Optional[Sequence]:
-        assert call.parent is not None
-        args = [a.value for a in call.args if isinstance(a, nodes.Const)]
-        if len(args) == len(call.args) and 1 <= len(args) <= 3:
-            r = range(*args)
-            new_args = [build_const(parent=call.parent, value=v) for v in r]
-            return new_args
-        return None
-
-    def _get_elts_from_reversed(self, call: nodes.Call) -> Optional[Sequence]:
-        if call.args:
-            inner_elts = self._get_elts_to_unroll(call.args[0])
-            if inner_elts is not None:
-                return list(reversed(inner_elts))
-        return None
-
-    def _get_elts_from_sorted(self, call: nodes.Call) -> Optional[Sequence]:
-        if call.args:
-            inner_elts = self._get_elts_to_unroll(call.args[0])
-            if inner_elts is not None:
-                if all(isinstance(e, nodes.Const) for e in inner_elts):
-                    return sorted(inner_elts, key=lambda e: e.value)
-        return None
-
-    def _get_elts_from_enumerate(self, call: nodes.Call) -> Optional[Sequence]:
-        if call.args:
-            inner_elts = self._get_elts_to_unroll(call.args[0])
-            if inner_elts:
-                start = 0
-                if len(call.args) > 1 and isinstance(call.args[1], nodes.Const):
-                    start = call.args[1].value
-                assert call.parent is not None
-                new_args = [
-                    (build_const(parent=call.parent, value=i + start), elt) for i, elt in enumerate(inner_elts)
-                ]
-                return new_args
-        return None
-
-    def _get_elts_from_zip(self, call: nodes.Call) -> Optional[Sequence]:
-        if call.args:
-            all_inner_elts = [self._get_elts_to_unroll(arg) for arg in call.args]
-            if all(e is not None for e in all_inner_elts):
-                return list(zip(*all_inner_elts))
-        return None
-
-    def _get_sequence_from_expr(self, expr: nodes.NodeNG) -> Optional[nodes.NodeNG]:
-        if isinstance(expr, (nodes.List, nodes.Tuple, nodes.Set, nodes.Dict)):
-            return expr
-        if isinstance(expr, nodes.Name) and expr.name in self._well_defined_sequences:
-            return self._well_defined_sequences[expr.name]
-        return None
-
-    def _unroll(self, node: nodes.For, elts: Sequence) -> Sequence[nodes.NodeNG]:
-        unrolled = list()
-        for i, elt in enumerate(elts):
-            mapping = dict()
-            target_assigns = list()
-
-            if isinstance(node.target, nodes.AssignName):
-                new_name = self._next_name(node.target.name)
-                mapping[node.target.name] = new_name
-                assert node.parent is not None
-                target_assigns.append(self._make_assign(new_name, elt, node.parent))
-            elif isinstance(node.target, nodes.Tuple):
-                targets = node.target.elts
-                if isinstance(elt, (tuple, list)):
-                    for target, sub_elt in zip(targets, elt):
-                        if isinstance(target, nodes.AssignName):
-                            new_name = self._next_name(target.name)
-                            mapping[target.name] = new_name
-                            assert node.parent is not None
-                            target_assigns.append(self._make_assign(new_name, sub_elt, node.parent))
-                elif isinstance(elt, (nodes.Tuple, nodes.List)):
-                    for target, sub_elt in zip(targets, elt.elts):
-                        if isinstance(target, nodes.AssignName):
-                            new_name = self._next_name(target.name)
-                            mapping[target.name] = new_name
-                            assert node.parent is not None
-                            assign = self._make_assign(new_name, sub_elt, node.parent)
-                            target_assigns.append(assign)
-
-            unrolled.extend(target_assigns)
-
-            for body_node in node.body:
-                body_copy = safe_deepcopy(body_node)
-                self._replace_names(body_copy, mapping)
-                unrolled.append(body_copy)
-
-        return unrolled
-
-    def _make_assign(self, name: str, value: Any, parent: nodes.NodeNG) -> nodes.Assign:
-        assign = build_assign(parent=parent)
-        target = build_assign_name(parent=assign, value=name)
-
-        if isinstance(value, (tuple, list)):
-            val_node = build_tuple(parent=assign)
-            val_node.postinit(
-                elts=[
-                    (
-                        safe_deepcopy(v)
-                        if isinstance(v, nodes.NodeNG)
-                        else build_const(parent=val_node, value=v)
-                    )
-                    for v in value
-                ]
-            )
+    def _register_assignment(self, node: Assignment):
+        # Figures out what's being assigned.
+        if isinstance(node, nodes.AnnAssign):
+            targets = [node.target]
+            values = [node.value]
         else:
-            val_node = (
-                safe_deepcopy(value)
-                if isinstance(value, nodes.NodeNG)
-                else build_const(parent=assign, value=value)
-            )
+            # NOTE: targets are [x, y] in statements like
+            # `x = y = 3`, so this has nothing to do with
+            # assigning to tuples and such.
+            targets = node.targets
+            values = [node.value for _ in targets]
 
-        assign.postinit(targets=[target], value=val_node, type_annotation=None)
-        return assign
+        # Collects the well-defined sequences.
+        registrations: List[Tuple[nodes.NodeNG, WellDefinedIterable]] = list()
+        for target, value in zip(targets, values):
+            if isinstance(target, nodes.Tuple) and not isinstance(value, nodes.Tuple):
+                # Splitting some variable: `a, b = x`
+                # We ignore this, as it's non-obvious what to do.
+                continue
+            elif isinstance(target, nodes.Tuple) and isinstance(value, nodes.Tuple):
+                # Tuple to tuple assignment: `a, b = q, p`
+                registrations.extend(
+                    (subtarget, subvalue) for subtarget, subvalue  # type: ignore
+                    in zip(target.elts, value.elts)
+                )
+            else:
+                # this is the iterator itself.
+                registrations.append((target, value))  # type: ignore
 
-    def _replace_names(self, node: nodes.NodeNG, mapping: dict):
-        """Implementation of NameReplacer logic as a recursive method."""
-        if isinstance(node, (nodes.Name, nodes.AssignName)) and node.name in mapping:
-            node.name = mapping[node.name]
+        # Filter the prospective registrations
+        for target, value in registrations:
+            if isinstance(value, WellDefinedIterable) and isinstance(target, (nodes.Name, nodes.AssignName)):
+                self._well_defined_iterables[target.name] = value
+            elif isinstance(value, nodes.Const) and isinstance(target, (nodes.Name, nodes.AssignName)):
+                self._known_constants[target.name] = value
 
-        for child in node.get_children():
-            self._replace_names(child, mapping)
+        return node
+
+    def _unroll_for_loop(self, node: nodes.For):
+        assert isinstance(node.target, (nodes.AssignName, nodes.Tuple))
+
+        node_with_body, statement_root = get_body_and_root_statement(node)
+        value_iterator = self._get_iterable_from_iterable_reference(node.iter)
+
+        new_assignments = self._build_assignments(value_iterator, node.target, node_with_body)
+
+        # The body is unfolded for EACH assignment.
+        new_statements = list()
+        for assignments in new_assignments:
+            assignments = list(assignments)
+            new_statements.extend(assignments)
+            for body_ele in node.body:
+                body_ele_copy = uncached_safe_deepcopy(body_ele)
+                body_ele_copy.parent = node_with_body
+                new_statements.append(body_ele_copy)
+
+        self._register_new_nodes_and_affected_bodies(node_with_body, statement_root, new_statements)
+
+        return node
+
+    def _remove_loop_breaks(self, node: LoopBreakStatement):
+        assert node.parent is not None
+        # These statements break syntax when they're outside a loop.
+        stub = build_pass(parent=node.parent)
+        return stub
+
+    def _get_iterable_from_iterable_reference(self, reference: Optional[nodes.NodeNG]) -> Iterable[nodes.NodeNG]:
+        elements_iter: Optional[Iterable[nodes.NodeNG]] = None
+        if isinstance(reference, WellDefinedIterable):
+            elements_iter = self._build_well_defined_iterator_elements(reference)
+        elif isinstance(reference, nodes.Name) and reference.name in self._well_defined_iterables:
+            # Creates list from the well-defined iterable.
+            well_defined_iterable = self._well_defined_iterables[reference.name]
+            elements_iter = self._build_well_defined_iterator_elements(well_defined_iterable)
+        elif isinstance(reference, nodes.Call):
+            # Forwards the list creation to the respective object.
+            if isinstance(reference.func, nodes.Attribute) and reference.func.attrname in {"items", 'keys', 'values'}:
+                elements_iter = self._build_dict_method_elements(reference)
+            elif isinstance(reference.func, nodes.Name):
+                match(reference.func.name):
+                    case "range":
+                        elements_iter = self._build_range_elements(reference)
+                    case "enumerate":
+                        elements_iter = self._build_enumerate_elements(reference)
+                    case "zip":
+                        elements_iter = self._build_zip_elements(reference)
+
+        if elements_iter is None:
+            raise ValueError(f"Unsupported iterable reference {reference}")
+
+        yield from elements_iter
+
+    def _build_well_defined_iterator_elements(self, well_defined_iterable: WellDefinedIterable) -> Iterable[nodes.NodeNG]:
+        # Itered iterates over keys for  dicts, and the respective
+        # elements for lists and tuples.
+        for ele in well_defined_iterable.itered():
+            assert isinstance(ele, nodes.NodeNG)
+            ele_copy = uncached_safe_deepcopy(ele)
+            ele_copy.parent = nodes.SYNTHETIC_ROOT
+            yield ele_copy
+
+    def _build_range_elements(self, call: nodes.Call) -> Iterable[nodes.Const]:
+        # Figures out the stop value.
+        stop_value = None
+        stop_value_node = find_call_argument(call, position=0)
+        if isinstance(stop_value_node, nodes.Name):
+            stop_value = self._known_constants.get(stop_value_node.name, None)
+        elif isinstance(stop_value_node, nodes.Const):
+            stop_value = stop_value_node.value
+        if stop_value is None:
+            stop_value = 0
+        assert isinstance(stop_value, int)
+        # creates the range.
+        for idx in range(stop_value):
+            new_const = build_const(parent=nodes.SYNTHETIC_ROOT, value=idx)
+            yield new_const
+
+    def _build_enumerate_elements(self, call: nodes.Call) -> Iterable[nodes.Tuple]:
+        # Figures out start value
+        start_value_node = find_call_argument(call, keyword='start', position=1)
+        start_value = None
+        if isinstance(start_value_node, nodes.Const):
+            start_value = start_value_node.value
+        elif isinstance(start_value_node, nodes.Name):
+            start_value = self._known_constants.get(start_value_node.name, None)
+        if start_value is None:
+            start_value = 0
+        assert isinstance(start_value, int)
+        # Figures out the series
+        iterable_node = find_call_argument(call, keyword='iterable', position=0)
+        iterable_ = self._get_iterable_from_iterable_reference(iterable_node)
+        # Creates the enumerated list
+        for num, ele in enumerate(iterable_, start=start_value):
+            new_tuple = build_tuple(parent=nodes.SYNTHETIC_ROOT)
+            num_node = build_const(parent=new_tuple, value=num)
+            new_tuple.postinit(elts=[num_node, ele])
+            ele.parent = new_tuple
+            yield new_tuple
+
+    def _build_zip_elements(self, call: nodes.Call) -> Iterable[nodes.Tuple]:
+        strict_node = find_call_argument(call, keyword='strict')
+        strict_value = None
+        if isinstance(strict_node, nodes.Name):
+            strict_value = self._known_constants.get(strict_node.name, None)
+        elif isinstance(strict_node, nodes.Const):
+            strict_value = strict_node.value
+        if strict_value is None:
+            strict_value = False
+        assert isinstance(strict_value, bool)
+        iterable_references = [
+            self._get_iterable_from_iterable_reference(arg)
+            for arg in call.args
+        ]
+        for elements in zip(*iterable_references, strict=strict_value):
+            new_tuple = build_tuple(parent=nodes.SYNTHETIC_ROOT)
+            new_tuple.postinit(elts=[*elements])
+            for ele in elements:
+                ele.parent = new_tuple
+            yield new_tuple
+
+    def _build_dict_method_elements(self, call: nodes.Call) -> Iterable[nodes.Tuple]:
+        assert isinstance(call.func, nodes.Attribute) and isinstance(call.func.expr, nodes.Name)
+        dict_keys = self._get_iterable_from_iterable_reference(call.func.expr)
+        my_dict = self._well_defined_iterables[call.func.expr.name]
+        for key in dict_keys:
+            assert isinstance(key, nodes.Const)
+            new_tuple = build_tuple(parent=nodes.SYNTHETIC_ROOT)
+            value = my_dict.getitem(index=key)
+            value_copy = uncached_safe_deepcopy(value)
+            new_tuple.postinit(elts=[key, value_copy])
+            key.parent = new_tuple
+            value_copy.parent = new_tuple
+            yield new_tuple
+
+    def _build_assignments(self, values: Iterable[nodes.NodeNG], target: Union[nodes.AssignName, nodes.Tuple], parent: NodeWithBody) -> Iterable[Iterable[nodes.Assign]]:
+        values = list(values)
+
+        # We use the first element as a prototye to infer
+        # structure from the data; after, we assume all
+        # entries are structured the same.
+        proto_value = values[0]
+
+        if isinstance(target, nodes.Tuple) and isinstance(proto_value, nodes.Tuple) and len(target.elts) == len(proto_value.elts):
+            # Many to many assignment with equal length; i.e., we separate the assignments.
+            # Restructures the iterators, s.t., their first elements are together, etc.
+            inner_iterators = (value_iter.elts for value_iter in values)  # type: ignore
+            inner_iterators = zip(*inner_iterators)
+            all_assignments = list()
+            for inner_values, inner_target in zip(inner_iterators, target.elts):
+                assert isinstance(inner_target, (nodes.AssignName, nodes.Tuple))
+                sub_assignments = self._build_assignments(inner_values, inner_target, parent)
+                all_assignments.append(sub_assignments)
+            # Restructures the output, such that the first values of
+            # each assignment to a key are together .
+            all_assignments = (chain(*eles) for eles in zip(*all_assignments))
+            yield from all_assignments
+        else:
+            # Figure out target
+            if isinstance(target, nodes.AssignName):
+                # Single/Many to one assignment.
+                assign_target = target
+            elif len(target.elts) == 1:
+                # Also single/many to one assignment.
+                assign_target = target.elts[0]
+                assert isinstance(assign_target, nodes.NodeNG)
+            else:
+                # Single to many assignment
+                assign_target = target
+
+            # Figure out target
+            if isinstance(proto_value, nodes.Tuple) and len(proto_value.elts) == 1:
+                # Many to single/many assignment.
+                assign_value = list(value.elts[0] for value in values)  # type: ignore
+            else:
+                # Single to many assignment
+                assign_value = values
+
+            for value in assign_value:
+                new_arg_assignment = build_assign(parent=parent)
+                new_arg_assignment.postinit(targets=[assign_target], value=value, type_annotation=None)
+                assign_target.parent = new_arg_assignment
+                value.parent = new_arg_assignment
+                assignments = [new_arg_assignment]
+                yield assignments
+
+
+def find_call_argument(call: nodes.Call, *, keyword: Optional[str] = None, position: Optional[int] = None) -> Optional[nodes.NodeNG]:
+    """Helper method to deal with calls."""
+    assert keyword is not None or position is not None
+    assert call.args is not None
+    value_node: Optional[nodes.NodeNG] = None
+    if keyword is not None:
+        for kw in call.keywords:
+            if kw.arg == keyword:
+                value_node = kw.value
+    if value_node is None and position is not None and position < len(call.args):
+        value_node = call.args[position]
+    if isinstance(value_node, (nodes.Const, nodes.Name)):
+        return value_node
+    return None

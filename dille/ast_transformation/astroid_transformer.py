@@ -1,5 +1,5 @@
 from typing import Type, Tuple, TypeAlias, Union
-from collections.abc import Sequence, Callable
+from collections.abc import Iterable, Callable
 
 from astroid.nodes import NodeNG
 
@@ -10,5 +10,5 @@ TransformerRegistration = Tuple[Union[NodeNGType, Union[NodeNGType]], Transforme
 
 
 class AstroidTransformer:
-    def get_registrations(self) -> Sequence[TransformerRegistration]:
+    def get_registrations(self) -> Iterable[TransformerRegistration]:
         raise NotImplementedError()

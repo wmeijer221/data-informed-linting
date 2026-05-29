@@ -1,0 +1,121 @@
+from collections.abc import Iterable
+
+import astroid.nodes as nodes
+
+from dille.ast_transformation.astroid_transformer import AstroidTransformer, TransformerRegistration
+from dille.ast_transformation.util.body import NodeWithBody
+from dille.ast_transformation.util.node_factory import build_empty_node
+
+
+class BodyInjectionTransformer(AstroidTransformer):
+    """
+    Implements structure for the Body Element Injection design
+    pattern, where subclasses create a number of nodes that must
+    be injected into some encompassing ancestor node that has a
+    body field.
+
+    This pattern is quite essential in the context of Astroid
+    AST transformations, as it allows subclasses to exclusively
+    consider the node they're actually interested in w.r.t.
+    transformations (e.g., Call objects) and defer injection
+    handling, which simplifies implementation logic (you don't
+    have to search for your nodes of interest in some random body).
+    In addition, if these new nodes were to be injected as part of
+    your tranform-node visitor method, these injected elements
+    could accidentally be overwritten by another visitor for the
+    node into which the new nodes are injected.
+
+    This class has some configurable parameters
+
+    - `add_root_node_to_injection`: If True, the root node is added after the to-be-injected nodes.
+    """
+
+    def __init__(self, add_root_node_to_injection: bool):
+        """
+        :param reinsert_root_node: If True, the root node is added after the to-be-injected nodes.
+        """
+        super().__init__()
+        self.__affected_nodes_with_bodies: set[int] = set()
+        self.__root_node_to_new_statements_mapping: dict[int, list[nodes.NodeNG]] = dict()
+        self._add_root_node_to_injection = add_root_node_to_injection
+
+    def get_registrations(self):
+        # We do not implement this ourselves, as the subclasses must
+        # decice in what order the registrations are submitted.
+        raise NotImplementedError()
+
+    def _get_injection_registration(self) -> TransformerRegistration:
+        return (NodeWithBody, self.__inject_created_statements)  # type: ignore
+
+    def _register_new_nodes_and_affected_bodies(self, node_with_body: NodeWithBody, statement_root: nodes.NodeNG, new_statements: Iterable[nodes.NodeNG]):
+        """
+        Utility method that captures `_add_affected_nodes_with_bodies`
+        and `_extend_root_node_to_new_statements_mapping` into one statement.
+        """
+        self._add_affected_nodes_with_bodies(node_with_body)
+        self._extend_root_node_to_new_statements_mapping(statement_root, new_statements)
+
+    def _add_affected_nodes_with_bodies(self, node_with_body: NodeWithBody):
+        self.__affected_nodes_with_bodies.add(id(node_with_body))
+
+    def _extend_root_node_to_new_statements_mapping(self, statement_root: nodes.NodeNG, new_statements: Iterable[nodes.NodeNG]):
+        # Adds the new statements to the list of to-be-added statements,
+        # which are added when the entire body is dealt with.
+        root_id = id(statement_root)
+        if root_id not in self.__root_node_to_new_statements_mapping:
+            self.__root_node_to_new_statements_mapping[root_id] = list()
+        self.__root_node_to_new_statements_mapping[root_id].extend(new_statements)
+
+    def __inject_created_statements(self, node: NodeWithBody) -> nodes.NodeNG:
+        """
+        Injects created statements into body if their call_arguments were extracted.
+        """
+
+        node_id = id(node)
+        if node_id not in self.__affected_nodes_with_bodies:
+            return node
+
+        for root_id in self.__root_node_to_new_statements_mapping.keys():
+            root_index = None
+            for idx, element, in enumerate(node.body):
+                if id(element) == root_id:
+                    root_index = idx
+                    break
+            # If we didnt' find it, it must be of another body.
+            if root_index is None:
+                continue
+            # Adds the relevant nodes.
+            root_node = node.body[root_index]
+            statements = self.__root_node_to_new_statements_mapping[root_id]
+            if self._add_root_node_to_injection:
+                # Adds the node again, as we need to run it AFTER
+                # all the new statements.
+                statements.append(root_node)
+            inject_into_body(node, root_node, statements)
+            # Purges the original node as it's added at the end as well.
+            node.body[idx] = build_empty_node(parent=node)
+            # Bookkeeping, so we don't add them twice.
+            self.__root_node_to_new_statements_mapping[root_id].clear()
+
+        return node
+
+
+def inject_into_body(node_with_body: NodeWithBody, start_statement: nodes.NodeNG, new_statements: Iterable[nodes.NodeNG]):
+    """Injects statements into the body of the specified object, after the specified root node."""
+    # Figure out where to put it.
+    if isinstance(node_with_body, nodes.If) and start_statement not in node_with_body.body:
+        body = node_with_body.orelse
+    else:
+        body = node_with_body.body
+    # Inject statements.
+    start_idx = body.index(start_statement)
+    # Don't try to add something like the following, it
+    # doesn't work as it's automatically overwritten by
+    # astroid later on.
+    # if remove_start_statement:
+    #     stub = build_empty_node(parent=node_with_body)
+    #     body[start_idx] = stub
+    start_idx += 1
+    for idx, stmt in enumerate(new_statements, start=start_idx):
+        body.insert(idx, stmt)
+        stmt.parent = node_with_body

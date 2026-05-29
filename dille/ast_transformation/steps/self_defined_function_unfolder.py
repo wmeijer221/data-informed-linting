@@ -1,29 +1,27 @@
 import astroid.nodes as nodes
-from typing import Union, List, Optional, Dict
+from typing import Union, List, Optional, Dict, TypeAlias, Tuple
 
-from dille.ast_transformation.astroid_transformer import AstroidTransformer
+from dille.ast_transformation.body_transformer import BodyInjectionTransformer
 from dille.ast_transformation.util.safe_deepcopy import uncached_safe_deepcopy
 from dille.ast_transformation.util.trace_origin_decorator import link_new_nodes_to_origin
 from dille.ast_transformation.util.node_factory import build_empty_node, build_name, build_assign, build_const, build_assign_name, build_dict, build_tuple
-from dille.ast_transformation.util.body import *
+from dille.ast_transformation.util.body import NodeWithBody, AssignmentLike, get_body_and_root_statement_through_assignmentlike
 
 _VARNAME_FORMAT = "_dil_sdf_{counter}"
 
 _FunctionArguments: TypeAlias = Dict[str, Optional[nodes.NodeNG | List[nodes.NodeNG] | Dict[str, nodes.NodeNG]]]
 
 
-class SelfDefinedFunctionUnfolder(AstroidTransformer):
+class SelfDefinedFunctionUnfolder(BodyInjectionTransformer):
     """
     Identifies and unwraps self-defined functions, such that their logic is
     executed in-line rather than through a function call.
     """
 
     def __init__(self):
+        super().__init__(add_root_node_to_injection=True)
         self._name_counter: int = 0
         self._self_defined_functions: Dict[str, nodes.FunctionDef] = dict()
-        self._processed_call_nodes: set[int] = set()
-        self._affected_nodes_with_bodies: set[int] = set()
-        self._root_node_to_new_statements_mapping: dict[int, list[nodes.NodeNG]] = dict()
 
     def get_registrations(self):
         """Registers callbacks for AST nodes that may contain function calls."""
@@ -33,7 +31,7 @@ class SelfDefinedFunctionUnfolder(AstroidTransformer):
             # _register_self_defined_function matters, as
             # acquiring the right function def is dependent
             # on injecting its inner statements.
-            (NodeWithBody, self._inject_created_statements),
+            self._get_injection_registration(),
             (nodes.FunctionDef, self._register_self_defined_function),
         ]
 
@@ -46,45 +44,9 @@ class SelfDefinedFunctionUnfolder(AstroidTransformer):
         empty_node = build_empty_node(node.parent)
         return empty_node
 
-    def _inject_created_statements(self, node: NodeWithBody):
-        """
-        Injects created statements into body if their call_arguments were extracted.
-        """
-
-        node_id = id(node)
-        if node_id not in self._affected_nodes_with_bodies:
-            return node
-
-        for root_id in self._root_node_to_new_statements_mapping.keys():
-            root_index = None
-            for idx, element, in enumerate(node.body):
-                if id(element) == root_id:
-                    root_index = idx
-                    break
-            # If we didnt' find it, it must be of another body.
-            if root_index is None:
-                continue
-            # Adds the relevant nodes.
-            root_node = node.body[root_index]
-            statements = self._root_node_to_new_statements_mapping[root_id]
-            # Adds the node again, as we need to run it AFTER
-            # all the new statements.
-            statements.append(root_node)
-            inject_into_body(node, root_node, statements)
-            # Purges the original node as it's added at the end as well.
-            node.body[idx] = build_empty_node(parent=node)
-            # Bookkeeping, so we don't add them twice.
-            self._root_node_to_new_statements_mapping[root_id].clear()
-
-        return node
-
     @link_new_nodes_to_origin
     def _unfold_call_to_sdf(self, node: nodes.Call):
         """Unfolds self-defined function calls and replaces the node in the parent's body."""
-
-        # If we dealt with it before, we ignore it to not process it twice.
-        if id(node) in self._processed_call_nodes:
-            return node
 
         # If the function is not self-defined, we don't care.
         if not isinstance(node.func, nodes.Name) or node.func.name not in self._self_defined_functions:
@@ -96,7 +58,7 @@ class SelfDefinedFunctionUnfolder(AstroidTransformer):
         self._apply_specified_arguments(call_arguments, sdf_template, node)
 
         # Creates corresponding assignments.
-        node_with_body, statement_root = get_body_and_root_statement(node)
+        node_with_body, statement_root = get_body_and_root_statement_through_assignmentlike(node)
         mapping_to_new_assignments = self._create_assignments(call_arguments, node_with_body)
 
         # Unpacks the function body, and creates a variable for the returned value.
@@ -115,15 +77,7 @@ class SelfDefinedFunctionUnfolder(AstroidTransformer):
             *unfolded_function_body
         ]
 
-        # Adds the new statements to the list of to-be-added statements,
-        # which are added when the entire body is dealt with.
-        root_id = id(statement_root)
-        if root_id not in self._root_node_to_new_statements_mapping:
-            self._root_node_to_new_statements_mapping[root_id] = list()
-        self._root_node_to_new_statements_mapping[root_id].extend(new_statements)
-
-        self._affected_nodes_with_bodies.add(id(node_with_body))
-        self._processed_call_nodes.add(id(node))
+        self._register_new_nodes_and_affected_bodies(node_with_body, statement_root, new_statements)
         return node
 
     def _get_default_arguments(self, func: nodes.FunctionDef) -> _FunctionArguments:
