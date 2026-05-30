@@ -1,10 +1,11 @@
+import astroid
+import astroid.nodes as nodes
+
 from pylint.testutils import CheckerTestCase
 from pylint.testutils.unittest_linter import UnittestLinter
 
 from dille.base.dataset_api_conflict_checker import DatasetApiConflictChecker
 from dille.base.dataset_api_conflict_checker_config import DatasetApiConflictCheckerConfig
-
-import astroid
 
 
 class DilleCheckerTestCase(CheckerTestCase):
@@ -31,6 +32,12 @@ class DilleCheckerTestCase(CheckerTestCase):
             setattr(self.checker.linter.config, key, value)
         self.checker.open()
 
+    def walk(self, node: nodes.NodeNG):
+        super().walk(node)
+        # Storing this for debugging, so you can see the code
+        # when you set a break point elsewhere.
+        self._source = node.as_string()
+
     def walk_script(self, source: str):
         """
         Parses the provided source file, transforms its AST and traverses that one
@@ -39,5 +46,5 @@ class DilleCheckerTestCase(CheckerTestCase):
         """
         ast = astroid.parse(source, apply_transforms=False)
         transformed_ast = astroid.parse(source, apply_transforms=True)
-        super().walk(transformed_ast)
+        self.walk(transformed_ast)
         return ast

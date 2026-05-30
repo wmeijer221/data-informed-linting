@@ -6,7 +6,7 @@ import astroid.nodes as nodes
 from dille.ast_transformation.astroid_transformer import AstroidTransformer
 from dille.ast_transformation.body_injection_transformer import BodyInjectionTransformer
 from dille.ast_transformation.types import NodeWithBody
-from dille.ast_transformation.util.safe_deepcopy import uncached_safe_deepcopy
+from dille.ast_transformation.util.trace_origin_decorator import safe_deepcopy
 from dille.ast_transformation.util.node_factory import build_pass, build_const, build_tuple, build_assign
 from dille.ast_transformation.util.body import get_body_and_root_statement
 
@@ -30,8 +30,6 @@ class WellDefinedLoopUnroller(BodyInjectionTransformer, AstroidTransformer):
         return [
             (_Assignment, self._register_assignment),
             (_LoopBreakStatement, self._remove_loop_breaks),
-            # The order of these two matter: injection MUST
-            # happen before unrolling.
             self._get_body_injection_registration(),
             (nodes.For, self._unroll_for_loop),
         ]
@@ -92,7 +90,7 @@ class WellDefinedLoopUnroller(BodyInjectionTransformer, AstroidTransformer):
             assignments = list(assignments)
             new_statements.extend(assignments)
             for body_ele in node.body:
-                body_ele_copy = uncached_safe_deepcopy(body_ele)
+                body_ele_copy = safe_deepcopy(body_ele)
                 body_ele_copy.parent = node_with_body
                 new_statements.append(body_ele_copy)
 
@@ -138,7 +136,7 @@ class WellDefinedLoopUnroller(BodyInjectionTransformer, AstroidTransformer):
         # elements for lists and tuples.
         for ele in well_defined_iterable.itered():
             assert isinstance(ele, nodes.NodeNG)
-            ele_copy = uncached_safe_deepcopy(ele)
+            ele_copy = safe_deepcopy(ele)
             ele_copy.parent = nodes.SYNTHETIC_ROOT
             yield ele_copy
 
@@ -206,7 +204,7 @@ class WellDefinedLoopUnroller(BodyInjectionTransformer, AstroidTransformer):
             assert isinstance(key, nodes.Const)
             new_tuple = build_tuple(parent=nodes.SYNTHETIC_ROOT)
             value = my_dict.getitem(index=key)
-            value_copy = uncached_safe_deepcopy(value)
+            value_copy = safe_deepcopy(value)
             new_tuple.postinit(elts=[key, value_copy])
             key.parent = new_tuple
             value_copy.parent = new_tuple

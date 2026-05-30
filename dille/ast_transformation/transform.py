@@ -44,9 +44,11 @@ DEFAULT_TRANSFORMER_TYPES: List[Type[AstroidTransformer]] = [
 # causes weird bugs when a statement is injected after
 # it's original contents were, e.g., copied by some
 # other transformer.
-_PRIORITY_TRANSFORM_METHOD_NAMES: Set[str] = {
-    "__inject_created_statements",
-    "__update_child_of_affected_nodes"
+_PRIORITY_TRANSFORM_METHOD_NAMES: Dict[str, int] = {
+    "__inject_created_statements": 5,
+    "__update_child_of_affected_nodes": 5,
+    "_trace_origins": 10,
+    "_assert_has_origin": -100
 }
 
 
@@ -87,18 +89,18 @@ class MLCodeTransformer:
 
     def __deregister_all_transforms(self):
         for node_type in self.__registered_transforms.keys():
-            self.__deregister_transform(node_type, self.__transform_node)
+            self.__deregister_transform(node_type, self.__apply_all_transforms_on_node)
         self.__registered_transforms.clear()
 
     def __register_transform(self, node_type: NodeNGType, transform_method: TransformerMethod):
         if node_type not in self.__registered_transforms:
             self.__registered_transforms[node_type] = list()
-            astroid.MANAGER.register_transform(node_type, self.__transform_node)  # type: ignore
+            astroid.MANAGER.register_transform(node_type, self.__apply_all_transforms_on_node)  # type: ignore
 
         self.__registered_transforms[node_type].append(transform_method)
         # We sort methods according to priority.
         self.__registered_transforms[node_type].sort(
-            key=lambda transform_method: transform_method.__name__ in _PRIORITY_TRANSFORM_METHOD_NAMES,
+            key=lambda transform_method: _PRIORITY_TRANSFORM_METHOD_NAMES.get(transform_method.__name__, 0),
             reverse=True
         )
 
@@ -127,7 +129,7 @@ class MLCodeTransformer:
         module_transforms = self.__registered_transforms[nodes.Module]
         for transform_method in module_transforms:
             if transform_method != self.__transform_module:
-                new_module = transform_method(node)
+                new_module = self.__apply_transform_on_node(transform_method, node)
                 assert isinstance(new_module, nodes.Module)
                 node = new_module
 
@@ -142,11 +144,15 @@ class MLCodeTransformer:
 
         return fixed_node
 
-    def __transform_node(self, node: nodes.NodeNG) -> nodes.NodeNG:
+    def __apply_all_transforms_on_node(self, node: nodes.NodeNG) -> nodes.NodeNG:
         node_type = type(node)
         transform_methods = self.__registered_transforms[node_type]
         for transform_method in transform_methods:
-            node = transform_method(node=node)  # pyright: ignore[reportCallIssue]
+            node = self.__apply_transform_on_node(transform_method, node)
+        return node
+
+    def __apply_transform_on_node(self, transform_method: TransformerMethod, node: nodes.NodeNG) -> nodes.NodeNG:
+        node = transform_method(node=node)
         return node
 
     def __transfer_node_origins(self, original_module: nodes.NodeNG, new_module: nodes.NodeNG):

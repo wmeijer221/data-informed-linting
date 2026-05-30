@@ -4,12 +4,15 @@ of each node during AST transformation. Here, each node should refer back to the
 node in the original AST.
 """
 
-from collections.abc import Callable, Sequence
-from functools import wraps
-from typing import Union
+from copy import deepcopy
 from dataclasses import dataclass
+from typing import Dict, TypeVar,  Optional
 
 import astroid.nodes as nodes
+
+
+TNodeNG = TypeVar("TNodeNG", bound=nodes.NodeNG)
+
 
 _NODE_ORIGINS: dict[int, "OriginDetails"] = dict()
 
@@ -17,7 +20,11 @@ _NODE_ORIGINS: dict[int, "OriginDetails"] = dict()
 @dataclass(frozen=True)
 class OriginDetails:
     transform_name: str
-    origin_node: nodes.NodeNG
+    node_type_name: str
+    lineno: Optional[int]
+    col_offset: Optional[int]
+    end_lineno: Optional[int]
+    end_col_offset: Optional[int]
 
 
 def has_origin(node: nodes.NodeNG) -> bool:
@@ -37,80 +44,30 @@ def get_origin(node: nodes.NodeNG) -> OriginDetails:
 def set_origin(node: nodes.NodeNG, details: OriginDetails):
     node_id = id(node)
     _NODE_ORIGINS[node_id] = details
+    setattr(node, '__dille_origin_details', details)
 
 
-def link_new_nodes_to_origin(func):
+def transfer_origin_details(old_node: nodes.NodeNG, new_node: nodes.NodeNG):
+    if has_origin(old_node):
+        details = get_origin(old_node)
+        set_origin(new_node, details)
+
+
+def safe_deepcopy(node: TNodeNG) -> TNodeNG:
     """
-    A decorator that creates a trace through AST transformations,
-    such that nodes in the final iteration can be traced back to
-    the respective node in the original implementation.
+    Utility method that performs a copy one NodeNG
+    without causing an infinite recursion problem.
     """
-
-    @wraps(func)
-    def _link_new_nodes_to_origin(*args, **kwargs):
-        result = _set_origin_wrapper(func=func, is_nested=True, *args, **kwargs)
-        return result
-
-    return _link_new_nodes_to_origin
-
-
-def non_recursive_link_new_nodes_to_origin(func):
-    @wraps(func)
-    def _non_recursive_link_new_nodes_to_origin(*args, **kwargs):
-        result = _set_origin_wrapper(func=func, is_nested=False, *args, **kwargs)
-        return result
-
-    return _non_recursive_link_new_nodes_to_origin
+    # NOTE: Don't ever try to by lazy and replace this with
+    # node.as_string(); that turns everything into an
+    # astroid.nodes.Module object, which is useless.
+    memo: Dict[int, object] = {id(node.parent): node.parent}
+    node_copy = deepcopy(node, memo)
+    __transfer_tree_details(node, node_copy)
+    return node_copy
 
 
-def transfer_origin_details(old_node: nodes.NodeNG, new_node: nodes.NodeNG, transform: Callable, is_nested: bool = True):
-    transform_class = _get_transform_name(transform)
-    origin_details = _get_origin_details(old_node, transform_class)
-    _set_origin(transform_class, origin_details, is_nested, new_node)
-
-
-def _set_origin_wrapper(*args, func: Callable, is_nested: bool, **kwargs):
-    assert "node" in kwargs, 'Missing "node" argument.'
-    new_nodes = func(*args, **kwargs)
-    node = kwargs["node"]
-    func_class = _get_transform_name(func)
-    root_details = _get_origin_details(node, func_class)
-    _set_origin(func_class, root_details, is_nested, new_nodes)
-    return new_nodes
-
-
-def _set_origin(
-    transform_name: str,
-    origin_details: OriginDetails,
-    is_nested: bool,
-    new_ast_nodes: Union[Sequence[nodes.NodeNG], nodes.NodeNG],
-):
-    _new_ast_nodes = new_ast_nodes if isinstance(new_ast_nodes, Sequence) else [new_ast_nodes]
-    for ast_node in _new_ast_nodes:
-        if ast_node is None:
-            continue
-        if not has_origin(ast_node) or get_origin(ast_node).transform_name == transform_name:
-            set_origin(ast_node, origin_details)
-        if is_nested:
-            _recursively_apply_origin(ast_node, origin_details, transform_name)
-
-
-def _get_transform_name(func: Callable):
-    func_class = func.__qualname__.split(".")[-2]
-    return func_class
-
-
-def _get_origin_details(node: nodes.NodeNG, transform_name: str) -> OriginDetails:
-    if has_origin(node):
-        details = get_origin(node)
-    else:
-        details = OriginDetails(transform_name, node)
-    return details
-
-
-def _recursively_apply_origin(node: nodes.NodeNG, origin_details: OriginDetails, transform_name: str):
-    # TODO: Is it possible to rewrite this without passing transform_name?
-    if not has_origin(node) or get_origin(node).transform_name == transform_name:
-        set_origin(node, origin_details)
-        for child_node in node.get_children():
-            _recursively_apply_origin(child_node, origin_details, transform_name)
+def __transfer_tree_details(old_node: nodes.NodeNG, new_node: nodes.NodeNG):
+    transfer_origin_details(old_node, new_node)
+    for old_child, new_child in zip(old_node.get_children(), new_node.get_children()):
+        __transfer_tree_details(old_child, new_child)

@@ -212,19 +212,26 @@ class DatasetApiConflictChecker(BaseChecker):
             self._report_failed_contract(call_node, rule)
 
     def _report_failed_contract(self, call_node: nodes.Call, failed_rule: Rule) -> None:
-        violating_node = None
-        if has_origin(call_node):
-            # Grabs the pre-AST-transformed node.
-            origin = get_origin(call_node)
-            violating_node = origin.origin_node
-        if violating_node is None:
-            logger.error("Reporting failed contract without traced identity")
-            violating_node = call_node
         encoded_name = rule_to_msg_key(failed_rule)
         # TODO: specify confidence level somehow. This is likely
         # rule-dependent, so likely should be propagated to the
         # specific functions.
-        self.add_message(encoded_name, confidence=UNDEFINED, node=violating_node)
+        confidence = UNDEFINED
+        if has_origin(call_node):
+            # Grabs the pre-AST-transformed node details.
+            origin = get_origin(call_node)
+            self.add_message(
+                encoded_name,
+                confidence=confidence,
+                line=origin.lineno,
+                end_lineno=origin.end_lineno,
+                col_offset=origin.col_offset,
+                end_col_offset=origin.end_col_offset
+            )
+        else:
+            logger.error("Reporting failed contract without traced identity")
+            violating_node = call_node
+            self.add_message(encoded_name, confidence=confidence, node=violating_node)
 
 
 def rule_to_msg_key(rule: Rule) -> str:

@@ -4,7 +4,7 @@ import astroid.nodes as nodes
 
 from dille.ast_transformation.astroid_transformer import AstroidTransformer
 from dille.ast_transformation.body_injection_transformer import BodyInjectionTransformer
-from dille.ast_transformation.util.safe_deepcopy import uncached_safe_deepcopy
+from dille.ast_transformation.util.trace_origin_decorator import safe_deepcopy
 from dille.ast_transformation.util.node_factory import (
     build_empty_node,
     build_name,
@@ -38,10 +38,6 @@ class SelfDefinedFunctionUnfolder(BodyInjectionTransformer, AstroidTransformer):
         """Registers callbacks for AST nodes that may contain function calls."""
         return [
             (nodes.Call, self._unfold_call_to_sdf),
-            # The order of _inject_created_statements and
-            # _register_self_defined_function matters, as
-            # acquiring the right function def is dependent
-            # on injecting its inner statements.
             self._get_body_injection_registration(),
             (nodes.FunctionDef, self._register_self_defined_function),
         ]
@@ -205,7 +201,7 @@ class SelfDefinedFunctionUnfolder(BodyInjectionTransformer, AstroidTransformer):
     ) -> Tuple[List[nodes.NodeNG], str]:
         # This must be uncached, as otherwise multiple calls to the
         # same SDF will return the same body, which we'll end up manipulating.
-        func_copy = uncached_safe_deepcopy(func)  # type: ignore
+        func_copy = safe_deepcopy(func)  # type: ignore
 
         for node in func_copy.body:
             node.parent = node_with_body

@@ -42,8 +42,8 @@ class ChildInjectionTransformer:
                             break
                     if success:
                         break
-            new_node.parent = node
             assert success
+            new_node.parent = node
 
         # Clean up
         del self._affected_node_to_new_child_mapping[id(node)]
