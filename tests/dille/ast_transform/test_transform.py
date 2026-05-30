@@ -42,8 +42,8 @@ class TestAstTransform(DilleCheckerTestCase):
         )  # type: ignore
 
         # Apply transformation pipeline
-        transformer = MLCodeTransformer(transformers=[Origint])
-        ast = transformer._transform_module(ast)
+        transformer = MLCodeTransformer()
+        ast = transformer.__transform_module(ast)
 
         self.walk(ast)
 
@@ -59,7 +59,7 @@ class TestAstTransform(DilleCheckerTestCase):
 
         # Apply transformation pipeline
         transformer = MLCodeTransformer()
-        ast = transformer._transform_module(ast)
+        ast = transformer.__transform_module(ast)
 
         self.walk(ast)
 
@@ -74,7 +74,7 @@ class TestAstTransform(DilleCheckerTestCase):
 
         # Apply transformation pipeline
         transformer = MLCodeTransformer()
-        ast = transformer._transform_module(ast)
+        ast = transformer.__transform_module(ast)
 
         self.walk(ast)
 
@@ -89,7 +89,7 @@ class TestAstTransform(DilleCheckerTestCase):
 
         # Apply transformation pipeline
         transformer = MLCodeTransformer()
-        ast = transformer._transform_module(ast)
+        ast = transformer.__transform_module(ast)
 
         self.walk(ast)
 

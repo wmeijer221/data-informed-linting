@@ -1,29 +1,33 @@
-import astroid.nodes as nodes
 from typing import Union, List, Optional, Dict, TypeAlias, Tuple
 
+import astroid.nodes as nodes
+
+from dille.ast_transformation.astroid_transformer import AstroidTransformer
 from dille.ast_transformation.body_injection_transformer import BodyInjectionTransformer
 from dille.ast_transformation.util.safe_deepcopy import uncached_safe_deepcopy
-from dille.ast_transformation.util.trace_origin_decorator import link_new_nodes_to_origin
 from dille.ast_transformation.util.node_factory import build_empty_node, build_name, build_assign, build_const, build_assign_name, build_dict, build_tuple
-from dille.ast_transformation.util.body import NodeWithBody, AssignmentLike, get_body_and_root_statement_through_assignmentlike
+from dille.ast_transformation.util.body import get_body_and_root_statement_through_assignmentlike
+from dille.ast_transformation.types import NodeWithBody, AssignmentLike
+from dille.ast_transformation.util.util import NameGenerator
 
-_VARNAME_FORMAT = "_dil_sdf_{counter}"
+
+_VARNAME_FORMAT = "_dil_sdf_{value}"
 
 _FunctionArguments: TypeAlias = Dict[str, Optional[nodes.NodeNG | List[nodes.NodeNG] | Dict[str, nodes.NodeNG]]]
 
 
-class SelfDefinedFunctionUnfolder(BodyInjectionTransformer):
+class SelfDefinedFunctionUnfolder(BodyInjectionTransformer, AstroidTransformer):
     """
     Identifies and unwraps self-defined functions, such that their logic is
     executed in-line rather than through a function call.
     """
 
     def __init__(self):
-        super().__init__(add_root_node_to_injection=True)
-        self._name_counter: int = 0
+        super().__init__(add_root_node_to_injection=True, purge_root_node=True)
+        self._name_generator = NameGenerator(format=_VARNAME_FORMAT)
         self._self_defined_functions: Dict[str, nodes.FunctionDef] = dict()
 
-    def get_registrations(self):
+    def get_initial_registrations(self):
         """Registers callbacks for AST nodes that may contain function calls."""
         return [
             (nodes.Call, self._unfold_call_to_sdf),
@@ -31,11 +35,10 @@ class SelfDefinedFunctionUnfolder(BodyInjectionTransformer):
             # _register_self_defined_function matters, as
             # acquiring the right function def is dependent
             # on injecting its inner statements.
-            self._get_injection_registration(),
+            self._get_body_injection_registration(),
             (nodes.FunctionDef, self._register_self_defined_function),
         ]
 
-    @link_new_nodes_to_origin
     def _register_self_defined_function(self, node: nodes.FunctionDef):
         """Stores self-defined functions for later inlining."""
         self._self_defined_functions[node.name] = node
@@ -44,7 +47,6 @@ class SelfDefinedFunctionUnfolder(BodyInjectionTransformer):
         empty_node = build_empty_node(node.parent)
         return empty_node
 
-    @link_new_nodes_to_origin
     def _unfold_call_to_sdf(self, node: nodes.Call):
         """Unfolds self-defined function calls and replaces the node in the parent's body."""
 
@@ -157,7 +159,7 @@ class SelfDefinedFunctionUnfolder(BodyInjectionTransformer):
                 kwargs_key = key
                 continue
             # We construct assignments for the rest.
-            new_name = self._next_name()
+            new_name = self._name_generator.get_next_name()
             new_arg_assignment = build_assign(parent=node_with_body)
             if value is None:
                 value = build_const(parent=new_arg_assignment, value=None)
@@ -168,7 +170,7 @@ class SelfDefinedFunctionUnfolder(BodyInjectionTransformer):
 
         # Add the assignment for the args entry.
         if args_key is not None:
-            new_args_name = self._next_name()
+            new_args_name = self._name_generator.get_next_name()
             new_args_assignment = build_assign(parent=node_with_body)
             new_args_assign_name = build_assign_name(parent=new_args_assignment, value=new_args_name)
             args_value = build_tuple(parent=new_args_assignment)
@@ -179,7 +181,7 @@ class SelfDefinedFunctionUnfolder(BodyInjectionTransformer):
 
         # Add the assignment for the kwargs entry
         if kwargs_key is not None:
-            new_kwargs_name = self._next_name()
+            new_kwargs_name = self._name_generator.get_next_name()
             new_kwargs_assignment = build_assign(parent=node_with_body)
             new_kwargs_assign_name = build_assign_name(parent=new_kwargs_assignment, value=new_kwargs_name)
             kwargs_value = build_dict(parent=new_kwargs_assignment)
@@ -226,7 +228,7 @@ class SelfDefinedFunctionUnfolder(BodyInjectionTransformer):
 
         # We reconstruct the return statement if it exists,
         # or build one if it doesn't.
-        new_return_name = self._next_name()
+        new_return_name = self._name_generator.get_next_name()
         new_return_assignment = build_assign(parent=node_with_body)
         new_return_assign_name = build_assign_name(parent=new_return_assignment, value=new_return_name)
         return_value = None
@@ -248,9 +250,3 @@ class SelfDefinedFunctionUnfolder(BodyInjectionTransformer):
 
         new_body = func_copy.body
         return new_body, new_return_name
-
-    def _next_name(self) -> str:
-        """Generates a unique variable name to avoid collisions."""
-        name = _VARNAME_FORMAT.format(counter=self._name_counter)
-        self._name_counter += 1
-        return name

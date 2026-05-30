@@ -2,13 +2,14 @@ from typing import List
 
 import astroid.nodes as nodes
 
+from dille.ast_transformation.astroid_transformer import AstroidTransformer
 from dille.ast_transformation.body_injection_transformer import BodyInjectionTransformer
-from dille.ast_transformation.util.trace_origin_decorator import link_new_nodes_to_origin
+from dille.ast_transformation.types import NodeWithBody
 from dille.ast_transformation.util.node_factory import build_name, build_assign, build_assign_name
-from dille.ast_transformation.util.body import NodeWithBody, get_body_and_root_statement_through_assignmentlike
+from dille.ast_transformation.util.body import get_body_and_root_statement_through_assignmentlike
 
 
-class CallArgumentExtractor(BodyInjectionTransformer):
+class CallArgumentExtractor(BodyInjectionTransformer, AstroidTransformer):
     """
     Replaces all arguments in a call with assigned names,
     and creates their respective assignments. This transformation
@@ -21,17 +22,16 @@ class CallArgumentExtractor(BodyInjectionTransformer):
     """
 
     def __init__(self):
-        super().__init__(add_root_node_to_injection=True)
+        super().__init__(add_root_node_to_injection=True, purge_root_node=True)
         self._name_counter: int = 0
 
-    def get_registrations(self):
+    def get_initial_registrations(self):
         """Registers callbacks for AST nodes that may contain function calls."""
         return [
             (nodes.Call, self._extract_call_arguments),
-            self._get_injection_registration()
+            self._get_body_injection_registration()
         ]
 
-    @link_new_nodes_to_origin
     def _extract_call_arguments(self, node: nodes.Call):
         """Extracts arguments from function calls and replaces the node in the parent's body."""
 

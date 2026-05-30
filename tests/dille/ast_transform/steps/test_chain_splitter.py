@@ -4,14 +4,11 @@ from tests.util.transformer_test_case import TransformerTestCase
 
 
 class TestChainSplitter(TransformerTestCase):
-    def _transform(self, source: str) -> str:
-        """Helper to transform source code using ChainSplitter."""
-        transformer = ChainSplitter()
-        return self._apply_transform(source, transformer)
+    TRANSFORMER_TYPE = ChainSplitter
 
     def get_var_pattern(self):
         """Returns a regex pattern for a renamed variable."""
-        return r"_dil_cs_\d+"
+        return r"__dille_chain_\d+"
 
     def test_attribute_chain(self):
         """Tests that pure attribute chains are NOT split (as per original logic)."""

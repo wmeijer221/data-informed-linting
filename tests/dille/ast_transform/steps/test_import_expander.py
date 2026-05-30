@@ -1,97 +1,74 @@
 import astroid
 from dille.ast_transformation.transform import MLCodeTransformer
 from dille.ast_transformation.steps.import_expander import ImportExpander
+from tests.util.transformer_test_case import TransformerTestCase
 
 
-def test_import_alias_expansion():
-    code = """
+class TestImportExpander(TransformerTestCase):
+    TRANSFORMER_TYPE = ImportExpander
+
+    def test_import_alias_expansion(self):
+        code = """
 import numpy as np
 a = np.array([1, 2])
-"""
-    module = astroid.parse(code)
-    transformer = MLCodeTransformer()
-    transformer._transformers = [ImportExpander()]
-    module = transformer._transform_module(module)
-    transformed = module.as_string().strip()
-
-    expected = """
+    """
+        transformed = self._transform(code)
+        expected = """
 import numpy
 a = numpy.array([1, 2])
 """
-    assert transformed == expected.strip()
+        assert transformed.strip() == expected.strip()
 
-
-def test_import_from_alias_expansion():
-    code = """
+    def test_import_from_alias_expansion(self):
+        code = """
 from sklearn.preprocessing import StandardScaler as Scaler
 ss = Scaler()
 """
-    module = astroid.parse(code)
-    transformer = MLCodeTransformer()
-    transformer._transformers = [ImportExpander()]
-    module = transformer._transform_module(module)
-    transformed = module.as_string().strip()
+        transformed = self._transform(code)
 
-    expected = """
+        expected = """
 import sklearn.preprocessing
 ss = sklearn.preprocessing.StandardScaler()
 """
-    assert transformed == expected.strip()
+        assert transformed.strip() == expected.strip()
 
-
-def test_multiple_imports_expansion():
-    code = """
+    def test_multiple_imports_expansion(self):
+        code = """
 from os import path as ospath, environ
 p = ospath.join("a", "b")
 e = environ["HOME"]
 """
-    module = astroid.parse(code)
-    transformer = MLCodeTransformer()
-    transformer._transformers = [ImportExpander()]
-    module = transformer._transform_module(module)
-    transformed = module.as_string().strip()
-
-    expected = """
+        transformed = self._transform(code)
+        expected = """
 import os
 p = os.path.join('a', 'b')
 e = os.environ['HOME']
 """
-    assert transformed == expected.strip()
+        assert transformed.strip() == expected.strip()
 
-
-def test_nested_alias_expansion():
-    code = """
+    def test_nested_alias_expansion(self):
+        code = """
 import numpy as np
 f(np.array([1, 2]), x[np.mean])
 """
-    module = astroid.parse(code)
-    transformer = MLCodeTransformer()
-    transformer._transformers = [ImportExpander()]
-    module = transformer._transform_module(module)
-    transformed = module.as_string().strip()
-
-    expected = """
+        transformed = self._transform(code)
+        expected = """
 import numpy
 f(numpy.array([1, 2]), x[numpy.mean])
 """
-    assert transformed == expected.strip()
+        assert transformed.strip() == expected.strip()
 
-
-def test_identical_object_name_expansion():
-    code = """
+    def test_identical_object_name_expansion(self):
+        code = """
 import numpy as np
 from tqdm import tqdm
 iterator = tqdm(np.array([1, 2]))
 """
-    module = astroid.parse(code)
-    transformer = MLCodeTransformer()
-    transformer._transformers = [ImportExpander()]
-    module = transformer._transform_module(module)
-    transformed = module.as_string().strip()
+        transformed = self._transform(code)
 
-    expected = """
+        expected = """
 import numpy
 import tqdm
 iterator = tqdm.tqdm(numpy.array([1, 2]))
 """
-    assert transformed == expected.strip()
+        assert transformed.strip() == expected.strip()

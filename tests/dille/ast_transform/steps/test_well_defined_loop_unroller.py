@@ -7,10 +7,7 @@ from tests.dille.   ast_transform.steps.util import assert_line_count_equals, as
 
 
 class TestWellDefinedLoopUnroller(TransformerTestCase):
-    def _transform(self, source: str) -> str:
-        """Helper to transform source code using WellDefinedLoopUnroller."""
-        transformer = WellDefinedLoopUnroller()
-        return self._apply_transform(source, transformer)
+    TRANSFORMER_TYPE = WellDefinedLoopUnroller
 
     def get_var_pattern(self):
         """Returns a regex pattern for a renamed variable with the given infix."""

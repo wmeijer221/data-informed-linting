@@ -1,19 +1,8 @@
-from typing import TypeAlias, Union, Tuple
+from typing import Tuple
 
 import astroid.nodes as nodes
 
-NodeWithBody: TypeAlias = Union[
-    nodes.Module,
-    nodes.FunctionDef,
-    nodes.ClassDef,
-    nodes.If,
-    nodes.For,
-    nodes.While,
-    nodes.Try,
-    nodes.TryStar,
-    nodes.With,
-]
-AssignmentLike: TypeAlias = Union[nodes.Assign, nodes.AnnAssign, nodes.AugAssign, nodes.Expr]
+from dille.ast_transformation.types import NodeWithBody, AssignmentLike
 
 
 def get_body_and_root_statement(node: nodes.NodeNG) -> Tuple[NodeWithBody, nodes.NodeNG]:

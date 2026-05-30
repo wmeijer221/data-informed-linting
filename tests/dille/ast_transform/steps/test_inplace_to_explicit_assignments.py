@@ -1,4 +1,4 @@
-"""Tests for AST transformations, specifically the InplaceToExplicitAssignment."""
+from typing import Tuple, Optional
 
 from dille.ast_transformation.steps.inplace_to_explicit_assignments import InplaceToExplicitAssignment
 
@@ -6,10 +6,9 @@ from tests.util.transformer_test_case import TransformerTestCase
 
 
 class TestInplaceToExplicitAssignment(TransformerTestCase):
-    def _transform(self, source: str, inplace_keys=None) -> str:
-        """Helper to transform source code using InplaceToExplicitAssignment."""
-        transformer = InplaceToExplicitAssignment(inplace_keys=inplace_keys)
-        return self._apply_transform(source, transformer)
+    """Tests for AST transformations, specifically the InplaceToExplicitAssignment."""
+    TRANSFORMER_TYPE = InplaceToExplicitAssignment
+    TRANSFORMER_KWARGS = dict()
 
     def test_simple_inplace(self):
         """Tests basic inplace transformation."""
@@ -47,15 +46,18 @@ class TestInplaceToExplicitAssignment(TransformerTestCase):
         transformed = self._transform(source)
         assert "obj.data['df'] = obj.data['df'].drop('a')" in transformed
 
-    def test_custom_keyword_inplace(self):
+    def test_custom_keyword_inplace_ignored(self):
         """Tests inplace transformation with custom keywords."""
         source = "df.sort_values(by='a', inplace_flag=True)"
         # Default should NOT transform it
         transformed_default = self._transform(source)
         assert "inplace_flag=True" in transformed_default
 
+    def test_custom_keyword_inplace_processed(self):
         # Configured should transform it
-        transformed_custom = self._transform(source, inplace_keys=["inplace_flag"])
+        source = "df.sort_values(by='a', inplace_flag=True)"
+        self.TRANSFORMER_KWARGS = {'inplace_keys':("inplace_flag",)}
+        transformed_custom = self._transform(source)
         assert "df = df.sort_values(by='a')" in transformed_custom
 
     def test_multiple_keywords(self):

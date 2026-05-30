@@ -4,9 +4,7 @@ from tests.util.transformer_test_case import TransformerTestCase
 
 
 class TestChainSplitter(TransformerTestCase):
-    def _transform(self, source: str) -> str:
-        transformer = ClassRemover()
-        return self._apply_transform(source, transformer)
+    TRANSFORMER_TYPE = ClassRemover
 
     def test_class_remover(self):
         code = """

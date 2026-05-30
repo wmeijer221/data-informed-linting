@@ -5,7 +5,6 @@ from astroid import Context
 import astroid.nodes as nodes
 
 from dille.ast_transformation.astroid_transformer import AstroidTransformer
-from dille.ast_transformation.util.trace_origin_decorator import link_new_nodes_to_origin
 from dille.ast_transformation.util.node_factory import build_assign, build_assign_name, build_assign_attr, build_subscript
 
 _DEFAULT_INPLACE_KEYS = ("inplace",)
@@ -24,12 +23,11 @@ class InplaceToExplicitAssignment(AstroidTransformer):
     def __init__(self, inplace_keys: Optional[Sequence[str]] = None):
         self._inplace_keys = inplace_keys if inplace_keys is not None else _DEFAULT_INPLACE_KEYS
 
-    def get_registrations(self):
+    def get_initial_registrations(self):
         return [
             (nodes.Expr, self.rewrite_inplace_to_assignment),
         ]
 
-    @link_new_nodes_to_origin
     def rewrite_inplace_to_assignment(self, node: nodes.Expr) -> Union[nodes.Expr, nodes.Assign]:
         if not isinstance(node.value, nodes.Call):
             return node

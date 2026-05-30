@@ -1,5 +1,3 @@
-import re
-
 from dille.ast_transformation.steps.call_argument_extracter import CallArgumentExtractor
 
 from tests.util.transformer_test_case import TransformerTestCase
@@ -7,11 +5,8 @@ from tests.dille.ast_transform.steps.util import assert_statement_order_exactly_
 
 
 class TestCallArgumentExtractor(TransformerTestCase):
-    def _transform(self, source: str) -> str:
-        """Helper to transform source code using CallArgumentExtractor."""
-        transformer = CallArgumentExtractor()
-        return self._apply_transform(source, transformer)
-    
+    TRANSFORMER_TYPE = CallArgumentExtractor
+
     def test_basic_extraction(self):
         """Tests extraction of a constant argument."""
         source = "f(1)"

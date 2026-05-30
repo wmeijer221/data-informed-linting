@@ -3,40 +3,40 @@ from itertools import chain
 
 import astroid.nodes as nodes
 
-from dille.ast_transformation.util.safe_deepcopy import uncached_safe_deepcopy
+from dille.ast_transformation.astroid_transformer import AstroidTransformer
 from dille.ast_transformation.body_injection_transformer import BodyInjectionTransformer
+from dille.ast_transformation.types import NodeWithBody
+from dille.ast_transformation.util.safe_deepcopy import uncached_safe_deepcopy
 from dille.ast_transformation.util.node_factory import build_pass, build_const, build_tuple, build_assign
-from dille.ast_transformation.util.body import NodeWithBody, get_body_and_root_statement
-from dille.ast_transformation.util.body import NodeWithBody
+from dille.ast_transformation.util.body import get_body_and_root_statement
 
-Assignment: TypeAlias = Union[nodes.Assign, nodes.AnnAssign]
-WellDefinedIterable: TypeAlias = Union[nodes.Dict, nodes.List, nodes.Tuple]
-
-LoopBreakStatement: TypeAlias = Union[nodes.Continue, nodes.Break]
+_Assignment: TypeAlias = Union[nodes.Assign, nodes.AnnAssign]
+_WellDefinedIterable: TypeAlias = Union[nodes.Dict, nodes.List, nodes.Tuple]
+_LoopBreakStatement: TypeAlias = Union[nodes.Continue, nodes.Break]
 
 
-class WellDefinedLoopUnroller(BodyInjectionTransformer):
+class WellDefinedLoopUnroller(BodyInjectionTransformer, AstroidTransformer):
     """
     Unwraps well-defined for-loops that iterate over a literal or tracked sequence.
     """
 
     def __init__(self):
-        super().__init__(add_root_node_to_injection=False)
+        super().__init__(add_root_node_to_injection=False, purge_root_node=True)
         self._name_counter = 0
-        self._well_defined_iterables: dict[str, WellDefinedIterable] = dict()
+        self._well_defined_iterables: dict[str, _WellDefinedIterable] = dict()
         self._known_constants: dict[str, nodes.Const] = dict()
 
-    def get_registrations(self):
+    def get_initial_registrations(self):
         return [
-            (Assignment, self._register_assignment),
-            (LoopBreakStatement, self._remove_loop_breaks),
+            (_Assignment, self._register_assignment),
+            (_LoopBreakStatement, self._remove_loop_breaks),
             # The order of these two matter: injection MUST
             # happen before unrolling.
-            self._get_injection_registration(),
+            self._get_body_injection_registration(),
             (nodes.For, self._unroll_for_loop),
         ]
 
-    def _register_assignment(self, node: Assignment):
+    def _register_assignment(self, node: _Assignment):
         # TODO: This could be expanded with tracking name to name assignments.
         # TODO: This could be expanded with list concatenations: x = [1] + [2]
         # TODO: This could be expanded with removing names of which the contents
@@ -54,7 +54,7 @@ class WellDefinedLoopUnroller(BodyInjectionTransformer):
             values = [node.value for _ in targets]
 
         # Collects the well-defined sequences.
-        registrations: List[Tuple[nodes.NodeNG, WellDefinedIterable]] = list()
+        registrations: List[Tuple[nodes.NodeNG, _WellDefinedIterable]] = list()
         for target, value in zip(targets, values):
             if isinstance(target, nodes.Tuple) and not isinstance(value, nodes.Tuple):
                 # Splitting some variable: `a, b = x`
@@ -72,7 +72,7 @@ class WellDefinedLoopUnroller(BodyInjectionTransformer):
 
         # Filter the prospective registrations
         for target, value in registrations:
-            if isinstance(value, WellDefinedIterable) and isinstance(target, (nodes.Name, nodes.AssignName)):
+            if isinstance(value, _WellDefinedIterable) and isinstance(target, (nodes.Name, nodes.AssignName)):
                 self._well_defined_iterables[target.name] = value
             elif isinstance(value, nodes.Const) and isinstance(target, (nodes.Name, nodes.AssignName)):
                 self._known_constants[target.name] = value
@@ -101,7 +101,7 @@ class WellDefinedLoopUnroller(BodyInjectionTransformer):
 
         return node
 
-    def _remove_loop_breaks(self, node: LoopBreakStatement):
+    def _remove_loop_breaks(self, node: _LoopBreakStatement):
         assert node.parent is not None
         # These statements break syntax when they're outside a loop.
         stub = build_pass(parent=node.parent)
@@ -109,7 +109,7 @@ class WellDefinedLoopUnroller(BodyInjectionTransformer):
 
     def _get_iterable_from_iterable_reference(self, reference: Optional[nodes.NodeNG]) -> Iterable[nodes.NodeNG]:
         elements_iter: Optional[Iterable[nodes.NodeNG]] = None
-        if isinstance(reference, WellDefinedIterable):
+        if isinstance(reference, _WellDefinedIterable):
             elements_iter = self._build_well_defined_iterator_elements(reference)
         elif isinstance(reference, nodes.Name) and reference.name in self._well_defined_iterables:
             # Creates list from the well-defined iterable.
@@ -134,7 +134,7 @@ class WellDefinedLoopUnroller(BodyInjectionTransformer):
 
         yield from elements_iter
 
-    def _build_well_defined_iterator_elements(self, well_defined_iterable: WellDefinedIterable) -> Iterable[nodes.NodeNG]:
+    def _build_well_defined_iterator_elements(self, well_defined_iterable: _WellDefinedIterable) -> Iterable[nodes.NodeNG]:
         # Itered iterates over keys for  dicts, and the respective
         # elements for lists and tuples.
         for ele in well_defined_iterable.itered():

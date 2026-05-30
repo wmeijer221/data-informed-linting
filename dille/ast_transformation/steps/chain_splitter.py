@@ -1,13 +1,18 @@
 import astroid.nodes as nodes
-from typing import Optional, List, Union
+from typing import Union, TypeAlias
 
 from dille.ast_transformation.astroid_transformer import AstroidTransformer
-from dille.ast_transformation.util.trace_origin_decorator import link_new_nodes_to_origin
-from dille.ast_transformation.util.safe_deepcopy import safe_deepcopy
-from dille.ast_transformation.util.node_factory import *
+from dille.ast_transformation.util.util import NameGenerator
+from dille.ast_transformation.child_injection_transformer import ChildInjectionTransformer
+from dille.ast_transformation.body_injection_transformer import BodyInjectionTransformer
+from dille.ast_transformation.util.node_factory import build_assign, build_assign_name, build_name
+from dille.ast_transformation.util.body import get_body_and_root_statement
 
 
-class ChainSplitter(AstroidTransformer):
+_ChainNode: TypeAlias = Union[nodes.Call, nodes.Subscript]
+
+
+class ChainSplitter(BodyInjectionTransformer, ChildInjectionTransformer, AstroidTransformer):
     """
     Transformer module that splits chains of subscripts, attribute and function calls.
     For example, statements like `x = q.att1.att2.a()` are transformed to the multi-liner
@@ -17,112 +22,46 @@ class ChainSplitter(AstroidTransformer):
     expression or an assignment other cases (e.g., in function calls) are ignored.
     """
 
-    def __init__(self, counter: Optional[int] = None):
-        self._counter = 0 if counter is None else counter
+    def __init__(self):
+        super().__init__(add_root_node_to_injection=True, purge_root_node=True)
+        self.__name_generator = NameGenerator(format="__dille_chain_{value}")
 
-    def get_registrations(self):
+    def get_initial_registrations(self):
         """Registers callbacks for AST nodes that may contain chains."""
+        __update_child_of_affected_nodes = self._get_update_child_of_affected_nodes_method()
         return [
-            (nodes.Assign, self.visit_statement),
-            (nodes.AnnAssign, self.visit_statement),
-            (nodes.AugAssign, self.visit_statement),
-            (nodes.Expr, self.visit_statement),
+            self._get_body_injection_registration(),
+            # The order matters. Inject before you alter.
+            (_ChainNode, __update_child_of_affected_nodes),
+            (_ChainNode, self.__register_chain_to_split),
         ]
 
-    def _next_name(self) -> str:
-        """Generates a unique variable name to avoid collisions."""
-        name = f"_dil_cs_{self._counter}"
-        self._counter += 1
-        return name
+    def __register_chain_to_split(self, node: _ChainNode):
+        assert node.parent is not None
 
-    @link_new_nodes_to_origin
-    def visit_statement(self, node: Union[nodes.Assign, nodes.AnnAssign, nodes.AugAssign, nodes.Expr]):
-        """Identifies chains and splits them into multiple statements."""
-        if not (hasattr(node, "value") and isinstance(node.value, (nodes.Call, nodes.Subscript, nodes.Attribute))):
+        # We only care if this statement is actively being chained on.
+        if not isinstance(node.parent, (_ChainNode, nodes.Attribute)):
             return node
 
-        chain_assigns = self._build_chain(node.value)
-        if len(chain_assigns) <= 1:
-            return node
+        original_parent = node.parent
 
-        # The last assignment in the list contains the final expression.
-        final_assign = chain_assigns.pop()
+        # Builds new assignment for the encapsulating body.
+        node_with_body, statement_root = get_body_and_root_statement(node)
+        new_assignment = build_assign(parent=node_with_body)
+        new_name = self.__name_generator.get_next_name()
+        new_assign_name = build_assign_name(parent=new_assignment, value=new_name)
+        new_assignment.postinit(targets=[new_assign_name], value=node, type_annotation=None)
+        node.parent = new_assignment
+        self._register_new_nodes_and_affected_bodies(node_with_body, statement_root, [new_assignment])
 
-        new_node = node
-        new_node.value = final_assign.value
+        # Builds new to-be-used name in the parent object.
+        new_name_node = build_name(parent=nodes.SYNTHETIC_ROOT, value=new_name)
+        self._register_child_replacement(original_parent, node, new_name_node)
 
-        output = [*chain_assigns, new_node]
+        # Adds listeners for node types we currently don't know about.
+        if not isinstance(original_parent, _ChainNode):
+            transform_method = self._get_update_child_of_affected_nodes_method()
+            new_registration = (type(original_parent), transform_method)
+            self._register_additional_transformer(new_registration)
 
-        # Replace the original node in the parent's body
-        assert hasattr(node.parent, "body")
-        body = getattr(node.parent, "body")
-        assert isinstance(body, list)
-
-        if isinstance(node.parent, nodes.If) and node not in body:
-            body = node.parent.orelse
-
-        idx = body.index(node)
-        body[idx: idx + 1] = output
-        for stmt in output:
-            stmt.parent = node.parent
-        return output[0]
-
-        return output
-
-    def _build_chain(self, node: nodes.NodeNG) -> List[nodes.Assign]:
-        """
-        Decomposes a chain of calls/subscripts/attributes into a list of assignments.
-        Matches the logic of the original AST-based implementation.
-        """
-        chain_name = None
-        assigns = list()
-        curr_iter_node = node
-
-        while curr_iter_node is not None:
-            node_copy = curr_iter_node
-            curr = previous = node_copy
-
-            # Traverse down the chain
-            if isinstance(node_copy, nodes.Subscript):
-                curr = node_copy.value
-            elif isinstance(node_copy, nodes.Call):
-                curr = node_copy.func
-
-            while isinstance(curr, nodes.Attribute):
-                previous = curr
-                curr = curr.expr
-
-            if not isinstance(curr, (nodes.Call, nodes.Subscript)):
-                # Base case (e.g. a Name)
-                previous = curr
-                curr_iter_node = None
-            else:
-                curr_iter_node = curr
-
-            # Updates intermediate chains to use the "previous" assignment
-            prev_chain_name = chain_name
-            new_id = self._next_name()
-            assert node.parent is not None
-            chain_name = build_name(parent=node.parent, value=new_id)
-
-            if isinstance(previous, nodes.Call):
-                # If the call's function was an attribute, we keep the attribute name
-                # and only replace its expression with the new chain name.
-                if isinstance(previous.func, nodes.Attribute):
-                    previous.func.postinit(expr=chain_name)
-                else:
-                    previous.postinit(func=chain_name, args=previous.args, keywords=previous.keywords)
-            elif isinstance(previous, nodes.Subscript):
-                previous.postinit(value=chain_name, slice=previous.slice)
-            elif isinstance(previous, nodes.Attribute):
-                previous.postinit(expr=chain_name)
-
-            # Builds assignment.
-            target_id = prev_chain_name.name if prev_chain_name is not None else self._next_name()
-            new_assign = build_assign(parent=node.parent)
-            target = build_assign_name(parent=new_assign, value=target_id)
-            new_assign.postinit(targets=[target], value=node_copy, type_annotation=None)
-            assigns.append(new_assign)
-
-        assigns.reverse()
-        return assigns
+        return node

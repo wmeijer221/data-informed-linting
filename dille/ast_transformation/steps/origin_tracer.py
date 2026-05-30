@@ -5,7 +5,7 @@ from dille.ast_transformation.astroid_transformer import AstroidTransformer
 
 
 class OriginTracer(AstroidTransformer):
-    def get_registrations(self):
+    def get_initial_registrations(self):
         # NOTE: We could, in principle, try to trace everything; however,
         # this adds a HUGE runtime overhead, so we better only do a subset.
         # listeners = [

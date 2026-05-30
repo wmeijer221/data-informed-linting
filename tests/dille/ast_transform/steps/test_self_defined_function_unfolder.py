@@ -6,11 +6,7 @@ from tests.dille.ast_transform.steps.util import assert_line_count_equals, asser
 
 
 class TestSelfDefinedFunctionUnfolder(TransformerTestCase):
-    def _transform(self, source: str) -> str:
-        """Helper to transform source code using SelfDefinedFunctionUnfolder."""
-        transformer = SelfDefinedFunctionUnfolder()
-        transformed_code = self._apply_transform(source, transformer)
-        return transformed_code
+    TRANSFORMER_TYPE = SelfDefinedFunctionUnfolder
 
     def _get_var_pattern(self):
         """Returns a regex pattern for a renamed variable with the given infix."""

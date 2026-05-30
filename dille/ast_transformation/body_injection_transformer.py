@@ -2,12 +2,11 @@ from collections.abc import Iterable
 
 import astroid.nodes as nodes
 
-from dille.ast_transformation.astroid_transformer import AstroidTransformer, TransformerRegistration
-from dille.ast_transformation.util.body import NodeWithBody
+from dille.ast_transformation.types import TransformerRegistration, NodeWithBody
 from dille.ast_transformation.util.node_factory import build_empty_node
 
 
-class BodyInjectionTransformer(AstroidTransformer):
+class BodyInjectionTransformer:
     """
     Implements structure for the Body Element Injection design
     pattern, where subclasses create a number of nodes that must
@@ -15,36 +14,35 @@ class BodyInjectionTransformer(AstroidTransformer):
     body field.
 
     This pattern is quite essential in the context of Astroid
-    AST transformations, as it allows subclasses to exclusively
-    consider the node they're actually interested in w.r.t.
-    transformations (e.g., Call objects) and defer injection
-    handling, which simplifies implementation logic (you don't
-    have to search for your nodes of interest in some random body).
-    In addition, if these new nodes were to be injected as part of
-    your tranform-node visitor method, these injected elements
-    could accidentally be overwritten by another visitor for the
-    node into which the new nodes are injected.
+    AST transformations, stimulating the 'only work down, never
+    work up' principle, where AstroidTransformers can ONLY ever
+    update a node and its children, and NEVER update ancestors,
+    as doing so will cause bugs. This class allows subclasses
+    to exclusively consider the node they're actually interested
+    in w.r.t. transformations (e.g., Call objects) and defer
+    injection handling, which simplifies implementation logic
+    (you don't have to search for your nodes of interest in some
+    random body). In addition, if these new nodes were to be
+    injected as part of your tranform-node visitor method, these
+    injected elements could accidentally be overwritten by another
+    visitor for the node into which the new nodes are injected.
 
     This class has some configurable parameters
 
     - `add_root_node_to_injection`: If True, the root node is added after the to-be-injected nodes.
     """
 
-    def __init__(self, add_root_node_to_injection: bool):
+    def __init__(self, *, add_root_node_to_injection: bool, purge_root_node: bool, **kwargs):
         """
         :param reinsert_root_node: If True, the root node is added after the to-be-injected nodes.
         """
-        super().__init__()
+        super().__init__(**kwargs)
         self.__affected_nodes_with_bodies: set[int] = set()
         self.__root_node_to_new_statements_mapping: dict[int, list[nodes.NodeNG]] = dict()
-        self._add_root_node_to_injection = add_root_node_to_injection
+        self.__add_root_node_to_injection = add_root_node_to_injection
+        self.__purge_root_node = purge_root_node
 
-    def get_registrations(self):
-        # We do not implement this ourselves, as the subclasses must
-        # decice in what order the registrations are submitted.
-        raise NotImplementedError()
-
-    def _get_injection_registration(self) -> TransformerRegistration:
+    def _get_body_injection_registration(self) -> TransformerRegistration:
         return (NodeWithBody, self.__inject_created_statements)  # type: ignore
 
     def _register_new_nodes_and_affected_bodies(self, node_with_body: NodeWithBody, statement_root: nodes.NodeNG, new_statements: Iterable[nodes.NodeNG]):
@@ -93,13 +91,14 @@ class BodyInjectionTransformer(AstroidTransformer):
             # Adds the relevant nodes.
             root_node = node.body[root_index]
             statements = self.__root_node_to_new_statements_mapping[root_id]
-            if self._add_root_node_to_injection:
+            if self.__add_root_node_to_injection:
                 # Adds the node again, as we need to run it AFTER
                 # all the new statements.
                 statements.append(root_node)
             inject_into_body(node, root_node, statements)
-            # Purges the original node as it's added at the end as well.
-            node.body[idx] = build_empty_node(parent=node)
+            if self.__purge_root_node:
+                # Purges the original node as it's added at the end as well.
+                node.body[idx] = build_empty_node(parent=node)
             processed.add(root_id)
 
         # Bookkeeping, so we don't add nodes twice.
