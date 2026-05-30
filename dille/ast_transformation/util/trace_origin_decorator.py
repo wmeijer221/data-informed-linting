@@ -21,19 +21,22 @@ class OriginDetails:
 
 
 def has_origin(node: nodes.NodeNG) -> bool:
-    _has_trace = id(node) in _NODE_ORIGINS
+    node_id = id(node)
+    _has_trace = node_id in _NODE_ORIGINS
     return _has_trace
 
 
 def get_origin(node: nodes.NodeNG) -> OriginDetails:
     if not has_origin(node):
         raise ValueError("Requesting trace for node that doesn't have one.")
-    details = _NODE_ORIGINS[id(node)]
+    node_id = id(node)
+    details = _NODE_ORIGINS[node_id]
     return details
 
 
 def set_origin(node: nodes.NodeNG, details: OriginDetails):
-    _NODE_ORIGINS[id(node)] = details
+    node_id = id(node)
+    _NODE_ORIGINS[node_id] = details
 
 
 def link_new_nodes_to_origin(func):

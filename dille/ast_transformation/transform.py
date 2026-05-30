@@ -1,8 +1,7 @@
-from collections.abc import Sequence, Callable
-from typing import Optional, List, Type, Union, get_args
+from collections.abc import Sequence, Set
+from typing import Optional, List, Type, Union,  Dict, get_args
 from typing import get_origin as get_origin_type
 import logging
-from functools import partial
 
 import astroid
 import astroid.nodes as nodes
@@ -41,6 +40,15 @@ DEFAULT_TRANSFORMER_TYPES: List[Type[AstroidTransformer]] = [
     ClassRemover,
 ]
 
+# Injection methods are prioritized, as it commonly
+# causes weird bugs when a statement is injected after
+# it's original contents were, e.g., copied by some
+# other transformer.
+_PRIORITY_TRANSFORM_METHOD_NAMES: Set[str] = {
+    "__inject_created_statements",
+    "__update_child_of_affected_nodes"
+}
+
 
 class MLCodeTransformer:
     __transformers: Sequence[AstroidTransformer]
@@ -51,7 +59,7 @@ class MLCodeTransformer:
         else:
             self.__transformers = [AstroidTransformer_() for AstroidTransformer_ in DEFAULT_TRANSFORMER_TYPES]
 
-        self.__registered_transforms: List[TransformerRegistration] = list()
+        self.__registered_transforms: Dict[NodeNGType, List[TransformerMethod]] = dict()
         astroid.MANAGER.clear_cache()
         self.__register_transform(nodes.Module, self.__transform_module)
 
@@ -78,17 +86,21 @@ class MLCodeTransformer:
                 self.__register_transform(InnerConcreteNodeNGType, callback)
 
     def __deregister_all_transforms(self):
-        for node_type, callback in self.__registered_transforms:
-            self.__deregister_transform(node_type, callback)
+        for node_type in self.__registered_transforms.keys():
+            self.__deregister_transform(node_type, self.__transform_node)
+        self.__registered_transforms.clear()
 
-    def __register_transform(self, node_type: NodeNGType, callback: TransformerMethod):
-        _callback = partial(self.__filter_callbacks, inner_callback=callback)
-        self.__registered_transforms.append((node_type, _callback))
-        # We ignore module transforms here, as we handle these separately
-        # in the _transform_module method.
-        # TODO: Revise this, such that module transforms aren't added. Currently,
-        # they register too late to matter for the astroid manager.
-        astroid.MANAGER.register_transform(node_type, _callback)  # type: ignore
+    def __register_transform(self, node_type: NodeNGType, transform_method: TransformerMethod):
+        if node_type not in self.__registered_transforms:
+            self.__registered_transforms[node_type] = list()
+            astroid.MANAGER.register_transform(node_type, self.__transform_node)  # type: ignore
+
+        self.__registered_transforms[node_type].append(transform_method)
+        # We sort methods according to priority.
+        self.__registered_transforms[node_type].sort(
+            key=lambda transform_method: transform_method.__name__ in _PRIORITY_TRANSFORM_METHOD_NAMES,
+            reverse=True
+        )
 
     def __deregister_transform(self, node_type, callback):
         astroid.MANAGER.unregister_transform(node_type, callback)
@@ -112,11 +124,10 @@ class MLCodeTransformer:
             node.body[idx] = new_child
 
         # Manually the transformations on other modules, because we register.
-        for ConcreteNodeType, transform_node in self.__registered_transforms:
-            assert isinstance(transform_node, partial)
-            # Checks if it's our own callback; ignoring it to avoid infinite recursion.
-            if ConcreteNodeType is nodes.Module and transform_node.keywords["inner_callback"] != self.__transform_module:
-                new_module = transform_node(node)
+        module_transforms = self.__registered_transforms[nodes.Module]
+        for transform_method in module_transforms:
+            if transform_method != self.__transform_module:
+                new_module = transform_method(node)
                 assert isinstance(new_module, nodes.Module)
                 node = new_module
 
@@ -131,19 +142,12 @@ class MLCodeTransformer:
 
         return fixed_node
 
-    def __apply_transforms_recursive(self, node: nodes.NodeNG):
-        """Recursively applies transforms to the node and its children."""
-        replaced_node = astroid.MANAGER.visit_transforms(node)
-        for child in node.get_children():
-            # The parent node is not always set when updating the AST,
-            # while astroid does check this, so we set it here.
-            child.parent = node
-            _ = self.__apply_transforms_recursive(child)
-        return replaced_node
-
-    def __filter_callbacks(self, node: nodes.NodeNG, inner_callback: Callable):
-        result = inner_callback(node=node)
-        return result
+    def __transform_node(self, node: nodes.NodeNG) -> nodes.NodeNG:
+        node_type = type(node)
+        transform_methods = self.__registered_transforms[node_type]
+        for transform_method in transform_methods:
+            node = transform_method(node=node)  # pyright: ignore[reportCallIssue]
+        return node
 
     def __transfer_node_origins(self, original_module: nodes.NodeNG, new_module: nodes.NodeNG):
         """
@@ -152,6 +156,11 @@ class MLCodeTransformer:
         child structure (ignoring "EmptyNode" object), and prints a message when that
         assumption is violated.
         """
+
+        if has_origin(original_module):
+            # Copies the trace from the original child to the new one.
+            origin_details = get_origin(original_module)
+            set_origin(new_module, origin_details)
 
         org_children = original_module.get_children()
         org_children = (child for child in org_children if not isinstance(child, nodes.EmptyNode))
@@ -162,11 +171,4 @@ class MLCodeTransformer:
                 logger.warning(f"Node types were not equal {type(org_child)} =/= {type(new_child)}")
                 continue
 
-            if not has_origin(org_child):
-                logger.warning(f"Could not find trace for {type(org_child)} node")
-                continue
-
-            # Copies the trace from the original child to the new one.
-            origin_details = get_origin(org_child)
-            set_origin(new_child, origin_details)
             self.__transfer_node_origins(org_child, new_child)

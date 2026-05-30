@@ -1,11 +1,12 @@
 """Class which test ChainIndexingPandasChecker."""
 
 import astroid.nodes as nodes
+import astroid
 
 from dille.base.dataset_api_conflict_checker_config import DatasetApiConflictCheckerConfig
 
 from tests.util.checker_test_case_with_args import DilleCheckerTestCase
-from tests.resources.resource_management import load_data_based_script_as_ast
+from tests.resources.resource_management import load_data_based_script_as_ast, load_data_based_script
 from tests.util.regex_message_test import (
     assert_adds_messages,
     RegexMessageTest,
@@ -27,6 +28,10 @@ class TestAstTransform(DilleCheckerTestCase):
         )
     }
 
+    def setup_method(self):
+        super().setup_method()
+        self._ml_transformer = MLCodeTransformer()
+
     def walk(self, node: nodes.NodeNG):
         super().walk(node)
         # Storing this for debugging, so you can see the code
@@ -36,16 +41,13 @@ class TestAstTransform(DilleCheckerTestCase):
     def test_violate_rf_class_imbalance(self):
         """Message should be added if there is a chain indexing on pandas dataframe."""
 
-        ast = load_data_based_script_as_ast("simple_rf_4", ["numeric_uniform_dataset", "imbalanced_binary_labels"])
-        fit_call_expr: nodes.Expr = find_node(
-            ast.body, is_included_filter=string_match("rf.fit(Xtrain, ytrain)")
-        )  # type: ignore
+        source = load_data_based_script("simple_rf_4", ["numeric_uniform_dataset", "imbalanced_binary_labels"])
+        source_ast = astroid.parse(source, "", None, apply_transforms=False)
+        fit_call_expr = find_node(source_ast.body, is_included_filter=string_match("rf.fit(Xtrain, ytrain)"))
+        assert isinstance(fit_call_expr, nodes.Expr)
 
-        # Apply transformation pipeline
-        transformer = MLCodeTransformer()
-        ast = transformer.__transform_module(ast)
-
-        self.walk(ast)
+        transfored_ast = astroid.parse(source, "", None, apply_transforms=True)
+        self.walk(transfored_ast)
 
         expected_msg = RegexMessageTest.from_node(msg_id_pattern=IMBALANCE_RULE_ID, node=fit_call_expr.value)
         assert_adds_messages(self, expected_msg)
