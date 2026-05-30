@@ -30,9 +30,7 @@ def build_name(parent: nodes.NodeNG, value: str) -> nodes.Name:
 
 
 def build_assign_name(parent: nodes.NodeNG, value: str) -> nodes.AssignName:
-    node = nodes.AssignName(
-        value, parent=parent, lineno=None, col_offset=None, end_lineno=None, end_col_offset=None
-    )
+    node = nodes.AssignName(value, parent=parent, lineno=None, col_offset=None, end_lineno=None, end_col_offset=None)
     return node
 
 
@@ -42,45 +40,29 @@ def build_assign(parent: nodes.NodeNG) -> nodes.Assign:
 
 
 def build_keyword(parent: nodes.NodeNG, arg: str | None) -> nodes.Keyword:
-    node = nodes.Keyword(
-        parent=parent, arg=arg, lineno=None, col_offset=None, end_lineno=None, end_col_offset=None
-    )
+    node = nodes.Keyword(parent=parent, arg=arg, lineno=None, col_offset=None, end_lineno=None, end_col_offset=None)
     return node
 
 
 def build_import(parent: nodes.NodeNG, names: List[Tuple[str, str | None]]) -> nodes.Import:
-    node = nodes.Import(
-        names=names,
-        parent=parent,
-        lineno=None, col_offset=None, end_lineno=None, end_col_offset=None
-    )
+    node = nodes.Import(names=names, parent=parent, lineno=None, col_offset=None, end_lineno=None, end_col_offset=None)
     return node
 
 
 def build_attribute(parent: nodes.NodeNG, attrname: str) -> nodes.Attribute:
-    node = nodes.Attribute(
-        attrname=attrname,
-        parent=parent,
-        lineno=None, col_offset=None, end_lineno=None, end_col_offset=None
-    )
+    node = nodes.Attribute(attrname=attrname, parent=parent, lineno=None, col_offset=None, end_lineno=None, end_col_offset=None)
     return node
 
 
 def build_assign_attr(parent: nodes.NodeNG, attrname: str) -> nodes.AssignAttr:
     node = nodes.AssignAttr(
-        attrname=attrname,
-        parent=parent,
-        lineno=None, col_offset=None, end_lineno=None, end_col_offset=None
+        attrname=attrname, parent=parent, lineno=None, col_offset=None, end_lineno=None, end_col_offset=None
     )
     return node
 
 
 def build_subscript(parent: nodes.NodeNG, ctx: Context) -> nodes.Subscript:
-    node = nodes.Subscript(
-        ctx=ctx,
-        parent=parent,
-        lineno=None, col_offset=None, end_lineno=None, end_col_offset=None
-    )
+    node = nodes.Subscript(ctx=ctx, parent=parent, lineno=None, col_offset=None, end_lineno=None, end_col_offset=None)
     return node
 
 

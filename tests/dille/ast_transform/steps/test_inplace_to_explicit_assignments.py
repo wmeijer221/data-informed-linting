@@ -1,5 +1,3 @@
-from typing import Tuple, Optional
-
 from dille.ast_transformation.steps.inplace_to_explicit_assignments import InplaceToExplicitAssignment
 
 from tests.util.transformer_test_case import TransformerTestCase
@@ -7,6 +5,7 @@ from tests.util.transformer_test_case import TransformerTestCase
 
 class TestInplaceToExplicitAssignment(TransformerTestCase):
     """Tests for AST transformations, specifically the InplaceToExplicitAssignment."""
+
     TRANSFORMER_TYPE = InplaceToExplicitAssignment
     TRANSFORMER_KWARGS = dict()
 
@@ -56,7 +55,7 @@ class TestInplaceToExplicitAssignment(TransformerTestCase):
     def test_custom_keyword_inplace_processed(self):
         # Configured should transform it
         source = "df.sort_values(by='a', inplace_flag=True)"
-        self.TRANSFORMER_KWARGS = {'inplace_keys':("inplace_flag",)}
+        self.TRANSFORMER_KWARGS = {"inplace_keys": ("inplace_flag",)}
         transformed_custom = self._transform(source)
         assert "df = df.sort_values(by='a')" in transformed_custom
 

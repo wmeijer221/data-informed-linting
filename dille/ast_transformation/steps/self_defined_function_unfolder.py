@@ -5,11 +5,18 @@ import astroid.nodes as nodes
 from dille.ast_transformation.astroid_transformer import AstroidTransformer
 from dille.ast_transformation.body_injection_transformer import BodyInjectionTransformer
 from dille.ast_transformation.util.safe_deepcopy import uncached_safe_deepcopy
-from dille.ast_transformation.util.node_factory import build_empty_node, build_name, build_assign, build_const, build_assign_name, build_dict, build_tuple
+from dille.ast_transformation.util.node_factory import (
+    build_empty_node,
+    build_name,
+    build_assign,
+    build_const,
+    build_assign_name,
+    build_dict,
+    build_tuple,
+)
 from dille.ast_transformation.util.body import get_body_and_root_statement_through_assignmentlike
 from dille.ast_transformation.types import NodeWithBody, AssignmentLike
 from dille.ast_transformation.util.util import NameGenerator
-
 
 _VARNAME_FORMAT = "_dil_sdf_{value}"
 
@@ -65,7 +72,8 @@ class SelfDefinedFunctionUnfolder(BodyInjectionTransformer, AstroidTransformer):
 
         # Unpacks the function body, and creates a variable for the returned value.
         unfolded_function_body, return_variable_name = self._unfold_sdf(
-            mapping_to_new_assignments, node_with_body, sdf_template)
+            mapping_to_new_assignments, node_with_body, sdf_template
+        )
 
         assert isinstance(node.parent, AssignmentLike)
         call_replacement = build_name(parent=node.parent, value=return_variable_name)
@@ -74,10 +82,7 @@ class SelfDefinedFunctionUnfolder(BodyInjectionTransformer, AstroidTransformer):
         # Injects the new statements into the encapsulating body,
         # including the current call node, as it needs to be added
         # at the end of the new statements.
-        new_statements = [
-            *mapping_to_new_assignments.values(),
-            *unfolded_function_body
-        ]
+        new_statements = [*mapping_to_new_assignments.values(), *unfolded_function_body]
 
         self._register_new_nodes_and_affected_bodies(node_with_body, statement_root, new_statements)
         return node
@@ -186,10 +191,7 @@ class SelfDefinedFunctionUnfolder(BodyInjectionTransformer, AstroidTransformer):
             new_kwargs_assign_name = build_assign_name(parent=new_kwargs_assignment, value=new_kwargs_name)
             kwargs_value = build_dict(parent=new_kwargs_assignment)
             kw_items = [
-                (
-                    build_const(parent=kwargs_value, value=key),
-                    value
-                )
+                (build_const(parent=kwargs_value, value=key), value)
                 for key, value in call_arguments[kwargs_key].items()  # type: ignore
             ]
             kwargs_value.postinit(items=kw_items)  # type: ignore
@@ -198,7 +200,9 @@ class SelfDefinedFunctionUnfolder(BodyInjectionTransformer, AstroidTransformer):
 
         return new_assignments
 
-    def _unfold_sdf(self, mapping_to_new_assignments: Dict[str, nodes.Assign], node_with_body: NodeWithBody, func: nodes.FunctionDef) -> Tuple[List[nodes.NodeNG], str]:
+    def _unfold_sdf(
+        self, mapping_to_new_assignments: Dict[str, nodes.Assign], node_with_body: NodeWithBody, func: nodes.FunctionDef
+    ) -> Tuple[List[nodes.NodeNG], str]:
         # This must be uncached, as otherwise multiple calls to the
         # same SDF will return the same body, which we'll end up manipulating.
         func_copy = uncached_safe_deepcopy(func)  # type: ignore

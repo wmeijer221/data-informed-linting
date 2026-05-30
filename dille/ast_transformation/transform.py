@@ -1,5 +1,5 @@
 from collections.abc import Sequence, Callable
-from typing import Optional, List, Type, TypeVar, Union, get_args
+from typing import Optional, List, Type, Union, get_args
 from typing import get_origin as get_origin_type
 import logging
 from functools import partial
@@ -115,7 +115,7 @@ class MLCodeTransformer:
         for ConcreteNodeType, transform_node in self.__registered_transforms:
             assert isinstance(transform_node, partial)
             # Checks if it's our own callback; ignoring it to avoid infinite recursion.
-            if ConcreteNodeType is nodes.Module and transform_node.keywords['inner_callback'] != self.__transform_module:
+            if ConcreteNodeType is nodes.Module and transform_node.keywords["inner_callback"] != self.__transform_module:
                 new_module = transform_node(node)
                 assert isinstance(new_module, nodes.Module)
                 node = new_module

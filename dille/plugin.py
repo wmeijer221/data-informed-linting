@@ -12,7 +12,7 @@ from dille.base.config_loading import load_config
 logger = logging.getLogger(__name__)
 
 
-def register(linter: "PyLinter", preloaded_config: Optional[Mapping[str, Any] ] = None) -> None:
+def register(linter: "PyLinter", preloaded_config: Optional[Mapping[str, Any]] = None) -> None:
     config = load_config(preloaded_config=preloaded_config)
     checker = DatasetApiConflictChecker(linter=linter, config=config)
     linter.register_checker(checker)

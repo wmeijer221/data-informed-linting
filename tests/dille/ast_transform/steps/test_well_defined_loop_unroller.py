@@ -3,7 +3,11 @@ import re
 from dille.ast_transformation.steps.well_defined_loop_unroller import WellDefinedLoopUnroller
 
 from tests.util.transformer_test_case import TransformerTestCase
-from tests.dille.   ast_transform.steps.util import assert_line_count_equals, assert_statement_order_exactly_once, assert_statement_order_exactly_n_times
+from tests.dille.ast_transform.steps.util import (
+    assert_line_count_equals,
+    assert_statement_order_exactly_once,
+    assert_statement_order_exactly_n_times,
+)
 
 
 class TestWellDefinedLoopUnroller(TransformerTestCase):
@@ -11,7 +15,7 @@ class TestWellDefinedLoopUnroller(TransformerTestCase):
 
     def get_var_pattern(self):
         """Returns a regex pattern for a renamed variable with the given infix."""
-        return rf"_dil_wdl_\d+"
+        return r"_dil_wdl_\d+"
 
     def test_unroll_assigned_list(self):
         source = """
@@ -24,22 +28,20 @@ for test_element in test_list:
 
         expectations = [
             # Unchanged
-            (rf'test_list = \[1, 2, 3\]',),
+            (r"test_list = \[1, 2, 3\]",),
             # Assign order
-            (rf'test_element = {i}' for i in [1, 2, 3]),
+            (rf"test_element = {i}" for i in [1, 2, 3]),
         ]
         for statements in expectations:
             assert_statement_order_exactly_once(transformed, "", *statements)
 
         expectations: list = [
-            (rf"test_element = \d+",),
+            (r"test_element = \d+",),
         ]
         for statements in expectations:
             assert_statement_order_exactly_n_times(transformed, 3, "", *statements)
 
-        expectations = [
-            rf"test_element = {i}(?:(?!test_element =).)*print\(test_element\)" for i in [1, 2, 3]
-        ]
+        expectations = [rf"test_element = {i}(?:(?!test_element =).)*print\(test_element\)" for i in [1, 2, 3]]
         for statements in expectations:
             find = re.findall(statements, transformed, re.DOTALL)
             assert len(find) == 1, statements
@@ -55,22 +57,20 @@ for test_element in test_tuple:
 
         expectations = [
             # Unchanged
-            (rf'test_tuple = \(1, 2, 3\)',),
+            (r"test_tuple = \(1, 2, 3\)",),
             # Assign order
-            (rf'test_element = {i}' for i in [1, 2, 3]),
+            (rf"test_element = {i}" for i in [1, 2, 3]),
         ]
         for statements in expectations:
             assert_statement_order_exactly_once(transformed, "", *statements)
 
         expectations: list = [
-            (rf"test_element = \d+",),
+            (r"test_element = \d+",),
         ]
         for statements in expectations:
             assert_statement_order_exactly_n_times(transformed, 3, "", *statements)
 
-        expectations = [
-            rf"test_element = {i}(?:(?!test_element =).)*print\(test_element\)" for i in [1, 2, 3]
-        ]
+        expectations = [rf"test_element = {i}(?:(?!test_element =).)*print\(test_element\)" for i in [1, 2, 3]]
         for statements in expectations:
             find = re.findall(statements, transformed, re.DOTALL)
             assert len(find) == 1, statements
@@ -86,15 +86,15 @@ for test_element_key in test_dict:
 
         expectations = [
             # Unchanged
-            (rf"test_dict = {{'a': 1, 'b': 2, 'c': 3}}",),
+            (r"test_dict = {{'a': 1, 'b': 2, 'c': 3}}",),
             # Assign order
-            (rf'test_element_key = {i}' for i in ["'a'", "'b'", "'c'"]),
+            (rf"test_element_key = {i}" for i in ["'a'", "'b'", "'c'"]),
         ]
         for statements in expectations:
             assert_statement_order_exactly_once(transformed, "", *statements)
 
         expectations: list = [
-            (rf"test_element_key = '\w'",),
+            (r"test_element_key = '\w'",),
         ]
         for statements in expectations:
             assert_statement_order_exactly_n_times(transformed, 3, "", *statements)
@@ -118,24 +118,30 @@ for test_element_key, test_element_value in test_dict.items():
 
         expectations = [
             # Unchanged
-            (rf"test_dict = {{'a': 1, 'b': 2, 'c': 3}}",),
+            (r"test_dict = {{'a': 1, 'b': 2, 'c': 3}}",),
             # Assign order
-            (rf'test_element_key = {i}' for i in ["'a'", "'b'", "'c'"]),
-            (rf'test_element_value = {i}' for i in [1, 2, 3]),
+            (rf"test_element_key = {i}" for i in ["'a'", "'b'", "'c'"]),
+            (rf"test_element_value = {i}" for i in [1, 2, 3]),
         ]
         for statements in expectations:
             assert_statement_order_exactly_once(transformed, "", *statements)
 
         expectations: list = [
-            (rf"test_element_key = '\w'",),
-            (rf"test_element_value = \d",),
+            (r"test_element_key = '\w'",),
+            (r"test_element_value = \d",),
         ]
         for statements in expectations:
             assert_statement_order_exactly_n_times(transformed, 3, "", *statements)
 
         expectations = [
-            *[rf"test_element_key = {i}(?:(?!test_element_key =).)*print\(test_element_key, test_element_value\)" for i in ["'a'", "'b'", "'c'"]],
-            *[rf"test_element_value = {i}(?:(?!test_element_value =).)*print\(test_element_key, test_element_value\)" for i in [1, 2, 3]]
+            *[
+                rf"test_element_key = {i}(?:(?!test_element_key =).)*print\(test_element_key, test_element_value\)"
+                for i in ["'a'", "'b'", "'c'"]
+            ],
+            *[
+                rf"test_element_value = {i}(?:(?!test_element_value =).)*print\(test_element_key, test_element_value\)"
+                for i in [1, 2, 3]
+            ],
         ]
         for statements in expectations:
             find = re.findall(statements, transformed, re.DOTALL)
@@ -158,9 +164,9 @@ for test_idx, test_element in enumerate({config}):
 """
         start_value = 5
         configs = [
-            f'test_list, start={start_value}',
-            f'test_list, {start_value}',
-            f'iterable=test_list, start={start_value}',
+            f"test_list, start={start_value}",
+            f"test_list, {start_value}",
+            f"iterable=test_list, start={start_value}",
         ]
 
         for config in configs:
@@ -177,24 +183,24 @@ for test_idx, test_element in enumerate({config}):
 
         expectations = [
             # Unchanged
-            (rf"test_list = \['a', 'b', 'c'\]",),
+            (r"test_list = \['a', 'b', 'c'\]",),
             # Assign order
-            (rf'test_element = {i}' for i in ["'a'", "'b'", "'c'"]),
-            (rf'test_idx = {i}' for i in indices),
+            (rf"test_element = {i}" for i in ["'a'", "'b'", "'c'"]),
+            (rf"test_idx = {i}" for i in indices),
         ]
         for statements in expectations:
             assert_statement_order_exactly_once(transformed, "", *statements)
 
         expectations: list = [
-            (rf"test_element = '\w'",),
-            (rf"test_idx = \d",),
+            (r"test_element = '\w'",),
+            (r"test_idx = \d",),
         ]
         for statements in expectations:
             assert_statement_order_exactly_n_times(transformed, entry_count, "", *statements)
 
         expectations = [
             *[rf"test_element = {i}(?:(?!test_element =).)*print\(test_idx, test_element\)" for i in ["'a'", "'b'", "'c'"]],
-            *[rf"test_idx = {i}(?:(?!test_idx =).)*print\(test_idx, test_element\)" for i in indices]
+            *[rf"test_idx = {i}(?:(?!test_idx =).)*print\(test_idx, test_element\)" for i in indices],
         ]
         for statements in expectations:
             find = re.findall(statements, transformed, re.DOTALL)
@@ -217,20 +223,18 @@ for test_element in range(3):
 
         expectations = [
             # Assign order
-            (rf'test_element = {i}' for i in indices),
+            (rf"test_element = {i}" for i in indices),
         ]
         for statements in expectations:
             assert_statement_order_exactly_once(transformed, "", *statements)
 
         expectations: list = [
-            (rf"test_element = \d",),
+            (r"test_element = \d",),
         ]
         for statements in expectations:
             assert_statement_order_exactly_n_times(transformed, entry_count, "", *statements)
 
-        expectations = [
-            *[rf"test_element = {i}(?:(?!test_element =).)*print\(test_element\)" for i in indices]
-        ]
+        expectations = [*[rf"test_element = {i}(?:(?!test_element =).)*print\(test_element\)" for i in indices]]
         for statements in expectations:
             find = re.findall(statements, transformed, re.DOTALL)
             assert len(find) == 1, statements
@@ -248,9 +252,11 @@ for {eles} in zip({sources}):
 
             # Build the source code
             list_vars = [f"test_list_{i}" for i in range(n_lists)]
-            assignment = "\n".join(f"{list_var} = [" + ", ".join(str(i * j)
-                                   for i in range(1, n_elements_in_list + 1)) + "]" for j, list_var in enumerate(list_vars, start=1))
-            tuple_vars = ", ".join([f'test_ele_{i}' for i in range(n_lists)])
+            assignment = "\n".join(
+                f"{list_var} = [" + ", ".join(str(i * j) for i in range(1, n_elements_in_list + 1)) + "]"
+                for j, list_var in enumerate(list_vars, start=1)
+            )
+            tuple_vars = ", ".join([f"test_ele_{i}" for i in range(n_lists)])
             list_vars = ", ".join(list_vars)
             parameterized_source = source.format(assignments=assignment, eles=tuple_vars, sources=list_vars)
 
@@ -259,11 +265,12 @@ for {eles} in zip({sources}):
             assert_line_count_equals(transformed, expected_line_count)
 
             # Evaluation of the transformed source
-            list_vars = [f'test_list_{i}' for i in range(n_lists)]
-            ele_vars = [f'test_ele_{i}' for i in range(n_lists)]
+            list_vars = [f"test_list_{i}" for i in range(n_lists)]
+            ele_vars = [f"test_ele_{i}" for i in range(n_lists)]
             lists_with_elements = [[(i + 1) * (j + 1) for i in range(n_elements_in_list)] for j in range(n_lists)]
-            str_lists_with_elements = [str(list_def).replace("[", r"\[").replace("]", r"\]")
-                                       for list_def in lists_with_elements]
+            str_lists_with_elements = [
+                str(list_def).replace("[", r"\[").replace("]", r"\]") for list_def in lists_with_elements
+            ]
 
             # List assignments
             expectations = [
@@ -278,9 +285,7 @@ for {eles} in zip({sources}):
                 assert_statement_order_exactly_once(transformed, "", *statements)
 
             # element assignments.
-            expectations = [
-                (rf"{ele_var} = \d+",) for ele_var in ele_vars
-            ]
+            expectations = [(rf"{ele_var} = \d+",) for ele_var in ele_vars]
             expected_count = n_elements_in_list
             for statements in expectations:
                 assert_statement_order_exactly_n_times(transformed, expected_count, "", *statements)
@@ -304,8 +309,8 @@ for {eles} in zip({sources}):
             # Builds script.
             lists_with_elements = [[(i * j) for i in range(1, number_of_elements_in_list + 1)] for j in range(1, n_loops + 1)]
             lists_with_elements_str = [str(ele) for ele in lists_with_elements]
-            list_var_names = [f'test_list_{i}' for i in range(n_loops)]
-            list_ele_names = [f'test_ele_{i}' for i in range(n_loops)]
+            list_var_names = [f"test_list_{i}" for i in range(n_loops)]
+            list_ele_names = [f"test_ele_{i}" for i in range(n_loops)]
             source = "\n".join(f"{list_var_names[i]} = {lists_with_elements_str[i]}" for i in range(n_loops)) + "\n"
             for i in range(n_loops):
                 source += f"{"    " * i}for {list_ele_names[i]} in {list_var_names[i]}:\n"
@@ -323,35 +328,32 @@ for {eles} in zip({sources}):
                 # list assignments.
                 n_loops
                 # list element assignments + the print statements.
-                + sum(
-                    2 * (number_of_elements_in_list ** k)
-                    for k in range(1, n_loops + 1)
-                )
+                + sum(2 * (number_of_elements_in_list**k) for k in range(1, n_loops + 1))
                 # extra print statements in the inner-most loops.
-                + (number_of_elements_in_list**n_loops))
+                + (number_of_elements_in_list**n_loops)
+            )
             assert_line_count_equals(transformed, expected_line_count)
 
             for i in range(n_loops):
                 # Assigning specific value to the var.
                 expectations = [
-                    rf"{var_ele} = {val}(?:(?!{var_ele} =).)*print\({var_ele}\)" for var_ele, val in zip(list_ele_names, lists_with_elements[i])
+                    rf"{var_ele} = {val}(?:(?!{var_ele} =).)*print\({var_ele}\)"
+                    for var_ele, val in zip(list_ele_names, lists_with_elements[i])
                 ]
-                for l, statement in enumerate(expectations):
-                    expected_count = number_of_elements_in_list ** l
+                for n_assignments, statement in enumerate(expectations):
+                    expected_count = number_of_elements_in_list**n_assignments
                     find = re.findall(statement, transformed, re.DOTALL)
                     assert len(find) == expected_count, statement
 
                 # Total assignments to a var.
-                expectations = [
-                    rf"{var_ele} = \d+(?:(?!{var_ele} =).)*print\({var_ele}\)" for var_ele in list_ele_names
-                ]
-                for l, statement in enumerate(expectations, start=1):
-                    expected_count = number_of_elements_in_list ** l
+                expectations = [rf"{var_ele} = \d+(?:(?!{var_ele} =).)*print\({var_ele}\)" for var_ele in list_ele_names]
+                for n_assignments, statement in enumerate(expectations, start=1):
+                    expected_count = number_of_elements_in_list**n_assignments
                     find = re.findall(statement, transformed, re.DOTALL)
                     assert len(find) == expected_count, statement
 
                 statement = ", ".join(list_ele_names)
                 statement = rf"print\({statement}\)"
                 find = re.findall(statement, transformed)
-                expected = number_of_elements_in_list ** n_loops
+                expected = number_of_elements_in_list**n_loops
                 assert len(find) == expected, statement

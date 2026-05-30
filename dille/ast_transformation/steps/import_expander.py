@@ -7,7 +7,6 @@ from dille.ast_transformation.astroid_transformer import AstroidTransformer
 from dille.ast_transformation.child_injection_transformer import ChildInjectionTransformer
 from dille.ast_transformation.util.node_factory import build_import, build_name, build_attribute
 
-
 _Import: TypeAlias = Union[nodes.Import, nodes.ImportFrom]
 
 
@@ -26,10 +25,7 @@ class ImportExpander(ChildInjectionTransformer, AstroidTransformer):
         self.__processed_names = set()
 
     def get_initial_registrations(self):
-        return [
-            (_Import, self.__register_import),
-            (nodes.Name, self.__update_import_reference)
-        ]
+        return [(_Import, self.__register_import), (nodes.Name, self.__update_import_reference)]
 
     def __register_import(self, node: _Import) -> nodes.Import:
         if isinstance(node, nodes.Import):
@@ -53,10 +49,7 @@ class ImportExpander(ChildInjectionTransformer, AstroidTransformer):
 
         # We split it up, as we used the individual components
         # when replacing the names.
-        new_aliases = {
-            key: list(reversed((value.split("."))))
-            for key, value in new_aliases.items()
-        }
+        new_aliases = {key: list(reversed((value.split(".")))) for key, value in new_aliases.items()}
         self.__alias_to_fullname_mapping.update(new_aliases)
         return updated_import
 
@@ -67,7 +60,7 @@ class ImportExpander(ChildInjectionTransformer, AstroidTransformer):
             return node
 
         # We don't care if we don't know the name.
-        if not node.name in self.__alias_to_fullname_mapping:
+        if node.name not in self.__alias_to_fullname_mapping:
             return node
 
         # Builds new attributes + name

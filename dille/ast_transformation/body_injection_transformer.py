@@ -45,7 +45,9 @@ class BodyInjectionTransformer:
     def _get_body_injection_registration(self) -> TransformerRegistration:
         return (NodeWithBody, self.__inject_created_statements)  # type: ignore
 
-    def _register_new_nodes_and_affected_bodies(self, node_with_body: NodeWithBody, statement_root: nodes.NodeNG, new_statements: Iterable[nodes.NodeNG]):
+    def _register_new_nodes_and_affected_bodies(
+        self, node_with_body: NodeWithBody, statement_root: nodes.NodeNG, new_statements: Iterable[nodes.NodeNG]
+    ):
         """
         Utility method that captures `_add_affected_nodes_with_bodies`
         and `_extend_root_node_to_new_statements_mapping` into one statement.
@@ -63,10 +65,7 @@ class BodyInjectionTransformer:
         if root_id not in self.__root_node_to_new_statements_mapping:
             self.__root_node_to_new_statements_mapping[root_id] = list()
         # Removing empty nodes because it makes no sense to copy them.
-        new_statements = [
-            statement for statement in new_statements
-            if not isinstance(statement, nodes.EmptyNode)
-        ]
+        new_statements = [statement for statement in new_statements if not isinstance(statement, nodes.EmptyNode)]
         self.__root_node_to_new_statements_mapping[root_id].extend(new_statements)
 
     def __inject_created_statements(self, node: NodeWithBody) -> nodes.NodeNG:
@@ -81,7 +80,10 @@ class BodyInjectionTransformer:
         processed = set()
         for root_id in self.__root_node_to_new_statements_mapping.keys():
             root_index = None
-            for idx, element, in enumerate(node.body):
+            for (
+                idx,
+                element,
+            ) in enumerate(node.body):
                 if id(element) == root_id:
                     root_index = idx
                     break

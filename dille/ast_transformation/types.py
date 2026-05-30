@@ -3,8 +3,7 @@ from typing import Type, Tuple, TypeAlias, Union, TypeVar
 
 import astroid.nodes as nodes
 
-
-_TNodeNG = TypeVar('_TNodeNG', bound=nodes.NodeNG)
+_TNodeNG = TypeVar("_TNodeNG", bound=nodes.NodeNG)
 
 NodeNGType: TypeAlias = Type[_TNodeNG]
 TransformerMethod: TypeAlias = Callable[[_TNodeNG], nodes.NodeNG]

@@ -10,7 +10,7 @@ class TestSelfDefinedFunctionUnfolder(TransformerTestCase):
 
     def _get_var_pattern(self):
         """Returns a regex pattern for a renamed variable with the given infix."""
-        return rf"_dil_sdf_\d+"
+        return r"_dil_sdf_\d+"
 
     def test_unfolding_basic(self):
         """Tests basic function unfolding with local variable renaming."""
@@ -29,18 +29,15 @@ print(y)
         var = self._get_var_pattern()
         expectations = [
             # Unchanged.
-            (rf"x = 10", rf"y = {var}"),
-            (rf"y = {var}", rf"print\(y\)"),
-
+            (r"x = 10", rf"y = {var}"),
+            (rf"y = {var}", r"print\(y\)"),
             # parameter assignments
             (rf"({var}) = x", rf"c = \1 \+ {var}"),
             (rf"({var}) = 5", rf"c = {var} \+ \1"),
-
             # Body
             (rf"c = {var} \+ {var}", rf"{var} = c"),
-
             # Return
-            (rf"({var}) = c", rf"y = \1")
+            (rf"({var}) = c", r"y = \1"),
         ]
 
         for statements in expectations:
@@ -62,23 +59,20 @@ y = complex_func(x, 5, 1, 2, c=10, d=4, e=5)
         var = self._get_var_pattern()
         expectations = [
             # Unchanged.
-            (rf"x = 10", rf"y = {var}"),
-
+            (r"x = 10", rf"y = {var}"),
             # parameter assignments
             ("x = 10", rf"{var} = x", rf"res = {var} \+ {var} \+ {var} \+ sum\({var}\)", rf"y = {var}"),
             ("x = 10", rf"{var} = 5", rf"res = {var} \+ {var} \+ {var} \+ sum\({var}\)", rf"y = {var}"),
             ("x = 10", rf"{var} = \(1, 2\)", rf"res = {var} \+ {var} \+ {var} \+ sum\({var}\)", rf"y = {var}"),
             ("x = 10", rf"{var} = 10", rf"res = {var} \+ {var} \+ {var} \+ sum\({var}\)", rf"y = {var}"),
             ("x = 10", rf"{var} = {{'d': 4, 'e': 5}}", rf"res = {var} \+ {var} \+ {var} \+ sum\({var}\)", rf"y = {var}"),
-
             # Body
             (rf"({var}) = x", rf"res = \1 \+ {var} \+ {var} \+ sum\({var}\)"),
             (rf"({var}) = 5", rf"res = {var} \+ \1 \+ {var} \+ sum\({var}\)"),
             (rf"({var}) = 10", rf"res = {var} \+ {var} \+ \1 \+ sum\({var}\)"),
             (rf"({var}) = \(1, 2\)", rf"res = {var} \+ {var} \+ {var} \+ sum\(\1\)"),
-
             # Return
-            (rf"res = {var} \+ {var} \+ {var} \+ sum\({var}\)", rf"({var}) = res", rf"y = \1")
+            (rf"res = {var} \+ {var} \+ {var} \+ sum\({var}\)", rf"({var}) = res", r"y = \1"),
         ]
 
         for statements in expectations:
@@ -102,7 +96,6 @@ res = outer(8)
         var = self._get_var_pattern()
         expectations = [
             (rf"res = {var}",),
-
             # Body
             # Assigns follwed by outer
             (rf"({var}) = 8", rf"{var} = \1\n", rf"{var} = z \+ 1"),
@@ -131,17 +124,15 @@ y = pos_kw_func(1, 2, 3, d=4)
         var = self._get_var_pattern()
         expectations = [
             # Unaffected
-            (rf"x = 10", rf"y = {var}"),
-
+            (r"x = 10", rf"y = {var}"),
             # Param assigns
             (rf"({var}) = 1", rf"res = \1 \+ {var} \+ {var} \+ {var} \+ {var}"),
             (rf"({var}) = 2", rf"res = {var} \+ \1 \+ {var} \+ {var} \+ {var}"),
             (rf"({var}) = 3", rf"res = {var} \+ {var} \+ \1 \+ {var} \+ {var}"),
             (rf"({var}) = 4", rf"res = {var} \+ {var} \+ {var} \+ \1 \+ {var}"),
             (rf"({var}) = 5", rf"res = {var} \+ {var} \+ {var} \+ {var} \+ \1"),
-
             # Return
-            (rf"res = {var} \+ {var} \+ {var} \+ {var} \+ {var}", rf"({var}) = res", rf"y = \1")
+            (rf"res = {var} \+ {var} \+ {var} \+ {var} \+ {var}", rf"({var}) = res", r"y = \1"),
         ]
 
         for statements in expectations:
@@ -162,13 +153,11 @@ val += add_five(val)
         var = self._get_var_pattern()
         expectations = [
             # Unaffected
-            (rf"val = 10", rf"val \+= {var}"),
-
+            (r"val = 10", rf"val \+= {var}"),
             # Param assigns + body
             (rf"({var}) = val", rf"{var} = \1 \+ 5"),
-
             # Return
-            (rf"({var}) = {var} \+ 5", rf"val \+= \1"),
+            (rf"({var}) = {var} \+ 5", r"val \+= \1"),
         ]
 
         for statements in expectations:
@@ -189,10 +178,9 @@ res: int = simple_func(10)
         var = self._get_var_pattern()
         expectations = [
             # Param assigns + body
-            (rf"({var}) = 10", rf"y: int = \1 \+ 5", rf"{var} = y"),
-
+            (rf"({var}) = 10", r"y: int = \1 \+ 5", rf"{var} = y"),
             # return
-            (rf"({var}) = y", rf"res: int = \1")
+            (rf"({var}) = y", r"res: int = \1"),
         ]
 
         for statements in expectations:

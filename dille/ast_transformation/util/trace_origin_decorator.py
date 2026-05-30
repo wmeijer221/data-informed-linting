@@ -11,7 +11,6 @@ from dataclasses import dataclass
 
 import astroid.nodes as nodes
 
-
 _NODE_ORIGINS: dict[int, "OriginDetails"] = dict()
 
 

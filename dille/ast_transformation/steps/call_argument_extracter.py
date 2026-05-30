@@ -27,10 +27,7 @@ class CallArgumentExtractor(BodyInjectionTransformer, AstroidTransformer):
 
     def get_initial_registrations(self):
         """Registers callbacks for AST nodes that may contain function calls."""
-        return [
-            (nodes.Call, self._extract_call_arguments),
-            self._get_body_injection_registration()
-        ]
+        return [(nodes.Call, self._extract_call_arguments), self._get_body_injection_registration()]
 
     def _extract_call_arguments(self, node: nodes.Call):
         """Extracts arguments from function calls and replaces the node in the parent's body."""

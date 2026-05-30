@@ -1,5 +1,3 @@
-import astroid
-from dille.ast_transformation.transform import MLCodeTransformer
 from dille.ast_transformation.steps.import_expander import ImportExpander
 from tests.util.transformer_test_case import TransformerTestCase
 

@@ -16,9 +16,7 @@ class TestCallArgumentExtractor(TransformerTestCase):
         assert line_count == 2
 
         var = r"_dil_cae_\d+"
-        expecations = [
-            (rf"({var}) = 1", rf"f\(\1\)")
-        ]
+        expecations = [(rf"({var}) = 1", r"f\(\1\)")]
 
         for statements in expecations:
             assert_statement_order_exactly_once(transformed, var, *statements)
@@ -32,10 +30,7 @@ class TestCallArgumentExtractor(TransformerTestCase):
         assert line_count == 3
 
         var = r"_dil_cae_\d+"
-        expecations = [
-            (rf"({var}) = 1", rf"g\(\1\)"),
-            (rf"({var}) = g\({var}\)", rf"f\(\1\)")
-        ]
+        expecations = [(rf"({var}) = 1", r"g\(\1\)"), (rf"({var}) = g\({var}\)", r"f\(\1\)")]
 
         for statements in expecations:
             assert_statement_order_exactly_once(transformed, var, *statements)
@@ -49,9 +44,7 @@ class TestCallArgumentExtractor(TransformerTestCase):
         assert line_count == 2
 
         var = r"_dil_cae_\d+"
-        expecations = [
-            (rf"({var}) = 1", rf"f\(x=\1\)")
-        ]
+        expecations = [(rf"({var}) = 1", r"f\(x=\1\)")]
 
         for statements in expecations:
             assert_statement_order_exactly_once(transformed, var, *statements)
@@ -66,10 +59,7 @@ class TestCallArgumentExtractor(TransformerTestCase):
         assert line_count == 3
 
         var = r"_dil_cae_\d+"
-        expecations = [
-            (rf"({var}) = 1", rf"f\(a, \1, b={var}, c=d\)"),
-            (rf"({var}) = 2", rf"f\(a, {var}, b=\1, c=d\)")
-        ]
+        expecations = [(rf"({var}) = 1", rf"f\(a, \1, b={var}, c=d\)"), (rf"({var}) = 2", rf"f\(a, {var}, b=\1, c=d\)")]
 
         for statements in expecations:
             assert_statement_order_exactly_once(transformed, var, *statements)
@@ -84,10 +74,7 @@ class TestCallArgumentExtractor(TransformerTestCase):
         assert line_count == 2
 
         var = r"_dil_cae_\d+"
-        expecations = [
-            (rf"({var}) = 1", rf"f\(\1\)"),
-            (rf"x: int = f\({var}\)",)
-        ]
+        expecations = [(rf"({var}) = 1", r"f\(\1\)"), (rf"x: int = f\({var}\)",)]
 
         for statements in expecations:
             assert_statement_order_exactly_once(transformed, var, *statements)
@@ -102,10 +89,7 @@ class TestCallArgumentExtractor(TransformerTestCase):
         assert line_count == 2
 
         var = r"_dil_cae_\d+"
-        expecations = [
-            (rf"({var}) = 1", rf"f\(\1\)"),
-            (rf"x \+= f\({var}\)",)
-        ]
+        expecations = [(rf"({var}) = 1", r"f\(\1\)"), (rf"x \+= f\({var}\)",)]
 
         for statements in expecations:
             assert_statement_order_exactly_once(transformed, var, *statements)
@@ -120,9 +104,7 @@ class TestCallArgumentExtractor(TransformerTestCase):
         assert line_count == 2
 
         var = r"_dil_cae_\d+"
-        expecations = [
-            (rf"({var}) = 1", rf"obj.method\(\1\)")
-        ]
+        expecations = [(rf"({var}) = 1", r"obj.method\(\1\)")]
 
         for statements in expecations:
             assert_statement_order_exactly_once(transformed, var, *statements)
@@ -143,20 +125,18 @@ f(x)
 
         expecations = [
             # Primitives line 1
-            (rf"({var}) = 'A'", rf"q\(a=\1\)"),
-            (rf"({var}) = 2", rf"h\(\1\)"),
-            (rf"({var}) = 1", rf"g\(\1\)"),
+            (rf"({var}) = 'A'", r"q\(a=\1\)"),
+            (rf"({var}) = 2", r"h\(\1\)"),
+            (rf"({var}) = 1", r"g\(\1\)"),
             # Nested statements line 1
             (rf"({var}) = g\({var}\)", rf"f\(\1, {var}\)"),
             (rf"({var}) = h\({var}\)", rf"f\({var}, \1\)"),
-
             # statements line 2
-            (rf"({var}) = 3", rf"i\(\1\)"),
-            (rf"({var}) = i\({var}\)", rf"obj\.method\(x, \1\)"),
-
+            (rf"({var}) = 3", r"i\(\1\)"),
+            (rf"({var}) = i\({var}\)", r"obj\.method\(x, \1\)"),
             # Unaffected lines
-            (rf"x = 10",),
-            (rf"f\(x\)",)
+            (r"x = 10",),
+            (r"f\(x\)",),
         ]
 
         for statements in expecations:

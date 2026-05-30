@@ -63,8 +63,7 @@ class WellDefinedLoopUnroller(BodyInjectionTransformer, AstroidTransformer):
             elif isinstance(target, nodes.Tuple) and isinstance(value, nodes.Tuple):
                 # Tuple to tuple assignment: `a, b = q, p`
                 registrations.extend(
-                    (subtarget, subvalue) for subtarget, subvalue  # type: ignore
-                    in zip(target.elts, value.elts)
+                    (subtarget, subvalue) for subtarget, subvalue in zip(target.elts, value.elts)  # type: ignore
                 )
             else:
                 # this is the iterator itself.
@@ -117,10 +116,10 @@ class WellDefinedLoopUnroller(BodyInjectionTransformer, AstroidTransformer):
             elements_iter = self._build_well_defined_iterator_elements(well_defined_iterable)
         elif isinstance(reference, nodes.Call):
             # Forwards the list creation to the respective object.
-            if isinstance(reference.func, nodes.Attribute) and reference.func.attrname in {"items", 'keys', 'values'}:
+            if isinstance(reference.func, nodes.Attribute) and reference.func.attrname in {"items", "keys", "values"}:
                 elements_iter = self._build_dict_method_elements(reference)
             elif isinstance(reference.func, nodes.Name):
-                match(reference.func.name):
+                match (reference.func.name):
                     # TODO:  This could be expanded with `sort`, `reversed`, etc.
                     case "range":
                         elements_iter = self._build_range_elements(reference)
@@ -161,7 +160,7 @@ class WellDefinedLoopUnroller(BodyInjectionTransformer, AstroidTransformer):
 
     def _build_enumerate_elements(self, call: nodes.Call) -> Iterable[nodes.Tuple]:
         # Figures out start value
-        start_value_node = find_call_argument(call, keyword='start', position=1)
+        start_value_node = find_call_argument(call, keyword="start", position=1)
         start_value = None
         if isinstance(start_value_node, nodes.Const):
             start_value = start_value_node.value
@@ -171,7 +170,7 @@ class WellDefinedLoopUnroller(BodyInjectionTransformer, AstroidTransformer):
             start_value = 0
         assert isinstance(start_value, int)
         # Figures out the series
-        iterable_node = find_call_argument(call, keyword='iterable', position=0)
+        iterable_node = find_call_argument(call, keyword="iterable", position=0)
         iterable_ = self._get_iterable_from_iterable_reference(iterable_node)
         # Creates the enumerated list
         for num, ele in enumerate(iterable_, start=start_value):
@@ -182,7 +181,7 @@ class WellDefinedLoopUnroller(BodyInjectionTransformer, AstroidTransformer):
             yield new_tuple
 
     def _build_zip_elements(self, call: nodes.Call) -> Iterable[nodes.Tuple]:
-        strict_node = find_call_argument(call, keyword='strict')
+        strict_node = find_call_argument(call, keyword="strict")
         strict_value = None
         if isinstance(strict_node, nodes.Name):
             strict_value = self._known_constants.get(strict_node.name, None)
@@ -191,10 +190,7 @@ class WellDefinedLoopUnroller(BodyInjectionTransformer, AstroidTransformer):
         if strict_value is None:
             strict_value = False
         assert isinstance(strict_value, bool)
-        iterable_references = [
-            self._get_iterable_from_iterable_reference(arg)
-            for arg in call.args
-        ]
+        iterable_references = [self._get_iterable_from_iterable_reference(arg) for arg in call.args]
         for elements in zip(*iterable_references, strict=strict_value):
             new_tuple = build_tuple(parent=nodes.SYNTHETIC_ROOT)
             new_tuple.postinit(elts=[*elements])
@@ -216,7 +212,9 @@ class WellDefinedLoopUnroller(BodyInjectionTransformer, AstroidTransformer):
             value_copy.parent = new_tuple
             yield new_tuple
 
-    def _build_assignments(self, values: Iterable[nodes.NodeNG], target: Union[nodes.AssignName, nodes.Tuple], parent: NodeWithBody) -> Iterable[Iterable[nodes.Assign]]:
+    def _build_assignments(
+        self, values: Iterable[nodes.NodeNG], target: Union[nodes.AssignName, nodes.Tuple], parent: NodeWithBody
+    ) -> Iterable[Iterable[nodes.Assign]]:
         values = list(values)
 
         # We use the first element as a prototye to infer
@@ -224,7 +222,11 @@ class WellDefinedLoopUnroller(BodyInjectionTransformer, AstroidTransformer):
         # entries are structured the same.
         proto_value = values[0]
 
-        if isinstance(target, nodes.Tuple) and isinstance(proto_value, nodes.Tuple) and len(target.elts) == len(proto_value.elts):
+        if (
+            isinstance(target, nodes.Tuple)
+            and isinstance(proto_value, nodes.Tuple)
+            and len(target.elts) == len(proto_value.elts)
+        ):
             # Many to many assignment with equal length; i.e., we separate the assignments.
             # Restructures the iterators, s.t., their first elements are together, etc.
             inner_iterators = (value_iter.elts for value_iter in values)  # type: ignore
@@ -268,7 +270,9 @@ class WellDefinedLoopUnroller(BodyInjectionTransformer, AstroidTransformer):
                 yield assignments
 
 
-def find_call_argument(call: nodes.Call, *, keyword: Optional[str] = None, position: Optional[int] = None) -> Optional[nodes.NodeNG]:
+def find_call_argument(
+    call: nodes.Call, *, keyword: Optional[str] = None, position: Optional[int] = None
+) -> Optional[nodes.NodeNG]:
     """Helper method to deal with calls."""
     assert keyword is not None or position is not None
     assert call.args is not None

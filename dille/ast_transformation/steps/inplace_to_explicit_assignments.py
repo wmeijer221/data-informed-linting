@@ -65,9 +65,7 @@ class InplaceToExplicitAssignment(AstroidTransformer):
         if isinstance(call.func.expr, nodes.Name):
             target = build_assign_name(parent=assignment, value=call.func.expr.name)
         elif isinstance(call.func.expr, nodes.Attribute):
-            target = build_assign_attr(
-                parent=assignment, attrname=call.func.expr.attrname
-            )
+            target = build_assign_attr(parent=assignment, attrname=call.func.expr.attrname)
             target.postinit(expr=call.func.expr.expr)
             call.func.expr.expr.parent = target
         elif isinstance(call.func.expr, nodes.Subscript):

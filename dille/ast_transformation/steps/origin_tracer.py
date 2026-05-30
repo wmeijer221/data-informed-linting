@@ -13,9 +13,7 @@ class OriginTracer(AstroidTransformer):
         #     for cls in nodes.ALL_NODE_CLASSES
         #     if isinstance(cls, Type) and issubclass(cls, nodes.NodeNG)
         # ]
-        listeners = [
-            (nodes.Call, self._trace_origin)
-        ]
+        listeners = [(nodes.Call, self._trace_origin)]
         return listeners
 
     @non_recursive_link_new_nodes_to_origin

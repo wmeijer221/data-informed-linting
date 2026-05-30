@@ -15,7 +15,7 @@ class TimeoutException(Exception):
 
 
 def timeout_handler(signum, frame):
-    raise TimeoutException(f"The analyze function timed out.")
+    raise TimeoutException("The analyze function timed out.")
 
 
 SCRIPT = """
@@ -38,12 +38,12 @@ class TestExternalScript(DilleCheckerTestCase):
             create_precomputed_files_on_close=True,
             global_precomputed_output_file_path=None,
             load_depricated_guarantees=False,
-            load_depricated_rules=False
+            load_depricated_rules=False,
         )
     }
 
     def test_extenal_script_from_code(self):
-        if SCRIPT.strip() == '':
+        if SCRIPT.strip() == "":
             return
         body = astroid.parse(SCRIPT)
         self.walk(body)
@@ -51,7 +51,7 @@ class TestExternalScript(DilleCheckerTestCase):
     def test_extenal_script_from_file(self):
         if not SCRIPT_PATH.exists() or SCRIPT_PATH.is_dir():
             return
-        with open(SCRIPT_PATH, 'r', encoding='utf-8') as script_file:
+        with open(SCRIPT_PATH, "r", encoding="utf-8") as script_file:
             pycode = script_file.read()
         body = astroid.parse(pycode)
         self.walk(body)
@@ -59,7 +59,7 @@ class TestExternalScript(DilleCheckerTestCase):
     def test_external_script_with_api(self):
         if not SCRIPT_PATH.exists() or SCRIPT_PATH.is_dir():
             return
-        config = {'load_depricated_guarantees': True}
+        config = {"load_depricated_guarantees": True}
         detected_faults = analyze([str(SCRIPT_PATH)], config=config, dille_only=True, verbose=True)
         print(detected_faults)
         pass
@@ -67,7 +67,7 @@ class TestExternalScript(DilleCheckerTestCase):
     def test_external_slow_script(self):
         if not SCRIPT_PATH.exists() or SCRIPT_PATH.is_dir():
             return
-        config = {'load_depricated_guarantees': True}
+        config = {"load_depricated_guarantees": True}
 
         timeout_time = 10
 
@@ -104,7 +104,7 @@ analyze([r'{file_path}'], dille_only=True, verbose=True)
         print(code)
         output_path = Path("./prof/test_external_slow_script_profile.prof").absolute().resolve()
         output_path = str(output_path)
-        print(f'{output_path}')
+        print(f"{output_path}")
         cProfile.run(code, output_path)
 
         # Generates an SVG with the results.
@@ -118,5 +118,5 @@ analyze([r'{file_path}'], dille_only=True, verbose=True)
 
         if gprof_proc.stdout:
             gprof_proc.stdout.close()
-            
+
         dot_proc.communicate()

@@ -8,7 +8,6 @@ from dille.ast_transformation.body_injection_transformer import BodyInjectionTra
 from dille.ast_transformation.util.node_factory import build_assign, build_assign_name, build_name
 from dille.ast_transformation.util.body import get_body_and_root_statement
 
-
 _ChainNode: TypeAlias = Union[nodes.Call, nodes.Subscript]
 
 
