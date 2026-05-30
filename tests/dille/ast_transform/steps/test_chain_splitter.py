@@ -1,6 +1,8 @@
 import re
 from dille.ast_transformation.steps.chain_splitter import ChainSplitter
 from tests.util.transformer_test_case import TransformerTestCase
+from tests.util.transformer_test_case import TransformerTestCase
+from tests.dille.ast_transform.steps.util import assert_line_count_equals, assert_statement_order_exactly_once
 
 
 class TestChainSplitter(TransformerTestCase):
@@ -14,37 +16,65 @@ class TestChainSplitter(TransformerTestCase):
         """Tests that pure attribute chains are NOT split (as per original logic)."""
         source = "x = a.b.c.d"
         transformed = self._transform(source)
-        assert "x = a.b.c.d" in transformed
+        assert "x = a.b.c.d" == transformed.strip()
 
     def test_call_chain(self):
         """Tests splitting of function call chains."""
         source = "x = f().g().h()"
         transformed = self._transform(source)
-        # Should be: _cs_0 = f(); _cs_1 = _cs_0.g(); x = _cs_1.h()
-        assert re.search(rf"{self.get_var_pattern()} = f\(\)", transformed) is not None
-        assert re.search(rf"{self.get_var_pattern()} = {self.get_var_pattern()}\.g\(\)", transformed) is not None
-        assert re.search(rf"x = {self.get_var_pattern()}\.h\(\)", transformed) is not None
+        assert_line_count_equals(transformed, expected_line_count=3)
+
+        var = self.get_var_pattern()
+        expected = [
+            (rf'({var}) = f\(\)', rf"{var} = \1\.g\(\)"),
+            (rf"({var}) = {var}\.g\(\)", r"x = \1\.h\(\)"),
+        ]
+
+        for statement in expected:
+            assert_statement_order_exactly_once(transformed, var, *statement)
 
     def test_subscript_chain(self):
         """Tests splitting of subscript chains."""
         source = "x = q[1][2][3]"
         transformed = self._transform(source)
-        # Should be recursive: _cs_1 = q[1]; _cs_0 = _cs_1[2]; x = _cs_0[3]
-        assert re.search(rf"{self.get_var_pattern()} = q\[1\]", transformed) is not None
-        assert re.search(rf"{self.get_var_pattern()} = {self.get_var_pattern()}\[2\]", transformed) is not None
-        assert re.search(rf"x = {self.get_var_pattern()}\[3\]", transformed) is not None
+        assert_line_count_equals(transformed, expected_line_count=3)
+
+        var = self.get_var_pattern()
+        expected = [
+            (rf'({var}) = q\[1\]', rf"{var} = \1\[2\]"),
+            (rf"({var}) = {var}\[2\]", r"x = \1\[3\]"),
+        ]
+
+        for statement in expected:
+            assert_statement_order_exactly_once(transformed, var, *statement)
 
     def test_mixed_chain(self):
         """Tests mixed attributes, calls, and subscripts."""
         source = "x = q[1].f().a"
         transformed = self._transform(source)
-        assert re.search(rf"{self.get_var_pattern()} = q\[1\]", transformed) is not None
-        assert re.search(rf"{self.get_var_pattern()} = {self.get_var_pattern()}\.f\(\)", transformed) is not None
-        assert re.search(rf"x = {self.get_var_pattern()}\.a", transformed) is not None
+
+        assert_line_count_equals(transformed, expected_line_count=3)
+
+        var = self.get_var_pattern()
+        expected = [
+            (rf'({var}) = q\[1\]', rf"{var} = \1\.f\(\)"),
+            (rf"({var}) = {var}\.f\(\)", r"x = \1\.a"),
+        ]
+
+        for statement in expected:
+            assert_statement_order_exactly_once(transformed, var, *statement)
 
     def test_standalone_expr(self):
         """Tests that standalone expressions are split if they contain calls/subscripts."""
         source = "q[1].scatter([1], [2])"
+
         transformed = self._transform(source)
-        assert re.search(rf"{self.get_var_pattern()} = q\[1\]", transformed) is not None
-        assert re.search(rf"{self.get_var_pattern()}\.scatter", transformed) is not None
+        assert_line_count_equals(transformed, expected_line_count=2)
+
+        var = self.get_var_pattern()
+        expected = [
+            (rf"({var}) = q\[1\]", r"\1\.scatter\(\[1\], \[2\]\)")
+        ]
+
+        for statement in expected:
+            assert_statement_order_exactly_once(transformed, var, *statement)

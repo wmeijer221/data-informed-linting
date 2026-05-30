@@ -86,7 +86,7 @@ for test_element_key in test_dict:
 
         expectations = [
             # Unchanged
-            (r"test_dict = {{'a': 1, 'b': 2, 'c': 3}}",),
+            (r"test_dict = {'a': 1, 'b': 2, 'c': 3}",),
             # Assign order
             (rf"test_element_key = {i}" for i in ["'a'", "'b'", "'c'"]),
         ]
@@ -118,7 +118,7 @@ for test_element_key, test_element_value in test_dict.items():
 
         expectations = [
             # Unchanged
-            (r"test_dict = {{'a': 1, 'b': 2, 'c': 3}}",),
+            (r"test_dict = {'a': 1, 'b': 2, 'c': 3}",),
             # Assign order
             (rf"test_element_key = {i}" for i in ["'a'", "'b'", "'c'"]),
             (rf"test_element_value = {i}" for i in [1, 2, 3]),
