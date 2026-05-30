@@ -26,7 +26,7 @@ class TestChainSplitter(TransformerTestCase):
 
         var = self.get_var_pattern()
         expected = [
-            (rf'({var}) = f\(\)', rf"{var} = \1\.g\(\)"),
+            (rf"({var}) = f\(\)", rf"{var} = \1\.g\(\)"),
             (rf"({var}) = {var}\.g\(\)", r"x = \1\.h\(\)"),
         ]
 
@@ -41,7 +41,7 @@ class TestChainSplitter(TransformerTestCase):
 
         var = self.get_var_pattern()
         expected = [
-            (rf'({var}) = q\[1\]', rf"{var} = \1\[2\]"),
+            (rf"({var}) = q\[1\]", rf"{var} = \1\[2\]"),
             (rf"({var}) = {var}\[2\]", r"x = \1\[3\]"),
         ]
 
@@ -57,7 +57,7 @@ class TestChainSplitter(TransformerTestCase):
 
         var = self.get_var_pattern()
         expected = [
-            (rf'({var}) = q\[1\]', rf"{var} = \1\.f\(\)"),
+            (rf"({var}) = q\[1\]", rf"{var} = \1\.f\(\)"),
             (rf"({var}) = {var}\.f\(\)", r"x = \1\.a"),
         ]
 
@@ -72,9 +72,7 @@ class TestChainSplitter(TransformerTestCase):
         assert_line_count_equals(transformed, expected_line_count=2)
 
         var = self.get_var_pattern()
-        expected = [
-            (rf"({var}) = q\[1\]", r"\1\.scatter\(\[1\], \[2\]\)")
-        ]
+        expected = [(rf"({var}) = q\[1\]", r"\1\.scatter\(\[1\], \[2\]\)")]
 
         for statement in expected:
             assert_statement_order_exactly_once(transformed, var, *statement)

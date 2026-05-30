@@ -226,7 +226,7 @@ class DatasetApiConflictChecker(BaseChecker):
                 line=origin.lineno,
                 end_lineno=origin.end_lineno,
                 col_offset=origin.col_offset,
-                end_col_offset=origin.end_col_offset
+                end_col_offset=origin.end_col_offset,
             )
         else:
             logger.error("Reporting failed contract without traced identity")

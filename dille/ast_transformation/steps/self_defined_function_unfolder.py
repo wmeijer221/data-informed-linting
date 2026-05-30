@@ -14,7 +14,7 @@ from dille.ast_transformation.util.node_factory import (
     build_dict,
     build_tuple,
 )
-from dille.ast_transformation.util.body import get_body_and_root_statement_through_assignmentlike
+from dille.ast_transformation.util.body import get_body_and_root_statement
 from dille.ast_transformation.types import NodeWithBody, AssignmentLike
 from dille.ast_transformation.util.util import NameGenerator
 
@@ -63,7 +63,7 @@ class SelfDefinedFunctionUnfolder(BodyInjectionTransformer, AstroidTransformer):
         self._apply_specified_arguments(call_arguments, sdf_template, node)
 
         # Creates corresponding assignments.
-        node_with_body, statement_root = get_body_and_root_statement_through_assignmentlike(node)
+        node_with_body, statement_root = get_body_and_root_statement(node)
         mapping_to_new_assignments = self._create_assignments(call_arguments, node_with_body)
 
         # Unpacks the function body, and creates a variable for the returned value.

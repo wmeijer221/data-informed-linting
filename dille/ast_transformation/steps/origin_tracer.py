@@ -27,7 +27,7 @@ class OriginTracer(AstroidTransformer):
             lineno=node.lineno,
             end_lineno=node.end_lineno,
             col_offset=node.col_offset,
-            end_col_offset=node.end_col_offset
+            end_col_offset=node.end_col_offset,
         )
         set_origin(node, details)
 

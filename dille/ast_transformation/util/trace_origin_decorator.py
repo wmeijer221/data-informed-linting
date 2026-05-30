@@ -6,10 +6,9 @@ node in the original AST.
 
 from copy import deepcopy
 from dataclasses import dataclass
-from typing import Dict, TypeVar,  Optional
+from typing import Dict, TypeVar, Optional
 
 import astroid.nodes as nodes
-
 
 TNodeNG = TypeVar("TNodeNG", bound=nodes.NodeNG)
 
@@ -44,7 +43,7 @@ def get_origin(node: nodes.NodeNG) -> OriginDetails:
 def set_origin(node: nodes.NodeNG, details: OriginDetails):
     node_id = id(node)
     _NODE_ORIGINS[node_id] = details
-    setattr(node, '__dille_origin_details', details)
+    setattr(node, "__dille_origin_details", details)
 
 
 def transfer_origin_details(old_node: nodes.NodeNG, new_node: nodes.NodeNG):

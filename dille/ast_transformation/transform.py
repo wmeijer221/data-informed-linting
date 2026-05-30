@@ -1,5 +1,5 @@
-from collections.abc import Sequence, Set
-from typing import Optional, List, Type, Union,  Dict, get_args
+from collections.abc import Sequence
+from typing import Optional, List, Type, Union, Dict, get_args
 from typing import get_origin as get_origin_type
 import logging
 
@@ -48,7 +48,7 @@ _PRIORITY_TRANSFORM_METHOD_NAMES: Dict[str, int] = {
     "__inject_created_statements": 5,
     "__update_child_of_affected_nodes": 5,
     "_trace_origins": 10,
-    "_assert_has_origin": -100
+    "_assert_has_origin": -100,
 }
 
 
@@ -100,8 +100,7 @@ class MLCodeTransformer:
         self.__registered_transforms[node_type].append(transform_method)
         # We sort methods according to priority.
         self.__registered_transforms[node_type].sort(
-            key=lambda transform_method: _PRIORITY_TRANSFORM_METHOD_NAMES.get(transform_method.__name__, 0),
-            reverse=True
+            key=lambda transform_method: _PRIORITY_TRANSFORM_METHOD_NAMES.get(transform_method.__name__, 0), reverse=True
         )
 
     def __deregister_transform(self, node_type, callback):
@@ -139,7 +138,7 @@ class MLCodeTransformer:
         # Parsing to source and back is not ideal, but keeping the AST in
         # a correct state is really hard to do.
         source = node.as_string()
-        fixed_node: nodes.Module = astroid.parse(source, node.name, node.file, apply_transforms=False)
+        fixed_node: nodes.Module = astroid.parse(source, module_name=node.name, path=None, apply_transforms=False)
         self.__transfer_node_origins(node, fixed_node)
 
         return fixed_node

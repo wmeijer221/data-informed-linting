@@ -1,5 +1,6 @@
 from typing import Optional, TypeAlias, Union, Iterable, List, Tuple
 from itertools import chain
+import logging
 
 import astroid.nodes as nodes
 
@@ -13,6 +14,9 @@ from dille.ast_transformation.util.body import get_body_and_root_statement
 _Assignment: TypeAlias = Union[nodes.Assign, nodes.AnnAssign]
 _WellDefinedIterable: TypeAlias = Union[nodes.Dict, nodes.List, nodes.Tuple]
 _LoopBreakStatement: TypeAlias = Union[nodes.Continue, nodes.Break]
+
+
+logger = logging.getLogger(__name__)
 
 
 class WellDefinedLoopUnroller(BodyInjectionTransformer, AstroidTransformer):
@@ -127,7 +131,8 @@ class WellDefinedLoopUnroller(BodyInjectionTransformer, AstroidTransformer):
                         elements_iter = self._build_zip_elements(reference)
 
         if elements_iter is None:
-            raise ValueError(f"Unsupported iterable reference {reference}")
+            logger.warning(f"Unsupported iterable reference {reference}")
+            return
 
         yield from elements_iter
 
@@ -214,6 +219,10 @@ class WellDefinedLoopUnroller(BodyInjectionTransformer, AstroidTransformer):
         self, values: Iterable[nodes.NodeNG], target: Union[nodes.AssignName, nodes.Tuple], parent: NodeWithBody
     ) -> Iterable[Iterable[nodes.Assign]]:
         values = list(values)
+
+        # there's nothing to unpack.
+        if len(values) == 0:
+            return
 
         # We use the first element as a prototye to infer
         # structure from the data; after, we assume all

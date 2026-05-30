@@ -6,7 +6,7 @@ from dille.ast_transformation.astroid_transformer import AstroidTransformer
 from dille.ast_transformation.body_injection_transformer import BodyInjectionTransformer
 from dille.ast_transformation.types import NodeWithBody
 from dille.ast_transformation.util.node_factory import build_name, build_assign, build_assign_name
-from dille.ast_transformation.util.body import get_body_and_root_statement_through_assignmentlike
+from dille.ast_transformation.util.body import get_body_and_root_statement
 
 
 class CallArgumentExtractor(BodyInjectionTransformer, AstroidTransformer):
@@ -32,7 +32,7 @@ class CallArgumentExtractor(BodyInjectionTransformer, AstroidTransformer):
     def _extract_call_arguments(self, node: nodes.Call):
         """Extracts arguments from function calls and replaces the node in the parent's body."""
 
-        node_with_body, statement_root = get_body_and_root_statement_through_assignmentlike(node)
+        node_with_body, statement_root = get_body_and_root_statement(node)
         new_statements = self._extract_statements(node, node_with_body)
         self._register_new_nodes_and_affected_bodies(node_with_body, statement_root, new_statements)
         return node
