@@ -2,10 +2,11 @@ from typing import Union, List, Optional, Dict, TypeAlias, Tuple
 
 import astroid.nodes as nodes
 
-from dille.ast_transformation.astroid_transformer import AstroidTransformer
-from dille.ast_transformation.body_injection_transformer import BodyInjectionTransformer
-from dille.ast_transformation.util.trace_origin_decorator import safe_deepcopy
-from dille.ast_transformation.util.node_factory import (
+from dille.ast_transformation.base_transformers.astroid_transformer import AstroidTransformer
+from dille.ast_transformation.base_transformers.body_injection_transformer import BodyInjectionTransformer
+from dille.ast_transformation.types import TransformerRegistration
+from dille.ast_transformation.node_identity import safe_deepcopy
+from dille.ast_transformation.node_factories import (
     build_empty_node,
     build_name,
     build_assign,
@@ -14,11 +15,9 @@ from dille.ast_transformation.util.node_factory import (
     build_dict,
     build_tuple,
 )
-from dille.ast_transformation.util.body import get_body_and_root_statement
+from dille.ast_transformation.util import NameGenerator, get_body_and_root_statement
 from dille.ast_transformation.types import NodeWithBody, AssignmentLike
-from dille.ast_transformation.util.util import NameGenerator
 
-_VARNAME_FORMAT = "_dil_sdf_{value}"
 
 _FunctionArguments: TypeAlias = Dict[str, Optional[nodes.NodeNG | List[nodes.NodeNG] | Dict[str, nodes.NodeNG]]]
 
@@ -31,43 +30,45 @@ class SelfDefinedFunctionUnfolder(BodyInjectionTransformer, AstroidTransformer):
 
     def __init__(self):
         super().__init__(add_root_node_to_injection=True, purge_root_node=True)
-        self._name_generator = NameGenerator(format=_VARNAME_FORMAT)
-        self._self_defined_functions: Dict[str, nodes.FunctionDef] = dict()
+        self.__name_generator = NameGenerator(format="__dille_sdf_parameter_{value}")
+        self.__self_defined_functions: Dict[str, nodes.FunctionDef] = dict()
 
-    def get_initial_registrations(self):
+    def get_initial_registrations(self) -> List[TransformerRegistration]:
         """Registers callbacks for AST nodes that may contain function calls."""
-        return [
-            (nodes.Call, self._unfold_call_to_sdf),
-            self._get_body_injection_registration(),
-            (nodes.FunctionDef, self._register_self_defined_function),
+        body_injection_registration = self._get_body_injection_registration()
+        registrations = [
+            (nodes.Call, self.__unfold_call_to_self_defined_function),
+            body_injection_registration,
+            (nodes.FunctionDef, self.__register_self_defined_function),
         ]
+        return registrations
 
-    def _register_self_defined_function(self, node: nodes.FunctionDef):
+    def __register_self_defined_function(self, node: nodes.FunctionDef) -> nodes.EmptyNode:
         """Stores self-defined functions for later inlining."""
-        self._self_defined_functions[node.name] = node
+        self.__self_defined_functions[node.name] = node
         # We replace FuncDef with EmptyNode in the module's body.
         assert node.parent is not None
         empty_node = build_empty_node(node.parent)
         return empty_node
 
-    def _unfold_call_to_sdf(self, node: nodes.Call):
+    def __unfold_call_to_self_defined_function(self, node: nodes.Call) -> nodes.Call:
         """Unfolds self-defined function calls and replaces the node in the parent's body."""
 
         # If the function is not self-defined, we don't care.
-        if not isinstance(node.func, nodes.Name) or node.func.name not in self._self_defined_functions:
+        if not isinstance(node.func, nodes.Name) or node.func.name not in self.__self_defined_functions:
             return node
 
         # Constructs call argument mapping
-        sdf_template = self._self_defined_functions[node.func.name]
-        call_arguments = self._get_default_arguments(sdf_template)
-        self._apply_specified_arguments(call_arguments, sdf_template, node)
+        sdf_template = self.__self_defined_functions[node.func.name]
+        call_arguments = self.__get_default_arguments(sdf_template)
+        self.__apply_specified_arguments(call_arguments, sdf_template, node)
 
         # Creates corresponding assignments.
         node_with_body, statement_root = get_body_and_root_statement(node)
-        mapping_to_new_assignments = self._create_assignments(call_arguments, node_with_body)
+        mapping_to_new_assignments = self.__create_assignments(call_arguments, node_with_body)
 
         # Unpacks the function body, and creates a variable for the returned value.
-        unfolded_function_body, return_variable_name = self._unfold_sdf(
+        unfolded_function_body, return_variable_name = self.__unfold_sdf(
             mapping_to_new_assignments, node_with_body, sdf_template
         )
 
@@ -83,7 +84,7 @@ class SelfDefinedFunctionUnfolder(BodyInjectionTransformer, AstroidTransformer):
         self._register_new_nodes_and_affected_bodies(node_with_body, statement_root, new_statements)
         return node
 
-    def _get_default_arguments(self, func: nodes.FunctionDef) -> _FunctionArguments:
+    def __get_default_arguments(self, func: nodes.FunctionDef) -> _FunctionArguments:
         """Helper method to extract default arguments from the function definition."""
         default_arguments: _FunctionArguments = {arg: None for arg in func.argnames()}
         arguments = func.args
@@ -117,7 +118,7 @@ class SelfDefinedFunctionUnfolder(BodyInjectionTransformer, AstroidTransformer):
 
         return default_arguments
 
-    def _apply_specified_arguments(self, default_arguments: _FunctionArguments, func: nodes.FunctionDef, call: nodes.Call):
+    def __apply_specified_arguments(self, default_arguments: _FunctionArguments, func: nodes.FunctionDef, call: nodes.Call):
         arguments = func.args
 
         # We grab all the positional arguments.
@@ -147,7 +148,7 @@ class SelfDefinedFunctionUnfolder(BodyInjectionTransformer, AstroidTransformer):
         if arguments.kwarg_node is not None:
             default_arguments[arguments.kwarg_node.name] = kwargs
 
-    def _create_assignments(self, call_arguments: _FunctionArguments, node_with_body: NodeWithBody) -> Dict[str, nodes.Assign]:
+    def __create_assignments(self, call_arguments: _FunctionArguments, node_with_body: NodeWithBody) -> Dict[str, nodes.Assign]:
         new_assignments = dict()
         args_key: Optional[str] = None
         kwargs_key: Optional[str] = None
@@ -160,7 +161,7 @@ class SelfDefinedFunctionUnfolder(BodyInjectionTransformer, AstroidTransformer):
                 kwargs_key = key
                 continue
             # We construct assignments for the rest.
-            new_name = self._name_generator.get_next_name()
+            new_name = self.__name_generator.get_next_name()
             new_arg_assignment = build_assign(parent=node_with_body)
             if value is None:
                 value = build_const(parent=new_arg_assignment, value=None)
@@ -171,7 +172,7 @@ class SelfDefinedFunctionUnfolder(BodyInjectionTransformer, AstroidTransformer):
 
         # Add the assignment for the args entry.
         if args_key is not None:
-            new_args_name = self._name_generator.get_next_name()
+            new_args_name = self.__name_generator.get_next_name()
             new_args_assignment = build_assign(parent=node_with_body)
             new_args_assign_name = build_assign_name(parent=new_args_assignment, value=new_args_name)
             args_value = build_tuple(parent=new_args_assignment)
@@ -182,7 +183,7 @@ class SelfDefinedFunctionUnfolder(BodyInjectionTransformer, AstroidTransformer):
 
         # Add the assignment for the kwargs entry
         if kwargs_key is not None:
-            new_kwargs_name = self._name_generator.get_next_name()
+            new_kwargs_name = self.__name_generator.get_next_name()
             new_kwargs_assignment = build_assign(parent=node_with_body)
             new_kwargs_assign_name = build_assign_name(parent=new_kwargs_assignment, value=new_kwargs_name)
             kwargs_value = build_dict(parent=new_kwargs_assignment)
@@ -196,7 +197,7 @@ class SelfDefinedFunctionUnfolder(BodyInjectionTransformer, AstroidTransformer):
 
         return new_assignments
 
-    def _unfold_sdf(
+    def __unfold_sdf(
         self, mapping_to_new_assignments: Dict[str, nodes.Assign], node_with_body: NodeWithBody, func: nodes.FunctionDef
     ) -> Tuple[List[nodes.NodeNG], str]:
         # This must be uncached, as otherwise multiple calls to the
@@ -228,7 +229,7 @@ class SelfDefinedFunctionUnfolder(BodyInjectionTransformer, AstroidTransformer):
 
         # We reconstruct the return statement if it exists,
         # or build one if it doesn't.
-        new_return_name = self._name_generator.get_next_name()
+        new_return_name = self.__name_generator.get_next_name()
         new_return_assignment = build_assign(parent=node_with_body)
         new_return_assign_name = build_assign_name(parent=new_return_assignment, value=new_return_name)
         return_value = None

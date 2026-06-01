@@ -1,6 +1,6 @@
 """Tests for AST transformations, specifically the SelfDefinedFunctionUnfolder."""
 
-from dille.ast_transformation.steps.self_defined_function_unfolder import SelfDefinedFunctionUnfolder
+from dille.ast_transformation.transformers.self_defined_function_unfolder import SelfDefinedFunctionUnfolder
 from tests.util.transformer_test_case import TransformerTestCase
 from tests.dille.ast_transform.steps.util import assert_line_count_equals, assert_statement_order_exactly_once
 

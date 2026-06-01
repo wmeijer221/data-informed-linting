@@ -1,12 +1,12 @@
-import astroid.nodes as nodes
-from typing import Union, TypeAlias
+from typing import Union, TypeAlias, List
 
-from dille.ast_transformation.astroid_transformer import AstroidTransformer
-from dille.ast_transformation.util.util import NameGenerator
-from dille.ast_transformation.child_injection_transformer import ChildInjectionTransformer
-from dille.ast_transformation.body_injection_transformer import BodyInjectionTransformer
-from dille.ast_transformation.util.node_factory import build_assign, build_assign_name, build_name
-from dille.ast_transformation.util.body import get_body_and_root_statement
+import astroid.nodes as nodes
+
+from dille.ast_transformation.base_transformers.astroid_transformer import AstroidTransformer, TransformerRegistration
+from dille.ast_transformation.base_transformers.body_injection_transformer import BodyInjectionTransformer
+from dille.ast_transformation.base_transformers.child_injection_transformer import ChildInjectionTransformer
+from dille.ast_transformation.node_factories import build_assign, build_assign_name, build_name
+from dille.ast_transformation.util import NameGenerator, get_body_and_root_statement
 
 _ChainNode: TypeAlias = Union[nodes.Call, nodes.Subscript]
 
@@ -25,17 +25,18 @@ class ChainSplitter(BodyInjectionTransformer, ChildInjectionTransformer, Astroid
         super().__init__(add_root_node_to_injection=True, purge_root_node=True)
         self.__name_generator = NameGenerator(format="__dille_chain_{value}")
 
-    def get_initial_registrations(self):
+    def get_initial_registrations(self) -> List[TransformerRegistration]:
         """Registers callbacks for AST nodes that may contain chains."""
         __update_child_of_affected_nodes = self._get_update_child_of_affected_nodes_method()
-        return [
-            self._get_body_injection_registration(),
-            # The order matters. Inject before you alter.
+        body_injection_registration = self._get_body_injection_registration()
+        registrations = [
+            body_injection_registration,
             (_ChainNode, __update_child_of_affected_nodes),
             (_ChainNode, self.__register_chain_to_split),
         ]
+        return registrations
 
-    def __register_chain_to_split(self, node: _ChainNode):
+    def __register_chain_to_split(self, node: _ChainNode) -> _ChainNode:
         assert node.parent is not None
 
         # We only care if this statement is actively being chained on.

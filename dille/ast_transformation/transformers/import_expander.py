@@ -1,11 +1,13 @@
-from typing import Dict, Union, TypeAlias, Set
+from typing import Dict, Union, TypeAlias, Set, List
 from itertools import pairwise
 
 import astroid.nodes as nodes
 
-from dille.ast_transformation.astroid_transformer import AstroidTransformer
-from dille.ast_transformation.child_injection_transformer import ChildInjectionTransformer
-from dille.ast_transformation.util.node_factory import build_import, build_name, build_attribute
+from dille.ast_transformation.base_transformers.astroid_transformer import AstroidTransformer
+from dille.ast_transformation.base_transformers.child_injection_transformer import ChildInjectionTransformer
+from dille.ast_transformation.types import TransformerRegistration
+from dille.ast_transformation.node_factories import build_import, build_name, build_attribute
+
 
 _Import: TypeAlias = Union[nodes.Import, nodes.ImportFrom]
 
@@ -24,8 +26,9 @@ class ImportExpander(ChildInjectionTransformer, AstroidTransformer):
         self.__alias_to_fullname_mapping: Dict[str, list[str]] = dict()
         self.__processed_names = set()
 
-    def get_initial_registrations(self):
-        return [(_Import, self.__register_import), (nodes.Name, self.__update_import_reference)]
+    def get_initial_registrations(self) -> List[TransformerRegistration]:
+        registrations = [(_Import, self.__register_import), (nodes.Name, self.__update_import_reference)]
+        return registrations
 
     def __register_import(self, node: _Import) -> nodes.Import:
         if isinstance(node, nodes.Import):

@@ -19,7 +19,7 @@ from dille.util.pylint_id_counter import PylintIDCounter
 from dille.base.dataset_api_conflict_checker_config import DatasetApiConflictCheckerConfig
 from dille.data_loading.loaders.precomputed.writer import PrecomputeWriter
 from dille.ast_transformation.transform import MLCodeTransformer
-from dille.ast_transformation.util.trace_origin_decorator import has_origin, get_origin
+from dille.ast_transformation.node_identity import has_identity, get_identity
 
 # TODO: We could actively consider sklearn's pipelines somehow:
 # https://scikit-learn.org/1.5/modules/generated/sklearn.pipeline.Pipeline.html#pipeline
@@ -217,9 +217,9 @@ class DatasetApiConflictChecker(BaseChecker):
         # rule-dependent, so likely should be propagated to the
         # specific functions.
         confidence = UNDEFINED
-        if has_origin(call_node):
+        if has_identity(call_node):
             # Grabs the pre-AST-transformed node details.
-            origin = get_origin(call_node)
+            origin = get_identity(call_node)
             self.add_message(
                 encoded_name,
                 confidence=confidence,

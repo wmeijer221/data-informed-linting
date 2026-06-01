@@ -1,5 +1,5 @@
 import re
-from dille.ast_transformation.steps.chain_splitter import ChainSplitter
+from dille.ast_transformation.transformers.chain_splitter import ChainSplitter
 from tests.util.transformer_test_case import TransformerTestCase
 from tests.util.transformer_test_case import TransformerTestCase
 from tests.dille.ast_transform.steps.util import assert_line_count_equals, assert_statement_order_exactly_once

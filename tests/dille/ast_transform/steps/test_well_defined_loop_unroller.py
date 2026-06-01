@@ -1,6 +1,6 @@
 import re
 
-from dille.ast_transformation.steps.well_defined_loop_unroller import WellDefinedLoopUnroller
+from dille.ast_transformation.transformers.well_defined_loop_unroller import WellDefinedLoopUnroller
 
 from tests.util.transformer_test_case import TransformerTestCase
 from tests.dille.ast_transform.steps.util import (

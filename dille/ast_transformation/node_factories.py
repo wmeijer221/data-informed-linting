@@ -25,12 +25,13 @@ def build_empty_node(parent: nodes.NodeNG) -> nodes.EmptyNode:
 
 
 def build_name(parent: nodes.NodeNG, value: str) -> nodes.Name:
-    node = nodes.Name(value, parent=parent, lineno=None, col_offset=None, end_lineno=None, end_col_offset=None)
+    node = nodes.Name(value, parent=parent, lineno=None, col_offset=None, end_lineno=None, end_col_offset=None)  # type: ignore
     return node
 
 
 def build_assign_name(parent: nodes.NodeNG, value: str) -> nodes.AssignName:
-    node = nodes.AssignName(value, parent=parent, lineno=None, col_offset=None, end_lineno=None, end_col_offset=None)
+    node = nodes.AssignName(value, parent=parent, lineno=None, col_offset=None,  # type: ignore
+                            end_lineno=None, end_col_offset=None)
     return node
 
 
@@ -50,19 +51,21 @@ def build_import(parent: nodes.NodeNG, names: List[Tuple[str, str | None]]) -> n
 
 
 def build_attribute(parent: nodes.NodeNG, attrname: str) -> nodes.Attribute:
-    node = nodes.Attribute(attrname=attrname, parent=parent, lineno=None, col_offset=None, end_lineno=None, end_col_offset=None)
+    node = nodes.Attribute(attrname=attrname, parent=parent, lineno=None, col_offset=None,  # type: ignore
+                           end_lineno=None, end_col_offset=None)
     return node
 
 
 def build_assign_attr(parent: nodes.NodeNG, attrname: str) -> nodes.AssignAttr:
     node = nodes.AssignAttr(
-        attrname=attrname, parent=parent, lineno=None, col_offset=None, end_lineno=None, end_col_offset=None
+        attrname=attrname, parent=parent, lineno=None, col_offset=None, end_lineno=None, end_col_offset=None  # type: ignore
     )
     return node
 
 
 def build_subscript(parent: nodes.NodeNG, ctx: Context) -> nodes.Subscript:
-    node = nodes.Subscript(ctx=ctx, parent=parent, lineno=None, col_offset=None, end_lineno=None, end_col_offset=None)
+    node = nodes.Subscript(ctx=ctx, parent=parent, lineno=None, col_offset=None,  # type: ignore
+                           end_lineno=None, end_col_offset=None)
     return node
 
 

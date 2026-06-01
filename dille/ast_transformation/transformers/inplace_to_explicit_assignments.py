@@ -4,8 +4,9 @@ from typing import Optional, Union
 from astroid import Context
 import astroid.nodes as nodes
 
-from dille.ast_transformation.astroid_transformer import AstroidTransformer
-from dille.ast_transformation.util.node_factory import build_assign, build_assign_name, build_assign_attr, build_subscript
+from dille.ast_transformation.base_transformers.astroid_transformer import AstroidTransformer
+from dille.ast_transformation.types import TransformerRegistration
+from dille.ast_transformation.node_factories import build_assign, build_assign_name, build_assign_attr, build_subscript
 
 _DEFAULT_INPLACE_KEYS = ("inplace",)
 
@@ -21,14 +22,15 @@ class InplaceToExplicitAssignment(AstroidTransformer):
     """
 
     def __init__(self, inplace_keys: Optional[Sequence[str]] = None):
-        self._inplace_keys = inplace_keys if inplace_keys is not None else _DEFAULT_INPLACE_KEYS
+        self.__inplace_keys = inplace_keys if inplace_keys is not None else _DEFAULT_INPLACE_KEYS
 
-    def get_initial_registrations(self):
-        return [
-            (nodes.Expr, self.rewrite_inplace_to_assignment),
+    def get_initial_registrations(self) -> Sequence[TransformerRegistration]:
+        registrations = [
+            (nodes.Expr, self.__rewrite_inplace_to_explicit_assignment),
         ]
+        return registrations
 
-    def rewrite_inplace_to_assignment(self, node: nodes.Expr) -> Union[nodes.Expr, nodes.Assign]:
+    def __rewrite_inplace_to_explicit_assignment(self, node: nodes.Expr) -> Union[nodes.Expr, nodes.Assign]:
         if not isinstance(node.value, nodes.Call):
             return node
         call = node.value
@@ -36,7 +38,7 @@ class InplaceToExplicitAssignment(AstroidTransformer):
         # Check if any of the configured inplace keys are present and set to True
         inplace_keyword: Optional[nodes.Keyword] = None
         for kw in call.keywords:
-            if kw.arg in self._inplace_keys:
+            if kw.arg in self.__inplace_keys:
                 # We check if the value is truthy.
                 if isinstance(kw.value, nodes.Const) and kw.value.value is True:
                     inplace_keyword = kw

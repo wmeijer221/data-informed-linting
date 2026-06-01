@@ -1,4 +1,4 @@
-from dille.ast_transformation.steps.class_remover import ClassRemover
+from dille.ast_transformation.transformers.class_remover import ClassRemover
 
 from tests.util.transformer_test_case import TransformerTestCase
 

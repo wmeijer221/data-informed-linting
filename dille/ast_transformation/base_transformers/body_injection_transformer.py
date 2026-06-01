@@ -3,7 +3,7 @@ from collections.abc import Iterable
 import astroid.nodes as nodes
 
 from dille.ast_transformation.types import TransformerRegistration, NodeWithBody
-from dille.ast_transformation.util.node_factory import build_empty_node
+from dille.ast_transformation.node_factories import build_empty_node
 
 
 class BodyInjectionTransformer:
@@ -43,7 +43,8 @@ class BodyInjectionTransformer:
         self.__purge_root_node = purge_root_node
 
     def _get_body_injection_registration(self) -> TransformerRegistration:
-        return (NodeWithBody, self.__inject_created_statements)  # type: ignore
+        registration = (NodeWithBody, self.__inject_created_statements)
+        return registration  # type: ignore
 
     def _register_new_nodes_and_affected_bodies(
         self, node_with_body: NodeWithBody, statement_root: nodes.NodeNG, new_statements: Iterable[nodes.NodeNG]

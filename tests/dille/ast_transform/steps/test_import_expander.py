@@ -1,4 +1,4 @@
-from dille.ast_transformation.steps.import_expander import ImportExpander
+from dille.ast_transformation.transformers.import_expander import ImportExpander
 from tests.util.transformer_test_case import TransformerTestCase
 
 

@@ -1,6 +1,8 @@
-from typing import Tuple, List, Callable
+from typing import Tuple, List
 
 import astroid.nodes as nodes
+
+from dille.ast_transformation.types import TransformerMethod
 
 
 class ChildInjectionTransformer:
@@ -14,8 +16,15 @@ class ChildInjectionTransformer:
         super().__init__(*args, **kwargs)
         self._affected_node_to_new_child_mapping: dict[int, List[Tuple[nodes.NodeNG, nodes.NodeNG]]] = dict()
 
-    def _get_update_child_of_affected_nodes_method(self) -> Callable[[nodes.NodeNG], nodes.NodeNG]:
+    def _get_update_child_of_affected_nodes_method(self) -> TransformerMethod:
         return self.__update_child_of_affected_nodes
+
+    def _register_child_replacement(self, affected_parent: nodes.NodeNG, old_child: nodes.NodeNG, new_child: nodes.NodeNG):
+        affected_node_id = id(affected_parent)
+        if affected_node_id not in self._affected_node_to_new_child_mapping:
+            self._affected_node_to_new_child_mapping[affected_node_id] = list()
+        new_entry = (old_child, new_child)
+        self._affected_node_to_new_child_mapping[affected_node_id].append(new_entry)
 
     def __update_child_of_affected_nodes(self, node: nodes.NodeNG) -> nodes.NodeNG:
         if id(node) not in self._affected_node_to_new_child_mapping:
@@ -51,10 +60,3 @@ class ChildInjectionTransformer:
         # for a particular node, so we could potentially remove it?
 
         return node
-
-    def _register_child_replacement(self, affected_parent: nodes.NodeNG, old_child: nodes.NodeNG, new_child: nodes.NodeNG):
-        affected_node_id = id(affected_parent)
-        if affected_node_id not in self._affected_node_to_new_child_mapping:
-            self._affected_node_to_new_child_mapping[affected_node_id] = list()
-        new_entry = (old_child, new_child)
-        self._affected_node_to_new_child_mapping[affected_node_id].append(new_entry)

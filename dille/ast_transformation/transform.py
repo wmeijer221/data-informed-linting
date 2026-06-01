@@ -6,16 +6,16 @@ import logging
 import astroid
 import astroid.nodes as nodes
 
-from dille.ast_transformation.astroid_transformer import AstroidTransformer
-from dille.ast_transformation.steps.origin_tracer import OriginTracer
-from dille.ast_transformation.steps.self_defined_function_unfolder import SelfDefinedFunctionUnfolder
-from dille.ast_transformation.steps.inplace_to_explicit_assignments import InplaceToExplicitAssignment
-from dille.ast_transformation.steps.well_defined_loop_unroller import WellDefinedLoopUnroller
-from dille.ast_transformation.steps.import_expander import ImportExpander
-from dille.ast_transformation.steps.class_remover import ClassRemover
-from dille.ast_transformation.steps.call_argument_extracter import CallArgumentExtractor
-from dille.ast_transformation.steps.chain_splitter import ChainSplitter
-from dille.ast_transformation.util.trace_origin_decorator import has_origin, get_origin, set_origin
+from dille.ast_transformation.base_transformers.astroid_transformer import AstroidTransformer
+from dille.ast_transformation.transformers.origin_tracer import IdentityTracer
+from dille.ast_transformation.transformers.self_defined_function_unfolder import SelfDefinedFunctionUnfolder
+from dille.ast_transformation.transformers.inplace_to_explicit_assignments import InplaceToExplicitAssignment
+from dille.ast_transformation.transformers.well_defined_loop_unroller import WellDefinedLoopUnroller
+from dille.ast_transformation.transformers.import_expander import ImportExpander
+from dille.ast_transformation.transformers.class_remover import ClassRemover
+from dille.ast_transformation.transformers.call_argument_extracter import CallArgumentExtractor
+from dille.ast_transformation.transformers.chain_splitter import ChainSplitter
+from dille.ast_transformation.node_identity import has_identity, get_identity, set_identity
 from dille.ast_transformation.types import NodeNGType, TransformerRegistration, TransformerMethod
 
 logger = logging.getLogger(__name__)
@@ -23,7 +23,7 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_TRANSFORMER_TYPES: List[Type[AstroidTransformer]] = [
     # Doesn't transform anything, but allows us to trace the code back to the original script.
-    OriginTracer,
+    IdentityTracer,
     # Removes all self-defined functions from the code and writes their logic inline.
     SelfDefinedFunctionUnfolder,
     # Removes all inplace assignments.
@@ -162,10 +162,10 @@ class MLCodeTransformer:
         assumption is violated.
         """
 
-        if has_origin(original_module):
+        if has_identity(original_module):
             # Copies the trace from the original child to the new one.
-            origin_details = get_origin(original_module)
-            set_origin(new_module, origin_details)
+            origin_details = get_identity(original_module)
+            set_identity(new_module, origin_details)
 
         org_children = original_module.get_children()
         org_children = (child for child in org_children if not isinstance(child, nodes.EmptyNode))

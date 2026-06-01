@@ -1,4 +1,4 @@
-from dille.ast_transformation.steps.call_argument_extracter import CallArgumentExtractor
+from dille.ast_transformation.transformers.call_argument_extracter import CallArgumentExtractor
 
 from tests.util.transformer_test_case import TransformerTestCase
 from tests.dille.ast_transform.steps.util import assert_statement_order_exactly_once
