@@ -42,8 +42,10 @@ class ChainSplitter(BodyInjectionTransformer, ChildInjectionTransformer, Astroid
         # We only care if this statement is actively being chained on.
         if (
             not isinstance(node.parent, (_ChainNode, nodes.Attribute))
-            or not (isinstance(node.parent, nodes.Call) and node.parent.func == node)
-            or not (isinstance(node.parent, nodes.Subscript) and node.parent.value == node)
+            # TODO: We need something like the following to have this
+            # transformer not react to nested function calls.
+            # or not (isinstance(node.parent, nodes.Call) and node.parent.func == node)
+            # or not (isinstance(node.parent, nodes.Subscript) and node.parent.value == node)
         ):
             return node
 

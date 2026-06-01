@@ -40,4 +40,6 @@ class TestFailRulesOnDilleException(DilleCheckerTestCase):
             msg_id_pattern=DENSE_DATA_RULE_ID,
             node=ss_transform_call_assign.value,
         )
+        # TODO: don't ignore the position...
+        # assert_adds_messages_strict(self, expected_msg1, expected_msg2)
         assert_adds_messages_strict(self, expected_msg1, expected_msg2)

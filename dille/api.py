@@ -1,6 +1,8 @@
 import logging
 from typing import List, Optional, Dict
 import os
+import tempfile
+from pathlib import Path
 
 from pylint.lint import PyLinter
 from pylint.reporters.json_reporter import JSONReporter
@@ -8,6 +10,7 @@ from pylint.reporters.json_reporter import JSONReporter
 from dille import LOG_FORMAT, register
 from dille.base.dataset_api_conflict_checker import DatasetApiConflictChecker
 from dille.base.config_loading import load_config
+from dille.ast_transformation.old.transform import preprocess_pycode
 
 
 def analyze(
@@ -49,7 +52,21 @@ def analyze(
             linter.enable(msg_name)
 
     # Run the linting process over the paths
-    linter.check(paths)
+    with tempfile.TemporaryDirectory() as temp_dir_str:
+        transformed_paths = list()
+        temp_dir = Path(temp_dir_str)
+        for path in paths:
+            py_path = Path(path)
+            with open(py_path, 'r', encoding='utf-8') as py_file:
+                py_code = py_file.read()
+            transformed_pycode = preprocess_pycode(py_code, temp_dir, get_trace=False)
+            assert isinstance(transformed_pycode, str)
+            output_py_path = temp_dir.joinpath(py_path.name)
+            with open(output_py_path, 'w+', encoding='utf-8') as output_py_file:
+                output_py_file.write(transformed_pycode)
+            transformed_paths.append(str(output_py_path))
+
+        linter.check(transformed_paths)
 
     # reporter.messages is a list of objects containing details of the faults
     return reporter.messages

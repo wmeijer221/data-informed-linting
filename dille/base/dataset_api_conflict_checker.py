@@ -18,7 +18,7 @@ from dille.util.json_directory_reader import JsonDirectoryReader, filter_undersc
 from dille.util.pylint_id_counter import PylintIDCounter
 from dille.base.dataset_api_conflict_checker_config import DatasetApiConflictCheckerConfig
 from dille.data_loading.loaders.precomputed.writer import PrecomputeWriter
-from dille.ast_transformation.transform import MLCodeTransformer
+# from dille.ast_transformation.old.transform import MLCodeTransformer
 from dille.ast_transformation.node_identity import has_identity, get_identity
 
 # TODO: We could actively consider sklearn's pipelines somehow:
@@ -55,7 +55,8 @@ class DatasetApiConflictChecker(BaseChecker):
         self._data_tracer = DataTracer()
         self._call_tracer = CallTracer(self._data_tracer)
 
-        self._tree_transformer = MLCodeTransformer()
+        # TODO: Add something like this back when the Code Transformer is fixed.
+        # self._tree_transformer = MLCodeTransformer()
 
         guarantee_reader = JsonDirectoryReader(
             self._config.guarantee_definition_path, path_filter=filter_underscored_files, is_nested=True

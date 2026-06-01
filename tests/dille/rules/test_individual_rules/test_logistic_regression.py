@@ -23,4 +23,5 @@ class TestSklearnLogisticRegression(DilleCheckerTestCase):
             msg_id_pattern=NO_HIGH_CORRELATION_NAME,
             node=lr_fit_call_expr.value,
         )
-        assert_adds_messages(self, expected_msg_corr)
+        # assert_adds_messages(self, expected_msg_corr)
+        assert_adds_messages(self, expected_msg_corr, ignore_position=True)

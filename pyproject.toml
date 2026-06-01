@@ -46,6 +46,7 @@ regex = "^2025.11.3"
 scipy = "^1.16.3"
 statsmodels = "^0.14.6"
 typer = "^0.25.1"
+astor = "^0.8.1"
 
 [tool.poetry.group.dev.dependencies]
 pytest = "^6.2.5"

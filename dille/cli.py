@@ -10,6 +10,7 @@ from pylint.lint import Run
 from dille import LOG_FORMAT
 from dille.base.dataset_api_conflict_checker import DatasetApiConflictChecker
 from dille.base.config_loading import load_config
+from dille.api import analyze as api_analyze
 
 app = typer.Typer(help="dille: Data-Informed Static Analysis")
 
@@ -30,26 +31,7 @@ def analyze(
     This acts as a wrapper around pylint, automatically loading the dille plugin.
     """
 
-    # TODO: Add option to analyze notebooks, parsing them automatically.
-
-    if verbose:
-        logging.basicConfig(level=logging.DEBUG, force=True, format=LOG_FORMAT)
-    else:
-        logging.basicConfig(level=logging.FATAL, force=True, format=LOG_FORMAT)
-
-    args = ["--load-plugins=dille"] + paths
-
-    if dille_only:
-        # Instantiate checker to get the dynamically generated message prefixes
-        config = load_config()
-        linter = PyLinter()
-        checker = DatasetApiConflictChecker(linter=linter, config=config)
-        enable_names = list(checker.msgs.keys())
-
-        args.append("--disable=all")
-        args.append("--enable=" + ",".join(enable_names))
-
-    Run(args)
+    api_analyze(paths, dille_only, verbose)
 
 
 if __name__ == "__main__":
