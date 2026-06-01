@@ -3,6 +3,7 @@ from typing import List, Optional, Dict
 import os
 import tempfile
 from pathlib import Path
+import logging
 
 from pylint.lint import PyLinter
 from pylint.reporters.json_reporter import JSONReporter
@@ -11,6 +12,8 @@ from dille import LOG_FORMAT, register
 from dille.base.dataset_api_conflict_checker import DatasetApiConflictChecker
 from dille.base.config_loading import load_config
 from dille.ast_transformation.old.transform import preprocess_pycode
+
+logger = logging.getLogger(__name__)
 
 
 def analyze(
@@ -22,7 +25,6 @@ def analyze(
     """
     Run the dille linter on the specified files or directories.
     """
-
     for path in paths:
         if not os.path.exists(path):
             raise FileNotFoundError(path)
@@ -59,7 +61,11 @@ def analyze(
             py_path = Path(path)
             with open(py_path, 'r', encoding='utf-8') as py_file:
                 py_code = py_file.read()
-            transformed_pycode = preprocess_pycode(py_code, temp_dir, get_trace=False)
+            try:
+                transformed_pycode = preprocess_pycode(py_code, temp_dir, get_trace=False)
+            except:
+                logger.error(f"AST transformation failed on file {path}")
+                continue
             assert isinstance(transformed_pycode, str)
             output_py_path = temp_dir.joinpath(py_path.name)
             with open(output_py_path, 'w+', encoding='utf-8') as output_py_file:
