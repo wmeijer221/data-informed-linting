@@ -3,7 +3,7 @@ from typing import Type
 import astroid
 
 from dille.ast_transformation.transform import MLCodeTransformer
-from dille.ast_transformation.astroid_transformer import AstroidTransformer
+from dille.ast_transformation.base_transformers.astroid_transformer import AstroidTransformer
 
 
 class TransformerTestCase:
