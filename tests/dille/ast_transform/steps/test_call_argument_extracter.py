@@ -15,7 +15,7 @@ class TestCallArgumentExtractor(TransformerTestCase):
         line_count = sum([1 for line in transformed.splitlines() if len(line.strip()) > 0])
         assert line_count == 2
 
-        var = r"_dil_cae_\d+"
+        var = self._get_var_pattern()
         expecations = [(rf"({var}) = 1", r"f\(\1\)")]
 
         for statements in expecations:
@@ -29,7 +29,7 @@ class TestCallArgumentExtractor(TransformerTestCase):
         line_count = sum([1 for line in transformed.splitlines() if len(line.strip()) > 0])
         assert line_count == 3
 
-        var = r"_dil_cae_\d+"
+        var = self._get_var_pattern()
         expecations = [(rf"({var}) = 1", r"g\(\1\)"), (rf"({var}) = g\({var}\)", r"f\(\1\)")]
 
         for statements in expecations:
@@ -43,7 +43,7 @@ class TestCallArgumentExtractor(TransformerTestCase):
         line_count = sum([1 for line in transformed.splitlines() if len(line.strip()) > 0])
         assert line_count == 2
 
-        var = r"_dil_cae_\d+"
+        var = self._get_var_pattern()
         expecations = [(rf"({var}) = 1", r"f\(x=\1\)")]
 
         for statements in expecations:
@@ -58,7 +58,7 @@ class TestCallArgumentExtractor(TransformerTestCase):
         line_count = sum([1 for line in transformed.splitlines() if len(line.strip()) > 0])
         assert line_count == 3
 
-        var = r"_dil_cae_\d+"
+        var = self._get_var_pattern()
         expecations = [(rf"({var}) = 1", rf"f\(a, \1, b={var}, c=d\)"), (rf"({var}) = 2", rf"f\(a, {var}, b=\1, c=d\)")]
 
         for statements in expecations:
@@ -73,7 +73,7 @@ class TestCallArgumentExtractor(TransformerTestCase):
         line_count = sum([1 for line in transformed.splitlines() if len(line.strip()) > 0])
         assert line_count == 2
 
-        var = r"_dil_cae_\d+"
+        var = self._get_var_pattern()
         expecations = [(rf"({var}) = 1", r"f\(\1\)"), (rf"x: int = f\({var}\)",)]
 
         for statements in expecations:
@@ -88,7 +88,7 @@ class TestCallArgumentExtractor(TransformerTestCase):
         line_count = sum([1 for line in transformed.splitlines() if len(line.strip()) > 0])
         assert line_count == 2
 
-        var = r"_dil_cae_\d+"
+        var = self._get_var_pattern()
         expecations = [(rf"({var}) = 1", r"f\(\1\)"), (rf"x \+= f\({var}\)",)]
 
         for statements in expecations:
@@ -103,7 +103,7 @@ class TestCallArgumentExtractor(TransformerTestCase):
         line_count = sum([1 for line in transformed.splitlines() if len(line.strip()) > 0])
         assert line_count == 2
 
-        var = r"_dil_cae_\d+"
+        var = self._get_var_pattern()
         expecations = [(rf"({var}) = 1", r"obj.method\(\1\)")]
 
         for statements in expecations:
@@ -144,4 +144,4 @@ f(x)
 
     def _get_var_pattern(self):
         """Returns a regex pattern for a renamed variable."""
-        return r"_dil_cae_\d+"
+        return r"__dille_call_argument_\d+"

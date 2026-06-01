@@ -1,12 +1,13 @@
 from collections.abc import Sequence
 from typing import Optional, List, Type, Union, Dict, get_args
-from typing import get_origin as get_origin_type
+from typing import get_origin
 import logging
 
 import astroid
 import astroid.nodes as nodes
 
 from dille.ast_transformation.base_transformers.astroid_transformer import AstroidTransformer
+from dille.ast_transformation.base_transformers.priority import get_priority
 from dille.ast_transformation.transformers.origin_tracer import IdentityTracer
 from dille.ast_transformation.transformers.self_defined_function_unfolder import SelfDefinedFunctionUnfolder
 from dille.ast_transformation.transformers.inplace_to_explicit_assignments import InplaceToExplicitAssignment
@@ -40,17 +41,6 @@ DEFAULT_TRANSFORMER_TYPES: List[Type[AstroidTransformer]] = [
     ClassRemover,
 ]
 
-# Injection methods are prioritized, as it commonly
-# causes weird bugs when a statement is injected after
-# it's original contents were, e.g., copied by some
-# other transformer.
-_PRIORITY_TRANSFORM_METHOD_NAMES: Dict[str, int] = {
-    "__inject_created_statements": 5,
-    "__update_child_of_affected_nodes": 5,
-    "_trace_origins": 10,
-    "_assert_has_origin": -100,
-}
-
 
 class MLCodeTransformer:
     __transformers: Sequence[AstroidTransformer]
@@ -78,7 +68,7 @@ class MLCodeTransformer:
             self.__register_transform(ConcreteNodeNGType, callback)
         else:
             # Registers a transforms for each type in the Union.
-            origin_type = get_origin_type(ConcreteNodeNGType)
+            origin_type = get_origin(ConcreteNodeNGType)
             if not (origin_type is Union or str(origin_type) == "<node: Union>"):
                 raise ValueError(f"Expected Union[Type[NodeNG]], received {origin_type}")
             unified_types = get_args(ConcreteNodeNGType)
@@ -98,10 +88,8 @@ class MLCodeTransformer:
             astroid.MANAGER.register_transform(node_type, self.__apply_all_transforms_on_node)  # type: ignore
 
         self.__registered_transforms[node_type].append(transform_method)
-        # We sort methods according to priority.
-        self.__registered_transforms[node_type].sort(
-            key=lambda transform_method: _PRIORITY_TRANSFORM_METHOD_NAMES.get(transform_method.__name__, 0), reverse=True
-        )
+        # We sort methods according to priority, as the order of execution matters sometimes.
+        self.__registered_transforms[node_type].sort(key=get_priority, reverse=True)
 
     def __deregister_transform(self, node_type, callback):
         astroid.MANAGER.unregister_transform(node_type, callback)
@@ -138,7 +126,7 @@ class MLCodeTransformer:
         # Parsing to source and back is not ideal, but keeping the AST in
         # a correct state is really hard to do.
         source = node.as_string()
-        fixed_node: nodes.Module = astroid.parse(source, module_name=node.name, path=None, apply_transforms=False)
+        fixed_node: nodes.Module = astroid.parse(source, module_name=node.name, path=None)
         self.__transfer_node_origins(node, fixed_node)
 
         return fixed_node

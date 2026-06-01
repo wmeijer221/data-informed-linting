@@ -2,6 +2,7 @@ from typing import List
 
 import astroid.nodes as nodes
 
+from dille.ast_transformation.base_transformers.priority import PriorityLevel, transformation_priority
 from dille.ast_transformation.node_identity import has_identity, set_identity
 from dille.ast_transformation.base_transformers.astroid_transformer import AstroidTransformer
 from dille.ast_transformation.types import TransformerRegistration
@@ -20,6 +21,7 @@ class IdentityTracer(AstroidTransformer):
         registrations = [(nodes.Call, self.__trace_identity), (nodes.Call, self.__assert_has_identity)]
         return registrations
 
+    @transformation_priority(PriorityLevel.LEVEL_10)
     def __trace_identity(self, node:  nodes.NodeNG) -> nodes.NodeNG:
         if has_identity(node):
             return node
@@ -36,6 +38,7 @@ class IdentityTracer(AstroidTransformer):
 
         return node
 
+    @transformation_priority(PriorityLevel.LEVEL_0)
     def __assert_has_identity(self, node: nodes.Call) -> nodes.Call:
         assert has_identity(node)
         return node

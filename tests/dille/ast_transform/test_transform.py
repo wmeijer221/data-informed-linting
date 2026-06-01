@@ -6,7 +6,7 @@ import astroid
 from dille.base.dataset_api_conflict_checker_config import DatasetApiConflictCheckerConfig
 
 from tests.util.checker_test_case_with_args import DilleCheckerTestCase
-from tests.resources.resource_management import load_data_based_script_as_ast, load_data_based_script
+from tests.resources.resource_management import load_data_based_script
 from tests.util.regex_message_test import (
     assert_adds_messages,
     RegexMessageTest,
@@ -86,3 +86,20 @@ class TestAstTransform(DilleCheckerTestCase):
         # Should detect the imbalance despite aliases
         expected_msg = RegexMessageTest.from_node(msg_id_pattern=IMBALANCE_RULE_ID, node=fit_call_expr.value)
         assert_adds_messages(self, expected_msg)
+
+    def test_case_5(self):
+        source = """
+import go
+def test_func(x, y, z):
+    fig = go.Figure()
+    for i in range(f(y)):
+        fig.add_trace(go.test_function(X))
+        fig.update_layout(hoverlabel=dict(font=z))
+    fig.update_layout(font=z)
+    fig.show()
+test_func("test_var_a", "test_var_b", "test_var_c")
+"""
+
+        transformed_ast = astroid.parse(source, "", None, apply_transforms=True)
+        transformed = transformed_ast.as_string()
+        pass

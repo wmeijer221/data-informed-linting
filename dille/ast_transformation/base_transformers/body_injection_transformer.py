@@ -2,6 +2,7 @@ from collections.abc import Iterable
 
 import astroid.nodes as nodes
 
+from dille.ast_transformation.base_transformers.priority import transformation_priority, PriorityLevel
 from dille.ast_transformation.types import TransformerRegistration, NodeWithBody
 from dille.ast_transformation.node_factories import build_empty_node
 
@@ -69,6 +70,7 @@ class BodyInjectionTransformer:
         new_statements = [statement for statement in new_statements if not isinstance(statement, nodes.EmptyNode)]
         self.__root_node_to_new_statements_mapping[root_id].extend(new_statements)
 
+    @transformation_priority(PriorityLevel.LEVEL_7)
     def __inject_created_statements(self, node: NodeWithBody) -> nodes.NodeNG:
         """
         Injects created statements into body if their call_arguments were extracted.
@@ -79,6 +81,7 @@ class BodyInjectionTransformer:
             return node
 
         processed = set()
+        success = False
         for root_id in self.__root_node_to_new_statements_mapping.keys():
             root_index = None
             for (
@@ -103,7 +106,10 @@ class BodyInjectionTransformer:
                 # Purges the original node as it's added at the end as well.
                 node.body[idx] = build_empty_node(parent=node)
             processed.add(root_id)
+            success = True
 
+        assert success
+        
         # Bookkeeping, so we don't add nodes twice.
         for ele_id in processed:
             del self.__root_node_to_new_statements_mapping[ele_id]

@@ -10,7 +10,7 @@ class TestSelfDefinedFunctionUnfolder(TransformerTestCase):
 
     def _get_var_pattern(self):
         """Returns a regex pattern for a renamed variable with the given infix."""
-        return r"_dil_sdf_\d+"
+        return r"__dille_sdf_parameter_\d+"
 
     def test_unfolding_basic(self):
         """Tests basic function unfolding with local variable renaming."""

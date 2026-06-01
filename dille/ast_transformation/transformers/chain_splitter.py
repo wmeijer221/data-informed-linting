@@ -40,7 +40,11 @@ class ChainSplitter(BodyInjectionTransformer, ChildInjectionTransformer, Astroid
         assert node.parent is not None
 
         # We only care if this statement is actively being chained on.
-        if not isinstance(node.parent, (_ChainNode, nodes.Attribute)):
+        if (
+            not isinstance(node.parent, (_ChainNode, nodes.Attribute))
+            or not (isinstance(node.parent, nodes.Call) and node.parent.func == node)
+            or not (isinstance(node.parent, nodes.Subscript) and node.parent.value == node)
+        ):
             return node
 
         original_parent = node.parent
