@@ -1,5 +1,6 @@
 import logging
 import tempfile
+from typing import Optional
 
 import astroid.nodes as nodes
 from pylint.checkers import BaseChecker
@@ -20,6 +21,7 @@ from dille.base.dataset_api_conflict_checker_config import DatasetApiConflictChe
 from dille.data_loading.loaders.precomputed.writer import PrecomputeWriter
 # from dille.ast_transformation.old.transform import MLCodeTransformer
 from dille.ast_transformation.node_identity import has_identity, get_identity
+from dille.exceptions.safe import safe
 
 # TODO: We could actively consider sklearn's pipelines somehow:
 # https://scikit-learn.org/1.5/modules/generated/sklearn.pipeline.Pipeline.html#pipeline
@@ -145,43 +147,21 @@ class DatasetApiConflictChecker(BaseChecker):
 
     def visit_assign(self, assign_node: nodes.Assign) -> None:
         for target in assign_node.targets:
-            try:
-                _ = self._data_tracer.add_trace(target)
-            except Exception as ex:
-                # NOTE: We're silencing an error here.
-                logger.error(("Failed finding trace with exception", target, ex))
-        try:
-            self._call_tracer.add_trace(assign_node)
-        except Exception as ex:
-            logger.error(("Failed finding trace with exception", assign_node, ex))
+            _ = self._add_data_trace_for_node(target)
+        self._add_call_trace_for_node(assign_node)
 
     def visit_annassign(self, annassign_node: nodes.AnnAssign) -> None:
-        try:
-            self._data_tracer.add_trace(annassign_node.target)
-        except Exception as ex:
-            logger.error(("Failed finding trace with exception", annassign_node.target, ex))
-        try:
-            self._call_tracer.add_trace(annassign_node)
-        except Exception as ex:
-            logger.error(("Failed adding trace with exception", annassign_node, ex))
+        self._add_data_trace_for_node(annassign_node.target)
+        self._add_call_trace_for_node(annassign_node)
 
     def visit_call(self, call_node: nodes.Call) -> None:
-        try:
-            self._evaluate_rules_on(call_node)
-        except Exception as ex:
-            logger.error(("Failed evaluating call node", call_node, ex))
-        try:
-            self._call_tracer.add_trace(call_node)
-        except Exception as ex:
-            logger.error(("Failed adding trace with exception", call_node, ex))
+        self._evaluate_rules_on(call_node)
+        self._add_call_trace_for_node(call_node)
 
+    @safe
     def visit_subscript(self, subscript_node: nodes.Subscript) -> None:
         obj = subscript_node.value
-        try:
-            parent_trace = self._data_tracer.get_trace(obj)
-        except Exception as ex:
-            logger.error(("Failed getting trace with exception", obj, ex))
-            return
+        parent_trace = self._data_tracer.get_trace(obj)
         if parent_trace is None:
             return
         if isinstance(subscript_node.slice, nodes.Const):
@@ -205,8 +185,20 @@ class DatasetApiConflictChecker(BaseChecker):
                 continue
             col_name = SUBSCRIPT_NAME_FORMAT.format(col.value)
             key = (*base_key, col_name)
-            self._data_tracer.add_trace_from_key(key, base_node)
+            self._add_data_trace_for_node(base_node, key)
 
+    @safe
+    def _add_call_trace_for_node(self, node: nodes.NodeNG):
+        self._call_tracer.add_trace(node)
+
+    @safe
+    def _add_data_trace_for_node(self, node: nodes.NodeNG, key: Optional[nodes.NodeNG] = None):
+        if key is not None:
+            self._data_tracer.add_trace_from_key(key, node)
+        else:
+            self._data_tracer.add_trace(node)
+
+    @safe
     def _evaluate_rules_on(self, call_node: nodes.Call):
         failed_rules = self._rule_evaluator.evaluate_rules_for_call(call_node)
         for rule in failed_rules:
