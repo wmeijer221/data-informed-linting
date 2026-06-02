@@ -1,4 +1,3 @@
-import logging
 from typing import List, Optional, Dict
 import os
 import tempfile
@@ -59,16 +58,16 @@ def analyze(
         temp_dir = Path(temp_dir_str)
         for path in paths:
             py_path = Path(path)
-            with open(py_path, 'r', encoding='utf-8') as py_file:
+            with open(py_path, "r", encoding="utf-8") as py_file:
                 py_code = py_file.read()
             try:
                 transformed_pycode = preprocess_pycode(py_code, temp_dir, get_trace=False)
-            except:
-                logger.error(f"AST transformation failed on file {path}")
+            except Exception as ex:
+                logger.error(f"AST transformation failed on file {path}: {ex}")
                 continue
             assert isinstance(transformed_pycode, str)
             output_py_path = temp_dir.joinpath(py_path.name)
-            with open(output_py_path, 'w+', encoding='utf-8') as output_py_file:
+            with open(output_py_path, "w+", encoding="utf-8") as output_py_file:
                 output_py_file.write(transformed_pycode)
             transformed_paths.append(str(output_py_path))
 

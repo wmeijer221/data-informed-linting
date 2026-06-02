@@ -8,7 +8,6 @@ from dille.ast_transformation.base_transformers.child_injection_transformer impo
 from dille.ast_transformation.types import TransformerRegistration
 from dille.ast_transformation.node_factories import build_import, build_name, build_attribute
 
-
 _Import: TypeAlias = Union[nodes.Import, nodes.ImportFrom]
 
 

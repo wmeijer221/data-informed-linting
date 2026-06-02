@@ -26,15 +26,9 @@ def get_body_and_root_statement(node: nodes.NodeNG) -> Tuple[NodeWithBody, nodes
     node_with_body = node.parent
     current = node
     # We go up until we find the node of which we're inside the body code.
-    while (
-        not isinstance(node_with_body, NodeWithBody)
-        or (
-            current not in node_with_body.body
-            and (
-                not isinstance(node_with_body, nodes.If)
-                or current not in node_with_body.orelse
-            )
-        )
+    while not isinstance(node_with_body, NodeWithBody) or (
+        current not in node_with_body.body
+        and (not isinstance(node_with_body, nodes.If) or current not in node_with_body.orelse)
     ):
         assert node_with_body is not None
         current = node_with_body

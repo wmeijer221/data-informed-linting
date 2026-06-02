@@ -109,7 +109,7 @@ class BodyInjectionTransformer:
             success = True
 
         assert success
-        
+
         # Bookkeeping, so we don't add nodes twice.
         for ele_id in processed:
             del self.__root_node_to_new_statements_mapping[ele_id]

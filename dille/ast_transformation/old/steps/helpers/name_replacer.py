@@ -14,9 +14,7 @@ class NameReplacer(ast.NodeTransformer):
         if isinstance(new_names, str):
             new_names = [new_names]
         assert len(old_names) == len(new_names)
-        self._mapping = {
-            old_name.id: new_name for old_name, new_name in zip(old_names, new_names)
-        }
+        self._mapping = {old_name.id: new_name for old_name, new_name in zip(old_names, new_names)}
 
     def visit_Name(self, node: ast.Name):
         if node.id in self._mapping:

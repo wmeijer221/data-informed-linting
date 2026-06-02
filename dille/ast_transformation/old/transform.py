@@ -3,13 +3,8 @@ import astor
 from pathlib import Path
 from collections.abc import Sequence
 from typing import Tuple
-import tempfile
-
-import astroid
-import astroid.nodes as nodes
 
 from dille.util.depricated import dille_deprecated
-from dille.exceptions.dille_exception import DilleException
 from dille.ast_transformation.old.steps.trace_decorator import ROOT_KEY
 from dille.ast_transformation.old.steps.identity_tracer import IdentityTracer
 from dille.ast_transformation.old.steps.import_expander import ImportExpander
@@ -26,9 +21,7 @@ from dille.ast_transformation.old.steps.inplace_assignments import InplaceToExpl
 # TODO: Replace this with the proper MLTransformer...
 
 
-def _preprocess_pycode(
-    pycode: str, directory: Path, transformers: Sequence[ast.NodeTransformer]
-) -> Tuple[str, dict]:
+def _preprocess_pycode(pycode: str, directory: Path, transformers: Sequence[ast.NodeTransformer]) -> Tuple[str, dict]:
     tree = ast.parse(pycode)
     for transformer in transformers:
         try:
@@ -64,9 +57,7 @@ def __serialize_node(node: ast.AST):
     for field, value in ast.iter_fields(node):
         if field == ROOT_KEY:
             continue
-        if not isinstance(value, ast.AST) and not (
-            isinstance(value, list) and all(isinstance(ele, ast.AST) for ele in value)
-        ):
+        if not isinstance(value, ast.AST) and not (isinstance(value, list) and all(isinstance(ele, ast.AST) for ele in value)):
             continue
         if isinstance(value, list):
             children[field] = [__serialize_node(v) for v in value]
@@ -92,9 +83,7 @@ def preprocess_pycode(pycode: str, directory: Path, get_trace: bool = False) -> 
         # Doesn't transform anything, but allows us to trace the code back to the original script.
         IdentityTracer(),
         # Extracts function and class definitions to a seprate file
-        ExtractSelfDefinedFunctionsAndClasses(
-            output_path=directory.joinpath("dil_auxiliary.py")
-        ),
+        ExtractSelfDefinedFunctionsAndClasses(output_path=directory.joinpath("dil_auxiliary.py")),
         # Removes all self-defined functions from the code and writes their logic inline.
         SelfDefinedFunctionUnfolder(),
         # Removes all inplace assignments.

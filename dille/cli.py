@@ -1,15 +1,9 @@
 """Main module for the CLI app"""
 
-import logging
 from typing import List
 
 import typer
-from pylint.lint import PyLinter
-from pylint.lint import Run
 
-from dille import LOG_FORMAT
-from dille.base.dataset_api_conflict_checker import DatasetApiConflictChecker
-from dille.base.config_loading import load_config
 from dille.api import analyze as api_analyze
 
 app = typer.Typer(help="dille: Data-Informed Static Analysis")

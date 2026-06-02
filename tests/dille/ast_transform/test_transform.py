@@ -87,6 +87,7 @@ class TestAstTransform(DilleCheckerTestCase):
         expected_msg = RegexMessageTest.from_node(msg_id_pattern=IMBALANCE_RULE_ID, node=fit_call_expr.value)
         assert_adds_messages(self, expected_msg)
 
+
 # TODO: Solve the bug that this case tests.
 #     def test_case_5(self):
 #         source = """

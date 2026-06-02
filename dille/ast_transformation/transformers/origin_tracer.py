@@ -22,7 +22,7 @@ class IdentityTracer(AstroidTransformer):
         return registrations
 
     @transformation_priority(PriorityLevel.LEVEL_10)
-    def __trace_identity(self, node:  nodes.NodeNG) -> nodes.NodeNG:
+    def __trace_identity(self, node: nodes.NodeNG) -> nodes.NodeNG:
         if has_identity(node):
             return node
 

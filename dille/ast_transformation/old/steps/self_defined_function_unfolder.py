@@ -84,9 +84,7 @@ class SelfDefinedFunctionUnfolder(ast.NodeTransformer):
         unfolded = self._unfold_function(node.value, func, node)
         return unfolded
 
-    def _unfold_function(
-        self, call: ast.Call, func: ast.FunctionDef, root_element: ast.AST
-    ):
+    def _unfold_function(self, call: ast.Call, func: ast.FunctionDef, root_element: ast.AST):
         # Figures out the function parameters.
         specified = self._get_kwargs_and_defaults(func)
         actually_specified, varargs, kwargs = self._get_kwargs_and_specified(call, func)
@@ -108,9 +106,7 @@ class SelfDefinedFunctionUnfolder(ast.NodeTransformer):
         # Deals with kwargs and varargs if there are any.
         if len(varargs) > 0:
             # creates an assignment, parsing the args to a tuple.
-            vararg_name = ast.Name(
-                id=self._next_name(infix=func.args.vararg.arg), ctx=ast.Store()
-            )
+            vararg_name = ast.Name(id=self._next_name(infix=func.args.vararg.arg), ctx=ast.Store())
             vararg_assign = ast.Assign(
                 targets=[vararg_name],
                 value=ast.Tuple(elts=varargs),
@@ -119,9 +115,7 @@ class SelfDefinedFunctionUnfolder(ast.NodeTransformer):
             assigns.append(vararg_assign)
         if len(kwargs) > 0:
             # creates an assignment, parsing the kwargs to a dict.
-            kwarg_name = ast.Name(
-                id=self._next_name(infix=func.args.kwarg.arg), ctx=ast.Store()
-            )
+            kwarg_name = ast.Name(id=self._next_name(infix=func.args.kwarg.arg), ctx=ast.Store())
             kwarg_assign = ast.Assign(
                 targets=[kwarg_name],
                 value=ast.Dict(
@@ -171,13 +165,8 @@ class SelfDefinedFunctionUnfolder(ast.NodeTransformer):
         defaults = func.args.defaults
         pad = [None] * (len(args) - len(defaults))
         defaults = [*pad, *defaults]
-        arg_defaults = {
-            name.arg: deepcopy(default) for name, default in zip(args, defaults)
-        }
-        kw_defaults = {
-            name.arg: deepcopy(default)
-            for name, default in zip(func.args.kwonlyargs, func.args.kw_defaults)
-        }
+        arg_defaults = {name.arg: deepcopy(default) for name, default in zip(args, defaults)}
+        kw_defaults = {name.arg: deepcopy(default) for name, default in zip(func.args.kwonlyargs, func.args.kw_defaults)}
         # Merges them
         arg_defaults.update(kw_defaults)
         return arg_defaults
@@ -232,10 +221,7 @@ class ReturnRewriter(ast.NodeTransformer):
             value=val_copy if val_copy is not None else ast.Constant(value=None),
         )
         # Builds a new root object based on the specified template.
-        kwargs = {
-            key: deepcopy(getattr(self._root_element, key))
-            for key in self._root_element._fields
-        }
+        kwargs = {key: deepcopy(getattr(self._root_element, key)) for key in self._root_element._fields}
         kwargs["value"] = ast.Name(id=method_name, ctx=ast.Load())
         new_root = type(self._root_element)(**kwargs)
         # Returns the assignment and the new root.

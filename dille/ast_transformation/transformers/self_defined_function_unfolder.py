@@ -18,7 +18,6 @@ from dille.ast_transformation.node_factories import (
 from dille.ast_transformation.util import NameGenerator, get_body_and_root_statement
 from dille.ast_transformation.types import NodeWithBody, AssignmentLike
 
-
 _FunctionArguments: TypeAlias = Dict[str, Optional[nodes.NodeNG | List[nodes.NodeNG] | Dict[str, nodes.NodeNG]]]
 
 

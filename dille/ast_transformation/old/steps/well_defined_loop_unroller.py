@@ -85,10 +85,7 @@ class WellDefinedLoopUnroller(ast.NodeTransformer):
     @trace_new_nodes
     def visit_For(self, node: ast.For):
         self._prune_well_defined_sequences(node)
-        if (
-            isinstance(node.iter, ast.Name)
-            and node.iter.id in self._well_defined_sequences
-        ):
+        if isinstance(node.iter, ast.Name) and node.iter.id in self._well_defined_sequences:
             sequence = self._well_defined_sequences[node.iter.id]
             elts = _get_default_elts(sequence)
             unwrapped = self._unwrap_with_sequence(node, elts)
@@ -138,29 +135,24 @@ class WellDefinedLoopUnroller(ast.NodeTransformer):
                     elts = _get_default_elts(self._well_defined_sequences[kw.id])
                 elif (
                     node.iter.func.id == "sorted"
-                    and (kw := _get_name_from_kw_arg(node.iter, 0, "iterable"))
-                    is not None
+                    and (kw := _get_name_from_kw_arg(node.iter, 0, "iterable")) is not None
                     and kw.id in self._well_defined_sequences
                 ):
                     elts = _get_default_elts(self._well_defined_sequences[kw.id])
                 elif (
                     node.iter.func.id == "iter"
-                    and (kw := _get_name_from_kw_arg(node.iter, 0, "object"))
-                    is not None
+                    and (kw := _get_name_from_kw_arg(node.iter, 0, "object")) is not None
                     and kw.id in self._well_defined_sequences
                 ):
                     elts = _get_default_elts(self._well_defined_sequences[kw.id])
                 elif (
                     node.iter.func.id == "enumerate"
-                    and (kw := _get_name_from_kw_arg(node.iter, 0, "iterable"))
-                    is not None
+                    and (kw := _get_name_from_kw_arg(node.iter, 0, "iterable")) is not None
                     and kw.id in self._well_defined_sequences
                 ):
                     elts = _get_default_elts(self._well_defined_sequences[kw.id])
                     start = _get_kw_arg(node.iter, 1, "start") or 0
-                    numbers = [
-                        ast.Constant(value=i) for i in range(start, start + len(elts))
-                    ]
+                    numbers = [ast.Constant(value=i) for i in range(start, start + len(elts))]
                     elts = [[num, elt] for num, elt in zip(numbers, elts)]
                 elif node.iter.func.id == "zip" and all(
                     # TODO: this doesn't support dict's items() etc.
@@ -168,16 +160,9 @@ class WellDefinedLoopUnroller(ast.NodeTransformer):
                     for ele in node.iter.args
                 ):
                     strict = _get_kw_arg(node.iter, keyword="strict")
-                    strict = (
-                        strict.value
-                        if strict is not None and isinstance(strict, ast.Constant)
-                        else False
-                    )
+                    strict = strict.value if strict is not None and isinstance(strict, ast.Constant) else False
 
-                    sources = [
-                        _get_default_elts(self._well_defined_sequences[ele.id])
-                        for ele in node.iter.args
-                    ]
+                    sources = [_get_default_elts(self._well_defined_sequences[ele.id]) for ele in node.iter.args]
                     elts = list(zip(*sources, strict=strict))
                 else:
                     return node
@@ -221,9 +206,7 @@ class WellDefinedLoopUnroller(ast.NodeTransformer):
                 # Prevents the dict from from being removed when its
                 # one of the iterator methods.
                 node.func.value.id in self._well_defined_sequences
-                and isinstance(
-                    self._well_defined_sequences[node.func.value.id], ast.Dict
-                )
+                and isinstance(self._well_defined_sequences[node.func.value.id], ast.Dict)
                 and node.func.attr in {"items", "keys", "values"}
             )
         ):
@@ -234,9 +217,7 @@ class WellDefinedLoopUnroller(ast.NodeTransformer):
                 if isinstance(targ, ast.Name):
                     # When it's re-assigned.
                     self._remove_entry(targ)
-                elif isinstance(targ, ast.Subscript) and isinstance(
-                    targ.value, ast.Name
-                ):
+                elif isinstance(targ, ast.Subscript) and isinstance(targ.value, ast.Name):
                     # when part of it is overwritten through a subscript.
                     # TODO: support this? In principle, it's still well-defined.
                     self._remove_entry(targ.value)
@@ -244,15 +225,11 @@ class WellDefinedLoopUnroller(ast.NodeTransformer):
             if isinstance(node.target, ast.Name):
                 # when it's reassigned.
                 self._remove_entry(node.target)
-            elif isinstance(node.target, ast.Subscript) and isinstance(
-                node.target.value, ast.Name
-            ):
+            elif isinstance(node.target, ast.Subscript) and isinstance(node.target.value, ast.Name):
                 # when it's subscript is updated.
                 self._remove_entry(node.target.value)
 
-    def _unwrap_with_sequence(
-        self, node: ast.For, sequence: Sequence[ast.AST | Tuple[ast.AST]]
-    ):
+    def _unwrap_with_sequence(self, node: ast.For, sequence: Sequence[ast.AST | Tuple[ast.AST]]):
         if isinstance(node.target, ast.Tuple):
             old_ivar_names = node.target.elts
             # TODO: this assumes the inner elements are named variables; i.e., not tuples.
@@ -291,27 +268,19 @@ class WellDefinedLoopUnroller(ast.NodeTransformer):
         return all_unwrapped
 
 
-def _get_name_from_kw_arg(
-    node: ast.Call, arg_index: int, keyword: str
-) -> ast.Name | None:
+def _get_name_from_kw_arg(node: ast.Call, arg_index: int, keyword: str) -> ast.Name | None:
     kw = _get_kw_arg(node, arg_index, keyword)
     if isinstance(kw, ast.Name):
         return kw
     return None
 
 
-def _get_kw_arg(
-    node: ast.Call, arg_index: Optional[int] = None, keyword: Optional[str] = None
-) -> ast.AST | None:
+def _get_kw_arg(node: ast.Call, arg_index: Optional[int] = None, keyword: Optional[str] = None) -> ast.AST | None:
     if arg_index is not None and len(node.args) > arg_index:
         # when it's specified as an arg
         return node.args[arg_index]
     elif keyword is not None and len(node.keywords) > 0:
-        kw = next(
-            _kw
-            for _kw in node.keywords
-            if isinstance(_kw, ast.keyword) and _kw.arg == keyword
-        )
+        kw = next(_kw for _kw in node.keywords if isinstance(_kw, ast.keyword) and _kw.arg == keyword)
         return kw
     return None
 

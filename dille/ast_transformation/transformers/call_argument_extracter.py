@@ -61,7 +61,9 @@ class CallArgumentExtractor(BodyInjectionTransformer, AstroidTransformer):
 
         return new_assignments
 
-    def __build_assignment(self, arg_parent: nodes.Call, node_with_body: NodeWithBody, original_arg: nodes.NodeNG) -> Tuple[nodes.Name, nodes.Assign]:
+    def __build_assignment(
+        self, arg_parent: nodes.Call, node_with_body: NodeWithBody, original_arg: nodes.NodeNG
+    ) -> Tuple[nodes.Name, nodes.Assign]:
         """Factory helper method for building the assignment of an argument to a named variable."""
         new_name = self.__name_generator.get_next_name()
         new_arg_name = build_name(parent=arg_parent, value=new_name)

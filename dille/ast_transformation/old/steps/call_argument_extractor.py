@@ -102,9 +102,7 @@ class CallArgumentExtractor(ast.NodeTransformer):
         kw_assigns = {
             kwarg.arg: ast.Assign(
                 targets=[ast.Name(id=self._next_name(), ctx=ast.Store())],
-                value=(
-                    kwarg.value if kwarg.value is not None else ast.Constant(value=None)
-                ),
+                value=(kwarg.value if kwarg.value is not None else ast.Constant(value=None)),
             )
             for kwarg in node.keywords
             if not isinstance(kwarg.value, ast.Name)
@@ -113,11 +111,7 @@ class CallArgumentExtractor(ast.NodeTransformer):
         new_call = ast.Call(
             func=node.func,
             args=[
-                (
-                    ast.Name(id=assigns[i].targets[0].id, ctx=ast.Load())
-                    if i in assigns
-                    else arg
-                )
+                (ast.Name(id=assigns[i].targets[0].id, ctx=ast.Load()) if i in assigns else arg)
                 for i, arg in enumerate(node.args)
             ],
             keywords=[

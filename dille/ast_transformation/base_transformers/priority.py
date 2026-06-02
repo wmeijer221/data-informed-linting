@@ -1,13 +1,8 @@
 from collections.abc import Callable
-from typing import Dict
 from enum import IntEnum
-from functools import wraps
-
-from dille.ast_transformation.types import TransformerMethod
-
 
 # _TRANSFORMER_PRIORITY: Dict[int, int] = dict()
-_TRANSFORMER_PRIORITY_KEY = '__dille_transformer_priority'
+_TRANSFORMER_PRIORITY_KEY = "__dille_transformer_priority"
 
 
 class PriorityLevel(IntEnum):
@@ -31,9 +26,11 @@ def transformation_priority(priority: int):
     A decorator to set a priority level on a method.
     Higher or lower numbers can represent higher priority depending on your use case.
     """
+
     def __register_importance(func: Callable):
         set_priority(func, priority)
         return func
+
     return __register_importance
 
 

@@ -62,9 +62,7 @@ class ChainSplitter(ast.NodeTransformer):
             return node
         final: ast.Assign = chain[-1]
         chain = chain[:-1]
-        assign = ast.AugAssign(
-            target=deepcopy(node.target), op=node.op, value=final.value
-        )
+        assign = ast.AugAssign(target=deepcopy(node.target), op=node.op, value=final.value)
         output = [*chain, assign]
         return output
 
@@ -118,9 +116,7 @@ class ChainSplitter(ast.NodeTransformer):
                 previous.value = chain_name
 
             # Builds assignment.
-            target_id = (
-                prev_chain_name.id if prev_chain_name is not None else self._next_name()
-            )
+            target_id = prev_chain_name.id if prev_chain_name is not None else self._next_name()
             target = ast.Name(id=target_id, ctx=ast.Store())
             new_assign = ast.Assign(targets=[target], value=node_copy)
             assigns.append(new_assign)
