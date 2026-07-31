@@ -1,16 +1,19 @@
-from typing import List, Optional, Dict
+from typing import List, Optional, Dict, Tuple
 import os
 import tempfile
 from pathlib import Path
 import logging
 
 from pylint.lint import PyLinter
+from pylint.message import Message
 from pylint.reporters.json_reporter import JSONReporter
 
 from dille import LOG_FORMAT, register
 from dille.base.dataset_api_conflict_checker import DatasetApiConflictChecker
 from dille.base.config_loading import load_config
 from dille.ast_transformation.old.transform import preprocess_pycode
+from dille.extract_pipeline.pipeline_exporter import export_pipeline
+from dille.exceptions.dille_exception import DilleException
 
 logger = logging.getLogger(__name__)
 
@@ -20,19 +23,51 @@ def analyze(
     dille_only: bool = False,
     verbose: bool = False,
     config: Optional[Dict] = None,
-):
+) -> List[Message]:
     """
     Run the dille linter on the specified files or directories.
     """
+    _assert_paths_exist(paths)
+    _configure_logger(verbose)
+    linter, reporter = _register_linter(config, dille_only)
+    _do_analysis(linter, paths)
+    return reporter.messages
+
+
+def extract(path: str,  verbose: bool = False):
+    """
+    Run the dille linter on the specified files or directories.
+    """
+    paths = [path]
+    _assert_paths_exist(paths)
+    _configure_logger(verbose)
+    # We can use default settings without emphasis on dille rules,
+    # as we disable all rules anyway.
+    linter, _ = _register_linter(config=None, dille_only=False)
+    linter.disable("all")
+    _do_analysis(linter, paths)
+    my_checkers = [checker for checker in linter.get_checkers() if isinstance(checker, DatasetApiConflictChecker)]
+    if len(my_checkers) != 1:
+        raise DilleException(f"Expected exactly one checker of type `DatasetApiConflictChecker`, but found {len(my_checkers)}.")
+    my_checker = my_checkers[0]
+    output_path = Path(path).with_suffix('.export.json')
+    export_pipeline(my_checker, output_path)
+
+
+def _assert_paths_exist(paths: List[str]):
     for path in paths:
         if not os.path.exists(path):
             raise FileNotFoundError(path)
 
+
+def _configure_logger(verbose: bool):
     if verbose:
         logging.basicConfig(level=logging.DEBUG, force=True, format=LOG_FORMAT)
     else:
         logging.basicConfig(level=logging.FATAL, force=True, format=LOG_FORMAT)
 
+
+def _register_linter(config: Optional[dict], dille_only: bool) -> Tuple[PyLinter, JSONReporter]:
     linter = PyLinter()
 
     # Capture pylint output as a Python list of dictionaries instead of stdout
@@ -52,6 +87,10 @@ def analyze(
         for msg_name in enable_names:
             linter.enable(msg_name)
 
+    return linter, reporter
+
+
+def _do_analysis(linter, paths):
     # Run the linting process over the paths
     with tempfile.TemporaryDirectory() as temp_dir_str:
         transformed_paths = list()
@@ -72,6 +111,3 @@ def analyze(
             transformed_paths.append(str(output_py_path))
 
         linter.check(transformed_paths)
-
-    # reporter.messages is a list of objects containing details of the faults
-    return reporter.messages

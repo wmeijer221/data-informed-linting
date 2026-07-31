@@ -27,7 +27,7 @@ class DilleCheckerTestCase(CheckerTestCase):
     def setup_method(self):
         # This is mostly copied from `pylint.testutils.CheckerTestCase.setup_method`
         self.linter = UnittestLinter()
-        self.checker = self.CHECKER_CLASS(self.linter, *self.CHECKER_ARGS, **self.CHECKER_KWARGS)
+        self.checker: DatasetApiConflictChecker = self.CHECKER_CLASS(self.linter, *self.CHECKER_ARGS, **self.CHECKER_KWARGS)
         for key, value in self.CONFIG.items():
             setattr(self.checker.linter.config, key, value)
         self.checker.open()

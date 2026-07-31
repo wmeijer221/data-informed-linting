@@ -1,6 +1,6 @@
 from collections.abc import Mapping
 import logging
-from typing import Tuple, Optional
+from typing import Tuple, Optional, Dict
 
 import astroid.nodes as nodes
 
@@ -58,7 +58,7 @@ class DataTrace:
 
 class DataTracer:
     def __init__(self):
-        self._data = dict()
+        self._data: Dict[Tuple, DataTrace] = dict()
         self._add_trace_for = AstroidCommandHelper(self, command_prefix="_add_trace_for_")
         self._get_trace_of = AstroidCommandHelper(self, command_prefix="_get_trace_of_")
 

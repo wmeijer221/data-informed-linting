@@ -7,7 +7,7 @@ import astroid.nodes as nodes
 from dille.exceptions.dille_not_implemented import DilleNotImplementedError
 from dille.rules.evaluator import RuleEvaluationContext
 from dille.astroid.enriched_kwargs import EnrichedKwargs, extract_call_arguments_from_call
-from dille.tracing.pipeline_extracter import PipelineExtracter, PipelineNode, PipelineCallNode, get_semantic_node_id
+from dille.extract_pipeline.pipeline_extracter import PipelineExtracter, PipelineNode, PipelineCallNode, get_semantic_node_id
 from dille.util.command_helper import CommandHelper
 from dille.exceptions.dille_exception import DilleException
 

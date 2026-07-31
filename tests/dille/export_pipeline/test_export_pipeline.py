@@ -1,0 +1,32 @@
+import tempfile
+from pathlib import Path
+
+from dille.base.dataset_api_conflict_checker import DatasetApiConflictCheckerConfig
+from dille.extract_pipeline.pipeline_exporter import PipelineExporter
+
+from tests.resources.resource_management import load_data_based_script
+from tests.util.checker_test_case_with_args import DilleCheckerTestCase
+
+
+class TestPipelineExport(DilleCheckerTestCase):
+    """Class which test ChainIndexingPandasChecker."""
+
+    CHECKER_KWARGS = {
+        "config": DatasetApiConflictCheckerConfig()
+    }
+
+    def setup_method(self):
+        super().setup_method()
+        self.linter.disable('all')
+
+    def test_export_pipeline(self):
+        """Message should be added if there is a chain indexing on pandas dataframe."""
+
+        script = load_data_based_script("simple_standard_scaler", ["numeric_uniform_dataset"])
+        _ = self.walk_script(script)
+
+        exporter = PipelineExporter(self.checker)
+        with tempfile.NamedTemporaryFile() as tmp_file:
+            exporter.export(Path(tmp_file.name))
+
+        pipeline = exporter.pipeline

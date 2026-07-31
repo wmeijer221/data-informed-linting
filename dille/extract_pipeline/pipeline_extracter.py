@@ -14,7 +14,7 @@ from dille.exceptions.dille_not_implemented import DilleNotImplementedError
 
 logger = logging.getLogger(__name__)
 
-SupportedNodes = Union[nodes.Call, nodes.Subscript, nodes.Name]
+SupportedNodes = Union[nodes.Call, nodes.Subscript, nodes.Name, nodes.AssignName]
 
 
 def get_semantic_node_id(node: nodes.NodeNG) -> str:
@@ -29,6 +29,8 @@ def get_semantic_node_id(node: nodes.NodeNG) -> str:
     s = f"{type(node).__name__}({node.lineno}:{node.end_lineno},{node.col_offset}:{node.end_col_offset})"
 
     if isinstance(node, nodes.Name):
+        suffix = node.name
+    elif isinstance(node, nodes.AssignName):
         suffix = node.name
     elif isinstance(node, nodes.Call):
         if isinstance(node.func, nodes.Name):

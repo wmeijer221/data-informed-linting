@@ -2,7 +2,7 @@ from typing import Any
 import astroid.nodes as nodes
 
 from dille.exceptions.dille_exception import DilleException
-from dille.util.command_helper import CommandHelper
+from dille.util.command_helper import CommandHelper, CommandResolverException
 
 
 class AstroidCommandHelper(CommandHelper):
@@ -44,3 +44,21 @@ class AstroidCommandHelper(CommandHelper):
         clz = node.__class__.__name__.lower()
         method_key = f"{self._command_prefix}{clz}"
         return method_key
+
+
+class AstroidVisitor(AstroidCommandHelper):
+    def generic_visit(self, node: nodes.NodeNG):
+        for child in node.get_children():
+            self.visit(child)
+
+    def visit(self, node: nodes.NodeNG):
+        try:
+            method = self.get_command(node)
+            method(self._subject, node)
+        except CommandResolverException:
+            # This is raised when the command does not exist,
+            # which is fine if we don't want a specific visitor
+            # method for this particular node type.
+            pass
+
+        self.generic_visit(node)
