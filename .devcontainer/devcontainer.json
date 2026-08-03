@@ -19,7 +19,8 @@
 				"mechatroner.rainbow-csv",
 				"ms-toolsai.datawrangler",
 				"ms-toolsai.jupyter",
-				"Gruntfuggly.todo-tree"
+				"Gruntfuggly.todo-tree",
+				"justuskarlsson.plan-uml"
 			],
 			"settings": {
 				"python.defaultInterpreterPath": "/home/vscode/.venv/bin/python",
