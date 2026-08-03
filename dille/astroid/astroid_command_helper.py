@@ -1,4 +1,4 @@
-from typing import Any
+from typing import Any, Tuple
 import astroid.nodes as nodes
 
 from dille.exceptions.dille_exception import DilleException
@@ -19,7 +19,7 @@ class AstroidCommandHelper(CommandHelper):
         res = self.call(node, **kwargs)
         return res
 
-    def safe_call(self, node: nodes.NodeNG, **kwargs) -> Any:
+    def safe_call(self, node: nodes.NodeNG, **kwargs) -> Tuple[bool, Any]:
         if not isinstance(node, nodes.NodeNG):
             raise DilleException(f"Object {node} is not an astroid object")
         res = super().safe_call(node, **kwargs)

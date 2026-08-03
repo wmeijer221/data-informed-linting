@@ -1,10 +1,11 @@
+from graphlib import TopologicalSorter
 from pathlib import Path
 from typing import Optional, Mapping
 
 import astroid.nodes as nodes
 
 from dille.base.dataset_api_conflict_checker import DatasetApiConflictChecker
-from dille.extract_pipeline.pipeline_extracter import PipelineExtracter
+from dille.extract_pipeline.pipeline_extracter import PipelineExtracter, PipelineNode, get_semantic_node_id
 from dille.extract_pipeline.formatters.factory import get_formatter_from_string
 from dille.exceptions.dille_exception import DilleException
 from dille.exceptions.dille_not_implemented import DilleNotImplementedError
@@ -25,7 +26,8 @@ class PipelineExporter(AstroidVisitor):
         self._set_module()
         self.visit(self._module)
         pipelines = self._extracter._all_pipelines
-        formatted_pipelines = self._formatter.export(pipelines)
+        sorted_pipelines = _topological_sort(pipelines)
+        formatted_pipelines = self._formatter.export(sorted_pipelines)
         self._write_to_file(formatted_pipelines)
 
     def visit_call(self, node: nodes.Call):
@@ -62,3 +64,13 @@ class PipelineExporter(AstroidVisitor):
 def export_pipeline(checker: DatasetApiConflictChecker, output_path: Path, export_format: str = 'puml'):
     exporter = PipelineExporter(checker, export_format)
     exporter.export(output_path)
+
+
+def _topological_sort(pipeline: Mapping[str, PipelineNode]) -> dict[str, PipelineNode]:
+    dependency_graph = dict()
+    for key, node in pipeline.items():
+        parent_ids = [get_semantic_node_id(parent.ast_node) for parent in node.parents]
+        dependency_graph[key] = parent_ids
+    ts = TopologicalSorter(dependency_graph)
+    sorted_dict = {key: pipeline[key] for key in ts.static_order()}
+    return sorted_dict

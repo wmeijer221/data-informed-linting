@@ -55,7 +55,7 @@ class CommandHelper:
         """Calls the command if such a command exists, otherwise returns False."""
         try:
             method = self.get_command(command)
-        except KeyError:
+        except CommandResolverException:
             logger.warning(f'Command handler "{self._command_prefix}" does not exist for {command}')
             return False, None
         res = self._call_method(method, command, **kwargs)
