@@ -7,6 +7,7 @@ from dille.extract_pipeline.pipeline_exporter import PipelineExporter
 from tests.resources.resource_management import load_data_based_script
 from tests.util.checker_test_case_with_args import DilleCheckerTestCase
 
+TEST_EXPORT_FOLDER = "./tmp/"
 
 class TestPipelineExport(DilleCheckerTestCase):
     """Class which test ChainIndexingPandasChecker."""
@@ -26,7 +27,12 @@ class TestPipelineExport(DilleCheckerTestCase):
         _ = self.walk_script(script)
 
         exporter = PipelineExporter(self.checker)
-        with tempfile.NamedTemporaryFile() as tmp_file:
+        with tempfile.NamedTemporaryFile(dir=TEST_EXPORT_FOLDER) as tmp_file:
             exporter.export(Path(tmp_file.name))
 
-        pipeline = exporter.pipeline
+            exported = tmp_file.read()
+            # TODO: Add a proper test here.
+#             expected = """
+
+# """
+#             assert expected == exported
