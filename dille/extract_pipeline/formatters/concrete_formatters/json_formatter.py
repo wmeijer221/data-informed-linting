@@ -117,7 +117,7 @@ class JSONFormatter(CommandHelper, BaseFormatter):
 
         if isinstance(node, nodes.List):
             parts = [_single_parameter_to_value(ele) for ele in node.elts]
-            references = [ele[1] for ele in parts if ele[0] == True]
+            references = [ele[1] for ele in parts if ele[0]]
             if len(references) == 0:
                 references = None
             values = [part[1] for part in parts]

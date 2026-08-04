@@ -29,7 +29,7 @@ class TestPipelineExport(DilleCheckerTestCase):
         with tempfile.NamedTemporaryFile(dir=TEST_EXPORT_FOLDER, suffix=".puml") as tmp_file:
             exporter.export(Path(tmp_file.name))
 
-            exported = tmp_file.read()
+            _ = tmp_file.read()
             # TODO: Add a proper test here.
 
     #             expected = """
@@ -47,7 +47,7 @@ class TestPipelineExport(DilleCheckerTestCase):
         with tempfile.NamedTemporaryFile(dir=TEST_EXPORT_FOLDER, suffix=".json") as tmp_file:
             exporter.export(Path(tmp_file.name))
 
-            exported = tmp_file.read()
+            _ = tmp_file.read()
             # TODO: Add a proper test here.
 
 
