@@ -4,7 +4,7 @@ set -e
 sudo rm -f /etc/apt/sources.list.d/yarn.list
 
 sudo apt-get update
-sudo apt-get install -y graphviz socat default-jre
+sudo apt-get install -y graphviz socat default-jre ripgrep
 
 
 pip install --upgrade pip

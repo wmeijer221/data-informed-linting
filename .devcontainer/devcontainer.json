@@ -23,6 +23,7 @@
 				"justuskarlsson.plan-uml"
 			],
 			"settings": {
+				"todo-tree.ripgrep": "/usr/bin/rg",
 				"python.defaultInterpreterPath": "/home/vscode/.venv/bin/python",
 				"python.terminal.activateEnvironment": true,
 				"python.testing.pytestArgs": [
