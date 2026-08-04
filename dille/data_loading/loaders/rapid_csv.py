@@ -8,17 +8,17 @@ from dille.astroid.kwargs import Kwargs
 from dille.data_loading.loaders.sampling.rapid_csv_sampler import RapidCsvSampler
 from dille.guarantees.calculator import GuaranteeCalculationContext
 from dille.util.depricated import dille_deprecated
+from dille.data_loading.base_pandas_loader import BasePandasReadCSVPropertyCalculator
 
 logger = logging.getLogger(__name__)
 
 
 # TODO: delete this.
-@dille_deprecated("Use `PandasReadCSVSampledDatasetLoader` instead.")
-class PandasReadCSVSampledLoader:
-    def __init__(self, sample_size: int):
-        self._sample_size = sample_size
+@dille_deprecated("Use `SampledDatasetCalculator` instead.")
+class RapidCSVCalculator(BasePandasReadCSVPropertyCalculator):
+    KEY = "rapid_csv"
 
-    def pandas_read_csv(self, context: GuaranteeCalculationContext, kwargs: Kwargs | None = None) -> pd.DataFrame:
+    def _pandas_read_csv(self, context: GuaranteeCalculationContext, kwargs: Kwargs | None = None) -> pd.DataFrame:
         # HACK: this method allows you to pass Kwargs. This is not necessary, and only really here to make unit tests simpler.
 
         if context:
@@ -34,7 +34,7 @@ class PandasReadCSVSampledLoader:
 
         rapid_csv = RapidCsvSampler(filepath, with_header=True)
         estimated_rows = rapid_csv.get_estimated_rows()
-        sample_size = self._sample_size
+        sample_size = self._config.sample_size
         if estimated_rows > sample_size:
             sample = rapid_csv.sample_csv(sample_size, parse_to_csv=False, sample_less_if_necessary=True)
             # TODO: refactor this to something more efficient that doesn't join the string first.

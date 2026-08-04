@@ -1,6 +1,6 @@
 from collections.abc import Callable
 from enum import Enum
-from typing import TypeVar
+from typing import TypeVar, Any, TypeAlias
 
 import pandas
 
@@ -12,8 +12,9 @@ IS_PROP_CALCULATOR_FLAG = "_is_property_calculator"
 
 T = TypeVar("T")
 
-Data = pandas.Series | pandas.DataFrame
-PropertyCalculator = Callable[[Data], T]
+PropertyCalculator: TypeAlias = Callable[[GuaranteeCalculationContext, pandas.DataFrame], Any]
+_Data: TypeAlias = pandas.Series | pandas.DataFrame
+_InnerPropertyCalculator: TypeAlias = Callable[[_Data], T]
 
 
 class CalculatorType(Enum):
@@ -31,8 +32,8 @@ def shadow_property(
     if is_numerical and rule_type != CalculatorType.Series:
         raise DilleException(f"You cannot set {is_numerical=} when {rule_type=}")
 
-    def decorator(property_calculator: PropertyCalculator):
-        def wrapper(context: GuaranteeCalculationContext, data: Data) -> bool:
+    def decorator(property_calculator: _InnerPropertyCalculator):
+        def wrapper(context: GuaranteeCalculationContext, data: _Data) -> Any:
             if rule_type == CalculatorType.DataFrame:
                 if context.target_column is not None:
                     raise DilleException(f"When {rule_type=}, target column cannot be set")

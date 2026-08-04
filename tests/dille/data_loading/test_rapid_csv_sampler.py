@@ -7,8 +7,9 @@ from scipy.stats import chisquare
 from dille.astroid.kwargs import extract_call_arguments
 from dille.astroid.function_interface import get_function_interface
 from dille.util.dynamic_imports import import_object
-from dille.data_loading.loaders.rapid_csv import PandasReadCSVSampledLoader
+from dille.data_loading.loaders.rapid_csv import RapidCSVCalculator
 from dille.data_loading.loaders.sampling.rapid_csv_sampler import RapidCsvSampler
+from dille.base.dataset_api_conflict_checker_config import DatasetApiConflictCheckerConfig
 
 from tests.resources.resource_management import (
     get_dataset_path,
@@ -41,8 +42,9 @@ class TestTestDatasetRead:
         func_interface = get_function_interface(func)
         kwargs = extract_call_arguments(call, func_interface, True)
         sample_size = 385
-        csv_loader = PandasReadCSVSampledLoader(sample_size)
-        df = csv_loader.pandas_read_csv(context=None, kwargs=kwargs)
+        config = DatasetApiConflictCheckerConfig(sample_size=385)
+        csv_loader = RapidCSVCalculator(config)
+        df = csv_loader.load_dataframe(context=None, kwargs=kwargs)
         all_data_is_numeric = all(pd.api.types.is_numeric_dtype(t) for t in df.dtypes)
         assert all_data_is_numeric
         margin_of_error = 10

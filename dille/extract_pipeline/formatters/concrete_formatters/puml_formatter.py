@@ -17,16 +17,16 @@ class PlantUMLFormatter(BaseFormatter):
 
     # Hex color mapping based on node AST type
     TYPE_COLORS = {
-        'Call': '#ADD8E6',       # Light Blue
-        'Subscript': '#90EE90',  # Light Green
-        'Name': '#FFFFE0',       # Light Yellow
-        'Attribute': '#FFB6C1',  # Light Pink
-        'AssignName': '#FFD700', # Soft Gold / Light Orange
+        "Call": "#ADD8E6",  # Light Blue
+        "Subscript": "#90EE90",  # Light Green
+        "Name": "#FFFFE0",  # Light Yellow
+        "Attribute": "#FFB6C1",  # Light Pink
+        "AssignName": "#FFD700",  # Soft Gold / Light Orange
     }
-    DEFAULT_COLOR = '#D3D3D3'     # Light Gray
+    DEFAULT_COLOR = "#D3D3D3"  # Light Gray
 
     # Highlight color for fields that act as/reference inputs
-    INPUT_REF_HIGHLIGHT = '#FFE4E1'  # Misty Rose / Soft Accent
+    INPUT_REF_HIGHLIGHT = "#FFE4E1"  # Misty Rose / Soft Accent
 
     def __init__(self, **json_kwargs) -> None:
         super().__init__()
@@ -34,15 +34,11 @@ class PlantUMLFormatter(BaseFormatter):
 
     def _generate_legend_lines(self) -> list[str]:
         """Generates a PlantUML legend detailing the color codes."""
-        legend_lines = [
-            "legend right",
-            "  <b>Node Types & Colors</b>",
-            "  ----"
-        ]
+        legend_lines = ["legend right", "  <b>Node Types & Colors</b>", "  ----"]
         for node_type, color in self.TYPE_COLORS.items():
-            legend_lines.append(f'  <back:{color}>   </back> {node_type}')
-        legend_lines.append(f'  <back:{self.DEFAULT_COLOR}>   </back> Default / Other')
-        legend_lines.append(f'  <back:{self.INPUT_REF_HIGHLIGHT}>   </back> Referenced Field')
+            legend_lines.append(f"  <back:{color}>   </back> {node_type}")
+        legend_lines.append(f"  <back:{self.DEFAULT_COLOR}>   </back> Default / Other")
+        legend_lines.append(f"  <back:{self.INPUT_REF_HIGHLIGHT}>   </back> Referenced Field")
         legend_lines.append("endlegend")
         return legend_lines
 
@@ -51,17 +47,12 @@ class PlantUMLFormatter(BaseFormatter):
         json_output = self._json_formatter.export(pipelines)
         nodes_data: dict = json.loads(json_output)
 
-        lines = [
-            "@startuml",
-            "left to right direction",
-            "hide spot",  # Removes the 'C' icon from class boxes
-            ""
-        ]
+        lines = ["@startuml", "left to right direction", "hide spot", ""]  # Removes the 'C' icon from class boxes
 
         # 1. Define nodes (classes) and their internal fields
         for node_id, data in nodes_data.items():
-            semantic_name = data.get('semantic_name') or data.get('type', 'Node')
-            node_type = data.get('type', '')
+            semantic_name = data.get("semantic_name") or data.get("type", "Node")
+            node_type = data.get("type", "")
             color = self.TYPE_COLORS.get(node_type, self.DEFAULT_COLOR)
 
             # Check if this node has active references to highlight relevant fields
@@ -70,27 +61,27 @@ class PlantUMLFormatter(BaseFormatter):
             lines.append(f'class "{semantic_name}: {node_type}" as {node_id} {color} {{')
 
             # Render parameters as class fields (highlighting referenced fields if present)
-            if 'parameters' in data and isinstance(data['parameters'], dict):
-                for param_name, param_val in data['parameters'].items():
-                    param_val = textwrap.shorten(str(param_val), width=20, placeholder='...')
+            if "parameters" in data and isinstance(data["parameters"], dict):
+                for param_name, param_val in data["parameters"].items():
+                    param_val = textwrap.shorten(str(param_val), width=20, placeholder="...")
                     field_str = f"{param_name} = {param_val}"
                     if has_references:
                         field_str = f"<back:{self.INPUT_REF_HIGHLIGHT}>{field_str}</back>"
-                    lines.append(f'  {field_str}')
+                    lines.append(f"  {field_str}")
 
             # Render value and slice as class fields for Subscript nodes
-            if 'value' in data:
+            if "value" in data:
                 val_str = f'value : {data["value"]}'
                 if has_references:
                     val_str = f"<back:{self.INPUT_REF_HIGHLIGHT}>{val_str}</back>"
-                lines.append(f'  {val_str}')
+                lines.append(f"  {val_str}")
 
-            if 'slice' in data:
+            if "slice" in data:
                 slice_str = f'slice : {data["slice"]}'
                 # TODO: This currently also colours it in when there's only a reference in `self`.
                 if has_references:
                     slice_str = f"<back:{self.INPUT_REF_HIGHLIGHT}>{slice_str}</back>"
-                lines.append(f'  {slice_str}')
+                lines.append(f"  {slice_str}")
 
             lines.append("}")
             lines.append("")

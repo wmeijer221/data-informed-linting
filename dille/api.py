@@ -34,7 +34,7 @@ def analyze(
     return reporter.messages
 
 
-def extract(path: str,  verbose: bool = False):
+def extract(path: str, verbose: bool = False):
     """
     Run the dille linter on the specified files or directories.
     """
@@ -50,7 +50,7 @@ def extract(path: str,  verbose: bool = False):
     if len(my_checkers) != 1:
         raise DilleException(f"Expected exactly one checker of type `DatasetApiConflictChecker`, but found {len(my_checkers)}.")
     my_checker = my_checkers[0]
-    output_path = Path(path).with_suffix('.export.json')
+    output_path = Path(path).with_suffix(".export.json")
     export_pipeline(my_checker, output_path)
 
 

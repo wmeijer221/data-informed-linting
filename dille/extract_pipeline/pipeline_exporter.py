@@ -15,7 +15,7 @@ from dille.astroid.astroid_command_helper import AstroidVisitor
 class PipelineExporter(AstroidVisitor):
     pipeline: Optional[dict] = None
 
-    def __init__(self, checker: DatasetApiConflictChecker, export_format: str = 'puml') -> None:
+    def __init__(self, checker: DatasetApiConflictChecker, export_format: str = "puml") -> None:
         super().__init__(self, "visit_")
         self._checker = checker
         self._extracter = PipelineExtracter(checker._data_tracer, use_cache=True)
@@ -34,7 +34,7 @@ class PipelineExporter(AstroidVisitor):
         if not isinstance(node.func, nodes.Attribute):
             return
         name = node.func.attrname
-        if name not in {'fit', 'predict', 'fit_predict', 'transform'}:
+        if name not in {"fit", "predict", "fit_predict", "transform"}:
             return
         if not isinstance(node.parent, (nodes.Assign, nodes.AnnAssign)):
             return
@@ -50,18 +50,18 @@ class PipelineExporter(AstroidVisitor):
         # Finds
         trace_data = self._checker._data_tracer._data
         if len(trace_data) == 0:
-            raise DilleException('Cannot export pipeline if there is no pipeline...')
+            raise DilleException("Cannot export pipeline if there is no pipeline...")
         some_key = next(iter(trace_data))
         some_node = trace_data[some_key]
         some_node = some_node.get_node()
         self._module = some_node.root()
 
     def _write_to_file(self, formatted_pipelines: str):
-        with open(self._output_path, 'w+', encoding='utf-8') as output_file:
+        with open(self._output_path, "w+", encoding="utf-8") as output_file:
             output_file.write(formatted_pipelines)
 
 
-def export_pipeline(checker: DatasetApiConflictChecker, output_path: Path, export_format: str = 'puml'):
+def export_pipeline(checker: DatasetApiConflictChecker, output_path: Path, export_format: str = "puml"):
     exporter = PipelineExporter(checker, export_format)
     exporter.export(output_path)
 

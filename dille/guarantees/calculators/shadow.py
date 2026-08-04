@@ -1,12 +1,10 @@
 import importlib
-from collections.abc import Callable
 import inspect
 import pkgutil
 import logging
 from typing import Any
 
 from functools import cache
-import pandas
 
 from dille.data_loading.data_loader import get_loader_from_config
 from dille.exceptions.dille_exception import DilleException
@@ -14,7 +12,8 @@ from dille.util.typing import is_standard_object
 from dille.util.serialization.object_proxy import ObjectProxy
 from dille.util.serialization.pandas_object_proxy import is_supported_pandas_object, build_pandas_object_proxy_from
 from dille.guarantees.calculator import GuaranteeCalculationContext
-from dille.guarantees.calculators.shadow_properties.annotations import IS_PROP_CALCULATOR_FLAG
+from dille.guarantees.calculators.shadow_properties.annotations import PropertyCalculator, IS_PROP_CALCULATOR_FLAG
+from dille.data_loading.base_pandas_loader import BasePandasReadCSVPropertyCalculator
 
 logger = logging.getLogger(__name__)
 
@@ -23,11 +22,30 @@ SUBPACKAGE_NAME = "dille.guarantees.calculators.shadow_properties.properties"
 
 
 class ShadowPropertyException(DilleException):
+    # TODO: Rename this (the whole script, etc.); 'shadow' is nondescriptive...
     pass
 
 
+def calculate_properties_with_shadow(context: GuaranteeCalculationContext) -> Any:
+    # NOTE: DON'T RENAME THIS METHOD. WE USE IT IN GUARANTEES; SPECIFIED AS A STRING...
+    logger.info(f'Attempting to calculate property "{context.property_name}" with shadow')
+    # Grab the property from the stored file.
+    calculators = _load_property_calculators()
+    prop_calculator = _get_property_calculator(context)
+    if context.property_name not in calculators:
+        raise ShadowPropertyException("Could not find property calculator", context)
+    calculator = calculators[context.property_name]
+    try:
+        raw_prop = prop_calculator.calculate(calculator, context)
+    except Exception as ex:
+        raise ShadowPropertyException("Property calculation raised an exception", context, ex)
+    prop = _wrap_up_object(raw_prop)
+    logger.info(f'Successfully calculated property "{context.property_name}" with shadow')
+    return prop
+
+
 @cache
-def _load_property_calculators() -> dict[str, Callable]:
+def _load_property_calculators() -> dict[str, PropertyCalculator]:
     """Loads all data generator methods."""
     subpackage = importlib.import_module(SUBPACKAGE_NAME)
     subpackage_path = subpackage.__path__
@@ -47,50 +65,20 @@ def _load_property_calculators() -> dict[str, Callable]:
     return property_calculators
 
 
-def _get_shadow_dataset(context: GuaranteeCalculationContext):
+def _get_property_calculator(context: GuaranteeCalculationContext) -> BasePandasReadCSVPropertyCalculator:
+    # TODO: Do this without tattooing the AST node; that's much easier
+    # for typing and tracing and such.
     if hasattr(context.call_node, SHADOW_DS_KEY):
-        shadow_dataset = getattr(context.call_node, SHADOW_DS_KEY)
-    else:
-        loader = get_loader_from_config(context.config)
-        try:
-            shadow_dataset: pandas.DataFrame = loader(context)
-        except Exception as ex:
-            raise ShadowPropertyException("Loading shadow dataset raised an exception", context, ex)
-        setattr(context.call_node, SHADOW_DS_KEY, shadow_dataset)
-        if hasattr(shadow_dataset, "shape"):
-            # Logging the size of the used dataset helps contextualizing
-            # what amount of data we're dealing with when reading the logs.
-            logger.info(f"Loaded new shadow dataset with shape {shadow_dataset.shape}")
-        else:
-            logger.info(f"Loaded new shadow dataset {shadow_dataset}")
-
-    return shadow_dataset
-
-
-def calculate_properties_with_shadow(context: GuaranteeCalculationContext) -> Any:
-    logger.info(f'Attempting to calculate property "{context.property_name}" with shadow')
-    # Grab the property from the stored file.
-    shadow_dataset = _get_shadow_dataset(context)
-    if context.config.data_backend == "precomputed":
-        raw_prop = shadow_dataset(context=context)
-    else:
-        raw_prop = _load_from_real_dataframe(context, shadow_dataset)
-    prop = _wrap_up_object(raw_prop)
-    logger.info(f'Successfully calculated property "{context.property_name}" with shadow')
-    return prop
-
-
-def _load_from_real_dataframe(context, shadow_dataset):
-    # Calculate the property.
-    calculators = _load_property_calculators()
-    if context.property_name not in calculators:
-        raise ShadowPropertyException("Could not find property calculator", context)
-    calculator = calculators[context.property_name]
+        prop_calculator = getattr(context.call_node, SHADOW_DS_KEY)
+        return prop_calculator
+    prop_calculator = get_loader_from_config(context.config)
     try:
-        raw_prop = calculator(context, shadow_dataset)
-        return raw_prop
+        prop_calculator.load_dataframe(context)
     except Exception as ex:
-        raise ShadowPropertyException("Property calculation raised an exception", context, ex)
+        raise ShadowPropertyException("Loading shadow dataset raised an exception", context, ex)
+    setattr(context.call_node, SHADOW_DS_KEY, prop_calculator)
+    logger.info(f"Loaded new shadow dataset {prop_calculator}")
+    return prop_calculator
 
 
 def _wrap_up_object(raw_prop):

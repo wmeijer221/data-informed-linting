@@ -1,7 +1,7 @@
 from collections.abc import Sequence, Mapping, Callable
 from dataclasses import dataclass
 import logging
-from typing import Optional, Any, TYPE_CHECKING
+from typing import Optional, Any, TypeAlias, TYPE_CHECKING
 
 import astroid.nodes as nodes
 
@@ -57,7 +57,7 @@ class GuaranteeCalculationContext(GuaranteeRequest):
 
 
 class GuaranteeCalculator:
-    CalcMethod = Callable[[GuaranteeRequest], Any]
+    CalcMethod: TypeAlias = Callable[[GuaranteeRequest], Any]
 
     def __init__(self, call_tracer: CallTracer, data_tracer: DataTracer, guarantees: Mapping[str, Sequence[Guarantee]]):
         self._call_tracer = call_tracer

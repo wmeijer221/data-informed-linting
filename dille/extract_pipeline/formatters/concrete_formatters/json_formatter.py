@@ -9,24 +9,25 @@ from dille.util.command_helper import CommandHelper
 from dille.exceptions.dille_exception import DilleException
 from dille.extract_pipeline.pipeline_extracter import get_semantic_node_id
 
-_REFERENCES_KEY = 'references'
+_REFERENCES_KEY = "references"
 
 
 class JSONFormatter(CommandHelper, BaseFormatter):
     KEY = "json"
 
     def __init__(self, **json_kwargs) -> None:
-        super().__init__(
+        CommandHelper.__init__(
+            self,
             subject=self,
-            command_prefix='extract_from_',
+            command_prefix="extract_from_",
             command_resolver=self._transform_pipeline_node_to_command,
-            pass_key_to_command=True
+            pass_key_to_command=True,
         )
-        self._counter = PylintIDCounter(id_type='C')
+        self._counter = PylintIDCounter(id_type="C")
         self._key_to_id_mapping = dict()
         self._json_kwargs = json_kwargs
         try:
-            json.dumps({'test_value': [{'inner_test_value': 1}]})
+            json.dumps({"test_value": [{"inner_test_value": 1}]})
         except json.JSONDecodeError:
             raise DilleException(f"Passed Json keyword arguments are invalid: {json_kwargs}")
 
@@ -34,7 +35,7 @@ class JSONFormatter(CommandHelper, BaseFormatter):
         nodes = dict()
         for key, value in pipelines.items():
             base_extract = self._extract_from_pipeline_node(value)
-            id = base_extract['id']
+            id = base_extract["id"]
             nodes[id] = base_extract
             self._key_to_id_mapping[key] = id
         j_result = json.dumps(nodes, **self._json_kwargs)
@@ -43,13 +44,13 @@ class JSONFormatter(CommandHelper, BaseFormatter):
     def _extract_from_pipeline_node(self, node: PipelineNode) -> dict:
         ast_node = node.ast_node
         extract = {
-            'id': self._counter.get_next(),
-            'type': str(type(ast_node).__qualname__),
-            'semantic_name': _get_semantic_name(ast_node),
-            'col_offset': ast_node.col_offset,
-            'end_col_offset': ast_node.end_col_offset,
-            'lineno': ast_node.lineno,
-            'end_lineno': ast_node.end_lineno
+            "id": self._counter.get_next(),
+            "type": str(type(ast_node).__qualname__),
+            "semantic_name": _get_semantic_name(ast_node),
+            "col_offset": ast_node.col_offset,
+            "end_col_offset": ast_node.end_col_offset,
+            "lineno": ast_node.lineno,
+            "end_lineno": ast_node.end_lineno,
         }
         is_success, enriched_extract = self.safe_call(node)
         if is_success:
@@ -71,9 +72,7 @@ class JSONFormatter(CommandHelper, BaseFormatter):
             kwargs[keyword] = value
             if references is not None:
                 all_references.extend(references)
-        enriched: dict = {
-            'parameters': kwargs
-        }
+        enriched: dict = {"parameters": kwargs}
         if len(all_references) > 0:
             enriched[_REFERENCES_KEY] = all_references
         return enriched
@@ -89,8 +88,8 @@ class JSONFormatter(CommandHelper, BaseFormatter):
         if slice_references is not None:
             all_references.extend(slice_references)
         enriched: dict = {
-            'value': value,
-            'slice': slice_value,
+            "value": value,
+            "slice": slice_value,
         }
         if len(all_references) > 0:
             enriched[_REFERENCES_KEY] = all_references
@@ -102,9 +101,7 @@ class JSONFormatter(CommandHelper, BaseFormatter):
             value = get_semantic_node_id(parent.ast_node)
             id_ = self._key_to_id_mapping[value]
             references.append(id_)
-        enriched = {
-            'references': references
-        }
+        enriched = {"references": references}
         return enriched
 
     def extract_from_assignname(self, node: PipelineNode) -> dict:
@@ -117,6 +114,7 @@ class JSONFormatter(CommandHelper, BaseFormatter):
             key = get_semantic_node_id(node)
             value = self._key_to_id_mapping[key]
             return True, value
+
         if isinstance(node, nodes.List):
             parts = [_single_parameter_to_value(ele) for ele in node.elts]
             references = [ele[1] for ele in parts if ele[0] == True]

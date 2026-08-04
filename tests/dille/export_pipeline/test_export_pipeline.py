@@ -13,13 +13,11 @@ TEST_EXPORT_FOLDER = "./tmp/"
 class TestPipelineExport(DilleCheckerTestCase):
     """Class which test ChainIndexingPandasChecker."""
 
-    CHECKER_KWARGS = {
-        "config": DatasetApiConflictCheckerConfig()
-    }
+    CHECKER_KWARGS = {"config": DatasetApiConflictCheckerConfig()}
 
     def setup_method(self):
         super().setup_method()
-        self.linter.disable('all')
+        self.linter.disable("all")
 
     def test_export_pipeline_to_puml(self):
         """Message should be added if there is a chain indexing on pandas dataframe."""
@@ -28,15 +26,16 @@ class TestPipelineExport(DilleCheckerTestCase):
         _ = self.walk_script(script)
 
         exporter = PipelineExporter(self.checker)
-        with tempfile.NamedTemporaryFile(dir=TEST_EXPORT_FOLDER, suffix='.puml') as tmp_file:
+        with tempfile.NamedTemporaryFile(dir=TEST_EXPORT_FOLDER, suffix=".puml") as tmp_file:
             exporter.export(Path(tmp_file.name))
 
             exported = tmp_file.read()
             # TODO: Add a proper test here.
-#             expected = """
 
-# """
-#             assert expected == exported
+    #             expected = """
+
+    # """
+    #             assert expected == exported
 
     def test_export_pipeline_to_json(self):
         """Message should be added if there is a chain indexing on pandas dataframe."""
@@ -44,12 +43,14 @@ class TestPipelineExport(DilleCheckerTestCase):
         script = load_data_based_script("simple_standard_scaler", ["numeric_uniform_dataset"])
         _ = self.walk_script(script)
 
-        exporter = PipelineExporter(self.checker, export_format='json')
-        with tempfile.NamedTemporaryFile(dir=TEST_EXPORT_FOLDER, suffix='.json') as tmp_file:
+        exporter = PipelineExporter(self.checker, export_format="json")
+        with tempfile.NamedTemporaryFile(dir=TEST_EXPORT_FOLDER, suffix=".json") as tmp_file:
             exporter.export(Path(tmp_file.name))
 
             exported = tmp_file.read()
             # TODO: Add a proper test here.
+
+
 #             expected = """
 
 # """

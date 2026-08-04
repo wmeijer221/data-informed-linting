@@ -3,18 +3,22 @@ from pathlib import Path
 
 import pandas as pd
 
+from dille.base.config_loading import DatasetApiConflictCheckerConfig
 from dille.astroid.kwargs import Kwargs
 from dille.guarantees.calculator import GuaranteeCalculationContext
+from dille.data_loading.base_pandas_loader import BasePandasReadCSVPropertyCalculator
 
 logger = logging.getLogger(__name__)
 
 
-class PandasReadCSVSampledDatasetLoader:
-    def __init__(self, sample_size: int, random_state: int | None = None):
-        self._sample_size = sample_size
+class SampledDatasetCalculator(BasePandasReadCSVPropertyCalculator):
+    KEY = "sampled_dataset"
+
+    def __init__(self, config: DatasetApiConflictCheckerConfig, random_state: int | None = None):
+        super().__init__(config)
         self._random_state = random_state
 
-    def pandas_read_csv(self, context: GuaranteeCalculationContext, kwargs: Kwargs | None = None) -> pd.DataFrame:
+    def _pandas_read_csv(self, context: GuaranteeCalculationContext, kwargs: Kwargs | None = None) -> pd.DataFrame:
         # HACK: this method allows you to pass Kwargs. This is not necessary, and only really here to make unit tests simpler.
 
         if context:
@@ -30,6 +34,6 @@ class PandasReadCSVSampledDatasetLoader:
 
         # We assume there's a header.
         df = pd.read_csv(filepath, header=0)
-        df = df.sample(n=self._sample_size, replace=False, random_state=self._random_state)
+        df = df.sample(n=self._config.sample_size, replace=False, random_state=self._random_state)
 
         return df
