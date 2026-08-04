@@ -11,7 +11,7 @@ logging.basicConfig(level=logging.INFO, format=LOG_FORMAT)
 
 logger = logging.getLogger(__name__)
 
-__version__ = "0.10.0"
+__version__ = "0.11.0"
 
 logger.info(f"Initializing dille v{__version__}")
 
