@@ -11,6 +11,7 @@ TEST_EXPORT_FOLDER = "./tmp/"
 
 if not Path(TEST_EXPORT_FOLDER).exists():
     import os
+
     os.makedirs(Path(TEST_EXPORT_FOLDER).absolute().resolve())
 
 
