@@ -9,6 +9,10 @@ from tests.util.checker_test_case_with_args import DilleCheckerTestCase
 
 TEST_EXPORT_FOLDER = "./tmp/"
 
+if not Path(TEST_EXPORT_FOLDER).exists():
+    import os
+    os.makedirs(Path(TEST_EXPORT_FOLDER).absolute().resolve())
+
 
 class TestPipelineExport(DilleCheckerTestCase):
     """Class which test ChainIndexingPandasChecker."""
