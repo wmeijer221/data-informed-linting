@@ -36,7 +36,6 @@
 	},
 	"mounts": [
 		// Mounting this, so we can use the .ssh keys of the host machine.
-		// If somehow accessing the SSH doesn't work, run this: `chmod 700 /home/vscode/.ssh`
 		"source=${localEnv:HOME}${localEnv:USERPROFILE}/.ssh/id_ed25519,target=/home/vscode/.ssh/id_ed25519,type=bind"
 	]
 }
