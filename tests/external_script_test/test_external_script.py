@@ -22,7 +22,7 @@ SCRIPT = """
 """
 
 SCRIPT_PATH = Path(__file__).parent.joinpath("files")
-SCRIPT_PATH = SCRIPT_PATH.joinpath(".")
+SCRIPT_PATH = SCRIPT_PATH.joinpath("my_test_file.py")
 
 
 class TestExternalScript(DilleCheckerTestCase):

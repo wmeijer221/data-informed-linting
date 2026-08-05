@@ -24,10 +24,10 @@ You can install `dille` using pip:
 pip install dille
 ```
 
-Or using poetry:
+Or using uv:
 
 ```bash
-poetry add dille
+uv pip install dille
 ```
 
 ## Usage
@@ -62,7 +62,7 @@ pylint --load-plugins=dille your_script.py
 
 ## Development
 
-This project uses [Poetry](https://python-poetry.org/) for dependency management.
+This project uses [uv](https://docs.astral.sh/uv/) for dependency management.
 
 1.  Clone the repository:
     ```bash
@@ -72,14 +72,14 @@ This project uses [Poetry](https://python-poetry.org/) for dependency management
 
 2.  Install dependencies:
     ```bash
-    poetry install
+    uv sync --dev
     ```
 
 3.  Run tests:
     ```bash
     make test
     # or
-    poetry run pytest
+    uv run pytest
     ```
 
 ## Troubleshooting

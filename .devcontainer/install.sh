@@ -8,20 +8,18 @@ sudo apt-get update
 # Packages used by vscode plugins (i.e., dev-dependencies).
 sudo apt-get install -y graphviz socat default-jre ripgrep
 
-# The project uses poetry for dependency management.
+# The project uses uv for dependency management.
 pip install --upgrade pip
-pip install poetry
+pip install uv
 
 # We use venv to deal with weird conflicts.
 # we force that to the vscode folder, because that's faster.
 VENV_PATH="/home/vscode/.venv"
 python3 -m venv "$VENV_PATH"
 source "$VENV_PATH/bin/activate"
-poetry config virtualenvs.create false
 
 # Installs project dependencies.
-poetry lock
-poetry install --no-interaction
+uv sync --dev --python "$VENV_PATH/bin/python"
 
 # .ssh setup.
 sudo chown -R vscode:vscode /home/vscode/.ssh

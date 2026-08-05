@@ -20,7 +20,8 @@
 				"ms-toolsai.datawrangler",
 				"ms-toolsai.jupyter",
 				"Gruntfuggly.todo-tree",
-				"justuskarlsson.plan-uml"
+				"justuskarlsson.plan-uml",
+				"github.vscode-github-actions"
 			],
 			"settings": {
 				"todo-tree.ripgrep": "/usr/bin/rg",
@@ -37,5 +38,8 @@
 	"mounts": [
 		// Mounting this, so we can use the .ssh keys of the host machine.
 		"source=${localEnv:HOME}${localEnv:USERPROFILE}/.ssh/id_ed25519,target=/home/vscode/.ssh/id_ed25519,type=bind"
-	]
+	],
+	"containerEnv": {
+		"UV_LINK_MODE": "copy"
+	}
 }
