@@ -106,7 +106,7 @@ ipython_config.py
 # uv
 #   uv uses uv.lock for reproducible dependency resolution. It is usually committed for applications,
 #   but projects can also choose to keep it uncommitted depending on workflow.
-uv.lock
+# uv.lock intentionally left tracked for CI reproducibility in this project.
 
 # pdm
 #   Similar to Pipfile.lock, it is generally recommended to include pdm.lock in version control.
