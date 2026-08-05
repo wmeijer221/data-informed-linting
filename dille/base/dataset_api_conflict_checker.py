@@ -87,7 +87,7 @@ class DatasetApiConflictChecker(BaseChecker):
             self._property_helper,
             self._rules,
             self._config.fail_rules_on_dille_exception,
-            self._check_is_allowed_rule
+            self._check_is_allowed_rule,
         )
 
         self._set_rules_as_msgs()
@@ -121,14 +121,14 @@ class DatasetApiConflictChecker(BaseChecker):
         msgs_id = self._rule_id_to_msgs_id_mapping[msgs_key]
         is_enabled = self.linter.is_message_enabled(msgs_id)
         return is_enabled
-    
+
     def _set_rules_as_msgs(self):
         counter = PylintIDCounter(id_type="W", id_number=5200)
         msgs = dict()
         # Adds a stub rule, allowing you to run the checker without
         # actually enforcing anything; it's the first one, making its
         # ID deterministic.
-        msgs[counter.get_next()] = ("Dille stub", 'dille-stub', 'Dille stub: ...')
+        msgs[counter.get_next()] = ("Dille stub", "dille-stub", "Dille stub: ...")
         for _, method_rules in self._rules.items():
             for rule in method_rules:
                 key = counter.get_next()

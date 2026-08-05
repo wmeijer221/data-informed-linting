@@ -78,10 +78,10 @@ class JSONFormatter(CommandHelper, BaseFormatter):
                     # it might just be a constant, so we can set that as a value
                     # to that node. I can't do it in extract_from_name, as I don't
                     # have access to a kwargs object there.
-                    if len(referenced_node['references']) == 0:
+                    if len(referenced_node["references"]) == 0:
                         try:
                             const_value = node.kwargs.get_const(keyword)
-                            referenced_node['value'] = const_value
+                            referenced_node["value"] = const_value
                         except Exception:
                             # This is a best effort attempt.
                             continue
@@ -115,7 +115,7 @@ class JSONFormatter(CommandHelper, BaseFormatter):
             id_ = self._key_to_id_mapping[value]
             references.append(id_)
         enriched = {"references": references}
-        
+
         return enriched
 
     def extract_from_assignname(self, node: PipelineNode) -> dict:

@@ -48,7 +48,7 @@ def extract(path: str, export_format: Literal["json", "puml"], verbose: bool = F
     # W5201 is a stub rule; this must be enabled, as otherwise
     # the checker is disabled altogether, meaning the data (etc.)
     # tracers don't update.
-    linter.enable('W5201')
+    linter.enable("W5201")
     _do_analysis(linter, paths)
     my_checkers = [checker for checker in linter.get_checkers() if isinstance(checker, DatasetApiConflictChecker)]
     if len(my_checkers) != 1:

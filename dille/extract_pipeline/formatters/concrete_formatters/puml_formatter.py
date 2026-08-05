@@ -46,7 +46,13 @@ class PlantUMLFormatter(BaseFormatter):
         json_output = self._json_formatter.export(pipelines)
         nodes_data: dict = json.loads(json_output)
 
-        lines = ["@startuml", "left to right direction", "hide spot", "hide circle",""]  # Removes the 'C' icon from class boxes
+        lines = [
+            "@startuml",
+            "left to right direction",
+            "hide spot",
+            "hide circle",
+            "",
+        ]  # Removes the 'C' icon from class boxes
 
         # 1. Define nodes (classes) and their internal fields
         for node_id, data in nodes_data.items():
@@ -71,14 +77,14 @@ class PlantUMLFormatter(BaseFormatter):
             # Render value and slice as class fields for Subscript nodes
             if "value" in data:
                 data_value = _shorten_string(str(data["value"]), width=30, placeholder="...")
-                val_str = f'value : {data_value}'
+                val_str = f"value : {data_value}"
                 if has_references:
                     val_str = f"<back:{self.INPUT_REF_HIGHLIGHT}>{val_str}</back>"
                 lines.append(f"  {val_str}")
 
             if "slice" in data:
                 data_slice = _shorten_string(str(data["slice"]), width=30, placeholder="...")
-                slice_str = f'slice : {data_slice}'
+                slice_str = f"slice : {data_slice}"
                 # TODO: This currently also colours it in when there's only a reference in `self`.
                 if has_references:
                     slice_str = f"<back:{self.INPUT_REF_HIGHLIGHT}>{slice_str}</back>"
