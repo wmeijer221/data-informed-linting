@@ -1,5 +1,4 @@
 import json
-import textwrap
 from typing import Mapping
 
 from dille.extract_pipeline.formatters.base_formatter import BaseFormatter
@@ -47,7 +46,7 @@ class PlantUMLFormatter(BaseFormatter):
         json_output = self._json_formatter.export(pipelines)
         nodes_data: dict = json.loads(json_output)
 
-        lines = ["@startuml", "left to right direction", "hide spot", ""]  # Removes the 'C' icon from class boxes
+        lines = ["@startuml", "left to right direction", "hide spot", "hide circle",""]  # Removes the 'C' icon from class boxes
 
         # 1. Define nodes (classes) and their internal fields
         for node_id, data in nodes_data.items():
@@ -63,7 +62,7 @@ class PlantUMLFormatter(BaseFormatter):
             # Render parameters as class fields (highlighting referenced fields if present)
             if "parameters" in data and isinstance(data["parameters"], dict):
                 for param_name, param_val in data["parameters"].items():
-                    param_val = textwrap.shorten(str(param_val), width=20, placeholder="...")
+                    param_val = _shorten_string(str(param_val), width=30, placeholder="...")
                     field_str = f"{param_name} = {param_val}"
                     if has_references:
                         field_str = f"<back:{self.INPUT_REF_HIGHLIGHT}>{field_str}</back>"
@@ -71,13 +70,15 @@ class PlantUMLFormatter(BaseFormatter):
 
             # Render value and slice as class fields for Subscript nodes
             if "value" in data:
-                val_str = f'value : {data["value"]}'
+                data_value = _shorten_string(str(data["value"]), width=30, placeholder="...")
+                val_str = f'value : {data_value}'
                 if has_references:
                     val_str = f"<back:{self.INPUT_REF_HIGHLIGHT}>{val_str}</back>"
                 lines.append(f"  {val_str}")
 
             if "slice" in data:
-                slice_str = f'slice : {data["slice"]}'
+                data_slice = _shorten_string(str(data["slice"]), width=30, placeholder="...")
+                slice_str = f'slice : {data_slice}'
                 # TODO: This currently also colours it in when there's only a reference in `self`.
                 if has_references:
                     slice_str = f"<back:{self.INPUT_REF_HIGHLIGHT}>{slice_str}</back>"
@@ -102,3 +103,11 @@ class PlantUMLFormatter(BaseFormatter):
         lines.append("@enduml")
 
         return "\n".join(lines)
+
+
+def _shorten_string(s: str, width: int, placeholder: str) -> str:
+    if len(s) > width:
+        result = s[: width - len(placeholder)] + placeholder
+    else:
+        result = s
+    return result

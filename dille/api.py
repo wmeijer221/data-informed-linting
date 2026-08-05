@@ -1,4 +1,4 @@
-from typing import List, Optional, Dict, Tuple
+from typing import List, Optional, Dict, Tuple, Literal
 import os
 import tempfile
 from pathlib import Path
@@ -34,7 +34,7 @@ def analyze(
     return reporter.messages
 
 
-def extract(path: str, verbose: bool = False):
+def extract(path: str, export_format: Literal["json", "puml"], verbose: bool = False):
     """
     Run the dille linter on the specified files or directories.
     """
@@ -45,13 +45,17 @@ def extract(path: str, verbose: bool = False):
     # as we disable all rules anyway.
     linter, _ = _register_linter(config=None, dille_only=False)
     linter.disable("all")
+    # W5201 is a stub rule; this must be enabled, as otherwise
+    # the checker is disabled altogether, meaning the data (etc.)
+    # tracers don't update.
+    linter.enable('W5201')
     _do_analysis(linter, paths)
     my_checkers = [checker for checker in linter.get_checkers() if isinstance(checker, DatasetApiConflictChecker)]
     if len(my_checkers) != 1:
         raise DilleException(f"Expected exactly one checker of type `DatasetApiConflictChecker`, but found {len(my_checkers)}.")
     my_checker = my_checkers[0]
-    output_path = Path(path).with_suffix(".export.json")
-    export_pipeline(my_checker, output_path)
+    output_path = Path(path).with_suffix(f".export.{export_format}")
+    export_pipeline(my_checker, output_path, export_format=export_format)
 
 
 def _assert_paths_exist(paths: List[str]):

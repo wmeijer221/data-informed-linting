@@ -87,6 +87,7 @@ class DatasetApiConflictChecker(BaseChecker):
             self._property_helper,
             self._rules,
             self._config.fail_rules_on_dille_exception,
+            self._check_is_allowed_rule
         )
 
         self._set_rules_as_msgs()
@@ -106,9 +107,28 @@ class DatasetApiConflictChecker(BaseChecker):
         # group their error codes somehow for clarity.
         pass
 
+    def _check_is_allowed_rule(self, rule: Rule) -> bool:
+        """
+        Verification step used to verify whether the rule that
+        could be enforced, should be enforced, or whether it's
+        disabled in the inter.
+        """
+        # NOTE: This is done here because PyLint linters don't
+        # provide a reasonable interface that would suit doing
+        # this check anywhere else without passing the linter
+        # along.
+        msgs_key = rule_to_msg_key(rule)
+        msgs_id = self._rule_id_to_msgs_id_mapping[msgs_key]
+        is_enabled = self.linter.is_message_enabled(msgs_id)
+        return is_enabled
+    
     def _set_rules_as_msgs(self):
         counter = PylintIDCounter(id_type="W", id_number=5200)
         msgs = dict()
+        # Adds a stub rule, allowing you to run the checker without
+        # actually enforcing anything; it's the first one, making its
+        # ID deterministic.
+        msgs[counter.get_next()] = ("Dille stub", 'dille-stub', 'Dille stub: ...')
         for _, method_rules in self._rules.items():
             for rule in method_rules:
                 key = counter.get_next()
@@ -121,6 +141,7 @@ class DatasetApiConflictChecker(BaseChecker):
                     f"{rule.api}.{rule.endpoint}: {rule.description}",
                 )
         self.msgs = msgs
+        self._rule_id_to_msgs_id_mapping = {rule[1]: msg_id for msg_id, rule in msgs.items()}
 
     def close(self):
         super().close()
