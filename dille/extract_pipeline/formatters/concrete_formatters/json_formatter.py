@@ -6,6 +6,7 @@ from typing import Any, Mapping, Sequence, Tuple
 import astroid.nodes as nodes
 
 from dille.exceptions.dille_exception import DilleException
+from dille.exceptions.dille_not_implemented import DilleNotImplementedError
 from dille.extract_pipeline.formatters.base_formatter import BaseFormatter
 from dille.extract_pipeline.pipeline_extracter import BrokenPipelineNode, PipelineCallNode, PipelineNode, get_semantic_node_id
 from dille.util.command_helper import CommandHelper
@@ -161,6 +162,15 @@ class JSONFormatter(CommandHelper[PipelineNode, dict], BaseFormatter):
     def _extract_from_const(self, node: PipelineNode) -> dict:
         assert isinstance(node.ast_node, nodes.Const)
         return {"value": node.ast_node.value}
+
+    def _extract_from_list(self, node: PipelineNode) -> dict:
+        assert isinstance(node.ast_node, nodes.List)
+        # TODO: Right now, we don't support non-constant values
+        if not all(isinstance(ele, nodes.Const) for ele in node.ast_node.elts):
+            raise DilleNotImplementedError("List with non-constant elements is not supported.")
+        elements = [ele.value for ele in node.ast_node.elts]  # type: ignore
+        enriched = {'elements': elements}
+        return enriched
 
     def _extract_from_broken_node(self, node: BrokenPipelineNode) -> dict:
         return {"is_broken_node": True, "reason": node.reason}

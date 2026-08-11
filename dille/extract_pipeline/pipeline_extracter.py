@@ -12,6 +12,7 @@ from dille.astroid.enriched_kwargs import EnrichedKwargs, extract_call_arguments
 from dille.astroid.kwargs import Kwargs, Kwarg
 from dille.astroid.node_timestamp import get_root_timestamp
 from dille.exceptions.dille_exception import DilleException
+from dille.exceptions.dille_not_implemented import DilleNotImplementedError
 from dille.tracing.data_tracer import DataTrace, DataTracer
 
 logger = logging.getLogger(__name__)
@@ -110,6 +111,8 @@ class BrokenPipelineNode(PipelineNode):
         self.reason = reason
         super().__init__(ast_node=nodes.SYNTHETIC_ROOT, is_root_node=False, parents=list(), children=None)
 
+# TODO: Should we encode order here too? Such that fit comes before predict and such?
+
 
 class PipelineExtracter(AstroidCommandHelper):
     def __init__(self, data_tracer: DataTracer, use_cache: bool = True, raise_on_exception: bool = True):
@@ -164,7 +167,7 @@ class PipelineExtracter(AstroidCommandHelper):
             logger.error(
                 f"Reached unsupported node of type {type(node)}, returning `BrokenPipelineNode` as the sub-pipeline of {node}"
             )
-            return BrokenPipelineNode(reason="unsupported")
+            return BrokenPipelineNode(reason=f"unsupported ({type(node).__qualname__})")
         if self._use_cache:
             pipeline = self._get_from_cache(node)
             if pipeline is not None:
@@ -233,6 +236,10 @@ class PipelineExtracter(AstroidCommandHelper):
 
     def _extract_trace_for_subscript(self, node: nodes.Subscript) -> PipelineNode:
         sub_pipeline_of_name = self.extract_for(node.value)
+        parents = [sub_pipeline_of_name]
+        if isinstance(node.slice, nodes.Name):
+            sub_pipeline_of_slice = self.extract_for(node.slice)
+            parents.append(sub_pipeline_of_slice)
         kwargs = EnrichedKwargs(
             kwargs=Kwargs({'slice': Kwarg(node.slice)}),
             data_tracer=self._data_tracer
@@ -240,15 +247,26 @@ class PipelineExtracter(AstroidCommandHelper):
         pl = PipelineCallNode(
             ast_node=node,
             is_root_node=False,
-            parents=[sub_pipeline_of_name],
+            parents=parents,
             children=None,
             kwargs=kwargs
         )
         return pl
 
-    def _extract_trace_for_expr(self, node: nodes.Expr):
+    def _extract_trace_for_expr(self, node: nodes.Expr) -> PipelineNode:
         pl = self.extract_for(node.value)
         return pl
+
+    def _extract_trace_for_list(self, node: nodes.List) -> PipelineNode:
+        if all(isinstance(ele, nodes.Const) for ele in node.elts):
+            pl = PipelineNode(
+                ast_node=node,
+                is_root_node=True,
+                parents=list(),
+                children=None
+            )
+            return pl
+        raise DilleNotImplementedError("List with non-constant elements is not supported.")
 
 
 def _is_terminal_node(node: nodes.NodeNG) -> bool:

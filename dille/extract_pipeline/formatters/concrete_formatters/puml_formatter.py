@@ -22,6 +22,7 @@ class PlantUMLFormatter(BaseFormatter):
         "Attribute": "#FFB6C1",  # Light Pink
         "AssignName": "#FFD700",  # Soft Gold / Light Orange
         "Const": "#E6E6FA",  # Lavender
+        "List": "#E6E6FA",  # Lavender
     }
     DEFAULT_COLOR = "#D3D3D3"  # Light Gray
     BROKEN_NODE_COLOR = "#FF6B6B"  # Coral Red / Soft Alert
@@ -121,6 +122,18 @@ class PlantUMLFormatter(BaseFormatter):
                 if is_ref_target(raw_slice):
                     slice_str = f"<back:{self.INPUT_REF_HIGHLIGHT}>{slice_str}</back>"
                 lines.append(f"  {slice_str}")
+
+            # Render elements field for List nodes
+            if "elements" in data:
+                raw_elements = data["elements"]
+                # Turn list of constants (or other elements) into a string representation
+                elements_str_val = str(raw_elements) if isinstance(raw_elements, list) else str(raw_elements)
+                data_elements = _shorten_string(elements_str_val, width=30, placeholder="...")
+                elements_str = f"elements : {data_elements}"
+
+                if is_ref_target(raw_elements):
+                    elements_str = f"<back:{self.INPUT_REF_HIGHLIGHT}>{elements_str}</back>"
+                lines.append(f"  {elements_str}")
 
             lines.append("}")
             lines.append("")
