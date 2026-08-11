@@ -177,7 +177,7 @@ class PipelineExtracter(AstroidCommandHelper):
         except Exception as ex:
             if self._raise_on_exception:
                 raise DilleException("Could not extract pipeline for node", node) from ex
-            pipeline = BrokenPipelineNode(reason="error")
+            pipeline = BrokenPipelineNode(reason=f"error ({type(ex).__qualname__})")
         if self._use_cache:
             self._update_cache(pipeline)
         return pipeline
@@ -212,8 +212,12 @@ class PipelineExtracter(AstroidCommandHelper):
         pl = self._extract_trace_for_name(node)
         return pl
 
-    def _extract_trace_for_call(self, node: nodes.Call) -> PipelineCallNode:
-        kwargs: EnrichedKwargs = extract_call_arguments_from_call(node, self._data_tracer, set_defaults=False)
+    def _extract_trace_for_call(self, node: nodes.Call) -> PipelineCallNode | BrokenPipelineNode:
+        try:
+            kwargs: EnrichedKwargs = extract_call_arguments_from_call(node, self._data_tracer, set_defaults=False)
+        except ImportError as ex:
+            logger.error('Could not extract enriched kwargs', ex)
+            return BrokenPipelineNode(reason='import error') 
         parents: List[PipelineNode] = list()
         for keyword in kwargs.keywords():
             args = kwargs.get(keyword)
@@ -223,6 +227,8 @@ class PipelineExtracter(AstroidCommandHelper):
             for sub_arg in args:
                 sub_pipeline = self.extract_for(sub_arg)
                 parents.append(sub_pipeline)
+        # NOTE: There's no reason for a try-catch here; if we managed to
+        # extract the enriched kwargs, we can get the name here too.
         imported_name = self._name_resolver.resolve(node)
         pl = PipelineCallNode(
             ast_node=node,
