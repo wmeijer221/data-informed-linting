@@ -1,3 +1,4 @@
+from astroid import nodes
 import json
 import logging
 from typing import Any, Mapping, Sequence, Tuple
@@ -33,13 +34,10 @@ class JSONFormatter(CommandHelper[PipelineNode, dict], BaseFormatter):
         )
         self._counter = PylintIDCounter(id_type="C")
         self._counter_broken = PylintIDCounter(id_type="E")
-        self._key_to_id_mapping = dict()
+        self._key_to_id_mapping: dict[str, str] = dict()
         self._nodes: dict[str, dict] = dict()
         self._json_kwargs = json_kwargs
-        try:
-            json.dumps({"test_value": [{"inner_test_value": 1}]})
-        except json.JSONDecodeError:
-            raise DilleException(f"Passed Json keyword arguments are invalid: {json_kwargs}")
+        _test_json_kwargs(self._json_kwargs)
 
     def export(self, pipelines: Mapping[str, PipelineNode]) -> str:
         for key, value in pipelines.items():
@@ -52,6 +50,15 @@ class JSONFormatter(CommandHelper[PipelineNode, dict], BaseFormatter):
         }
         j_result = json.dumps(self._nodes, **self._json_kwargs)
         return j_result
+
+    def _transform_pipeline_node_to_command(self, command: PipelineNode) -> str:
+        """Helper method for the `CommandHelper` interface."""
+        if isinstance(command, BrokenPipelineNode):
+            return f"{self._command_prefix}broken_node"
+        node = command.ast_node
+        clz = node.__class__.__name__.lower()
+        method_key = f"{self._command_prefix}{clz}"
+        return method_key
 
     def _extract_from_pipeline_node(self, node: PipelineNode) -> dict:
         ast_node = node.ast_node
@@ -67,6 +74,8 @@ class JSONFormatter(CommandHelper[PipelineNode, dict], BaseFormatter):
         }
         is_success, enriched_extract = self.safe_invoke_command(node)
         if is_success:
+            if enriched_extract is None:
+                raise DilleException('`enriched_extract` is None, is This should not happen.')
             # Enforces that all referenced broken nodes
             # are stored separately.
             if "references" in enriched_extract:
@@ -89,15 +98,7 @@ class JSONFormatter(CommandHelper[PipelineNode, dict], BaseFormatter):
             self._nodes[id]["__delete_node"] = True
         return references
 
-    def _transform_pipeline_node_to_command(self, command: PipelineNode) -> str:
-        if isinstance(command, BrokenPipelineNode):
-            return f"{self._command_prefix}broken_node"
-        node = command.ast_node
-        clz = node.__class__.__name__.lower()
-        method_key = f"{self._command_prefix}{clz}"
-        return method_key
-
-    def _extract_from_call(self, node: PipelineCallNode) -> dict:
+    def _extract_from_call(self, node: PipelineCallNode) -> dict[str, Any]:
         kwargs = dict()
         all_references = list()
         for keyword in node.kwargs.keywords():
@@ -122,6 +123,9 @@ class JSONFormatter(CommandHelper[PipelineNode, dict], BaseFormatter):
         enriched: dict = {"parameters": kwargs}
         if len(all_references) > 0:
             enriched[_REFERENCES_KEY] = all_references
+        # NOTE: This line is unrelated to keywords the whole keywords
+        # extraction thing.
+        enriched['imported_name'] = node.imported_name
         return enriched
 
     def _extract_from_subscript(self, node: PipelineNode) -> dict:
@@ -193,7 +197,7 @@ class JSONFormatter(CommandHelper[PipelineNode, dict], BaseFormatter):
             return reference, value
 
 
-def _get_semantic_name(node: nodes.NodeNG):
+def _get_semantic_name(node: nodes.NodeNG) -> str | None:
     suffix = None
     if isinstance(node, (nodes.Name, nodes.AssignName)):
         suffix = node.name
@@ -207,3 +211,11 @@ def _get_semantic_name(node: nodes.NodeNG):
         elif isinstance(node.func, nodes.Attribute):
             suffix = node.func.attrname
     return suffix
+
+
+def _test_json_kwargs(json_kwargs: dict) -> None:
+    try:
+        test_entry = {"test_value": [{"inner_test_value": 1}]}
+        json.dumps(test_entry, **json_kwargs)
+    except json.JSONDecodeError:
+        raise DilleException(f"Passed Json keyword arguments are invalid: {json_kwargs}")

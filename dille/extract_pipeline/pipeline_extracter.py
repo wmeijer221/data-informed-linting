@@ -7,6 +7,7 @@ from typing import List, Optional, Tuple
 import astroid.nodes as nodes
 
 from dille.astroid.astroid_command_helper import AstroidCommandHelper
+from dille.astroid.call_name_resolver import CallNameResolver
 from dille.astroid.enriched_kwargs import EnrichedKwargs, extract_call_arguments_from_call
 from dille.astroid.node_timestamp import get_root_timestamp
 from dille.exceptions.dille_exception import DilleException
@@ -83,6 +84,7 @@ class PipelineNode:
 @dataclass
 class PipelineCallNode(PipelineNode):
     kwargs: EnrichedKwargs
+    imported_name: Optional[str] = None
 
     def __post_init__(self):
         if self.is_root_node:
@@ -114,6 +116,7 @@ class PipelineExtracter(AstroidCommandHelper):
         self._data_tracer = data_tracer
         self._use_cache = use_cache
         self._raise_on_exception = raise_on_exception
+        self._name_resolver = CallNameResolver(data_tracer, use_cache=True)
         self._all_pipelines: MutableMapping[str, PipelineNode] = dict()
 
     def as_mapping(self) -> MutableMapping[str, PipelineNode]:
@@ -216,7 +219,15 @@ class PipelineExtracter(AstroidCommandHelper):
             for sub_arg in args:
                 sub_pipeline = self.extract_for(sub_arg)
                 parents.append(sub_pipeline)
-        pl = PipelineCallNode(node, is_root_node=False, parents=parents, children=None, kwargs=kwargs)
+        imported_name = self._name_resolver.resolve(node)
+        pl = PipelineCallNode(
+            ast_node=node,
+            is_root_node=False,
+            parents=parents,
+            children=None,
+            kwargs=kwargs,
+            imported_name=imported_name
+        )
         return pl
 
     def _extract_trace_for_subscript(self, node: nodes.Subscript) -> PipelineNode:

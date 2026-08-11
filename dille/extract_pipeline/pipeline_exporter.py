@@ -18,6 +18,8 @@ class PipelineExporter(AstroidVisitor):
         super().__init__()
         self._checker = checker
         self._extracter = PipelineExtracter(checker._data_tracer, use_cache=True, raise_on_exception=False)
+        # TODO: We should add some logic that allows you to pass export_format-
+        # specific settings from the config file to the formatter.
         self._formatter = get_formatter_from_string(export_format)
 
     def export(self, output_path: Path):

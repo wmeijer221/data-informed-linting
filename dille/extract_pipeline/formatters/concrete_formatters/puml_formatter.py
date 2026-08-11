@@ -30,7 +30,6 @@ class PlantUMLFormatter(BaseFormatter):
     INPUT_REF_HIGHLIGHT = "#FFE4E1"  # Misty Rose / Soft Accent
 
     def __init__(self) -> None:
-        super().__init__()
         self._json_formatter = JSONFormatter()
 
     def _generate_legend_lines(self) -> list[str]:

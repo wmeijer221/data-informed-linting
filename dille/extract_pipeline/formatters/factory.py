@@ -13,9 +13,9 @@ _FORMATTERS: Mapping[str, Type[BaseFormatter]] = {
 }
 
 
-def get_formatter_from_string(type_: str) -> BaseFormatter:
+def get_formatter_from_string(type_: str, **kwargs) -> BaseFormatter:
     if type_ in _FORMATTERS:
         FormatterType = _FORMATTERS[type_]
-        formatter = FormatterType()
+        formatter = FormatterType(**kwargs)
         return formatter
     raise DilleNotImplementedError(f"_BaseFormatter.from_string with {type_=}")
