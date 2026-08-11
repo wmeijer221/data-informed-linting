@@ -179,6 +179,9 @@ class DatasetApiConflictChecker(BaseChecker):
         self._evaluate_rules_on(call_node)
         self._add_call_trace_for_node(call_node)
 
+    # TODO: Some of these calls yield HUGE error logs, which are very hard to read.
+    # We should extract the most important details somehow, and just print the rest
+    # to an error log file. (This applies to all methods marked as `safe`.)
     @safe
     def visit_subscript(self, subscript_node: nodes.Subscript) -> None:
         obj = subscript_node.value
