@@ -266,7 +266,7 @@ class PipelineExtracter(AstroidCommandHelper):
                 children=None
             )
             return pl
-        raise DilleNotImplementedError("List with non-constant elements is not supported.")
+        return BrokenPipelineNode(reason='unsupported (non-constant List)')
 
 
 def _is_terminal_node(node: nodes.NodeNG) -> bool:
