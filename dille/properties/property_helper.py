@@ -62,6 +62,8 @@ class PropertyHelper:
         guarantee_calculator: GuaranteeCalculator,
         config: DatasetApiConflictCheckerConfig,
     ):
+        # TODO: It would be great if we could make this independent of the `DataTracer`
+        # and use the `PipelineExtracter` instead.
         self._data_tracer = data_tracer
         self._call_tracer = call_tracer
         self._guarantee_calculator = guarantee_calculator
