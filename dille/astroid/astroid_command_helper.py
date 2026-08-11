@@ -3,7 +3,7 @@ from typing import Any, Optional, Tuple
 import astroid.nodes as nodes
 
 from dille.exceptions.dille_exception import DilleException
-from dille.util.command_helper import CommandHelper, CommandResolverException
+from dille.util.command_helper import CommandHelper
 
 
 class AstroidCommandHelper[TReturn](CommandHelper[nodes.NodeNG, TReturn]):
@@ -37,18 +37,17 @@ class AstroidCommandHelper[TReturn](CommandHelper[nodes.NodeNG, TReturn]):
         res = super().invoke_command(node, **kwargs)
         return res
 
-    def get_command(self, node: nodes.NodeNG):
+    def get_resolver_method(self, node: nodes.NodeNG):
         if not isinstance(node, nodes.NodeNG):
             raise DilleException(f"Object {node} is not an astroid object")
-        res = super().get_command(node)
+        res = super().get_resolver_method(node)
         return res
 
     def _astroid_object_to_command(self, node: nodes.NodeNG):
         if not isinstance(node, nodes.NodeNG):
             raise DilleException(f"Object {node} is not an astroid object")
         clz = node.__class__.__name__.lower()
-        method_key = f"{self._command_prefix}{clz}"
-        return method_key
+        return clz
 
 
 class AstroidVisitor[TReturn](AstroidCommandHelper[TReturn]):
@@ -60,13 +59,5 @@ class AstroidVisitor[TReturn](AstroidCommandHelper[TReturn]):
             self.visit(child)
 
     def visit(self, node: nodes.NodeNG) -> None:
-        try:
-            method = self.get_command(node)
-            method(self._invoker, node)
-        except CommandResolverException:
-            # This is raised when the command does not exist,
-            # which is fine if we don't want a specific visitor
-            # method for this particular node type.
-            pass
-
+        self.safe_invoke_command(node)
         self.generic_visit(node)

@@ -38,6 +38,35 @@ class CommandHelper[TCommand, TReturn]:
         self._pass_command_to_invoker = pass_command_to_invoker
         self._load_commands()
 
+    def __call__(self, command: TCommand, **kwargs: Any) -> TReturn:
+        res = self.invoke_command(command=command, **kwargs)
+        return res
+
+    def safe_invoke_command(self, command: TCommand, **kwargs) -> Tuple[bool, TReturn | None]:
+        """Calls the command if such a command exists, otherwise returns False."""
+        command_key, command_exists = self._command_exists(command)
+        if not command_exists:
+            return False, None
+        method = self._get_command_resolver_method_from_key(command_key)
+        res = self._invoke_command(method, command, **kwargs)
+        return True, res
+
+    def invoke_command(self, command: TCommand, **kwargs) -> TReturn:
+        method = self.get_resolver_method(command)
+        res = self._invoke_command(method, command, **kwargs)
+        return res
+
+    def get_resolver_method(self, command: TCommand) -> Callable:
+        command_key, exists = self._command_exists(command)
+        if not exists:
+            raise CommandResolverException("Could not find command", command)
+        method = self._get_command_resolver_method_from_key(command_key)
+        return method
+
+    def command_exists(self, command: TCommand) -> bool:
+        _, exists = self._command_exists(command)
+        return exists
+
     def _load_commands(self):
         target_class = type(self._invoker)
         pattern = re.compile(self._command_prefix)
@@ -48,35 +77,9 @@ class CommandHelper[TCommand, TReturn]:
         }
         logger.debug(f"Loaded {len(self._methods)} methods in {target_class} with matching {self._command_prefix}")
 
-    def __call__(self, command: TCommand, **kwargs: Any) -> Any:
-        res = self.invoke_command(command=command, **kwargs)
-        return res
-
-    def safe_invoke_command(self, command: TCommand, **kwargs) -> Tuple[bool, TReturn | None]:
-        """Calls the command if such a command exists, otherwise returns False."""
-        try:
-            method = self.get_command(command)
-        except CommandResolverException:
-            logger.warning(f'Command handler "{self._command_prefix}" does not exist for {command}')
-            return False, None
-        res = self._invoke_command(method, command, **kwargs)
-        return True, res
-
-    def invoke_command(self, command: TCommand, **kwargs) -> TReturn:
-        method = self.get_command(command)
-        res = self._invoke_command(method, command, **kwargs)
-        return res
-
-    def get_command(self, command: TCommand) -> Callable:
-        command_key, exists = self._command_exists(command)
-        if not exists:
-            raise CommandResolverException("Could not find command", command)
-        method = self._methods[command_key]
-        return method
-
-    def command_exists(self, command: TCommand) -> bool:
-        _, exists = self._command_exists(command)
-        return exists
+    def _get_command_resolver_method_from_key(self, command_key: str) -> Callable:
+        resolver_method = self._methods[command_key]
+        return resolver_method
 
     def _command_exists(self, command: TCommand) -> Tuple[str, bool]:
         if self._command_resolver is not None:
