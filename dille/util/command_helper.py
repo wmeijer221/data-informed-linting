@@ -16,7 +16,7 @@ class CommandResolverException(DilleException):
     """
 
 
-class CommandHelper[TCommand]:
+class CommandHelper[TCommand, TReturn]:
     """
     Implements support functionality for implementing a command pattern.
     Given a subject, it will look for all methods with a given prefix, allowing
@@ -52,7 +52,7 @@ class CommandHelper[TCommand]:
         res = self.invoke_command(command=command, **kwargs)
         return res
 
-    def safe_invoke_command(self, command: TCommand, **kwargs) -> Tuple[bool, Any]:
+    def safe_invoke_command(self, command: TCommand, **kwargs) -> Tuple[bool, TReturn | None]:
         """Calls the command if such a command exists, otherwise returns False."""
         try:
             method = self.get_command(command)
@@ -62,7 +62,7 @@ class CommandHelper[TCommand]:
         res = self._invoke_command(method, command, **kwargs)
         return True, res
 
-    def invoke_command(self, command: TCommand, **kwargs) -> Any:
+    def invoke_command(self, command: TCommand, **kwargs) -> TReturn:
         method = self.get_command(command)
         res = self._invoke_command(method, command, **kwargs)
         return res
@@ -86,7 +86,7 @@ class CommandHelper[TCommand]:
         exists = command_ in self._methods
         return command_, exists
 
-    def _invoke_command(self, invoker_method: Callable, command: TCommand, **kwargs) -> Any:
+    def _invoke_command(self, invoker_method: Callable, command: TCommand, **kwargs) -> TReturn:
         if self._pass_command_to_invoker:
             res = invoker_method(self._invoker, command, **kwargs)
         else:

@@ -20,7 +20,7 @@ logger = logging.getLogger(__name__)
 # of that name.
 
 
-class JSONFormatter(CommandHelper, BaseFormatter):
+class JSONFormatter(CommandHelper[PipelineNode, dict], BaseFormatter):
     KEY = "json"
 
     def __init__(self, **json_kwargs) -> None:

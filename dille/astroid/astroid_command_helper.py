@@ -6,7 +6,7 @@ from dille.exceptions.dille_exception import DilleException
 from dille.util.command_helper import CommandHelper, CommandResolverException
 
 
-class AstroidCommandHelper(CommandHelper[nodes.NodeNG]):
+class AstroidCommandHelper[TReturn](CommandHelper[nodes.NodeNG, TReturn]):
     """
     Allows you to implement a astroid method handler like the `visit_*`
     methods provided by Pylint, such that, depending on the astroid node
@@ -25,13 +25,13 @@ class AstroidCommandHelper(CommandHelper[nodes.NodeNG]):
         res = self.invoke_command(node, **kwargs)
         return res
 
-    def safe_invoke_command(self, node: nodes.NodeNG, **kwargs) -> Tuple[bool, Any]:
+    def safe_invoke_command(self, node: nodes.NodeNG, **kwargs) -> Tuple[bool, TReturn | None]:
         if not isinstance(node, nodes.NodeNG):
             raise DilleException(f"Object {node} is not an astroid object")
         res = super().safe_invoke_command(node, **kwargs)
         return res
 
-    def invoke_command(self, node: nodes.NodeNG, **kwargs) -> Any:
+    def invoke_command(self, node: nodes.NodeNG, **kwargs) -> TReturn:
         if not isinstance(node, nodes.NodeNG):
             raise DilleException(f"Object {node} is not an astroid object")
         res = super().invoke_command(node, **kwargs)
@@ -51,15 +51,15 @@ class AstroidCommandHelper(CommandHelper[nodes.NodeNG]):
         return method_key
 
 
-class AstroidVisitor(AstroidCommandHelper):
+class AstroidVisitor[TReturn](AstroidCommandHelper[TReturn]):
     def __init__(self):
         super().__init__(invoker=self, command_prefix='visit_')
 
-    def generic_visit(self, node: nodes.NodeNG):
+    def generic_visit(self, node: nodes.NodeNG) -> None:
         for child in node.get_children():
             self.visit(child)
 
-    def visit(self, node: nodes.NodeNG):
+    def visit(self, node: nodes.NodeNG) -> None:
         try:
             method = self.get_command(node)
             method(self._invoker, node)
