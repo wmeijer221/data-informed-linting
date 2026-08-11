@@ -29,7 +29,7 @@ class JSONFormatter(CommandHelper[PipelineNode, dict], BaseFormatter):
             self,
             invoker=self,
             command_prefix="_extract_from_",
-            command_resolver=self._transform_pipeline_node_to_command,
+            command_suffix_resolver=self._pipeline_node_to_suffix,
             pass_command_to_invoker=True,
         )
         self._counter = PylintIDCounter(id_type="C")
@@ -51,14 +51,13 @@ class JSONFormatter(CommandHelper[PipelineNode, dict], BaseFormatter):
         j_result = json.dumps(self._nodes, **self._json_kwargs)
         return j_result
 
-    def _transform_pipeline_node_to_command(self, command: PipelineNode) -> str:
+    def _pipeline_node_to_suffix(self, command: PipelineNode) -> str:
         """Helper method for the `CommandHelper` interface."""
         if isinstance(command, BrokenPipelineNode):
-            return f"{self._command_prefix}broken_node"
+            return "broken_node"
         node = command.ast_node
         clz = node.__class__.__name__.lower()
-        method_key = f"{self._command_prefix}{clz}"
-        return method_key
+        return clz
 
     def _extract_from_pipeline_node(self, node: PipelineNode) -> dict:
         ast_node = node.ast_node

@@ -17,7 +17,7 @@ class AstroidCommandHelper[TReturn](CommandHelper[nodes.NodeNG, TReturn]):
         super().__init__(
             invoker=invoker,
             command_prefix=command_prefix,
-            command_resolver=self._astroid_object_to_command,
+            command_suffix_resolver=self._astroid_node_to_suffix,
             pass_command_to_invoker=True
         )
 
@@ -43,7 +43,7 @@ class AstroidCommandHelper[TReturn](CommandHelper[nodes.NodeNG, TReturn]):
         res = super().get_resolver_method(node)
         return res
 
-    def _astroid_object_to_command(self, node: nodes.NodeNG):
+    def _astroid_node_to_suffix(self, node: nodes.NodeNG):
         if not isinstance(node, nodes.NodeNG):
             raise DilleException(f"Object {node} is not an astroid object")
         clz = node.__class__.__name__.lower()

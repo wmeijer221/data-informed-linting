@@ -29,12 +29,12 @@ class CommandHelper[TCommand, TReturn]:
         *,
         invoker: Optional[Any] = None,
         command_prefix: str = 'invoke_',
-        command_resolver: Callable[[TCommand], str] | None = None,
+        command_suffix_resolver: Callable[[TCommand], str] | None = None,
         pass_command_to_invoker: bool = False,
     ):
         self._invoker = invoker if invoker is not None else self
         self._command_prefix = command_prefix
-        self._command_resolver = command_resolver
+        self._command_suffix_resolver = command_suffix_resolver
         self._pass_command_to_invoker = pass_command_to_invoker
         self._load_commands()
 
@@ -47,14 +47,14 @@ class CommandHelper[TCommand, TReturn]:
         command_key, command_exists = self._command_exists(command)
         if not command_exists:
             return False, None
-        method = self._get_command_resolver_method_from_key(command_key)
-        res = self._invoke_command(method, command, **kwargs)
-        return True, res
+        invoker_method = self._get_command_resolver_method_from_key(command_key)
+        result = self._invoke_command(invoker_method, command, **kwargs)
+        return True, result
 
     def invoke_command(self, command: TCommand, **kwargs) -> TReturn:
-        method = self.get_resolver_method(command)
-        res = self._invoke_command(method, command, **kwargs)
-        return res
+        invoker_method = self.get_resolver_method(command)
+        result = self._invoke_command(invoker_method, command, **kwargs)
+        return result
 
     def get_resolver_method(self, command: TCommand) -> Callable:
         command_key, exists = self._command_exists(command)
@@ -82,15 +82,15 @@ class CommandHelper[TCommand, TReturn]:
         return resolver_method
 
     def _command_exists(self, command: TCommand) -> Tuple[str, bool]:
-        if self._command_resolver is not None:
-            command_ = self._resolve_key(command)
+        if self._command_suffix_resolver is not None:
+            command_suffix = self._resolve_to_suffix(command)
         else:
-            command_ = command
-        if not isinstance(command_, str):
+            command_suffix = command
+        if not isinstance(command_suffix, str):
             raise DilleException(f'Expected command to be string after resolution, but received', command)
-        key = f'{self._command_prefix}{command_}'
-        exists = key in self._methods
-        return key, exists
+        command_key = f'{self._command_prefix}{command_suffix}'
+        exists = command_key in self._methods
+        return command_key, exists
 
     def _invoke_command(self, invoker_method: Callable, command: TCommand, **kwargs) -> TReturn:
         if self._pass_command_to_invoker:
@@ -99,13 +99,13 @@ class CommandHelper[TCommand, TReturn]:
             res = invoker_method(self._invoker, **kwargs)
         return res
 
-    def _resolve_key(self, command: TCommand) -> str:
+    def _resolve_to_suffix(self, command: TCommand) -> str:
         """
         Resolves the key to a method name.
         """
-        assert self._command_resolver is not None
+        assert self._command_suffix_resolver is not None
         try:
-            resolved_key = self._command_resolver(command)
+            command_suffix = self._command_suffix_resolver(command)
         except Exception as ex:
-            raise CommandResolverException("Failed resolving command", command, ex)
-        return resolved_key
+            raise CommandResolverException("Failed resolving command suffix", command, ex)
+        return command_suffix

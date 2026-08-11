@@ -9,6 +9,7 @@ import astroid.nodes as nodes
 from dille.astroid.astroid_command_helper import AstroidCommandHelper
 from dille.astroid.call_name_resolver import CallNameResolver
 from dille.astroid.enriched_kwargs import EnrichedKwargs, extract_call_arguments_from_call
+from dille.astroid.kwargs import Kwargs, Kwarg
 from dille.astroid.node_timestamp import get_root_timestamp
 from dille.exceptions.dille_exception import DilleException
 from dille.tracing.data_tracer import DataTrace, DataTracer
@@ -231,8 +232,18 @@ class PipelineExtracter(AstroidCommandHelper):
         return pl
 
     def _extract_trace_for_subscript(self, node: nodes.Subscript) -> PipelineNode:
-        sub_pipeline = self.extract_for(node.value)
-        pl = PipelineNode(node, is_root_node=False, parents=[sub_pipeline], children=None)
+        sub_pipeline_of_name = self.extract_for(node.value)
+        kwargs = EnrichedKwargs(
+            kwargs=Kwargs({'slice': Kwarg(node.slice)}),
+            data_tracer=self._data_tracer
+        )
+        pl = PipelineCallNode(
+            ast_node=node,
+            is_root_node=False,
+            parents=[sub_pipeline_of_name],
+            children=None,
+            kwargs=kwargs
+        )
         return pl
 
     def _extract_trace_for_expr(self, node: nodes.Expr):

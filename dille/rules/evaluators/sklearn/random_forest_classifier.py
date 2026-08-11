@@ -160,10 +160,10 @@ class PipelineConsistencyEvaluator:
         self._evaluate_pipeline = CommandHelper(
             invoker=self,
             command_prefix=self._COMMAND_PREFIX,
-            command_resolver=self._get_command_key_suffix_from_pipeline_node
+            command_suffix_resolver=self._pipeline_node_to_suffix
         )
 
-    def _get_command_key_suffix_from_pipeline_node(self, node: PipelineNode) -> str:
+    def _pipeline_node_to_suffix(self, node: PipelineNode) -> str:
         # This is more or less copied from `AstroidCommandHelper._astroid_object_to_key`
         clz = node.ast_node.__class__.__name__.lower()
         return clz
