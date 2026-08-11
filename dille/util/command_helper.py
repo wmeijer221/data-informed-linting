@@ -68,10 +68,10 @@ class CommandHelper[TCommand, TReturn]:
         return res
 
     def get_command(self, command: TCommand) -> Callable:
-        command_, exists = self._command_exists(command)
+        command_key, exists = self._command_exists(command)
         if not exists:
             raise CommandResolverException("Could not find command", command)
-        method = self._methods[command_]
+        method = self._methods[command_key]
         return method
 
     def command_exists(self, command: TCommand) -> bool:
@@ -85,8 +85,9 @@ class CommandHelper[TCommand, TReturn]:
             command_ = command
         if not isinstance(command_, str):
             raise DilleException(f'Expected command to be string after resolution, but received', command)
-        exists = command_ in self._methods
-        return command_, exists
+        key = f'{self._command_prefix}{command_}'
+        exists = key in self._methods
+        return key, exists
 
     def _invoke_command(self, invoker_method: Callable, command: TCommand, **kwargs) -> TReturn:
         if self._pass_command_to_invoker:
