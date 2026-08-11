@@ -81,6 +81,8 @@ class CommandHelper[TCommand, TReturn]:
     def _command_exists(self, command: TCommand) -> Tuple[str, bool]:
         if self._command_resolver is not None:
             command_ = self._resolve_key(command)
+        else:
+            command_ = command
         if not isinstance(command_, str):
             raise DilleException(f'Expected command to be string after resolution, but received', command)
         exists = command_ in self._methods
