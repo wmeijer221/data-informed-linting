@@ -26,7 +26,7 @@ class CallTracer:
     def __init__(self, data_tracer: DataTracer):
         self._data_tracer = data_tracer
         self._call_trace = SafeDict[tuple, list](default_value=list)
-        self._add_trace_for = AstroidCommandHelper(self, command_prefix="_add_trace_for_")
+        self._add_trace_for = AstroidCommandHelper(invoker=self, command_prefix="_add_trace_for_")
         self._name_resolver = CallNameResolver(self._data_tracer)
 
     def _add_trace_for_call(self, call_node: nodes.Call):

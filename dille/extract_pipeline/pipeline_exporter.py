@@ -15,7 +15,7 @@ class PipelineExporter(AstroidVisitor):
     pipeline: Optional[dict] = None
 
     def __init__(self, checker: DatasetApiConflictChecker, export_format: str = "puml") -> None:
-        super().__init__(self, "visit_")
+        super().__init__()
         self._checker = checker
         self._extracter = PipelineExtracter(checker._data_tracer, use_cache=True, raise_on_exception=False)
         self._formatter = get_formatter_from_string(export_format)

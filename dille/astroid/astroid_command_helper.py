@@ -1,4 +1,4 @@
-from typing import Any, Tuple
+from typing import Any, Optional, Tuple
 
 import astroid.nodes as nodes
 
@@ -6,30 +6,35 @@ from dille.exceptions.dille_exception import DilleException
 from dille.util.command_helper import CommandHelper, CommandResolverException
 
 
-class AstroidCommandHelper(CommandHelper):
+class AstroidCommandHelper(CommandHelper[nodes.NodeNG]):
     """
     Allows you to implement a astroid method handler like the `visit_*`
     methods provided by Pylint, such that, depending on the astroid node
     that is passed as an argument, the called method changes.
     """
 
-    def __init__(self, subject, command_prefix):
-        super().__init__(subject, command_prefix, self._astroid_object_to_key, pass_key_to_command=True)
+    def __init__(self, *, invoker: Optional[Any] = None, command_prefix: str = 'visit_'):
+        super().__init__(
+            invoker=invoker,
+            command_prefix=command_prefix,
+            command_resolver=self._astroid_object_to_command,
+            pass_command_to_invoker=True
+        )
 
     def __call__(self, node: nodes.NodeNG, **kwargs: Any) -> Any:
-        res = self.call(node, **kwargs)
+        res = self.invoke_command(node, **kwargs)
         return res
 
-    def safe_call(self, node: nodes.NodeNG, **kwargs) -> Tuple[bool, Any]:
+    def safe_invoke_command(self, node: nodes.NodeNG, **kwargs) -> Tuple[bool, Any]:
         if not isinstance(node, nodes.NodeNG):
             raise DilleException(f"Object {node} is not an astroid object")
-        res = super().safe_call(node, **kwargs)
+        res = super().safe_invoke_command(node, **kwargs)
         return res
 
-    def call(self, node: nodes.NodeNG, **kwargs) -> Any:
+    def invoke_command(self, node: nodes.NodeNG, **kwargs) -> Any:
         if not isinstance(node, nodes.NodeNG):
             raise DilleException(f"Object {node} is not an astroid object")
-        res = super().call(node, **kwargs)
+        res = super().invoke_command(node, **kwargs)
         return res
 
     def get_command(self, node: nodes.NodeNG):
@@ -38,7 +43,7 @@ class AstroidCommandHelper(CommandHelper):
         res = super().get_command(node)
         return res
 
-    def _astroid_object_to_key(self, node: nodes.NodeNG):
+    def _astroid_object_to_command(self, node: nodes.NodeNG):
         if not isinstance(node, nodes.NodeNG):
             raise DilleException(f"Object {node} is not an astroid object")
         clz = node.__class__.__name__.lower()
@@ -47,6 +52,9 @@ class AstroidCommandHelper(CommandHelper):
 
 
 class AstroidVisitor(AstroidCommandHelper):
+    def __init__(self):
+        super().__init__(invoker=self, command_prefix='visit_')
+
     def generic_visit(self, node: nodes.NodeNG):
         for child in node.get_children():
             self.visit(child)
@@ -54,7 +62,7 @@ class AstroidVisitor(AstroidCommandHelper):
     def visit(self, node: nodes.NodeNG):
         try:
             method = self.get_command(node)
-            method(self._subject, node)
+            method(self._invoker, node)
         except CommandResolverException:
             # This is raised when the command does not exist,
             # which is fine if we don't want a specific visitor

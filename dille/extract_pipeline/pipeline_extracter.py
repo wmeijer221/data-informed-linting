@@ -110,7 +110,7 @@ class BrokenPipelineNode(PipelineNode):
 
 class PipelineExtracter(AstroidCommandHelper):
     def __init__(self, data_tracer: DataTracer, use_cache: bool = True, raise_on_exception: bool = True):
-        super().__init__(subject=self, command_prefix="_extract_trace_for_")
+        super().__init__(invoker=self, command_prefix="_extract_trace_for_")
         self._data_tracer = data_tracer
         self._use_cache = use_cache
         self._raise_on_exception = raise_on_exception
@@ -166,7 +166,7 @@ class PipelineExtracter(AstroidCommandHelper):
             if pipeline is not None:
                 return pipeline
         try:
-            pipeline = self.call(node)
+            pipeline = self.invoke_command(node)
         except Exception as ex:
             if self._raise_on_exception:
                 raise DilleException("Could not extract pipeline for node", node) from ex
@@ -193,7 +193,7 @@ class PipelineExtracter(AstroidCommandHelper):
         if source_node is None:
             raise ValueError("source_node is None with node", node)
         if self.command_exists(source_node):
-            parents = self.call(source_node)
+            parents = self.invoke_command(source_node)
         else:
             parents = self.extract_for(source_node)
         if isinstance(parents, PipelineNode):

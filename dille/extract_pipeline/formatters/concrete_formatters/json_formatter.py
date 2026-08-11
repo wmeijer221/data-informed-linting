@@ -26,10 +26,10 @@ class JSONFormatter(CommandHelper, BaseFormatter):
     def __init__(self, **json_kwargs) -> None:
         CommandHelper.__init__(
             self,
-            subject=self,
+            invoker=self,
             command_prefix="_extract_from_",
             command_resolver=self._transform_pipeline_node_to_command,
-            pass_key_to_command=True,
+            pass_command_to_invoker=True,
         )
         self._counter = PylintIDCounter(id_type="C")
         self._counter_broken = PylintIDCounter(id_type="E")
@@ -65,7 +65,7 @@ class JSONFormatter(CommandHelper, BaseFormatter):
             "end_lineno": ast_node.end_lineno,
             "is_root_node": node.is_root_node,
         }
-        is_success, enriched_extract = self.safe_call(node)
+        is_success, enriched_extract = self.safe_invoke_command(node)
         if is_success:
             # Enforces that all referenced broken nodes
             # are stored separately.

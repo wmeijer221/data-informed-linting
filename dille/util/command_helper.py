@@ -1,15 +1,13 @@
 import inspect
 import logging
 from collections.abc import Callable
-from typing import Any, Tuple, TypeVar
+from typing import Any, Optional, Tuple
 
 import regex as re
 
 from dille.exceptions.dille_exception import DilleException
 
 logger = logging.getLogger(__name__)
-
-T = TypeVar("T")
 
 
 class CommandResolverException(DilleException):
@@ -18,7 +16,7 @@ class CommandResolverException(DilleException):
     """
 
 
-class CommandHelper:
+class CommandHelper[TCommand]:
     """
     Implements support functionality for implementing a command pattern.
     Given a subject, it will look for all methods with a given prefix, allowing
@@ -28,75 +26,80 @@ class CommandHelper:
 
     def __init__(
         self,
-        subject: Any,
-        # TODO: Set default prefix to `visit_` to make it consistent with `ASTWalker` and `NodeVisitor`
-        command_prefix: str,
-        command_resolver: Callable[[Any], str] | None = None,
-        pass_key_to_command: bool = False,
+        *,
+        invoker: Optional[Any] = None,
+        command_prefix: str = 'invoke_',
+        command_resolver: Callable[[TCommand], str] | None = None,
+        pass_command_to_invoker: bool = False,
     ):
-        self._subject = subject
-        target_class = type(subject)
+        self._invoker = invoker if invoker is not None else self
         self._command_prefix = command_prefix
         self._command_resolver = command_resolver
-        self._pass_key_to_command = pass_key_to_command
-        pattern = re.compile(command_prefix)
+        self._pass_command_to_invoker = pass_command_to_invoker
+        self._load_commands()
+
+    def _load_commands(self):
+        target_class = type(self._invoker)
+        pattern = re.compile(self._command_prefix)
         self._methods = {
             name: method
             for name, method in inspect.getmembers(target_class, predicate=inspect.isfunction)
             if name in target_class.__dict__ and re.match(pattern, name)
         }
-        logger.info(f"Loaded {len(self._methods)} methods in {target_class} with matching {self._command_prefix}")
+        logger.debug(f"Loaded {len(self._methods)} methods in {target_class} with matching {self._command_prefix}")
 
-    def __call__(self, command: str | T, **kwargs: Any) -> Any:
-        res = self.call(command=command, **kwargs)
+    def __call__(self, command: TCommand, **kwargs: Any) -> Any:
+        res = self.invoke_command(command=command, **kwargs)
         return res
 
-    def safe_call(self, command: str | T, **kwargs) -> Tuple[bool, Any]:
+    def safe_invoke_command(self, command: TCommand, **kwargs) -> Tuple[bool, Any]:
         """Calls the command if such a command exists, otherwise returns False."""
         try:
             method = self.get_command(command)
         except CommandResolverException:
             logger.warning(f'Command handler "{self._command_prefix}" does not exist for {command}')
             return False, None
-        res = self._call_method(method, command, **kwargs)
+        res = self._invoke_command(method, command, **kwargs)
         return True, res
 
-    def call(self, command: str | Any, **kwargs) -> Any:
+    def invoke_command(self, command: TCommand, **kwargs) -> Any:
         method = self.get_command(command)
-        res = self._call_method(method, command, **kwargs)
+        res = self._invoke_command(method, command, **kwargs)
         return res
 
-    def get_command(self, command: str | Any) -> Callable:
-        command, exists = self._command_exists(command)
+    def get_command(self, command: TCommand) -> Callable:
+        command_, exists = self._command_exists(command)
         if not exists:
             raise CommandResolverException("Could not find command", command)
-        method = self._methods[command]
+        method = self._methods[command_]
         return method
 
-    def command_exists(self, command: str | Any) -> bool:
+    def command_exists(self, command: TCommand) -> bool:
         _, exists = self._command_exists(command)
         return exists
 
-    def _command_exists(self, command: str | T) -> Tuple[str | T, bool]:
+    def _command_exists(self, command: TCommand) -> Tuple[str, bool]:
         if self._command_resolver is not None:
-            command = self._resolve_key(command)
-        exists = command in self._methods
-        return command, exists
+            command_ = self._resolve_key(command)
+        if not isinstance(command_, str):
+            raise DilleException(f'Expected command to be string after resolution, but received', command)
+        exists = command_ in self._methods
+        return command_, exists
 
-    def _call_method(self, method: Callable, command, **kwargs):
-        if self._pass_key_to_command:
-            res = method(self._subject, command, **kwargs)
+    def _invoke_command(self, invoker_method: Callable, command: TCommand, **kwargs) -> Any:
+        if self._pass_command_to_invoker:
+            res = invoker_method(self._invoker, command, **kwargs)
         else:
-            res = method(self._subject, **kwargs)
+            res = invoker_method(self._invoker, **kwargs)
         return res
 
-    def _resolve_key(self, key: Any) -> str:
+    def _resolve_key(self, command: TCommand) -> str:
         """
         Resolves the key to a method name.
         """
         assert self._command_resolver is not None
         try:
-            key = self._command_resolver(key)
+            resolved_key = self._command_resolver(command)
         except Exception as ex:
-            raise CommandResolverException("Failed resolving command key", key, ex)
-        return key
+            raise CommandResolverException("Failed resolving command", command, ex)
+        return resolved_key

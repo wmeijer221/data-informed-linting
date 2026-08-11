@@ -65,8 +65,8 @@ class PropertyHelper:
         self._data_tracer = data_tracer
         self._call_tracer = call_tracer
         self._guarantee_calculator = guarantee_calculator
-        self._calculate_property_for = AstroidCommandHelper(self, command_prefix="_calculate_property_for_")
-        self._resolve_property_for = AstroidCommandHelper(self, command_prefix="_resolve_property_for_")
+        self._calculate_property_for = AstroidCommandHelper(invoker=self, command_prefix="_calculate_property_for_")
+        self._resolve_property_for = AstroidCommandHelper(invoker=self, command_prefix="_resolve_property_for_")
         self._config = config
 
     def get_properties(

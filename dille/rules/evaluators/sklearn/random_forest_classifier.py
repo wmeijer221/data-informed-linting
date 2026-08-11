@@ -158,7 +158,9 @@ class PipelineConsistencyEvaluator:
         self._work_queue: List[Tuple[PipelineNode, PipelineNode]] = list()
 
         self._evaluate_pipeline = CommandHelper(
-            self, self._COMMAND_PREFIX, command_resolver=self._get_command_key_from_pipeline_node
+            invoker=self,
+            command_prefix=self._COMMAND_PREFIX,
+            command_resolver=self._get_command_key_from_pipeline_node
         )
 
     def _get_command_key_from_pipeline_node(self, node: PipelineNode) -> str:
