@@ -1,21 +1,23 @@
-import inspect
-import logging
 from collections.abc import Mapping, Sequence
 from functools import cache
+import inspect
+import itertools
+import logging
+from typing import Tuple
 
 import astroid.nodes as nodes
 
-from dille.astroid.internal_to_public_alias_mapping import (
-    find_related_aliases,
-    is_public_alias,
-    map_to_public_alias,
-    try_map_to_public_alias,
-)
+from dille.base.dataset_api_conflict_checker import DatasetApiConflictCheckerConfig
+from dille.definitions.definition import Definition
+from dille.guarantees.loading import GuaranteeLoader
+from dille.rules.loading import RuleLoader
+from dille.util.json_directory_reader import JsonDirectoryReader, filter_underscored_files
+from dille.util.importing.aliases import Aliases
 from dille.astroid.node_timestamp import get_timestamp_from
 from dille.exceptions.dille_exception import DilleException
 from dille.exceptions.dille_not_implemented import DilleNotImplementedError
 from dille.tracing.data_tracer import DataTracer
-from dille.util.dynamic_imports import import_object
+from dille.util.importing.dynamic_imports import import_object
 
 logger = logging.getLogger(__name__)
 
@@ -42,6 +44,9 @@ class CallNameResolver:
         self._data_tracer = data_tracer
         self._imports: Mapping[str, Sequence[nodes.Import]] | None = None
         self.resolve = self._resolve_cached if use_cache else self._resolve
+        # We extract the supported packages from our rule set, and
+        # find the relevant aliases.
+        self._aliases = _load_dille_aliases()
 
     def resolve(self, call: nodes.Call) -> str:
         raise Exception("This method must be overwritten in `__init__`")
@@ -58,7 +63,7 @@ class CallNameResolver:
             )
         func = call.func
         name = self._get_import_name_of_name(func)
-        name = map_to_public_alias(name)
+        name = self._aliases.map_to_public_alias(name)
         return name
 
     def _get_import_name_of_name(self, named: nodes.Attribute | nodes.Name) -> str:
@@ -177,8 +182,8 @@ class CallNameResolver:
         name_parts = name.split(".")
         for i in range(len(name_parts), 0, -1):
             sub_module = ".".join(name_parts[:i])
-            success, alias = try_map_to_public_alias(sub_module)
-            if success or is_public_alias(sub_module):
+            success, alias = self._aliases.try_map_to_public_alias(sub_module)
+            if success or self._aliases.is_public_alias(sub_module):
                 name = ".".join((alias, *name_parts[i:]))
                 break
 
@@ -222,7 +227,7 @@ class CallNameResolver:
             # NOTE: Using `find_related_aliases` makes it impossible to resolve return types for anything library
             # that we don't support in Dille, however, we only use name inference to identify guarantees and rules
             # anyways, so we don't need anything more detailed/precise.
-            related_aliases = find_related_aliases(annotation)
+            related_aliases = self._aliases.find_related_aliases(annotation)
             return_types.update(related_aliases)
         return_types = list(return_types)
 
@@ -262,3 +267,24 @@ class CallNameResolver:
             # and assume the subscript return the type of the thing that was called.
             return_type = ".".join(return_type.split(".")[:-1])
         return return_type
+
+
+@cache
+def _load_dille_aliases() -> Aliases:
+    """Gets all module names that are supported by Dille."""
+    default_config = DatasetApiConflictCheckerConfig()
+    g_loader = GuaranteeLoader(
+        JsonDirectoryReader(root=default_config.guarantee_definition_path, is_nested=True, path_filter=filter_underscored_files)
+    )
+    guarantees = g_loader.load()
+    r_loader = RuleLoader(
+        JsonDirectoryReader(root=default_config.rule_definition_path, is_nested=True, path_filter=filter_underscored_files)
+    )
+    rules = r_loader.load()
+    definitions: Sequence[Definition] = list(itertools.chain(guarantees, rules))
+    modules = {definition.api.split(".")[0] for definition in definitions}
+    full_modules = {f"{definition.api}.{definition.endpoint}" for definition in definitions}
+    modules = list(modules)
+    full_modules = list(full_modules)
+    aliases = Aliases(modules, full_modules)
+    return aliases

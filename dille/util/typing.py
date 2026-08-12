@@ -3,4 +3,4 @@ def is_primitive(value: object) -> bool:
 
 
 def is_standard_object(value: object) -> bool:
-    return is_primitive or isinstance(value, (list, dict, tuple, set, frozenset))
+    return is_primitive(value) or isinstance(value, (list, dict, tuple, set, frozenset))

@@ -3,7 +3,7 @@ from typing import Mapping, Type
 
 from dille.exceptions.dille_not_implemented import DilleNotImplementedError
 from dille.extract_pipeline.formatters.base_formatter import BaseFormatter
-from dille.util.dynamic_imports import load_subclasses_from_folder
+from dille.util.importing.dynamic_imports import load_subclasses_from_folder
 
 _FORMATTERS: Mapping[str, Type[BaseFormatter]] = {
     ConcreteFormatter.KEY: ConcreteFormatter

@@ -4,7 +4,7 @@ from typing import Type
 
 from dille.base.config_loading import DatasetApiConflictCheckerConfig
 from dille.data_loading.base_pandas_loader import BasePandasReadCSVPropertyCalculator
-from dille.util.dynamic_imports import load_subclasses_from_folder
+from dille.util.importing.dynamic_imports import load_subclasses_from_folder
 
 _DATA_LOADERS: Mapping[str, Type[BasePandasReadCSVPropertyCalculator]] = {
     ConcretePandasLoaderType.KEY: ConcretePandasLoaderType

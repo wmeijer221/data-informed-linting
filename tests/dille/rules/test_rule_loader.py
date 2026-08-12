@@ -12,7 +12,7 @@ from dille.base.dataset_api_conflict_checker import DatasetApiConflictCheckerCon
 from dille.rules.evaluator import RuleEvaluationContext
 from dille.rules.loading import RuleLoader
 from dille.rules.rule import Rule
-from dille.util.dynamic_imports import import_object
+from dille.util.importing.dynamic_imports import import_object
 from dille.util.json_directory_reader import JsonDirectoryReader, filter_underscored_files
 
 

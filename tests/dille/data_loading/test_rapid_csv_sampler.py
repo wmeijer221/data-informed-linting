@@ -9,7 +9,7 @@ from dille.astroid.kwargs import extract_call_arguments
 from dille.base.dataset_api_conflict_checker_config import DatasetApiConflictCheckerConfig
 from dille.data_loading.loaders.rapid_csv import RapidCSVCalculator
 from dille.data_loading.loaders.sampling.rapid_csv_sampler import RapidCsvSampler
-from dille.util.dynamic_imports import import_object
+from dille.util.importing.dynamic_imports import import_object
 from tests.resources.resource_management import get_dataset_path, load_data_based_script_and_path
 
 

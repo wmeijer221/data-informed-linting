@@ -13,7 +13,7 @@ from dille.exceptions.dille_exception import DilleException
 from dille.guarantees.guarantee import Guarantee
 from dille.tracing.call_tracer import CallTracer
 from dille.tracing.data_tracer import DataTracer
-from dille.util.dynamic_imports import import_object
+from dille.util.importing.dynamic_imports import import_object
 
 if TYPE_CHECKING:
     # NOTE: Importing like this is necessary as we have a cyclic

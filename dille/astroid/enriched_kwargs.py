@@ -7,7 +7,7 @@ from dille.astroid.function_interface import get_function_interface
 from dille.astroid.kwargs import KwargMapping, Kwargs, extract_call_arguments
 from dille.exceptions.dille_not_implemented import DilleNotImplementedError
 from dille.tracing.data_tracer import DataTrace, DataTracer
-from dille.util.dynamic_imports import import_object
+from dille.util.importing.dynamic_imports import import_object
 
 logger = logging.getLogger(__name__)
 
