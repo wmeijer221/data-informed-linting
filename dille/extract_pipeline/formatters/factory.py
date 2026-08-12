@@ -19,3 +19,9 @@ def get_formatter_from_string(type_: str, **kwargs) -> BaseFormatter:
         formatter = FormatterType(**kwargs)
         return formatter
     raise DilleNotImplementedError(f"_BaseFormatter.from_string with {type_=}")
+
+
+def get_supported_formatting_types() -> list[str]:
+    supported = list(_FORMATTERS.keys())
+    supported.sort(reverse=True)
+    return supported
