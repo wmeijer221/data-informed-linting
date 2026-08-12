@@ -11,7 +11,7 @@ from dille.data_loading.loaders.precomputed.util import to_non_none_compound_key
 from dille.exceptions.dille_exception import DilleException
 from dille.guarantees.calculator import GuaranteeCalculationContext
 from dille.guarantees.calculators.shadow_properties.annotations import PropertyCalculator
-from dille.util.compound_dictionary import CompoundDictionary
+from dille.util.dicts.compound_dictionary import CompoundDictionary
 from dille.util.serialization.object_proxy import to_proxy_if_proxiable
 
 logger = logging.getLogger(__name__)

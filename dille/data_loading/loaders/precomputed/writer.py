@@ -8,7 +8,7 @@ from dille.astroid.enriched_kwargs import extract_call_arguments_from_call
 from dille.data_loading.loaders.precomputed.read_writer import get_read_writer
 from dille.data_loading.loaders.precomputed.util import to_non_none_compound_key
 from dille.tracing.data_tracer import DataTrace, DataTracer
-from dille.util.compound_dictionary import CompoundDictionary
+from dille.util.dicts.compound_dictionary import CompoundDictionary
 from dille.util.serialization.object_proxy import ObjectProxy
 
 logger = logging.getLogger(__name__)
