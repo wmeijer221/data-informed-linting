@@ -3,7 +3,6 @@ from functools import cache
 import inspect
 import itertools
 import logging
-from typing import Tuple
 
 import astroid.nodes as nodes
 
