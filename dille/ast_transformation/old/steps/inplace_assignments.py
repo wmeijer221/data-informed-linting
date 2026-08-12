@@ -29,11 +29,11 @@ class InplaceToExplicitAssignment(ast.NodeTransformer):
         return new_call
 
     @trace_new_nodes
-    def visit_Expr(self, node: ast.Expr) -> ast.AST:
+    def visit_Expr(self, node: ast.Expr) -> ast.stmt:
         if isinstance(node.value, ast.Call):
             new_value = self.visit_Call(node.value)
             if isinstance(new_value, ast.stmt):
-                return node.value
+                return new_value
             else:
                 node.value = new_value
         return node
