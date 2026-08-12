@@ -1,7 +1,7 @@
 import logging
-from pathlib import Path
 import os
 import shutil
+from pathlib import Path
 
 import astroid
 
@@ -32,7 +32,7 @@ def only_when_file_exists(func):
     """
     Wrapper that automatically skips a test when the SCRIPT_PATH does not exist.
     It deletes all files in the target folder if the file exists (i.e., deleting
-    stale files). 
+    stale files).
     """
 
     def wrapper(*args, **kwargs):

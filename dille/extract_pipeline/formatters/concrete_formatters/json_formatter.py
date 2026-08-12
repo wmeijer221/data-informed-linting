@@ -1,9 +1,9 @@
-from astroid import nodes
 import json
 import logging
 from typing import Any, Mapping, Sequence, Tuple
 
 import astroid.nodes as nodes
+from astroid import nodes
 
 from dille.exceptions.dille_exception import DilleException
 from dille.exceptions.dille_not_implemented import DilleNotImplementedError
@@ -75,7 +75,7 @@ class JSONFormatter(CommandHelper[PipelineNode, dict], BaseFormatter):
         is_success, enriched_extract = self.safe_invoke_command(node)
         if is_success:
             if enriched_extract is None:
-                raise DilleException('`enriched_extract` is None, is This should not happen.')
+                raise DilleException("`enriched_extract` is None, is This should not happen.")
             # Enforces that all referenced broken nodes
             # are stored separately.
             if "references" in enriched_extract:
@@ -125,7 +125,7 @@ class JSONFormatter(CommandHelper[PipelineNode, dict], BaseFormatter):
             enriched[_REFERENCES_KEY] = all_references
         # NOTE: This line is unrelated to keywords the whole keywords
         # extraction thing.
-        enriched['imported_name'] = node.imported_name
+        enriched["imported_name"] = node.imported_name
         return enriched
 
     def _extract_from_subscript(self, node: PipelineNode) -> dict:
@@ -169,7 +169,7 @@ class JSONFormatter(CommandHelper[PipelineNode, dict], BaseFormatter):
         if not all(isinstance(ele, nodes.Const) for ele in node.ast_node.elts):
             raise DilleNotImplementedError("List with non-constant elements is not supported.")
         elements = [ele.value for ele in node.ast_node.elts]  # type: ignore
-        enriched = {'elements': elements}
+        enriched = {"elements": elements}
         return enriched
 
     def _extract_from_broken_node(self, node: BrokenPipelineNode) -> dict:

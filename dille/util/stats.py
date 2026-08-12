@@ -6,6 +6,7 @@ from scipy import stats
 
 # TODO: Move this somewhere where it makes sense.
 
+
 def safe_is_nan(ele: Any) -> bool:
     try:
         isnan = numpy.isnan(ele)

@@ -1,21 +1,20 @@
+import itertools
 from graphlib import TopologicalSorter
 from pathlib import Path
 from typing import Mapping, Optional
-import itertools
 
 import astroid.nodes as nodes
 
-from dille.util.dicts.safe_dict import SafeDict
 from dille.astroid.astroid_command_helper import AstroidVisitor
 from dille.base.dataset_api_conflict_checker import DatasetApiConflictChecker
 from dille.exceptions.dille_exception import DilleException
 from dille.extract_pipeline.formatters.factory import get_formatter_from_string
-from dille.extract_pipeline.pipeline_extracter import PipelineExtracter, PipelineNode, PipelineCallNode
-
+from dille.extract_pipeline.pipeline_extracter import PipelineCallNode, PipelineExtracter, PipelineNode
+from dille.util.dicts.safe_dict import SafeDict
 
 _PIPELINE_METHODS = {"fit", "predict", "transform", "fit_predict", "fit_transform"}
 # TODO: Not sure if this should be done here or in the PipelineExtracter; did it here because we made assumptions about `fit` etc. already.
-_ORDERED_METHODS = {('fit', 'predict'), ('fit', 'transform'), ('fit_predict', 'predict'), ('fit_transform', 'transform')}
+_ORDERED_METHODS = {("fit", "predict"), ("fit", "transform"), ("fit_predict", "predict"), ("fit_transform", "transform")}
 
 
 class PipelineExporter(AstroidVisitor):
@@ -93,18 +92,21 @@ def _extract_natural_dependencies(pipeline: Mapping[str, PipelineNode]) -> dict[
 
 
 def _extract_ordinal_dependencies(pipeline: Mapping[str, PipelineNode]) -> dict[str, list[str]]:
-    pl = {key: (value, value.imported_name.split('.')[-1]) for key, value in pipeline.items()
-          if isinstance(value, PipelineCallNode) and value.imported_name is not None}
+    pl = {
+        key: (value, value.imported_name.split(".")[-1])
+        for key, value in pipeline.items()
+        if isinstance(value, PipelineCallNode) and value.imported_name is not None
+    }
     pl = {key: (value, method_name) for key, (value, method_name) in pl.items() if method_name in _PIPELINE_METHODS}
     possible_matches = [
-        (key_a, value_a, key_b, value_b) for (key_a, (value_a, method_name_a)), (key_b, (value_b, method_name_b))
-        in itertools.product(pl.items(), pl.items())
+        (key_a, value_a, key_b, value_b)
+        for (key_a, (value_a, method_name_a)), (key_b, (value_b, method_name_b)) in itertools.product(pl.items(), pl.items())
         if (method_name_a, method_name_b) in _ORDERED_METHODS
     ]
     dependencies = SafeDict(default_value=set)
     for key_a, value_a, key_b, value_b in possible_matches:
-        self_a = value_a.kwargs.get('self')
-        self_b = value_b.kwargs.get('self')
+        self_a = value_a.kwargs.get("self")
+        self_b = value_b.kwargs.get("self")
         assert isinstance(self_a, nodes.Name) and isinstance(self_b, nodes.Name)
         # NOTE: I'm making the assumption here that no variable is reused at any given point.
         if self_a.name == self_b.name:

@@ -7,6 +7,7 @@ import astor
 
 from dille.ast_transformation.old.steps.call_argument_extractor import CallArgumentExtractor
 from dille.ast_transformation.old.steps.chain_splitter import ChainSplitter
+from dille.ast_transformation.old.steps.expression_to_assignment import ExpressionToAssignment
 from dille.ast_transformation.old.steps.extract_self_defined_functions_and_classes import ExtractSelfDefinedFunctionsAndClasses
 from dille.ast_transformation.old.steps.identity_tracer import IdentityTracer
 from dille.ast_transformation.old.steps.import_expander import ImportExpander
@@ -15,7 +16,6 @@ from dille.ast_transformation.old.steps.remove_classes import ClassRemover
 from dille.ast_transformation.old.steps.self_defined_function_unfolder import SelfDefinedFunctionUnfolder
 from dille.ast_transformation.old.steps.trace_decorator import ROOT_KEY
 from dille.ast_transformation.old.steps.well_defined_loop_unroller import WellDefinedLoopUnroller
-from dille.ast_transformation.old.steps.expression_to_assignment import ExpressionToAssignment
 from dille.util.depricated import dille_deprecated
 
 # TODO: Replace this with the proper MLTransformer...

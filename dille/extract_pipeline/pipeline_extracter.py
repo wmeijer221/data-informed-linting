@@ -9,7 +9,7 @@ import astroid.nodes as nodes
 from dille.astroid.astroid_command_helper import AstroidCommandHelper
 from dille.astroid.call_name_resolver import CallNameResolver
 from dille.astroid.enriched_kwargs import EnrichedKwargs, extract_call_arguments_from_call
-from dille.astroid.kwargs import Kwargs, Kwarg
+from dille.astroid.kwargs import Kwarg, Kwargs
 from dille.astroid.node_timestamp import get_root_timestamp
 from dille.exceptions.dille_exception import DilleException
 from dille.tracing.data_tracer import DataTrace, DataTracer
@@ -109,6 +109,7 @@ class BrokenPipelineNode(PipelineNode):
     def __init__(self, reason: str) -> None:
         self.reason = reason
         super().__init__(ast_node=nodes.SYNTHETIC_ROOT, is_root_node=False, parents=list(), children=None)
+
 
 # TODO: Should we encode order here too? Such that fit comes before predict and such?
 
@@ -215,8 +216,8 @@ class PipelineExtracter(AstroidCommandHelper):
         try:
             kwargs: EnrichedKwargs = extract_call_arguments_from_call(node, self._data_tracer, set_defaults=False)
         except ImportError as ex:
-            logger.error('Could not extract enriched kwargs', ex)
-            return BrokenPipelineNode(reason='import error') 
+            logger.error("Could not extract enriched kwargs", ex)
+            return BrokenPipelineNode(reason="import error")
         parents: List[PipelineNode] = list()
         for keyword in kwargs.keywords():
             args = kwargs.get(keyword)
@@ -230,12 +231,7 @@ class PipelineExtracter(AstroidCommandHelper):
         # extract the enriched kwargs, we can get the name here too.
         imported_name = self._name_resolver.resolve(node)
         pl = PipelineCallNode(
-            ast_node=node,
-            is_root_node=False,
-            parents=parents,
-            children=None,
-            kwargs=kwargs,
-            imported_name=imported_name
+            ast_node=node, is_root_node=False, parents=parents, children=None, kwargs=kwargs, imported_name=imported_name
         )
         return pl
 
@@ -245,17 +241,8 @@ class PipelineExtracter(AstroidCommandHelper):
         if isinstance(node.slice, nodes.Name):
             sub_pipeline_of_slice = self.extract_for(node.slice)
             parents.append(sub_pipeline_of_slice)
-        kwargs = EnrichedKwargs(
-            kwargs=Kwargs({'slice': Kwarg(node.slice)}),
-            data_tracer=self._data_tracer
-        )
-        pl = PipelineCallNode(
-            ast_node=node,
-            is_root_node=False,
-            parents=parents,
-            children=None,
-            kwargs=kwargs
-        )
+        kwargs = EnrichedKwargs(kwargs=Kwargs({"slice": Kwarg(node.slice)}), data_tracer=self._data_tracer)
+        pl = PipelineCallNode(ast_node=node, is_root_node=False, parents=parents, children=None, kwargs=kwargs)
         return pl
 
     def _extract_trace_for_expr(self, node: nodes.Expr) -> PipelineNode:
@@ -264,14 +251,9 @@ class PipelineExtracter(AstroidCommandHelper):
 
     def _extract_trace_for_list(self, node: nodes.List) -> PipelineNode:
         if all(isinstance(ele, nodes.Const) for ele in node.elts):
-            pl = PipelineNode(
-                ast_node=node,
-                is_root_node=True,
-                parents=list(),
-                children=None
-            )
+            pl = PipelineNode(ast_node=node, is_root_node=True, parents=list(), children=None)
             return pl
-        return BrokenPipelineNode(reason='unsupported (non-constant List)')
+        return BrokenPipelineNode(reason="unsupported (non-constant List)")
 
 
 def _is_terminal_node(node: nodes.NodeNG) -> bool:

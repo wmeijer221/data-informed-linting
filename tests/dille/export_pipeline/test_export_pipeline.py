@@ -1,6 +1,6 @@
+import json
 import tempfile
 from pathlib import Path
-import json
 
 from dille.base.dataset_api_conflict_checker import DatasetApiConflictCheckerConfig
 from dille.extract_pipeline.pipeline_exporter import PipelineExporter
@@ -50,6 +50,6 @@ class TestPipelineExport(DilleCheckerTestCase):
 
         pipeline = json.loads(exported)
         assert len(pipeline) > 0
-        assert any(len(node['references']) > 0 if 'references' in node else False for node in pipeline.values())
+        assert any(len(node["references"]) > 0 if "references" in node else False for node in pipeline.values())
 
         # TODO: Add more proper tests here.

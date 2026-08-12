@@ -9,7 +9,7 @@ class BaseFormatter:
 
     def __init__(self) -> None:
         if len(self.KEY) == 0:
-            raise ValueError(f'KEY must be set to something.')
+            raise ValueError(f"KEY must be set to something.")
 
     def export(self, pipelines: Mapping[str, PipelineNode]) -> str:
         raise DilleNotImplementedError()

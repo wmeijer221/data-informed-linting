@@ -158,9 +158,7 @@ class PipelineConsistencyEvaluator:
         self._work_queue: List[Tuple[PipelineNode, PipelineNode]] = list()
 
         self._evaluate_pipeline = CommandHelper(
-            invoker=self,
-            command_prefix=self._COMMAND_PREFIX,
-            command_suffix_resolver=self._pipeline_node_to_suffix
+            invoker=self, command_prefix=self._COMMAND_PREFIX, command_suffix_resolver=self._pipeline_node_to_suffix
         )
 
     def _pipeline_node_to_suffix(self, node: PipelineNode) -> str:

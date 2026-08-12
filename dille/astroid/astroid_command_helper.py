@@ -13,12 +13,12 @@ class AstroidCommandHelper[TReturn](CommandHelper[nodes.NodeNG, TReturn]):
     that is passed as an argument, the called method changes.
     """
 
-    def __init__(self, *, invoker: Optional[Any] = None, command_prefix: str = 'visit_'):
+    def __init__(self, *, invoker: Optional[Any] = None, command_prefix: str = "visit_"):
         super().__init__(
             invoker=invoker,
             command_prefix=command_prefix,
             command_suffix_resolver=self._astroid_node_to_suffix,
-            pass_command_to_invoker=True
+            pass_command_to_invoker=True,
         )
 
     def __call__(self, node: nodes.NodeNG, **kwargs: Any) -> Any:
@@ -52,7 +52,7 @@ class AstroidCommandHelper[TReturn](CommandHelper[nodes.NodeNG, TReturn]):
 
 class AstroidVisitor[TReturn](AstroidCommandHelper[TReturn]):
     def __init__(self):
-        super().__init__(invoker=self, command_prefix='visit_')
+        super().__init__(invoker=self, command_prefix="visit_")
 
     def generic_visit(self, node: nodes.NodeNG) -> None:
         for child in node.get_children():

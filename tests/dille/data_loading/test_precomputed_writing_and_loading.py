@@ -4,8 +4,8 @@ from typing import Tuple
 
 import astroid
 import astroid.nodes as nodes
-from pylint.testutils.output_line import MessageTest
 import pytest
+from pylint.testutils.output_line import MessageTest
 
 from dille.base.dataset_api_conflict_checker_config import DatasetApiConflictCheckerConfig
 from dille.util.json_directory_reader import DirectoryReader

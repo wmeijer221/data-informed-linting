@@ -28,7 +28,7 @@ class CommandHelper[TCommand, TReturn]:
         self,
         *,
         invoker: Optional[Any] = None,
-        command_prefix: str = 'invoke_',
+        command_prefix: str = "invoke_",
         command_suffix_resolver: Callable[[TCommand], str] | None = None,
         pass_command_to_invoker: bool = False,
     ):
@@ -87,8 +87,8 @@ class CommandHelper[TCommand, TReturn]:
         else:
             command_suffix = command
         if not isinstance(command_suffix, str):
-            raise DilleException(f'Expected command to be string after resolution, but received', command)
-        command_key = f'{self._command_prefix}{command_suffix}'
+            raise DilleException(f"Expected command to be string after resolution, but received", command)
+        command_key = f"{self._command_prefix}{command_suffix}"
         exists = command_key in self._methods
         return command_key, exists
 

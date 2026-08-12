@@ -5,10 +5,10 @@ which is used internally and cannot be used externally, meaning it should
 be transformed to its public counterpart `pandas.DataFrame`.
 """
 
-from collections.abc import Mapping, Sequence
-from functools import cache
 import importlib
 import logging
+from collections.abc import Mapping, Sequence
+from functools import cache
 from types import ModuleType
 from typing import Tuple
 
@@ -142,6 +142,6 @@ def _load_alias_mapping(package_names: Sequence[str], inclusion_list: Sequence[s
         aliases = {key: value for key, value in aliases.items() if key in inclusion_list or value in more_full_names}
         package_aliases[package] = aliases
     total_aliases = sum(len(ali) for ali in package_aliases.values())
-    aliases_per_package = ", ".join(f'{name} ({len(value)})' for name, value in package_aliases.items())
-    logger.info(f'Loaded {total_aliases} aliases for {len(package_names)} packages: {aliases_per_package}.')
+    aliases_per_package = ", ".join(f"{name} ({len(value)})" for name, value in package_aliases.items())
+    logger.info(f"Loaded {total_aliases} aliases for {len(package_names)} packages: {aliases_per_package}.")
     return package_aliases
