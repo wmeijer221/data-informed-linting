@@ -75,3 +75,13 @@ def build_subscript(parent: nodes.NodeNG, ctx: Context) -> nodes.Subscript:
 def build_pass(parent: nodes.NodeNG) -> nodes.Pass:
     node = nodes.Pass(parent=parent, lineno=None, col_offset=None, end_lineno=None, end_col_offset=None)
     return node
+
+
+def build_call(parent: nodes.NodeNG) -> nodes.Call:
+    node = nodes.Call(parent=parent, lineno=None, col_offset=None, end_lineno=None, end_col_offset=None)
+    return node
+
+
+def build_list(parent: nodes.NodeNG) -> nodes.List:
+    node = nodes.List(parent=parent)
+    return node
