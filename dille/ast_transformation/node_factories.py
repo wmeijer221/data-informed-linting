@@ -1,4 +1,4 @@
-from typing import Any, List, Tuple
+from typing import Any, List, Tuple, Optional, Literal
 
 import astroid.nodes as nodes
 from astroid.const import Context
@@ -14,8 +14,8 @@ def build_dict(parent: nodes.NodeNG) -> nodes.Dict:
     return node
 
 
-def build_const(parent: nodes.NodeNG, value: Any) -> nodes.Const:
-    node = nodes.Const(value, parent=parent)
+def build_const(parent: nodes.NodeNG, value: Any, kind: Optional[Literal['u']] = None) -> nodes.Const:
+    node = nodes.Const(value=value, parent=parent, kind=kind)
     return node
 
 
@@ -25,13 +25,14 @@ def build_empty_node(parent: nodes.NodeNG) -> nodes.EmptyNode:
 
 
 def build_name(parent: nodes.NodeNG, value: str) -> nodes.Name:
-    node = nodes.Name(value, parent=parent, lineno=None, col_offset=None, end_lineno=None, end_col_offset=None)  # type: ignore
+    node = nodes.Name(value=value, parent=parent, lineno=None, col_offset=None,
+                      end_lineno=None, end_col_offset=None)  # type: ignore
     return node
 
 
 def build_assign_name(parent: nodes.NodeNG, value: str) -> nodes.AssignName:
     node = nodes.AssignName(
-        value, parent=parent, lineno=None, col_offset=None, end_lineno=None, end_col_offset=None  # type: ignore
+        value=value, parent=parent, lineno=None, col_offset=None, end_lineno=None, end_col_offset=None  # type: ignore
     )
     return node
 
@@ -65,7 +66,7 @@ def build_assign_attr(parent: nodes.NodeNG, attrname: str) -> nodes.AssignAttr:
     return node
 
 
-def build_subscript(parent: nodes.NodeNG, ctx: Context) -> nodes.Subscript:
+def build_subscript(parent: nodes.NodeNG, ctx: Optional[Context] = None) -> nodes.Subscript:
     node = nodes.Subscript(
         ctx=ctx, parent=parent, lineno=None, col_offset=None, end_lineno=None, end_col_offset=None  # type: ignore
     )
