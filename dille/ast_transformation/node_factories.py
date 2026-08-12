@@ -1,4 +1,4 @@
-from typing import Any, List, Tuple, Optional, Literal
+from typing import Any, List, Tuple, Optional
 
 import astroid.nodes as nodes
 from astroid.const import Context
@@ -14,7 +14,8 @@ def build_dict(parent: nodes.NodeNG) -> nodes.Dict:
     return node
 
 
-def build_const(parent: nodes.NodeNG, value: Any, kind: Optional[Literal['u']] = None) -> nodes.Const:
+def build_const(parent: nodes.NodeNG, value: Any) -> nodes.Const:
+    kind = 'u' if isinstance(value, str) else None
     node = nodes.Const(value=value, parent=parent, kind=kind)
     return node
 
