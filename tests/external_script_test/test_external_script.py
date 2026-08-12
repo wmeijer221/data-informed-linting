@@ -3,6 +3,8 @@ from pathlib import Path
 import os
 import shutil
 
+import astroid
+
 from dille.api import analyze, extract
 from dille.ast_transformation.old.transform import preprocess_pycode
 
@@ -72,4 +74,7 @@ class TestExternalScript:
         output_file = SCRIPT_PATH.with_name(f"transformed_{SCRIPT_PATH.name}").with_suffix(".py")
         with open(output_file, "w+") as output_file:
             output_file.write(transformed)
+
+        # Parses the transformed file to an astroid AST, as this will crash when there's a syntax error.
+        tree = astroid.parse(transformed, module_name="", path=str(output_file), apply_transforms=False)
         pass

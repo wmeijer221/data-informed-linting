@@ -27,3 +27,13 @@ class InplaceToExplicitAssignment(ast.NodeTransformer):
         new_function.keywords = [kw for kw in new_function.keywords if kw.arg != INPLACE_KEY]
         new_call = ast.Assign(targets=[new_target], value=new_function)
         return new_call
+
+    @trace_new_nodes
+    def visit_Expr(self, node: ast.Expr) -> ast.AST:
+        if isinstance(node.value, ast.Call):
+            new_value = self.visit_Call(node.value)
+            if isinstance(new_value, ast.stmt):
+                return node.value
+            else:
+                node.value = new_value
+        return node

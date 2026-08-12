@@ -12,7 +12,6 @@ from dille.astroid.enriched_kwargs import EnrichedKwargs, extract_call_arguments
 from dille.astroid.kwargs import Kwargs, Kwarg
 from dille.astroid.node_timestamp import get_root_timestamp
 from dille.exceptions.dille_exception import DilleException
-from dille.exceptions.dille_not_implemented import DilleNotImplementedError
 from dille.tracing.data_tracer import DataTrace, DataTracer
 
 logger = logging.getLogger(__name__)

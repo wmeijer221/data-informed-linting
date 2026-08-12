@@ -27,7 +27,7 @@ class ShadowPropertyException(DilleException):
 
 def calculate_properties_with_shadow(context: GuaranteeCalculationContext) -> Any:
     # NOTE: DON'T RENAME THIS METHOD. WE USE IT IN GUARANTEES; SPECIFIED AS A STRING...
-    logger.info(f'Attempting to calculate property "{context.property_name}" with shadow')
+    logger.debug(f'Attempting to calculate property "{context.property_name}" with shadow')
     # Grab the property from the stored file.
     calculators = _load_property_calculators()
     prop_calculator = _get_property_calculator(context)
@@ -39,7 +39,7 @@ def calculate_properties_with_shadow(context: GuaranteeCalculationContext) -> An
     except Exception as ex:
         raise ShadowPropertyException("Property calculation raised an exception", context, ex)
     prop = _wrap_up_object(raw_prop)
-    logger.info(f'Successfully calculated property "{context.property_name}" with shadow')
+    logger.debug(f'Successfully calculated property "{context.property_name}" with shadow')
     return prop
 
 

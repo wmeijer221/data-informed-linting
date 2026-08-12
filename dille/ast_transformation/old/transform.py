@@ -88,8 +88,6 @@ def preprocess_pycode(pycode: str, directory: Path, get_trace: bool = False) -> 
         SelfDefinedFunctionUnfolder(),
         # Removes all inplace assignments.
         InplaceToExplicitAssignment(),
-        # Removes all expressions
-        ExpressionToAssignment(),
         # Unrolls well-defined loops (the ones we know the length / content of).
         WellDefinedLoopUnroller(),
         # Extracts all arguments from calls to resolve nesting.
@@ -103,6 +101,8 @@ def preprocess_pycode(pycode: str, directory: Path, get_trace: bool = False) -> 
         CallArgumentExtractor(qae1.counter),
         # Remove self-defined classes
         ClassRemover(),
+        # Removes all expressions
+        ExpressionToAssignment(),
     ]
 
     pycode, serialized_trace = _preprocess_pycode(pycode, directory, transformers)
