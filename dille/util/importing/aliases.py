@@ -135,12 +135,13 @@ def _load_alias_mapping(package_names: Sequence[str], inclusion_list: Sequence[s
             continue
         sub_name = ".".join(parts[:-1])
         more_full_names.add(sub_name)
-    logger.info(f"Loaded {len(package_names)} packages: {package_names}")
     package_aliases = dict()
     for package in package_names:
         aliases = _extract_public_aliases(package)
         # Tosses everything we don't use.
         aliases = {key: value for key, value in aliases.items() if key in inclusion_list or value in more_full_names}
         package_aliases[package] = aliases
-        logger.info(f"Loaded {len(aliases)} aliases for {package}")
+    total_aliases = sum(len(ali) for ali in package_aliases.values())
+    aliases_per_package = ", ".join(f'{name} ({len(value)})' for name, value in package_aliases.items())
+    logger.info(f'Loaded {total_aliases} aliases for {len(package_names)} packages: {aliases_per_package}.')
     return package_aliases
