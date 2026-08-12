@@ -25,14 +25,14 @@ def build_empty_node(parent: nodes.NodeNG) -> nodes.EmptyNode:
 
 
 def build_name(parent: nodes.NodeNG, value: str) -> nodes.Name:
-    node = nodes.Name(value=value, parent=parent, lineno=None, col_offset=None,
+    node = nodes.Name(name=value, parent=parent, lineno=None, col_offset=None,
                       end_lineno=None, end_col_offset=None)  # type: ignore
     return node
 
 
 def build_assign_name(parent: nodes.NodeNG, value: str) -> nodes.AssignName:
     node = nodes.AssignName(
-        value=value, parent=parent, lineno=None, col_offset=None, end_lineno=None, end_col_offset=None  # type: ignore
+        name=value, parent=parent, lineno=None, col_offset=None, end_lineno=None, end_col_offset=None  # type: ignore
     )
     return node
 
