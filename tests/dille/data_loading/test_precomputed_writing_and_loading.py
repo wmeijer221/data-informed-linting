@@ -5,6 +5,7 @@ from typing import Tuple
 import astroid
 import astroid.nodes as nodes
 from pylint.testutils.output_line import MessageTest
+import pytest
 
 from dille.base.dataset_api_conflict_checker_config import DatasetApiConflictCheckerConfig
 from dille.util.json_directory_reader import DirectoryReader
@@ -101,11 +102,13 @@ class TestPrecomputedWritingAndLoading(DilleCheckerTestCase):
                 self._collected_args.add((file_path, script, datasets))
         assert len(self._collected_args) > 0, "Did not collect any test cases"
 
+    @pytest.mark.order("last")
     def test_equivalent_flags_real_data_and_global_precomputed(self):
         """Message should be added if there is a chain indexing on pandas dataframe."""
         for _, script, datasets in self._collected_args:
             self._evaluate_results_of_one_experiment(script, list(datasets), SAMPLED_GLOBAL_CONFIG, PRECOMP_GLOBAL_CONFIG)
 
+    @pytest.mark.order("last")
     def test_equivalent_flags_real_data_and_local_precomputed(self):
         """Message should be added if there is a chain indexing on pandas dataframe."""
         for _, script, datasets in self._collected_args:
