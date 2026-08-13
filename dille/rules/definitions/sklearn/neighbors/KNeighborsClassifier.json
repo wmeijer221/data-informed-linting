@@ -177,19 +177,6 @@
                             },
                             "evaluator_function": "dille.rules.evaluators.basics.data_is_categorical",
                             "description": "Distance metrics [hamming, jaccard] requires categorical data. Mismatches cause computation errors."
-                        },
-                        {
-                            "importance": "Critical",
-                            "rule_name": "Sparse Data Compatibility",
-                            "without_constructor_parameter": {
-                                "metric": [
-                                    "euclidean",
-                                    "manhattan",
-                                    "cosine"
-                                ]
-                            },
-                            "evaluator_function": "dille.rules.evaluators.basics.no_sparse_data",
-                            "description": "Sparse input requires compatible metrics: 'manhattan', 'cosine', or 'euclidean' with scikit-learn >=1.3. Other metrics may convert to dense."
                         }
                     ]
                 },

@@ -1,15 +1,14 @@
-from pylint.testutils import CheckerTestCase
-
 from dille.astroid.call_name_resolver import CallNameResolver
 from dille.base.dataset_api_conflict_checker import DatasetApiConflictChecker
 from tests.resources.resource_management import load_data_based_script_as_ast
 from tests.util.ast_node_finder import find_node, string_match
+from tests.util.checker_test_case_with_args import DilleCheckerTestCase
 
 
-class TestSklearnLogisticRegression(CheckerTestCase):
+class TestSklearnLogisticRegression(DilleCheckerTestCase):
     """Class which test ChainIndexingPandasChecker."""
 
-    CHECKER_CLASS = DatasetApiConflictChecker
+    RUN_SAFE = False
 
     def test_resolve_from_import(self):
         ast = load_data_based_script_as_ast("simple_logit", ["spearman_correlated_data"])

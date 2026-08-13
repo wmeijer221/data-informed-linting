@@ -1,6 +1,6 @@
 import astroid.nodes as nodes
 
-from dille.astroid.enriched_kwargs import extract_call_arguments_from_call
+from dille.astroid.enriched_kwargs import build_enriched_kwargs_from_call
 from dille.rules.evaluator import RuleEvaluationContext
 from dille.util.stats import aggregate_t_test
 
@@ -11,7 +11,7 @@ def mean_and_variance_are_similar(context: RuleEvaluationContext) -> bool:
 
     other = context.rule.get_variable("other")
     other_call = context.call_tracer.get_last_call_of_type(context.call_node, other)
-    other_kwargs = extract_call_arguments_from_call(other_call, context.data_tracer)
+    other_kwargs = build_enriched_kwargs_from_call(other_call, context.data_tracer)
     other_data = context.rule.get_variable("other_target")
     other_source = other_kwargs.get(other_data)
 

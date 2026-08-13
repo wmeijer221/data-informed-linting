@@ -3,7 +3,6 @@ import os
 from pathlib import Path
 from typing import Any
 
-from dille.astroid.kwargs import Kwargs
 from dille.base.config_loading import DatasetApiConflictCheckerConfig
 from dille.data_loading.base_pandas_loader import BasePandasReadCSVPropertyCalculator
 from dille.data_loading.loaders.precomputed.read_writer import get_read_writer
@@ -32,7 +31,7 @@ class PrecomputedCalculator(BasePandasReadCSVPropertyCalculator):
         if "{file_name}" not in self._config.local_precomputed_properties_file_name_format:
             raise KeyError("precomputed_properties_file_format must contain '{file_name}'")
 
-    def load_dataframe(self, context: GuaranteeCalculationContext, kwargs: Kwargs | None = None):
+    def load_dataframe(self, context: GuaranteeCalculationContext):
         self._try_load_from_global()
         if self._loaded_props is None:
             self._loaded_props = dict()
@@ -41,7 +40,7 @@ class PrecomputedCalculator(BasePandasReadCSVPropertyCalculator):
     def calculate(self, calculator: PropertyCalculator, context: GuaranteeCalculationContext) -> Any:
         if self._loaded_props is None:
             raise DilleException("`load_dataframe` must be called successfully before you call `calculate`")
-        filepath = context.kwargs.get_const(key="filepath_or_buffer")
+        filepath = context.kwargs.get_const(keyword="filepath_or_buffer")
         if not isinstance(filepath, str):
             raise DilleException(f"Cannot load data when filepath_or_buffer is not string: {filepath}")
         comp_key = (
@@ -55,8 +54,8 @@ class PrecomputedCalculator(BasePandasReadCSVPropertyCalculator):
         props = self._loaded_props[filepath]
         try:
             prop = props[comp_key]
-        except KeyError:
-            raise DilleException(f"Could not find precomputed properties for {filepath} {comp_key}")
+        except KeyError as ex:
+            raise DilleException(f"Could not find precomputed properties for {filepath} {comp_key}") from ex
         proxied_prop = to_proxy_if_proxiable(prop)
         return proxied_prop
 
@@ -74,7 +73,7 @@ class PrecomputedCalculator(BasePandasReadCSVPropertyCalculator):
     def _try_load_from_local(self, context: GuaranteeCalculationContext):
         if self._loaded_props is None:
             raise DilleException("This should not happen.")
-        filepath = context.kwargs.get_const(key="filepath_or_buffer")
+        filepath = context.kwargs.get_const(keyword="filepath_or_buffer")
         if filepath is None:
             raise DilleException("Could not load properties when `filepath_or_buffer` is None")
         if filepath not in self._loaded_props:

@@ -3,6 +3,7 @@ import astroid.nodes as nodes
 from pylint.testutils import CheckerTestCase
 from pylint.testutils.unittest_linter import UnittestLinter
 
+import dille.exceptions.safe as safe
 from dille.base.dataset_api_conflict_checker import DatasetApiConflictChecker
 from dille.base.dataset_api_conflict_checker_config import DatasetApiConflictCheckerConfig
 
@@ -23,7 +24,10 @@ class DilleCheckerTestCase(CheckerTestCase):
         "config": DatasetApiConflictCheckerConfig(load_depricated_guarantees=True, load_depricated_rules=True)
     }
 
+    RUN_SAFE = True
+
     def setup_method(self):
+        safe.set_global_run_safe(run_safe=self.RUN_SAFE)
         # This is mostly copied from `pylint.testutils.CheckerTestCase.setup_method`
         self.linter = UnittestLinter()
         self.checker: DatasetApiConflictChecker = self.CHECKER_CLASS(self.linter, *self.CHECKER_ARGS, **self.CHECKER_KWARGS)

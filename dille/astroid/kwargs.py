@@ -1,4 +1,4 @@
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -17,54 +17,45 @@ class Kwarg:
     is_default: bool = False
 
 
-KwargMapping = Mapping[str, Kwarg | Sequence[Kwarg]]
-
-
 class Kwargs:
     """
     Data class that stores keyword arguments.
     """
 
-    def __init__(self, kwargs: KwargMapping):
-        self._kwargs = kwargs
+    def __init__(self, kwargs: dict[str, Kwarg]):
+        self._kwargs: dict[str, Kwarg] = kwargs
         if any(not isinstance(key, str) for key in kwargs.keys()):
             raise DilleException("Allkwargs must be string indexed")
 
-    def _get_kwarg_as_value(self, key: str) -> Kwarg:
-        kwarg = self._kwargs.get(key)
-        if isinstance(kwarg, Sequence):
-            kwarg = [ele.value for ele in kwarg]
-        else:
-            kwarg = kwarg.value
-        return kwarg
+    def get(self, keyword: str) -> Any:
+        """
+        Returns the argument associated with the specified keyword.
+        Raises an exception if the requested keyword is not an
+        `astroid.nodes.NodeNG` object.
+        """
+        argument = self._get_value(keyword)
+        if not _is_astroid_kwarg_entry(argument):
+            raise DilleException(f"Requested argument '{keyword}' is not an astroid object; received:", argument)
+        return argument
 
-    def get(self, key: str) -> nodes.NodeNG | Sequence[nodes.NodeNG]:
-        # TODO: consider implementing a helper method that returns either NodeNG or a Sequence
-        # This would make downstream typing easier.
-        if not isinstance(key, str):
-            raise DilleException("Passed key must be a string")
-        kwarg = self._get_kwarg_as_value(key)
-        if not is_astroid_kwarg_entry(kwarg):
-            raise DilleException("Returned value is not an astroid object.")
-        return kwarg  # type: ignore
+    def _get_value(self, keyword: str) -> Any:
+        if not self.has(keyword):
+            raise DilleException(f"Requested keyword '{keyword}' does not exist in `Kwargs` object.")
+        argument = self._kwargs[keyword]
+        return argument.value
 
-    def get_const(self, key: str) -> Any:
-        if not isinstance(key, str):
-            raise DilleException("Passed key must be a string")
-        kwarg = self._get_kwarg_as_value(key)
-        if kwarg is None:
-            return kwarg
-        elif isinstance(kwarg, nodes.Const):
-            return kwarg.value
-        elif is_astroid_kwarg_entry(kwarg):
-            # NOTE: ConstantHelper.get_const is dependent on this specific exception.
-            raise DilleNotImplementedError("Resolving astroid objects is not implemented", kwarg)
+    def get_const(self, keyword: str) -> Any:
+        argument = self._get_value(keyword)
+        if isinstance(argument, nodes.Const):
+            return argument.value
+        elif _is_astroid_kwarg_entry(argument):
+            raise DilleNotImplementedError(
+                f"Getting constant for keyword `{keyword}` yielded an unexpected astroid object:", argument
+            )
         else:
-            return kwarg
+            return argument
 
     def has(self, key: str):
-        if not isinstance(key, str):
-            raise DilleException("Passed key must be a string")
         has_key = key in self._kwargs
         return has_key
 
@@ -76,24 +67,27 @@ class Kwargs:
         return list(self._kwargs.keys())
 
 
-def is_astroid_kwarg_entry(val):
+def _is_astroid_kwarg_entry(val):
     _is_astroid_kwarg_entry = isinstance(val, nodes.NodeNG) or (
         isinstance(val, Sequence) and all(isinstance(ele, nodes.NodeNG) for ele in val)
     )
     return _is_astroid_kwarg_entry
 
 
-# TODO: wrap this in a builder class and separate the different stages into separate methods.
-def extract_call_arguments(call_node: nodes.Call, interface: FunctionInterface, set_defaults: bool) -> Kwargs:  # noqa: C901
+def build_kwargs_from_call(call_node: nodes.Call, interface: FunctionInterface, set_defaults: bool) -> Kwargs:
+    """Factory method to build a Kwargs object."""
     result = dict()
 
     # Handle positional arguments
+    vararg_values = list()
     for i, arg_node in enumerate(call_node.args):
         if i < len(interface.args):
             result[interface.args[i]] = Kwarg(arg_node)
         elif interface.varargs:
             # Could be part of *args
-            result.setdefault(interface.varargs, []).append(Kwarg(arg_node))
+            vararg_values.append(arg_node)
+    if interface.varargs is not None:
+        result.setdefault(interface.varargs, Kwarg(value=vararg_values, is_default=len(vararg_values) == 0))
 
     # Handle keyword arguments
     for keyword in call_node.keywords:

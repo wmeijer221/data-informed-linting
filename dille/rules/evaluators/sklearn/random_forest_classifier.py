@@ -5,10 +5,11 @@ from typing import List, Mapping, Tuple
 import astroid.nodes as nodes
 import numpy as np
 
-from dille.astroid.enriched_kwargs import EnrichedKwargs, extract_call_arguments_from_call
+from dille.astroid.enriched_kwargs import EnrichedKwargs, build_enriched_kwargs_from_call
+from dille.astroid.node_to_string import get_semantic_node_id
 from dille.exceptions.dille_exception import DilleException
 from dille.exceptions.dille_not_implemented import DilleNotImplementedError
-from dille.extract_pipeline.pipeline_extracter import PipelineCallNode, PipelineExtracter, PipelineNode, get_semantic_node_id
+from dille.extract_pipeline.pipeline_extracter import PipelineCallNode, PipelineExtracter, PipelineNode
 from dille.rules.evaluator import RuleEvaluationContext
 from dille.util.command_helper import CommandHelper
 
@@ -141,14 +142,15 @@ def low_feature_correlation(context: RuleEvaluationContext) -> bool:
     # return low_enough_vif
 
 
-class PipelineConsistencyEvaluator:
+class PipelineConsistencyEvaluator(CommandHelper[PipelineNode, bool]):
     # NOTE: Please, in this class, keep everything in the order: train, test. Otherwise, it'll get confusing.
 
     _TRAIN_TRANSFORMATIONS = {"fit_transform", "transform"}
     _TEST_TRANSFORMATIONS = {"transform"}
-    _COMMAND_PREFIX = "_evaluate_pipeline_"
 
     def __init__(self, context: RuleEvaluationContext) -> None:
+        super().__init__(command_prefix="_evaluate_pipeline_", command_suffix_resolver=self._pipeline_node_to_suffix)
+
         self._context = context
 
         self._train_pipeline: Mapping[str, PipelineNode]
@@ -157,12 +159,7 @@ class PipelineConsistencyEvaluator:
         # Initial population; tuple = (train_node, test_node)
         self._work_queue: List[Tuple[PipelineNode, PipelineNode]] = list()
 
-        self._evaluate_pipeline = CommandHelper(
-            invoker=self, command_prefix=self._COMMAND_PREFIX, command_suffix_resolver=self._pipeline_node_to_suffix
-        )
-
     def _pipeline_node_to_suffix(self, node: PipelineNode) -> str:
-        # This is more or less copied from `AstroidCommandHelper._astroid_object_to_key`
         clz = node.ast_node.__class__.__name__.lower()
         return clz
 
@@ -170,19 +167,8 @@ class PipelineConsistencyEvaluator:
         """
         Evaluates the structural consistency of the code's pipeline.
         """
-        res = self._evaluate()
-        return res
-
-    def _evaluate(self):
-        """
-        Template method managing the general evaluation logic.
-        """
 
         train_leaf, test_leaf = self._build_pipelines()
-
-        if not self._have_identical_internal_structure(train_leaf, test_leaf):
-            return False
-
         self._update_work_queue(train_leaf, test_leaf)
 
         while len(self._work_queue) > 0:
@@ -193,39 +179,39 @@ class PipelineConsistencyEvaluator:
         return True
 
     def _build_pipelines(self):
+
+        def __get_pipeline_leaf(node: nodes.Name):
+            """Helper method to standardize extraction for train/test pipelines."""
+            try:
+                pipeline = pe.extract_for(node)
+            except Exception as ex:
+                raise DilleException(f"Failed constructing pipeline {get_semantic_node_id(node)}") from ex
+            pipeline = pipeline.as_mapping()
+            canonical_name = self._context.data_tracer.to_canonical_name(node)
+            canonical_name = get_semantic_node_id(canonical_name)
+            leaf = pipeline[canonical_name]
+            return pipeline, leaf
+
+        # Extracts the predict/fit calls.
         xtest: nodes.Name = self._context.kwargs.get("X")  # type: ignore
         last_fit = self._context.call_tracer.get_last_call_of_type(
             self._context.call_node, "sklearn.ensemble.RandomForestClassifier.fit"
         )
-        fit_kwargs: EnrichedKwargs = extract_call_arguments_from_call(last_fit, self._context.data_tracer, set_defaults=False)
-        xtrain: nodes.Name = fit_kwargs.get("X")  # type: ignore
+        assert last_fit is not None
+        fit_kwargs: EnrichedKwargs = build_enriched_kwargs_from_call(last_fit, self._context.data_tracer, set_defaults=False)
+        xtrain: nodes.Name = fit_kwargs.get("X")
         pe = PipelineExtracter(self._context.data_tracer)
+
         # We extract the train and test pipelines pipelines.
         # Note that this pipeline does not include the random forest model and the fit call.
         # We're querying its input data; i.e., up until and including the penultimate step.
-        try:
-            train_pipeline = pe.extract_for(xtrain)
-        except Exception as ex:
-            raise DilleException(f"Failed constructing pipeline for {xtrain}", ex)
-        try:
-            test_pipeline = pe.extract_for(xtest)
-        except Exception as ex:
-            raise DilleException(f"Failed constructing pipeline for {xtest}", ex)
-
-        if train_pipeline is None or test_pipeline is None:
-            raise DilleException("Could not extract train/test pipelines.")
-
-        train_pipeline = train_pipeline.as_mapping()
-        test_pipeline = test_pipeline.as_mapping()
+        train_pipeline, train_leaf = __get_pipeline_leaf(xtrain)
+        test_pipeline, test_leaf = __get_pipeline_leaf(xtest)
 
         # We remove their intersect, as that's identical by definition.
         shared_pipeline = {key for key in test_pipeline.keys() if key in train_pipeline}
         self._train_pipeline = {key: value for key, value in train_pipeline.items() if key not in shared_pipeline}
         self._test_pipeline = {key: value for key, value in test_pipeline.items() if key not in shared_pipeline}
-
-        # We grab the leaves so we can traverse backwards through the DAG.
-        train_leaf = train_pipeline[get_semantic_node_id(xtrain)]
-        test_leaf = test_pipeline[get_semantic_node_id(xtest)]
 
         return train_leaf, test_leaf
 
@@ -258,22 +244,25 @@ class PipelineConsistencyEvaluator:
         pair = (train_node, test_node)
         self._work_queue.append(pair)
 
-    def _evaluate_pipeline_step(self):
-        train_step, test_step = self._work_queue.pop()  # type: ignore
+    def _evaluate_pipeline_step(self) -> bool:
+        train_step, test_step = self._work_queue.pop()
+
         # We are looking at isomorphisms in terms of transformations.
         # NOTE: Requiring an isomorphic relation might be too strict.
-
         if not self._have_identical_internal_structure(train_step, test_step):
             return False
 
-        # We can choose train_step, as we know their ast_nodes are the same type. This is the only
-        # thing that matters when resolving the command.
-
-        result = self._evaluate_pipeline(command=train_step, train_step=train_step, test_step=test_step)
-
+        # We resolve the command with the train step as its type is identical to the test step.
+        result = self.invoke_command(command=train_step, train_step=train_step, test_step=test_step)
         return result
 
-    def _evaluate_pipeline_call(self, train_step: PipelineCallNode, test_step: PipelineCallNode):
+    def _evaluate_pipeline_assignname(self, train_step: PipelineNode, test_step: PipelineNode) -> bool:
+        # There's nothing to evaluate for names, so we're just passing through.
+        for train_parent, test_parent in zip(train_step.parents, test_step.parents):
+            self._update_work_queue(train_parent, test_parent)
+        return True
+
+    def _evaluate_pipeline_call(self, train_step: PipelineCallNode, test_step: PipelineCallNode) -> bool:
         # We can make the assumption that the train_step and test_step are
         # `PipelineCallNode` objects here, as that's always the case for calls.
 
@@ -299,7 +288,7 @@ class PipelineConsistencyEvaluator:
 
         # Verifies if the test data was transformed using the training data.
         fit_call = self._context.call_tracer.get_last_call_of_type(test_step.ast_node, ["*.fit", "*.fit_transform"])
-        fit_kwargs: EnrichedKwargs = extract_call_arguments_from_call(fit_call, self._context.data_tracer, set_defaults=False)
+        fit_kwargs: EnrichedKwargs = build_enriched_kwargs_from_call(fit_call, self._context.data_tracer, set_defaults=False)
         if not fit_kwargs.has("X"):
             raise DilleNotImplementedError("No support for transforms with data argument names other than 'X'")
         # TODO: It's not the standard that this argument is called `X`. Some libraries use another
@@ -364,7 +353,7 @@ def random_training_and_validation_data(context: RuleEvaluationContext) -> bool:
         raise DilleException("Could not find a last fit call.")
     if not isinstance(last_fit, nodes.Call):
         raise DilleException("Last fit was not a Call object.")
-    fit_kwargs: EnrichedKwargs = extract_call_arguments_from_call(last_fit, context.data_tracer, set_defaults=False)
+    fit_kwargs: EnrichedKwargs = build_enriched_kwargs_from_call(last_fit, context.data_tracer, set_defaults=False)
     xtrain: nodes.Name = fit_kwargs.get("X")  # type: ignore
     pe = PipelineExtracter(context.data_tracer)
     # We extract the train and test pipelines pipelines.
@@ -402,8 +391,8 @@ def random_training_and_validation_data(context: RuleEvaluationContext) -> bool:
     # If they have different splits, they could still yield the
     # same results if their seeds are the same.
     if len(shared_train_test_split) == 0 and not has_no_train_test_split:
-        train_kwargs = extract_call_arguments_from_call(train_split[0].ast_node, context.data_tracer)
-        test_kwargs = extract_call_arguments_from_call(test_split[0].ast_node, context.data_tracer)
+        train_kwargs = build_enriched_kwargs_from_call(train_split[0].ast_node, context.data_tracer)
+        test_kwargs = build_enriched_kwargs_from_call(test_split[0].ast_node, context.data_tracer)
         train_seed = train_kwargs.get_const("random_state")
         test_seed = test_kwargs.get_const("random_state")
         if train_seed != test_seed:
@@ -475,8 +464,8 @@ def _has_same_csv_path(context: RuleEvaluationContext, train_pipeline, test_pipe
         raise DilleNotImplementedError("No support for multiple read_csv calls")
     if len(train_file) == 0 or len(test_file) == 0:
         return False
-    train_file_kwargs = extract_call_arguments_from_call(train_file[0].ast_node, context.data_tracer)
-    test_file_kwargs = extract_call_arguments_from_call(test_file[0].ast_node, context.data_tracer)
+    train_file_kwargs = build_enriched_kwargs_from_call(train_file[0].ast_node, context.data_tracer)
+    test_file_kwargs = build_enriched_kwargs_from_call(test_file[0].ast_node, context.data_tracer)
     test_file_path = train_file_kwargs.get_const("filepath_or_buffer")
     train_file_path = test_file_kwargs.get_const("filepath_or_buffer")
     are_same = test_file_path == train_file_path

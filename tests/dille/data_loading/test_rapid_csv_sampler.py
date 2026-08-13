@@ -5,10 +5,11 @@ import pandas as pd
 from scipy.stats import chisquare
 
 from dille.astroid.function_interface import get_function_interface
-from dille.astroid.kwargs import extract_call_arguments
+from dille.astroid.kwargs import Kwargs, build_kwargs_from_call
 from dille.base.dataset_api_conflict_checker_config import DatasetApiConflictCheckerConfig
 from dille.data_loading.loaders.rapid_csv import RapidCSVCalculator
 from dille.data_loading.loaders.sampling.rapid_csv_sampler import RapidCsvSampler
+from dille.guarantees.calculator import GuaranteeCalculationContext
 from dille.util.importing.dynamic_imports import import_object
 from tests.resources.resource_management import get_dataset_path, load_data_based_script_and_path
 
@@ -36,11 +37,12 @@ class TestTestDatasetRead:
         call = tree.body[1].value
         func = import_object("pandas.read_csv")
         func_interface = get_function_interface(func)
-        kwargs = extract_call_arguments(call, func_interface, True)
+        kwargs = build_kwargs_from_call(call, func_interface, True)
         sample_size = 385
         config = DatasetApiConflictCheckerConfig(sample_size=385)
         csv_loader = RapidCSVCalculator(config)
-        df = csv_loader.load_dataframe(context=None, kwargs=kwargs)
+        context = _guarantee_factory(config, kwargs)
+        df = csv_loader.load_dataframe(context=context)
         all_data_is_numeric = all(pd.api.types.is_numeric_dtype(t) for t in df.dtypes)
         assert all_data_is_numeric
         margin_of_error = 10
@@ -74,3 +76,20 @@ class TestTestDatasetRead:
 
         pass_ratio = pass_count / runs
         assert pass_ratio > 0.90
+
+
+def _guarantee_factory(config: DatasetApiConflictCheckerConfig, kwargs: Kwargs) -> GuaranteeCalculationContext:
+    guar = GuaranteeCalculationContext(
+        call_node=None,  # type: ignore
+        property_helper=None,  # type: ignore
+        property_name=None,  # type: ignore
+        output_idx=None,
+        target_column=None,
+        config=config,
+        call_tracer=None,  # type: ignore
+        data_tracer=None,  # type: ignore
+        guarantee=None,  # type: ignore
+        kwargs=kwargs,  # type: ignore
+        name_resolver=None,  # type: ignore
+    )
+    return guar

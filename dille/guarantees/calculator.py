@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Any, Optional, TypeAlias
 import astroid.nodes as nodes
 
 from dille.astroid.call_name_resolver import CallNameResolver
-from dille.astroid.enriched_kwargs import EnrichedKwargs, extract_call_arguments_from_call
+from dille.astroid.enriched_kwargs import EnrichedKwargs, build_enriched_kwargs_from_call
 from dille.base.config_loading import DatasetApiConflictCheckerConfig
 from dille.definitions.prerequisites.evaluate import PrerequisiteEvaluator
 from dille.exceptions.dille_exception import DilleException
@@ -103,7 +103,7 @@ class GuaranteeCalculator:
 
         # Return from calculated variable
         calculate: GuaranteeCalculator.CalcMethod = import_object(guarantee.calculator)
-        kwargs = extract_call_arguments_from_call(request.call_node, self._data_tracer)
+        kwargs = build_enriched_kwargs_from_call(request.call_node, self._data_tracer)
         context = GuaranteeCalculationContext(
             call_node=request.call_node,
             property_helper=request.property_helper,
@@ -120,5 +120,5 @@ class GuaranteeCalculator:
         try:
             prop = calculate(context)
         except Exception as ex:
-            raise GuaranteeCalculationException("Calculation raised an exception", guarantee, request, ex)
+            raise GuaranteeCalculationException("Calculation raised an exception", guarantee, request) from ex
         return prop

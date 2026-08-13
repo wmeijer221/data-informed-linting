@@ -4,7 +4,7 @@ from numbers import Number
 
 import astroid.nodes as nodes
 
-from dille.astroid.enriched_kwargs import extract_call_arguments_from_call
+from dille.astroid.enriched_kwargs import build_enriched_kwargs_from_call
 from dille.exceptions.dille_exception import DilleException
 from dille.rules.decorators import dataframe_rule
 from dille.rules.evaluator import RuleEvaluationContext
@@ -75,7 +75,7 @@ def hyperparameter_must_be_between(context: RuleEvaluationContext) -> bool:
 
 def _has_expected_parameters(call_node: nodes.Call, context: RuleEvaluationContext) -> bool:
     expected_hyperparameters = context.rule.get_variable("expected_hyperparameters")
-    kwargs = extract_call_arguments_from_call(call_node, context.data_tracer)
+    kwargs = build_enriched_kwargs_from_call(call_node, context.data_tracer)
     if not isinstance(expected_hyperparameters, Mapping):
         raise DilleException("expected_hyperparameters in `variables` is not a mapping.")
     for key, expected in expected_hyperparameters.items():
@@ -95,7 +95,7 @@ def _has_expected_parameters(call_node: nodes.Call, context: RuleEvaluationConte
 @dataframe_rule()
 def property_less_than_constructor_hyperparameter(context: RuleEvaluationContext, target: nodes.NodeNG, column: str) -> bool:
     constr_call = context.call_tracer.get_constructor_of(context.call_node)
-    constr_kwargs = extract_call_arguments_from_call(constr_call, context.data_tracer)
+    constr_kwargs = build_enriched_kwargs_from_call(constr_call, context.data_tracer)
     target_parameter = context.rule.get_variable("parameter")
     parameter = constr_kwargs.get_const(target_parameter)
     target = context.rule.get_variable("target")
@@ -113,7 +113,7 @@ def property_less_than_constructor_hyperparameter(context: RuleEvaluationContext
 def property_greater_than_constructor_hyperparameter(context: RuleEvaluationContext, target: nodes.NodeNG, column: str) -> bool:
     # TODO: Replace these methods with operators, like we're doing in `_evaluate_comparison` for the prerequisites.
     constr_call = context.call_tracer.get_constructor_of(context.call_node)
-    constr_kwargs = extract_call_arguments_from_call(constr_call, context.data_tracer)
+    constr_kwargs = build_enriched_kwargs_from_call(constr_call, context.data_tracer)
     target_parameter = context.rule.get_variable("parameter")
     parameter = constr_kwargs.get_const(target_parameter)
     target = context.rule.get_variable("target")

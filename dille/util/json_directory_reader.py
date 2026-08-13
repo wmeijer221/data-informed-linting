@@ -58,7 +58,7 @@ class JsonDirectoryReader(DirectoryReader):
         try:
             return parse(path)
         except Exception as ex:
-            raise DirectoryReaderException(path, ex)
+            raise DirectoryReaderException(str(path)) from ex
 
     def _parse_json_from_file(self, path: Path) -> Generator[Mapping, None, None]:
         with open(path, "r", encoding="utf-8") as json_file:

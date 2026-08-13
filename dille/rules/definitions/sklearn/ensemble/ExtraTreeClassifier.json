@@ -170,12 +170,6 @@
                         },
                         {
                             "importance": "Low",
-                            "rule_name": "Sparse Data Compatibility",
-                            "evaluator_function": "dille.rules.evaluators.basics.no_sparse_data",
-                            "description": "ExtraTrees supports sparse inputs (CSR, CSC format) but may convert to dense if max_features > threshold. Use sparse-compatible parameters for large datasets."
-                        },
-                        {
-                            "importance": "Low",
                             "rule_name": "Low Feature Variance",
                             "evaluator_function": "dille.rules.evaluators.basics.require_greater_than",
                             "description": "Constant features (variance ≈ 0) provide no discriminative information and may cause numerical instability. Consider removing them.",
@@ -199,12 +193,6 @@
                         "target": "X"
                     },
                     "rules": [
-                        {
-                            "importance": "Low",
-                            "rule_name": "Sparse Data Compatibility",
-                            "evaluator_function": "dille.rules.evaluators.basics.no_sparse_data",
-                            "description": "ExtraTrees supports sparse inputs (CSR, CSC format) but may convert to dense if max_features > threshold. Use sparse-compatible parameters for large datasets."
-                        }
                     ]
                 }
             ]

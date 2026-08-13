@@ -38,15 +38,6 @@
                     },
                     "rules": [
                         {
-                            "importance": "Critical",
-                            "rule_name": "Sparse Data Is Incompatible With Centering",
-                            "with_constructor_parameter": {
-                                "with_mean": true
-                            },
-                            "evaluator_function": "dille.rules.evaluators.basics.no_sparse_data",
-                            "description": "Centering (with_mean=True) is incompatible with sparse matrices. Sparse input will automatically set with_mean=False to prevent implicit densification."
-                        },
-                        {
                             "rule_name": "Requires Numeric Data",
                             "importance": "Critical",
                             "description": "Input data must be numeric.",
@@ -85,15 +76,6 @@
                         "target": "X"
                     },
                     "rules": [
-                        {
-                            "importance": "Low",
-                            "rule_name": "Dense Output Warning",
-                            "with_constructor_parameter": {
-                                "with_mean": true
-                            },
-                            "evaluator_function": "dille.rules.evaluators.basics.no_sparse_data",
-                            "description": "Transforming sparse matrices with with_mean=True forces dense output. Use with_mean=False to maintain sparsity at the cost of true standardization."
-                        },
                         {
                             "importance": "High",
                             "rule_name": "Input Data Must Have Normal Distribution",

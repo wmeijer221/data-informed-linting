@@ -124,7 +124,7 @@ class DefinitionLoader(Generic[TDefinition]):
         try:
             return self._load()
         except Exception as ex:
-            raise DefinitionLoaderException(self._directory_reader._root, ex)
+            raise DefinitionLoaderException(str(self._directory_reader._root)) from ex
 
     def _load(self) -> Sequence[TDefinition]:
         loaded_definitions: Sequence[TDefinition] = list()
@@ -134,7 +134,7 @@ class DefinitionLoader(Generic[TDefinition]):
                     new_defs = self._parse_definitions(raw_def)
                     loaded_definitions.extend(new_defs)
             except Exception as ex:
-                raise DefinitionLoaderException(def_path, ex)
+                raise DefinitionLoaderException(def_path) from ex
         logger.info(f"{type(self)} loaded {len(loaded_definitions)} definitions.")
         if (
             self._load_depricated

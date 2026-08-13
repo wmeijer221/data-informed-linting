@@ -85,7 +85,6 @@ class DatasetApiConflictChecker(BaseChecker):
             self._call_tracer,
             self._property_helper,
             self._rules,
-            self._config.fail_rules_on_dille_exception,
             self._check_is_allowed_rule,
         )
 
@@ -184,8 +183,11 @@ class DatasetApiConflictChecker(BaseChecker):
     # to an error log file. (This applies to all methods marked as `safe`.)
     @safe
     def visit_subscript(self, subscript_node: nodes.Subscript) -> None:
-        obj = subscript_node.value
-        parent_trace = self._data_tracer.get_trace(obj)
+        # If there's not trace for the parent object, there's no need to add one
+        # for the subscript.
+        if not isinstance(subscript_node.value, nodes.Name | nodes.Subscript):
+            return
+        parent_trace = self._data_tracer.get_trace(subscript_node.value)
         if parent_trace is None:
             return
         if isinstance(subscript_node.slice, nodes.Const):

@@ -37,7 +37,7 @@ def calculate_properties_with_shadow(context: GuaranteeCalculationContext) -> An
     try:
         raw_prop = prop_calculator.calculate(calculator, context)
     except Exception as ex:
-        raise ShadowPropertyException("Property calculation raised an exception", context, ex)
+        raise ShadowPropertyException("Property calculation raised an exception", context) from ex
     prop = _wrap_up_object(raw_prop)
     logger.debug(f'Successfully calculated property "{context.property_name}" with shadow')
     return prop
@@ -74,7 +74,7 @@ def _get_property_calculator(context: GuaranteeCalculationContext) -> BasePandas
     try:
         prop_calculator.load_dataframe(context)
     except Exception as ex:
-        raise ShadowPropertyException("Loading shadow dataset raised an exception", context, ex)
+        raise ShadowPropertyException("Loading shadow dataset raised an exception", context) from ex
     setattr(context.call_node, SHADOW_DS_KEY, prop_calculator)
     logger.info(f"Loaded new shadow dataset {prop_calculator}")
     return prop_calculator
@@ -96,4 +96,4 @@ def _wrap_up_object(raw_prop):
         prop = ObjectProxy(obj=raw_prop)
         return prop
     except Exception as ex:
-        raise ShadowPropertyException("Wrapping property raised an exception", raw_prop, ex)
+        raise ShadowPropertyException("Wrapping property raised an exception", raw_prop) from ex

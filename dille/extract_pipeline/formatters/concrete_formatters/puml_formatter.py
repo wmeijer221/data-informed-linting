@@ -1,4 +1,3 @@
-import json
 from typing import Any, Mapping
 
 from dille.extract_pipeline.formatters.base_formatter import BaseFormatter
@@ -50,9 +49,9 @@ class PlantUMLFormatter(BaseFormatter):
 
     def export(self, pipelines: Mapping[str, PipelineNode]) -> str:
         # Extract the node metadata dictionary using JSONFormatter
-        json_output = self._json_formatter.export(pipelines)
-        nodes_data: dict[str, dict[str, Any]] = json.loads(json_output)
-        return self.export_from(nodes_data)
+        nodes_data: dict[str, dict[str, Any]] = self._json_formatter.export_as_dict(pipelines)
+        res = self.export_from(nodes_data)
+        return res
 
     def export_from(self, nodes_data: dict[str, dict[str, Any]]):
         lines = [

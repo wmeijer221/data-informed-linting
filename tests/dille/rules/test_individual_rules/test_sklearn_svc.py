@@ -17,6 +17,8 @@ FUNCTION_SHAPE_RULE_ID = get_pattern_for_definition("Decision Function Shape Con
 class TestSklearnSVC(DilleCheckerTestCase):
     """Class which test ChainIndexingPandasChecker."""
 
+    RUN_SAFE = False
+
     def test_violate_svc_range_is_equal(self):
         """Message should be added if there is a chain indexing on pandas dataframe."""
 

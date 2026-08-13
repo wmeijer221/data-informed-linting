@@ -7,9 +7,8 @@ import numpy
 from pandas.api.types import is_numeric_dtype
 from scipy import stats
 
-from dille.astroid.enriched_kwargs import extract_call_arguments_from_call
+from dille.astroid.enriched_kwargs import build_enriched_kwargs_from_call
 from dille.exceptions.dille_exception import DilleException
-from dille.exceptions.dille_not_implemented import DilleNotImplementedError
 from dille.rules.decorators import dataframe_rule
 from dille.rules.evaluator import RuleEvaluationContext
 from dille.rules.evaluators.outliers import max_iqr_helper
@@ -33,7 +32,7 @@ def preserve_column_order(context: RuleEvaluationContext) -> bool:
     other_call = context.call_tracer.get_last_call_of_type(context.call_node, other_method)
     if other_call is None:
         raise ValueError("other_call cannot be None")
-    other_kwargs = extract_call_arguments_from_call(other_call, context.data_tracer)
+    other_kwargs = build_enriched_kwargs_from_call(other_call, context.data_tracer)
     other_target = context.rule.get_variable("other_target")
     other_source = other_kwargs.get(other_target)
     if not isinstance(other_source, nodes.NodeNG):
@@ -202,24 +201,11 @@ def no_unequal_ranges(context: RuleEvaluationContext, node: nodes.NodeNG, column
     return has_equal_ranges, mn, mx
 
 
-def predict_data_cannot_be_sparse_when_fit_data_is_dense(context: RuleEvaluationContext) -> bool:
-    # TODO: Implement this.
-    raise DilleNotImplementedError("predict_data_cannot_be_sparse_when_fit_data_is_dense")
-
-
 @dataframe_rule()
 def data_is_categorical(context: RuleEvaluationContext, node: nodes.NodeNG, column: str) -> bool:
     dtype = context.property_helper.get_properties(node=node, properties="dtype", column_name=column)
     is_numeric = is_numeric_dtype(dtype)
     return not is_numeric
-
-
-def no_sparse_data(context: RuleEvaluationContext) -> bool:
-    # TODO: Implement `no_sparse_data`, which is a typing rule at a dataset level, not at a column level.
-    # source = context.kwargs.get("X")
-    # issparse = context.property_helper.get_property_unsafe(source, "issparse")
-    # return not issparse
-    raise DilleNotImplementedError("no_sparse_data")
 
 
 @dataframe_rule()
@@ -337,7 +323,7 @@ def no_unseen_classes(context: RuleEvaluationContext) -> bool:
     other_call = context.call_tracer.get_last_call_of_type(context.call_node, other)
     if other_call is None:
         raise ValueError("other_call cannot be None")
-    other_kwargs = extract_call_arguments_from_call(other_call, context.data_tracer)
+    other_kwargs = build_enriched_kwargs_from_call(other_call, context.data_tracer)
     other_target = context.rule.get_variable("other_target")
     other_target = other_kwargs.get(other_target)
     if not isinstance(other_target, nodes.NodeNG):

@@ -7,7 +7,7 @@ from typing import get_type_hints
 import astroid
 
 from dille.astroid.function_interface import get_function_interface
-from dille.astroid.kwargs import extract_call_arguments
+from dille.astroid.kwargs import build_kwargs_from_call
 from dille.base.dataset_api_conflict_checker import DatasetApiConflictCheckerConfig
 from dille.rules.evaluator import RuleEvaluationContext
 from dille.rules.loading import RuleLoader
@@ -86,7 +86,7 @@ class TestRuleLoader:
             py_code = f"{endpoint}()"
             ast = astroid.parse(py_code)
             call = ast.body[0].value
-            kwargs = extract_call_arguments(call, interface, set_defaults=True)
+            kwargs = build_kwargs_from_call(call, interface, set_defaults=True)
 
             for key in keys:
                 assert kwargs.has(key), f'Rule {str(rule)} specifies parameter "{key}", which could not be found.'
@@ -113,7 +113,7 @@ class TestRuleLoader:
             py_code = f"{constructor}()"
             ast = astroid.parse(py_code)
             call = ast.body[0].value
-            kwargs = extract_call_arguments(call, interface, set_defaults=True)
+            kwargs = build_kwargs_from_call(call, interface, set_defaults=True)
 
             for key in keys:
                 assert kwargs.has(key), f'Rule {str(rule)} specifies constructor parameter "{key}", which could not be found.'

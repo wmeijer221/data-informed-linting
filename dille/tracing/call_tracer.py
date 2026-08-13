@@ -7,7 +7,7 @@ import astroid.nodes as nodes
 
 from dille.astroid.astroid_command_helper import AstroidCommandHelper
 from dille.astroid.call_name_resolver import CallNameResolver
-from dille.astroid.enriched_kwargs import EnrichedKwargs, extract_call_arguments_from_call
+from dille.astroid.enriched_kwargs import EnrichedKwargs, build_enriched_kwargs_from_call
 from dille.astroid.name import resolve_named_object
 from dille.astroid.node_timestamp import get_timestamp_from
 from dille.exceptions.dille_exception import DilleException
@@ -123,7 +123,7 @@ class CallTracer:
         constructor = self.get_constructor_of(call_node)
         if constructor is None:
             return None
-        kwargs = extract_call_arguments_from_call(constructor, self._data_tracer)
+        kwargs = build_enriched_kwargs_from_call(constructor, self._data_tracer)
         return kwargs
 
     def get_last_call_of_type(self, call_node: nodes.Call, method_name: str | Sequence[str]) -> Optional[nodes.Call]:
@@ -174,7 +174,7 @@ class CallTracer:
         constructor = self.get_last_call_of_type(call_node, method_name)
         if constructor is None:
             return None
-        kwargs = extract_call_arguments_from_call(constructor, self._data_tracer)
+        kwargs = build_enriched_kwargs_from_call(constructor, self._data_tracer)
         return kwargs
 
 

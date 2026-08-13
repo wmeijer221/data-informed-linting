@@ -4,7 +4,7 @@ from pathlib import Path
 
 import astroid.nodes as nodes
 
-from dille.astroid.enriched_kwargs import extract_call_arguments_from_call
+from dille.astroid.enriched_kwargs import build_enriched_kwargs_from_call
 from dille.data_loading.loaders.precomputed.read_writer import get_read_writer
 from dille.data_loading.loaders.precomputed.util import to_non_none_compound_key
 from dille.tracing.data_tracer import DataTrace, DataTracer
@@ -54,8 +54,8 @@ class PrecomputeWriter:
                 ):
                     continue
                 # Now we're extracting the properties.
-                kwargs = extract_call_arguments_from_call(trace._node.parent.value, self._data_tracer, set_defaults=True)
-                filepath = kwargs.get_const(key="filepath_or_buffer")
+                kwargs = build_enriched_kwargs_from_call(trace._node.parent.value, self._data_tracer, set_defaults=True)
+                filepath = kwargs.get_const(keyword="filepath_or_buffer")
                 props = CompoundDictionary()
                 for comp_key, value in trace._properties.items():
                     target_column, output_idx, propery_name = comp_key

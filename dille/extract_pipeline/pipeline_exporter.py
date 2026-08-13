@@ -1,7 +1,7 @@
 import itertools
 from graphlib import TopologicalSorter
 from pathlib import Path
-from typing import Mapping, Optional
+from typing import Optional
 
 import astroid.nodes as nodes
 
@@ -13,7 +13,8 @@ from dille.extract_pipeline.pipeline_extracter import PipelineCallNode, Pipeline
 from dille.util.dicts.safe_dict import SafeDict
 
 _PIPELINE_METHODS = {"fit", "predict", "transform", "fit_predict", "fit_transform"}
-# TODO: Not sure if this should be done here or in the PipelineExtracter; did it here because we made assumptions about `fit` etc. already.
+# TODO: Not sure if this should be done here or in the PipelineExtracter;
+# did it here because we made assumptions about `fit` etc. already.
 _ORDERED_METHODS = {("fit", "predict"), ("fit", "transform"), ("fit_predict", "predict"), ("fit_transform", "transform")}
 
 
@@ -32,8 +33,8 @@ class PipelineExporter(AstroidVisitor):
         self._output_path = output_path
         self._set_module()
         self.visit(self._module)
-        pipelines = self._extracter._all_pipelines
-        sorted_pipelines = _topological_sort(pipelines)
+        pipeline_nodes = self._extracter.get_all_pipeline_nodes()
+        sorted_pipelines = _sort_pipeline_by_call_order(pipeline_nodes)
         formatted_pipelines = self._formatter.export(sorted_pipelines)
         self._write_to_file(formatted_pipelines)
 
@@ -71,19 +72,20 @@ def export_pipeline(checker: DatasetApiConflictChecker, output_path: Path, expor
     exporter.export(output_path)
 
 
-def _topological_sort(pipeline: Mapping[str, PipelineNode]) -> dict[str, PipelineNode]:
+def _sort_pipeline_by_call_order(pipeline_nodes: list[PipelineNode]) -> dict[str, PipelineNode]:
+    pipeline = {str(node): node for node in pipeline_nodes}
     dependency_graph = SafeDict(default_value=set)
-    for dependent, dependencies in _extract_natural_dependencies(pipeline).items():
+    for dependent, dependencies in _extract_parental_dependencies(pipeline).items():
         dependency_graph[dependent].update(dependencies)
-    for dependent, dependencies in _extract_ordinal_dependencies(pipeline).items():
+    for dependent, dependencies in _extract_call_order_dependencies(pipeline).items():
         dependency_graph[dependent].update(dependencies)
     dependency_graph = dict(dependency_graph)
     ts = TopologicalSorter(dependency_graph)
-    sorted_dict = {key: pipeline[key] for key in ts.static_order()}
-    return sorted_dict
+    ordered_pipeline = {key: pipeline[key] for key in ts.static_order()}
+    return ordered_pipeline
 
 
-def _extract_natural_dependencies(pipeline: Mapping[str, PipelineNode]) -> dict[str, list[str]]:
+def _extract_parental_dependencies(pipeline: dict[str, PipelineNode]) -> dict[str, list[str]]:
     dependency_graph = dict()
     for key, node in pipeline.items():
         parent_ids = [str(parent) for parent in node.parents]
@@ -91,7 +93,11 @@ def _extract_natural_dependencies(pipeline: Mapping[str, PipelineNode]) -> dict[
     return dependency_graph
 
 
-def _extract_ordinal_dependencies(pipeline: Mapping[str, PipelineNode]) -> dict[str, list[str]]:
+def _extract_call_order_dependencies(pipeline: dict[str, PipelineNode]) -> dict[str, list[str]]:
+    """
+    Returns ordered dict of the pipeline nodes' semantic names (key)
+    and the pipeline node (value).
+    """
     pl = {
         key: (value, value.imported_name.split(".")[-1])
         for key, value in pipeline.items()

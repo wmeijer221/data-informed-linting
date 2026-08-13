@@ -59,7 +59,7 @@ class CommandHelper[TCommand, TReturn]:
     def get_resolver_method(self, command: TCommand) -> Callable:
         command_key, exists = self._command_exists(command)
         if not exists:
-            raise CommandResolverException("Could not find command", command)
+            raise CommandResolverException("Could not find command", command_key)
         method = self._get_command_resolver_method_from_key(command_key)
         return method
 
@@ -87,7 +87,7 @@ class CommandHelper[TCommand, TReturn]:
         else:
             command_suffix = command
         if not isinstance(command_suffix, str):
-            raise DilleException(f"Expected command to be string after resolution, but received", command)
+            raise DilleException(f"Expected command to be string after resolution, but received {type(command)}")
         command_key = f"{self._command_prefix}{command_suffix}"
         exists = command_key in self._methods
         return command_key, exists
@@ -107,5 +107,5 @@ class CommandHelper[TCommand, TReturn]:
         try:
             command_suffix = self._command_suffix_resolver(command)
         except Exception as ex:
-            raise CommandResolverException("Failed resolving command suffix", command, ex)
+            raise CommandResolverException("Failed resolving command suffix", command) from ex
         return command_suffix

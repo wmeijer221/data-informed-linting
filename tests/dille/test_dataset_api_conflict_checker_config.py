@@ -8,7 +8,6 @@ def test_to_dict():
         sample_size=100,
         p_value=0.1,
         create_precomputed_files_on_close=True,
-        fail_rules_on_dille_exception=True,
     )
 
     # Act
@@ -21,7 +20,6 @@ def test_to_dict():
     assert config_dict["sample_size"] == 100
     assert config_dict["p_value"] == 0.1
     assert config_dict["create_precomputed_files_on_close"] is True
-    assert config_dict["fail_rules_on_dille_exception"] is True
 
     paths = [
         "global_precomputed_output_file_path",

@@ -1,7 +1,6 @@
 import inspect
 from dataclasses import dataclass, field
-from types import FunctionType, MethodType
-from typing import Any, Dict, List, Optional, Union
+from typing import Any, Callable, Dict, List, Optional
 
 
 @dataclass
@@ -14,10 +13,16 @@ class FunctionInterface:
     self: Optional[str] = None
 
 
-def get_function_interface(func: Union[FunctionType, MethodType]) -> FunctionInterface:
+def get_function_interface(func) -> FunctionInterface:
+    """
+    Returns the specified function's interface. Raises an exception
+    if you didn't specify a function.
+    """
     # TODO: This raises `ValueError('no signature found for builtin <built-in function array>')` when
     # using built-in methods; for example, when using `np.array`. Try looking into alternatives for
     # `inspect.signature`
+    assert isinstance(func, Callable), type(func)
+
     sig = inspect.signature(func)
     interface = FunctionInterface()
 

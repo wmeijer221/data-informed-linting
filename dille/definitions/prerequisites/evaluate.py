@@ -4,7 +4,7 @@ from typing import Any
 
 import astroid.nodes as nodes
 
-from dille.astroid.enriched_kwargs import EnrichedKwargs, extract_call_arguments_from_call
+from dille.astroid.enriched_kwargs import EnrichedKwargs, build_enriched_kwargs_from_call
 from dille.definitions.prerequisites.parameter_prerequisite import CallParameterPrerequisite, ConstructorParameterPrerequisite
 from dille.exceptions.dille_exception import DilleException
 from dille.tracing.call_tracer import CallTracer
@@ -80,7 +80,7 @@ class PrerequisiteEvaluator:
         with_parameter: Mapping[str, Any] | None,
         without_parameter: Mapping[str, Any] | None,
     ) -> bool:
-        kwargs = extract_call_arguments_from_call(call_node, self._data_tracer)
+        kwargs = build_enriched_kwargs_from_call(call_node, self._data_tracer)
         if with_parameter is not None:
             for keyword, prerequisite in with_parameter.items():
                 if not self._meets_set_to_prerequisite(kwargs, keyword, prerequisite):
@@ -138,7 +138,7 @@ class PrerequisiteEvaluator:
         with_parameter: Mapping[str, Any] | None,
         without_parameter: Mapping[str, Any] | None,
     ) -> bool:
-        kwargs = extract_call_arguments_from_call(call_node, self._data_tracer, set_defaults=False)
+        kwargs = build_enriched_kwargs_from_call(call_node, self._data_tracer, set_defaults=False)
         if with_parameter is not None:
             for key in with_parameter:
                 if not kwargs.has(key) or kwargs.is_default_kwarg(key):

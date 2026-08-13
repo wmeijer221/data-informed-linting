@@ -8,9 +8,10 @@ from functools import reduce
 import astroid.nodes as nodes
 
 from dille.astroid.call_name_resolver import CallNameResolver
-from dille.astroid.enriched_kwargs import EnrichedKwargs, extract_call_arguments_from_call
+from dille.astroid.enriched_kwargs import EnrichedKwargs, build_enriched_kwargs_from_call
 from dille.definitions.prerequisites.evaluate import PrerequisiteEvaluator
 from dille.exceptions.dille_exception import DilleException
+from dille.exceptions.safe import safe
 from dille.properties.property_helper import PropertyHelper
 from dille.rules.rule import BasicRule, CompositeRule, Rule
 from dille.tracing.call_tracer import CallTracer
@@ -91,7 +92,6 @@ class RuleEvaluator:
         call_tracer: CallTracer,
         property_helper: PropertyHelper,
         rules: Mapping[str, Sequence[Rule]],
-        fail_rules_on_dille_exception: bool,
         is_allowed_rule: Callable[[Rule], bool],
     ):
         self._data_tracer = data_tracer
@@ -99,7 +99,6 @@ class RuleEvaluator:
         self._property_helper = property_helper
         self._rules = rules
         self._prerequisite_evaluator = PrerequisiteEvaluator(self._data_tracer, self._call_tracer)
-        self._fail_rules_on_dille_exception = fail_rules_on_dille_exception
         self._name_resolver = CallNameResolver(self._data_tracer, use_cache=True)
         self._is_allowed_rule = is_allowed_rule
 
@@ -146,18 +145,17 @@ class RuleEvaluator:
 
     def _evaluate_basic_rule(self, node: nodes.Call, rule: BasicRule) -> RuleEvalState:
         eval_method = import_object(rule.evaluator_function)
-        kwargs = extract_call_arguments_from_call(node, self._data_tracer)
+        kwargs = build_enriched_kwargs_from_call(node, self._data_tracer)
         context = RuleEvaluationContext(self._property_helper, node, self._call_tracer, self._data_tracer, rule, kwargs)
-        try:
-            passed = eval_method(context)
-            state = RuleEvalState.Passed if passed else RuleEvalState.Failed
-        except Exception as ex:
-            # NOTE: Yes, this should be a tuple.
-            logger.error((f"Failed evaluating rule (with {self._fail_rules_on_dille_exception=})", rule, node, ex))
-            if self._fail_rules_on_dille_exception and isinstance(ex, DilleException):
-                state = RuleEvalState.Failed
-            else:
-                state = RuleEvalState.Error
+        state = self._run_eval_method(eval_method, context)
+        if state is None:
+            state = RuleEvalState.Error
+        return state
+
+    @safe
+    def _run_eval_method(self, eval_method: Callable, context: RuleEvaluationContext) -> RuleEvalState:
+        passed = eval_method(context)
+        state = RuleEvalState.Passed if passed else RuleEvalState.Failed
         return state
 
     def composite(self, node: nodes.Call, rule: CompositeRule) -> RuleEvalState:

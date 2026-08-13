@@ -12,6 +12,8 @@ NO_HIGH_CORRELATION_NAME = get_pattern_for_definition("No High Correlation")
 class TestSklearnLogisticRegression(DilleCheckerTestCase):
     """Class which test ChainIndexingPandasChecker."""
 
+    RUN_SAFE = False
+
     def test_violate_high_correlation(self):
         """Message should be added if there is a chain indexing on pandas dataframe."""
 

@@ -34,7 +34,7 @@ def import_object(dotted_path: str):
         try:
             obj = getattr(obj, attr)
         except AttributeError as ex:
-            raise ImportError(f"Attribute '{attr}' not found in '{obj}'", ex)
+            raise ImportError(f"Attribute '{attr}' not found in '{obj}'") from ex
 
     return obj
 

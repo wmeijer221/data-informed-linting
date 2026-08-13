@@ -23,6 +23,8 @@ TRAIN_TEST_RULE_ID = get_pattern_for_definition("Random training and validation 
 class TestSklearnRandomForest(DilleCheckerTestCase):
     """Class which test ChainIndexingPandasChecker."""
 
+    RUN_SAFE = False
+
     def test_non_violate_rf_class_imbalance(self):
         """Message should be added if there is a chain indexing on pandas dataframe."""
 

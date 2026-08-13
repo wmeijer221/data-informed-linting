@@ -2,13 +2,13 @@ import json
 import logging
 from typing import Any, Mapping, Sequence, Tuple
 
-import astroid.nodes as nodes
 from astroid import nodes
 
+from dille.astroid.node_to_string import get_semantic_node_id
 from dille.exceptions.dille_exception import DilleException
 from dille.exceptions.dille_not_implemented import DilleNotImplementedError
 from dille.extract_pipeline.formatters.base_formatter import BaseFormatter
-from dille.extract_pipeline.pipeline_extracter import BrokenPipelineNode, PipelineCallNode, PipelineNode, get_semantic_node_id
+from dille.extract_pipeline.pipeline_extracter import BrokenPipelineNode, PipelineCallNode, PipelineNode
 from dille.util.command_helper import CommandHelper
 from dille.util.pylint_id_counter import PylintIDCounter
 
@@ -41,6 +41,11 @@ class JSONFormatter(CommandHelper[PipelineNode, dict], BaseFormatter):
         _test_json_kwargs(self._json_kwargs)
 
     def export(self, pipelines: Mapping[str, PipelineNode]) -> str:
+        self.export_as_dict(pipelines)
+        j_result = json.dumps(self._nodes, **self._json_kwargs)
+        return j_result
+
+    def export_as_dict(self, pipelines: Mapping[str, PipelineNode]) -> dict:
         for key, value in pipelines.items():
             base_extract = self._extract_from_pipeline_node(value)
             id = base_extract["id"]
@@ -49,8 +54,7 @@ class JSONFormatter(CommandHelper[PipelineNode, dict], BaseFormatter):
         self._nodes = {
             key: value for key, value in self._nodes.items() if not ("__delete_node" in value and value["id"] == key)
         }
-        j_result = json.dumps(self._nodes, **self._json_kwargs)
-        return j_result
+        return self._nodes
 
     def _pipeline_node_to_suffix(self, command: PipelineNode) -> str:
         """Helper method for the `CommandHelper` interface."""
@@ -65,7 +69,7 @@ class JSONFormatter(CommandHelper[PipelineNode, dict], BaseFormatter):
         extract = {
             "id": self._counter.get_next(),
             "type": str(type(ast_node).__qualname__),
-            "semantic_name": _get_semantic_name(ast_node),
+            "semantic_name": str(node),
             "col_offset": ast_node.col_offset,
             "end_col_offset": ast_node.end_col_offset,
             "lineno": ast_node.lineno,
@@ -206,25 +210,9 @@ class JSONFormatter(CommandHelper[PipelineNode, dict], BaseFormatter):
             return reference, value
 
 
-def _get_semantic_name(node: nodes.NodeNG) -> str | None:
-    suffix = None
-    if isinstance(node, (nodes.Name, nodes.AssignName)):
-        suffix = node.name
-    elif isinstance(node, nodes.Attribute):
-        suffix = node.attrname
-    elif isinstance(node, (nodes.FunctionDef, nodes.ClassDef)):
-        suffix = node.name
-    elif isinstance(node, nodes.Call):
-        if isinstance(node.func, (nodes.Name, nodes.AssignName)):
-            suffix = node.func.name
-        elif isinstance(node.func, nodes.Attribute):
-            suffix = node.func.attrname
-    return suffix
-
-
 def _test_json_kwargs(json_kwargs: dict) -> None:
     try:
         test_entry = {"test_value": [{"inner_test_value": 1}]}
         json.dumps(test_entry, **json_kwargs)
-    except json.JSONDecodeError:
-        raise DilleException(f"Passed Json keyword arguments are invalid: {json_kwargs}")
+    except json.JSONDecodeError as ex:
+        raise DilleException(f"Passed Json keyword arguments are invalid: {json_kwargs}") from ex

@@ -90,32 +90,32 @@ def _extract_public_aliases(module_name: str):
             if attr_name.startswith("_"):
                 continue
 
-            try:
-                attr = getattr(module, attr_name)
-            except Exception:
+            if not hasattr(module, attr_name):
                 continue
+            attr = getattr(module, attr_name)
 
             if isinstance(attr, ModuleType):
                 if attr.__name__ not in passed_modules and attr.__name__.startswith(module_name):
                     passed_modules.add(attr.__name__)
                     __extract_public_aliases(attr)
                 continue
-            try:
-                internal_mod = attr.__module__
-                qualname = attr.__qualname__
-                if qualname == "DataFrame":
-                    pass
-                internal_path = f"{internal_mod}.{qualname}"
-                public_path = f"{module.__name__}.{attr_name}"
-                if internal_path not in public_aliases:
-                    public_aliases[internal_path] = public_path
-                else:
-                    # NOTE: This assumes the shortest name is the one that's collquially used.
-                    # Not sure if that's true.
-                    if len(public_path) < len(public_aliases[internal_path]):
-                        public_aliases[internal_path] = public_path
-            except AttributeError:
+            if not hasattr(attr, "__module__"):
                 continue
+            internal_mod = attr.__module__
+            if not hasattr(attr, "__qualname__"):
+                continue
+            qualname = attr.__qualname__
+            if qualname == "DataFrame":
+                pass
+            internal_path = f"{internal_mod}.{qualname}"
+            public_path = f"{module.__name__}.{attr_name}"
+            if internal_path not in public_aliases:
+                public_aliases[internal_path] = public_path
+            else:
+                # NOTE: This assumes the shortest name is the one that's colloquially used.
+                # Not sure if that's true.
+                if len(public_path) < len(public_aliases[internal_path]):
+                    public_aliases[internal_path] = public_path
 
     module = importlib.import_module(module_name)
     __extract_public_aliases(module)

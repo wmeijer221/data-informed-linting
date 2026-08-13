@@ -33,9 +33,6 @@ class DatasetApiConflictCheckerConfig:
         "global_precomputed_properties.parquet"
     )
 
-    # Flag config
-    fail_rules_on_dille_exception: bool = False
-
     # Precompute config
     precompute_loader_type: str = "parquet"
     precompute_writer_type: str = "parquet"

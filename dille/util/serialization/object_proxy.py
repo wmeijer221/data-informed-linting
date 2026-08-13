@@ -76,7 +76,7 @@ class ObjectProxy:
                 return
             result[attr] = self._wrap(value)
         except Exception as ex:
-            raise ObjectProxySerializationException("Could not serialize attribute", attr, ex)
+            raise ObjectProxySerializationException("Could not serialize attribute", attr) from ex
 
     def _get_object_proxy_type(self, value) -> Type:
         return self.__class__
@@ -104,10 +104,10 @@ class ObjectProxy:
             raise AttributeError(f"Access to private attribute '{name}' is not allowed.")
         try:
             return self._data[name]
-        except KeyError:
+        except KeyError as ex:
             # Raising the key error would be confusing and incompatible with
             # the semantics of the __getattr__ method.
-            raise AttributeError(f"'{self.__class__.__name__}' object has no attribute '{name}'")
+            raise AttributeError(f"'{self.__class__.__name__}' object has no attribute '{name}'") from ex
 
     def __getitem__(self, key: str):
         if _is_private(key):

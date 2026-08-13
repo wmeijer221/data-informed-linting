@@ -110,7 +110,7 @@ def _soft_generate_dataset(generator: DataGenerator):
         _ = generator.generator_function(output_path=generator.file_path)
     except Exception as ex:
         logger.error(f"Failed to generate dataset {generator}: {ex}")
-        raise DataGeneratorException(ex)
+        raise DataGeneratorException() from ex
 
 
 def get_dataset_path(

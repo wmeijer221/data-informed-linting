@@ -14,6 +14,8 @@ COLUMN_RULE_ID = get_pattern_for_definition("Preserve Column Order Between Calls
 class TestSklearnStandardScaler(DilleCheckerTestCase):
     """Class which test ChainIndexingPandasChecker."""
 
+    RUN_SAFE = False
+
     def test_non_violation_column_names(self):
         """Message should be added if there is a chain indexing on pandas dataframe."""
 

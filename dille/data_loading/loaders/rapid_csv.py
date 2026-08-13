@@ -4,7 +4,6 @@ from pathlib import Path
 
 import pandas as pd
 
-from dille.astroid.kwargs import Kwargs
 from dille.data_loading.base_pandas_loader import BasePandasReadCSVPropertyCalculator
 from dille.data_loading.loaders.sampling.rapid_csv_sampler import RapidCsvSampler
 from dille.guarantees.calculator import GuaranteeCalculationContext
@@ -18,18 +17,8 @@ logger = logging.getLogger(__name__)
 class RapidCSVCalculator(BasePandasReadCSVPropertyCalculator):
     KEY = "rapid_csv"
 
-    def _pandas_read_csv(self, context: GuaranteeCalculationContext, kwargs: Kwargs | None = None) -> pd.DataFrame:
-        # HACK: this method allows you to pass Kwargs. This is not necessary, and only really here to make unit tests simpler.
-
-        if context:
-            func_id = context.name_resolver.resolve(context.call_node)
-            if func_id != "pandas.read_csv":
-                raise NotImplementedError("There is no RapidCSV implementation for anything other than pandas.read_csv")
-        else:
-            logger.error("`PandasReadCSVLoader `is being used without `GuaranteeCalculationContext`; That should not happen.")
-
-        kwargs = kwargs if kwargs else context.kwargs
-        filepath = kwargs.get_const(key="filepath_or_buffer")
+    def _pandas_read_csv(self, context: GuaranteeCalculationContext) -> pd.DataFrame:
+        filepath = context.kwargs.get_const(keyword="filepath_or_buffer")
         filepath = Path(filepath).absolute()
 
         rapid_csv = RapidCsvSampler(filepath, with_header=True)

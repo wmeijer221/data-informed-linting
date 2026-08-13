@@ -8,6 +8,7 @@ import astroid.nodes as nodes
 from dille.astroid.astroid_command_helper import AstroidCommandHelper
 from dille.astroid.name import SUBSCRIPT_NAME_FORMAT, resolve_named_object
 from dille.astroid.node_timestamp import get_root_timestamp
+from dille.astroid.node_to_string import get_semantic_node_id
 from dille.base.config_loading import DatasetApiConflictCheckerConfig
 from dille.exceptions.dille_exception import DilleException
 from dille.exceptions.dille_not_implemented import DilleNotImplementedError
@@ -98,7 +99,7 @@ class PropertyHelper:
                     logger.error(("Property calculation raised an exception", context, node, ex))
                     return None
                 else:
-                    raise CalculatePropertyException("Property calculation raised an exception", node, context, ex)
+                    raise CalculatePropertyException("Property calculation raised an exception", node, context) from ex
             return columns
 
         if not isinstance(properties, str) and any(prop == "columns" for prop in properties):
@@ -141,23 +142,17 @@ class PropertyHelper:
         try:
             prop = self._resolve_property_for(node, context=context)
         except Exception as ex:
-            raise CalculatePropertyException("Resolve property raised an exception", node, context, ex)
+            raise CalculatePropertyException("Resolve property raised an exception", node, context) from ex
         return prop
 
     def _resolve_property_for_name(self, name_node: nodes.Name, context: CalculatePropertyContext) -> Any:
-        # Gets the trace
-        trace = self._data_tracer.get_trace(name_node)
-        if trace is None:
-            raise NoSuchPropertyException("Could not find trace for node", name_node, context)
-        if not isinstance(trace, DataTrace):
-            raise DilleNotImplementedError("Received unsupported type", trace)
-        # Gets the properties
+        trace = self._data_tracer.get_trace_as_datatrace(name_node)
         # NOTE: We use the root's lineno, as multiline statements like `a = \n f(a)`
         # would otherwise return the same assignment, causing a recursive loop. The
         # root statement would have a lower lineno than the name node.
         properties = _resolve_name(trace, name_node)
         if properties is None:
-            raise NoSuchPropertyException("Could not find properties for node", name_node, context)
+            raise NoSuchPropertyException(f"Could not find properties for node {get_semantic_node_id(name_node)}", context)
         prop_key = (context.column_name, context.node_idx, context.property_name)
         if prop_key in properties:
             # Gets cached properties
@@ -228,7 +223,7 @@ class PropertyHelper:
         # Finds the source
         last_prop = _resolve_name(trace, node)
         if last_prop is None:
-            raise NoSuchPropertyException("Could not find properties for node", node, context)
+            raise NoSuchPropertyException(f"Could not find properties for node {get_semantic_node_id(node)}")
         assign_node = last_prop._node.parent
         node_idx = None
         if isinstance(assign_node, nodes.Tuple):
@@ -256,12 +251,17 @@ class PropertyHelper:
 
     def _calculate_property_for_subscript(self, subscript_node: nodes.Subscript, context: CalculatePropertyContext) -> Any:
         if not isinstance(subscript_node.slice, (nodes.Const, nodes.List, nodes.Name)):
-            raise DilleNotImplementedError("Slice is not an instance of List/Const", subscript_node.slice)
+            raise DilleNotImplementedError(
+                f"Expected slice of type [`List`, `Const`, `Name`], not {type(subscript_node.slice)}"
+            )
 
-        # Figures out what type of slice we're working with.
-        slice_ = self._data_tracer.resolve_name(subscript_node.slice)
-        if not isinstance(slice_, (nodes.Const, nodes.List)):
-            raise NotImplementedError(f"Expected Const or List, received {type(slice_)}")
+        if isinstance(subscript_node.slice, nodes.Name):
+            # Figures out what type of slice we're working with.
+            slice_ = self._data_tracer.resolve_name(subscript_node.slice)
+            if not isinstance(slice_, (nodes.Const, nodes.List)):
+                raise NotImplementedError(f"Expected `Const` or `List`, received {type(slice_)}")
+        else:
+            slice_ = subscript_node.slice
 
         # Resolves the slice.
         if isinstance(slice_, nodes.List) and context.column_name is not None:

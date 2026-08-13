@@ -7,10 +7,11 @@ import astroid.nodes as nodes
 from dille.astroid.astroid_command_helper import AstroidCommandHelper
 from dille.astroid.name import format_as_subscript, resolve_named_object
 from dille.astroid.node_timestamp import get_timestamp_from
+from dille.astroid.node_to_string import get_semantic_node_id
 from dille.exceptions.dille_exception import DilleException
 from dille.exceptions.dille_not_implemented import DilleNotImplementedError
 from dille.properties.property_container import PropertyContainer
-from dille.util.command_helper import CommandResolverException
+from dille.util.depricated import dille_deprecated
 
 logger = logging.getLogger(__name__)
 
@@ -28,6 +29,14 @@ class DataTrace:
         self._trace[timestamp] = PropertyContainer(node)
 
     def get_properties_at(self, node: nodes.NodeNG, timestamp: Optional[int] = None) -> PropertyContainer | None:
+        properties = self._get_properties_at(node, timestamp)
+        if properties is None:
+            # Logging this to be able to see how prevalent it is; and whether
+            # we should just throw an error instead blaming the AST preprocessing.
+            logger.warning(f"Could not find properties for node: {get_semantic_node_id(node)}")
+        return properties
+
+    def _get_properties_at(self, node: nodes.NodeNG, timestamp: Optional[int] = None) -> PropertyContainer | None:
         if isinstance(node, nodes.AssignName):
             e = 1
         else:
@@ -103,13 +112,12 @@ class DataTracer:
         return trace
 
     def _get_trace_with_key(self, key: Tuple[str, ...]) -> DataTrace:
-        try:
-            trace = self._data[key]
-        except Exception as ex:
-            raise DilleException(f"Could not find trace for key {key}", ex)
+        if key not in self._data:
+            raise KeyError(f"Unknown trace key, {key}")
+        trace = self._data[key]
         return trace
 
-    def _get_trace_of_name(self, name: nodes.Name) -> DataTrace:
+    def _get_trace_of_name(self, name: nodes.Name | nodes.AssignName) -> DataTrace:
         name_ = name.name
         key = (name_,)
         trace = self._get_trace_with_key(key)
@@ -119,9 +127,16 @@ class DataTracer:
         trace = self._get_trace_of_name(assign_name)
         return trace
 
+    def _get_trace_of_attribute(self, attribute: nodes.Attribute) -> DataTrace:
+        raise DilleNotImplementedError()
+
     def _get_trace_of_subscript(self, subscript: nodes.Subscript) -> DataTrace | Mapping[Tuple[str], DataTrace]:
         # Figures out what slice to use.
-        slice_ = self.resolve_name(subscript.slice)
+        if isinstance(subscript.slice, nodes.Name):
+            slice_ = self.resolve_name(subscript.slice)
+        else:
+            slice_ = subscript.slice
+
         # Finds the trace for the slice.
         if not isinstance(slice_, (nodes.Const, nodes.List)):
             raise DilleNotImplementedError(f"Expected Const or List[Const], received {type(slice_)}")
@@ -159,41 +174,83 @@ class DataTracer:
         # TODO: This method really should only return DataTrace objects;
         # it currently violates the interface contract. if we reach this
         # point, we're returning a dict...
+        logger.debug(
+            f"Returning trace from subscript as a dict; this should not happen, yet it does : {get_semantic_node_id(subscript)}"
+        )
         return all_traces
 
-    def resolve_name(self, name: nodes.Name | nodes.NodeNG) -> Optional[nodes.NodeNG]:
+    def resolve_name(self, name: nodes.Name) -> Optional[nodes.NodeNG]:
         """
         Recursively resolves names through its assignments until
         a non-name object is found. This method allows you to be
         lazy and pass a non-name object; in that case we'll just
         return that object.
         """
-        if not isinstance(name, nodes.Name):
-            return name
-        trace = self.get_trace(name)
-        assert isinstance(trace, DataTrace)
-        props = trace.get_properties_at(name)
-        assert isinstance(props, PropertyContainer)
-        source_node = props.get_node()
-        if not isinstance(source_node.parent, (nodes.Assign, nodes.AnnAssign)):
-            raise DilleNotImplementedError(f"Expected Assign or AnnAssign, not {type(source_node)}")
-        value = source_node.parent.value
+        assign = self._resolve_name(name)
+        value = assign.value
         if isinstance(value, nodes.Name):
             # Recursively resolves the name until an actual value is reached.
             value = self.resolve_name(value)
         return value
 
-    def get_trace(
-        self, node: nodes.NodeNG, raise_on_unsupported_node_type=True
-    ) -> DataTrace | Mapping[Tuple[str], DataTrace] | None:
-        try:
-            trace = self._get_trace_of(node)
-        except CommandResolverException as ex:
-            if raise_on_unsupported_node_type:
-                raise ex
-            else:
-                logger.warning(f"Provided node type '{type(node)}' for trace request is not supported.")
-                return None
+    def to_canonical_name(self, name: nodes.Name) -> nodes.AssignName:
+        """
+        Very similar to `resolve_name` but, instead of
+        returning the assigned name, it returnes the assigned name.
+        """
+
+        def __find_name_in_assigned_targets(candidate: nodes.NodeNG) -> nodes.AssignName:
+            assert isinstance(candidate, nodes.AssignName | nodes.Tuple)
+            if isinstance(candidate, nodes.AssignName) and name.name == candidate.name:
+                return candidate
+            elif isinstance(candidate, nodes.Tuple):
+                for ele in candidate.elts:
+                    assert isinstance(ele, nodes.AssignName), type(ele)
+                    if name.name == ele.name:
+                        return ele
+            raise DilleException(f"Could not find assigned target name {name}")
+
+        assign = self._resolve_name(name)
+        if isinstance(assign.value, nodes.Name):
+            # Recursively resolves the name until the root value is found.
+            root_name = self.to_canonical_name(assign.value)
+            return root_name
+
+        if isinstance(assign, nodes.AnnAssign):
+            root_name = __find_name_in_assigned_targets(assign.target)
+            return root_name
+
+        # Searches for it in a nodes.Assign object.
+        root_name = None
+        for assign_name in assign.targets:
+            root_name = __find_name_in_assigned_targets(assign_name)
+            if root_name is not None:
+                return root_name
+
+        raise DilleException(f"Could not find assigned target name {name}")
+
+    def _resolve_name(self, name: nodes.Name) -> nodes.Assign | nodes.AnnAssign:
+        """Helper method that resolves a name to its last assignment."""
+        trace = self.get_trace_as_datatrace(name)
+        props = trace.get_properties_at(name)
+        assert isinstance(props, PropertyContainer), type(props)
+        source_node = props.get_node()
+        if isinstance(source_node.parent, nodes.Tuple):
+            source_node = source_node.parent
+        if not isinstance(source_node.parent, nodes.Assign | nodes.AnnAssign):
+            raise DilleNotImplementedError(f"Expected [`Assign`, `AnnAssign`], not {type(source_node)}")
+        return source_node.parent
+
+    @dille_deprecated("Use `get_trace_as_datatrace` instead.")
+    def get_trace(self, node: nodes.NodeNG) -> DataTrace | Mapping[Tuple[str], DataTrace] | None:
+        trace = self._get_trace_of.invoke_command(node)
+        return trace
+
+    def get_trace_as_datatrace(self, node: nodes.NodeNG) -> DataTrace:
+        # TODO: This becomes obsolete once we no longer return dicts as datatraces.
+        trace = self._get_trace_of.invoke_command(node)
+        if not isinstance(trace, DataTrace):
+            raise DilleNotImplementedError("Retrieved trace that was not of type `DataTrace`. This is not supported.")
         return trace
 
     def get_trace_from_key(self, key: str | Tuple[str]) -> DataTrace | None:
@@ -205,5 +262,5 @@ class DataTracer:
         return trace
 
     def _add_properties_at(self, node: nodes.NodeNG):
-        trace: DataTrace = self._get_trace_of(node)
+        trace: DataTrace = self._get_trace_of.invoke_command(node)
         trace.add_timestamp(node)

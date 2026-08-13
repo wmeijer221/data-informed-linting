@@ -76,5 +76,5 @@ class TestExternalScript:
             output_file.write(transformed)
 
         # Parses the transformed file to an astroid AST, as this will crash when there's a syntax error.
-        tree = astroid.parse(transformed, module_name="", path=str(output_file), apply_transforms=False)
+        _ = astroid.parse(transformed, module_name="", path=str(output_file), apply_transforms=False)
         pass

@@ -158,12 +158,6 @@
                             "variables": {
                                 "target": "y"
                             }
-                        },
-                        {
-                            "rule_name": "Unsupported Sparse Predict Data",
-                            "importance": "Critical",
-                            "evaluator_function": "dille.rules.evaluators.basics.predict_data_cannot_be_sparse_when_fit_data_is_dense",
-                            "description": "Sparse input data must retain the same format during training and prediction."
                         }
                     ]
                 }
