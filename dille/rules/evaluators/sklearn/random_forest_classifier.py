@@ -7,6 +7,7 @@ import numpy as np
 
 from dille.astroid.types import AstroidName
 from dille.astroid.enriched_kwargs import EnrichedKwargs, build_enriched_kwargs_from_call
+from dille.astroid.node_timestamp import get_timestamp_from
 from dille.astroid.node_to_string import node_to_string
 from dille.exceptions.dille_exception import DilleException
 from dille.exceptions.dille_not_implemented import DilleNotImplementedError
@@ -264,11 +265,10 @@ class PipelineConsistencyEvaluator(CommandHelper[PipelineNode, bool]):
         return True
 
     def _evaluate_pipeline_call(self, train_step: PipelineCallNode, test_step: PipelineCallNode) -> bool:
-        # We can make the assumption that the train_step and test_step are
-        # `PipelineCallNode` objects here, as that's always the case for calls.
-
-        # We can always get these properties, as we transform the AST to
-        # only do these calls on objects.
+        assert isinstance(train_step.ast_node, nodes.Call) and isinstance(
+            train_step.ast_node.func, nodes.Attribute), type(train_step.ast_node)
+        assert isinstance(test_step.ast_node, nodes.Call) and isinstance(
+            test_step.ast_node.func, nodes.Attribute), type(test_step.ast_node)
         train_name = train_step.ast_node.func.attrname  # type: ignore
         test_name = test_step.ast_node.func.attrname  # type: ignore
         if (train_name in self._TRAIN_TRANSFORMATIONS) ^ (test_name in self._TEST_TRANSFORMATIONS):
@@ -283,37 +283,41 @@ class PipelineConsistencyEvaluator(CommandHelper[PipelineNode, bool]):
         if not self._have_identical_internal_structure(train_model_name, test_model_name):
             return False
 
-        if train_model_name.ast_node.name != test_model_name.ast_node.name:  # type: ignore
+        assert isinstance(train_model_name.ast_node, AstroidName), type(train_model_name.ast_node)
+        assert isinstance(test_model_name.ast_node, AstroidName), type(test_model_name.ast_node)
+        if train_model_name.ast_node.name != test_model_name.ast_node.name:
             logger.info("Train and test data are not transformed using the same model.")
             return False
 
         # Verifies if the test data was transformed using the training data.
         fit_call = self._context.call_tracer.get_last_call_of_type(test_step.ast_node, ["*.fit", "*.fit_transform"])
+        assert fit_call is not None
         fit_kwargs: EnrichedKwargs = build_enriched_kwargs_from_call(fit_call, self._context.data_tracer, set_defaults=False)
         if not fit_kwargs.has("X"):
             raise DilleNotImplementedError("No support for transforms with data argument names other than 'X'")
         # TODO: It's not the standard that this argument is called `X`. Some libraries use another
         # argument name; e.g., `TfidfVectorizer.fit`
         fit_dataset: AstroidName = fit_kwargs.get("X")
-        train_dataset = train_step.get_parent_from_keyword("X")
-        if fit_dataset.name != train_dataset.ast_node.name:  # type: ignore
+        train_dataset: AstroidName = train_step.kwargs.get("X")
+        assert isinstance(train_dataset, AstroidName), type(train_dataset)
+        if fit_dataset.name != train_dataset.name:
             # It should be trained on the train dataset.
             return False
 
-        # The fitting of this transformation must have happened either at the transformation step of the
-        # training data (fit_transform), or before that, but not during or before the previous
-        # transformation on the training data.
-        # We make the assumption here
-        if len(train_dataset.parents) > 1:
-            raise DilleNotImplementedError("No support for data flow object with more than one parent.")
-        previous_train_step = train_dataset.parents[0]
-        is_before_prev_transform = fit_dataset.lineno <= previous_train_step.ast_node.end_lineno  # type: ignore
-        is_after_fit = fit_dataset.end_lineno >= train_step.ast_node.lineno and train_name != "fit_transform"  # type: ignore
-        is_after_fit_transform = (
-            fit_dataset.end_lineno > train_step.ast_node.lineno and train_name == "fit_transform"  # type: ignore
-        )
-        if is_before_prev_transform or is_after_fit or is_after_fit_transform:
-            # If it's out of place, it's wrong.
+        # The fit step must have happened before (or at [`fit_transform`]) the transformation step.
+        fit_timestamp = get_timestamp_from(fit_call)
+        transform_timestamp = get_timestamp_from(train_step.ast_node)
+        if transform_timestamp < fit_timestamp:
+            return False
+
+        # The fit step cannot have happened before the previous transformation,
+        # as that would mean its fitted on different data.
+        prev_data = train_step.get_parent_from_keyword('X')
+        if len(prev_data.parents) > 1:
+            raise DilleNotImplementedError('The queried data was assigned a tuple value.')
+        prev_train_transform = prev_data.parents[0]
+        prev_train_transform_timestamp = get_timestamp_from(prev_train_transform.ast_node)
+        if fit_timestamp <= prev_train_transform_timestamp:
             return False
 
         for train_parent, test_parent in zip(train_step.parents, test_step.parents):
