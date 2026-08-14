@@ -5,8 +5,9 @@ from typing import List, Mapping, Tuple
 import astroid.nodes as nodes
 import numpy as np
 
+from dille.astroid.types import AstroidName
 from dille.astroid.enriched_kwargs import EnrichedKwargs, build_enriched_kwargs_from_call
-from dille.astroid.node_to_string import get_semantic_node_id
+from dille.astroid.node_to_string import node_to_string
 from dille.exceptions.dille_exception import DilleException
 from dille.exceptions.dille_not_implemented import DilleNotImplementedError
 from dille.extract_pipeline.pipeline_extracter import PipelineCallNode, PipelineExtracter, PipelineNode
@@ -180,26 +181,26 @@ class PipelineConsistencyEvaluator(CommandHelper[PipelineNode, bool]):
 
     def _build_pipelines(self):
 
-        def __get_pipeline_leaf(node: nodes.Name):
+        def __get_pipeline_leaf(node: AstroidName):
             """Helper method to standardize extraction for train/test pipelines."""
             try:
                 pipeline = pe.extract_for(node)
             except Exception as ex:
-                raise DilleException(f"Failed constructing pipeline {get_semantic_node_id(node)}") from ex
+                raise DilleException(f"Failed constructing pipeline {node_to_string(node)}") from ex
             pipeline = pipeline.as_mapping()
-            canonical_name = self._context.data_tracer.to_canonical_name(node)
-            canonical_name = get_semantic_node_id(canonical_name)
+            canonical_name = self._context.data_tracer.resolve_to_canonical_name_node(node)
+            canonical_name = node_to_string(canonical_name)
             leaf = pipeline[canonical_name]
             return pipeline, leaf
 
         # Extracts the predict/fit calls.
-        xtest: nodes.Name = self._context.kwargs.get("X")  # type: ignore
+        xtest: AstroidName = self._context.kwargs.get("X")
         last_fit = self._context.call_tracer.get_last_call_of_type(
             self._context.call_node, "sklearn.ensemble.RandomForestClassifier.fit"
         )
         assert last_fit is not None
         fit_kwargs: EnrichedKwargs = build_enriched_kwargs_from_call(last_fit, self._context.data_tracer, set_defaults=False)
-        xtrain: nodes.Name = fit_kwargs.get("X")
+        xtrain: AstroidName = fit_kwargs.get("X")
         pe = PipelineExtracter(self._context.data_tracer)
 
         # We extract the train and test pipelines pipelines.
@@ -219,8 +220,8 @@ class PipelineConsistencyEvaluator(CommandHelper[PipelineNode, bool]):
         """Adds entries to the work queue based on the type of AST node that is address."""
         # We skip names because the pipeline represents both the data and control flow, where
         # names are data flow elements, which we do not care about in this context, as
-        if isinstance(train_node.ast_node, nodes.Name):
-            # and isinstance(test_leaf.node, nodes.Name) # redundant check as we know they're the same type.
+        if isinstance(train_node.ast_node, AstroidName):
+            # and isinstance(test_leaf.node, AstroidName) # redundant check as we know they're the same type.
             # parents are always the same length, as we tested that before.
             for train_parent, test_parent in zip(train_node.parents, test_node.parents):
                 self._add_to_work_queue(train_parent, test_parent)
@@ -232,8 +233,8 @@ class PipelineConsistencyEvaluator(CommandHelper[PipelineNode, bool]):
         Adds the specified nodes to the work queue, if they are not identical.
         Typically, this is exclusvely used by `_update_work_queue`.
         """
-        train_id = get_semantic_node_id(train_node.ast_node)
-        test_id = get_semantic_node_id(test_node.ast_node)
+        train_id = node_to_string(train_node.ast_node)
+        test_id = node_to_string(test_node.ast_node)
         if train_id == test_id:
             # We skip these, as they are identical by definition.
             # We do this using semantic IDs, as these are unique enough
@@ -293,7 +294,7 @@ class PipelineConsistencyEvaluator(CommandHelper[PipelineNode, bool]):
             raise DilleNotImplementedError("No support for transforms with data argument names other than 'X'")
         # TODO: It's not the standard that this argument is called `X`. Some libraries use another
         # argument name; e.g., `TfidfVectorizer.fit`
-        fit_dataset: nodes.Name = fit_kwargs.get("X")  # type: ignore
+        fit_dataset: AstroidName = fit_kwargs.get("X")
         train_dataset = train_step.get_parent_from_keyword("X")
         if fit_dataset.name != train_dataset.ast_node.name:  # type: ignore
             # It should be trained on the train dataset.
@@ -347,14 +348,14 @@ def identical_train_an_test_pipelines(context: RuleEvaluationContext) -> bool:
 
 
 def random_training_and_validation_data(context: RuleEvaluationContext) -> bool:
-    xtest: nodes.Name = context.kwargs.get("X")  # type: ignore
+    xtest: AstroidName = context.kwargs.get("X")
     last_fit = context.call_tracer.get_last_call_of_type(context.call_node, "sklearn.ensemble.RandomForestClassifier.fit")
     if last_fit is None:
         raise DilleException("Could not find a last fit call.")
     if not isinstance(last_fit, nodes.Call):
         raise DilleException("Last fit was not a Call object.")
     fit_kwargs: EnrichedKwargs = build_enriched_kwargs_from_call(last_fit, context.data_tracer, set_defaults=False)
-    xtrain: nodes.Name = fit_kwargs.get("X")  # type: ignore
+    xtrain: AstroidName = fit_kwargs.get("X")
     pe = PipelineExtracter(context.data_tracer)
     # We extract the train and test pipelines pipelines.
     # Note that this pipeline does not include the random forest model and the fit call.

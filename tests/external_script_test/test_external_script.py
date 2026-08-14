@@ -1,6 +1,7 @@
 import astroid
 
 from dille.api import analyze, extract
+from dille.exceptions.safe import set_global_run_safe
 from dille.ast_transformation.old.transform import preprocess_pycode
 from tests.external_script_test.external_script_test_case import only_when_file_exists, SCRIPT_PATH
 

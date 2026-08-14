@@ -4,7 +4,7 @@ from typing import Any, Mapping, Sequence, Tuple
 
 from astroid import nodes
 
-from dille.astroid.node_to_string import get_semantic_node_id
+from dille.astroid.node_to_string import node_to_string
 from dille.exceptions.dille_exception import DilleException
 from dille.exceptions.dille_not_implemented import DilleNotImplementedError
 from dille.extract_pipeline.formatters.base_formatter import BaseFormatter
@@ -15,11 +15,6 @@ from dille.util.pylint_id_counter import PylintIDCounter
 _REFERENCES_KEY = "references"
 
 logger = logging.getLogger(__name__)
-
-# TODO: There is a bug in this script such that we use the nodes.Name
-# object rather than the nodes.AssignName object. This makes it seem
-# as if two different calls to the same object are to unique instances
-# of that name.
 
 
 class JSONFormatter(CommandHelper[PipelineNode, dict], BaseFormatter):
@@ -132,22 +127,8 @@ class JSONFormatter(CommandHelper[PipelineNode, dict], BaseFormatter):
         enriched["imported_name"] = node.imported_name
         return enriched
 
-    def _extract_from_subscript(self, node: PipelineNode) -> dict:
-        ast_node = node.ast_node
-        assert isinstance(ast_node, nodes.Subscript)
-        all_references = list()
-        value_references, value = self._parameter_to_value(ast_node.value)
-        if value_references is not None:
-            all_references.extend(value_references)
-        slice_references, slice_value = self._parameter_to_value(ast_node.slice)
-        if slice_references is not None:
-            all_references.extend(slice_references)
-        enriched: dict = {
-            "value": value,
-            "slice": slice_value,
-        }
-        if len(all_references) > 0:
-            enriched[_REFERENCES_KEY] = all_references
+    def _extract_from_subscript(self, node: PipelineCallNode) -> dict:
+        enriched = self._extract_from_call(node)
         return enriched
 
     def _extract_from_name(self, node: PipelineNode) -> dict:
@@ -183,7 +164,7 @@ class JSONFormatter(CommandHelper[PipelineNode, dict], BaseFormatter):
         def _single_parameter_to_value(node: nodes.NodeNG) -> Tuple[bool, Any]:
             if isinstance(node, nodes.Const):
                 return False, node.value
-            key = get_semantic_node_id(node)
+            key = node_to_string(node)
             if key not in self._key_to_id_mapping:
                 logger.warning(f"Could not find ID for semantic key: {key}")
                 return False, None

@@ -1,7 +1,9 @@
 from astroid import nodes
 
+from dille.astroid.types import AstroidName
 
-def get_semantic_node_id(node: nodes.NodeNG) -> str:
+
+def node_to_string(node: nodes.NodeNG) -> str:
     """
     Generates a semantic unique ID for the specified node.
 
@@ -13,12 +15,10 @@ def get_semantic_node_id(node: nodes.NodeNG) -> str:
 
     s = f"{type(node).__name__}({node.lineno}:{node.end_lineno},{node.col_offset}:{node.end_col_offset})"
 
-    if isinstance(node, nodes.Name):
-        suffix = node.name
-    elif isinstance(node, nodes.AssignName):
+    if isinstance(node, AstroidName):
         suffix = node.name
     elif isinstance(node, nodes.Call):
-        if isinstance(node.func, nodes.Name):
+        if isinstance(node.func, AstroidName):
             suffix = node.func.name
         elif isinstance(node.func, nodes.Attribute):
             suffix = node.func.attrname

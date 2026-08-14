@@ -6,9 +6,10 @@ from typing import Any, Optional
 import astroid.nodes as nodes
 
 from dille.astroid.astroid_command_helper import AstroidCommandHelper
+from dille.astroid.types import AstroidName
 from dille.astroid.name import SUBSCRIPT_NAME_FORMAT, resolve_named_object
 from dille.astroid.node_timestamp import get_root_timestamp
-from dille.astroid.node_to_string import get_semantic_node_id
+from dille.astroid.node_to_string import node_to_string
 from dille.base.config_loading import DatasetApiConflictCheckerConfig
 from dille.exceptions.dille_exception import DilleException
 from dille.exceptions.dille_not_implemented import DilleNotImplementedError
@@ -54,6 +55,8 @@ class CalculatePropertyContext:
         column_name = context.column_name if column_name is None else column_name
         return CalculatePropertyContext(context.property_name, node_idx=node_idx, column_name=column_name)
 
+# TODO: We should rewrite this class to become dependent on the pipeline extracter rather than the data tracer.
+# It's a simpler and more intuitive interface.
 
 class PropertyHelper:
     def __init__(
@@ -145,14 +148,14 @@ class PropertyHelper:
             raise CalculatePropertyException("Resolve property raised an exception", node, context) from ex
         return prop
 
-    def _resolve_property_for_name(self, name_node: nodes.Name, context: CalculatePropertyContext) -> Any:
+    def _resolve_property_for_name(self, name_node: AstroidName, context: CalculatePropertyContext) -> Any:
         trace = self._data_tracer.get_trace_as_datatrace(name_node)
         # NOTE: We use the root's lineno, as multiline statements like `a = \n f(a)`
         # would otherwise return the same assignment, causing a recursive loop. The
         # root statement would have a lower lineno than the name node.
         properties = _resolve_name(trace, name_node)
         if properties is None:
-            raise NoSuchPropertyException(f"Could not find properties for node {get_semantic_node_id(name_node)}", context)
+            raise NoSuchPropertyException(f"Could not find properties for node {node_to_string(name_node)}", context)
         prop_key = (context.column_name, context.node_idx, context.property_name)
         if prop_key in properties:
             # Gets cached properties
@@ -163,8 +166,13 @@ class PropertyHelper:
             properties[prop_key] = prop
         return prop
 
+    def _resolve_property_for_assignname(self, name_node: nodes.AssignName, context: CalculatePropertyContext) -> Any:
+        res = self._resolve_property_for_name(name_node, context)
+        return res
+
     def _resolve_property_for_subscript(self, subscript_node: nodes.Subscript, context: CalculatePropertyContext) -> Any:
-        if not isinstance(subscript_node.slice, (nodes.Const, nodes.List, nodes.Name)):
+        if not isinstance(subscript_node.slice, (nodes.Const, nodes.List, AstroidName)):
+            # TODO: Implement this.
             raise DilleNotImplementedError("Cannot resolve subscript for slice type", subscript_node.slice)
 
         trace = self._data_tracer.get_trace(subscript_node)
@@ -188,12 +196,11 @@ class PropertyHelper:
         if properties is None:
             # If it doesn't have properties, it's parent object might.
             parent = subscript_node.value
-            if not isinstance(parent, nodes.Name):
-                raise DilleNotImplementedError("Cannot get properties for type", parent)
+            if not isinstance(parent, AstroidName):
+                raise DilleNotImplementedError(f"Expected object of type `AstroidName`, not {type(parent)}.")
             if context.column_name is None and not isinstance(subscript_node.slice, nodes.Const):
                 raise DilleNotImplementedError(
-                    "Cannot resolve property without specified column with slice type", subscript_node.slice
-                )
+                    f"Expected object of type `nodes.Const` when no column name is specified, not {type(subscript_node.slice)}")
             if context.column_name is None:
                 context.column_name = subscript_node.slice.value
             prop = self._resolve_property(parent, context)
@@ -223,7 +230,7 @@ class PropertyHelper:
         # Finds the source
         last_prop = _resolve_name(trace, node)
         if last_prop is None:
-            raise NoSuchPropertyException(f"Could not find properties for node {get_semantic_node_id(node)}")
+            raise NoSuchPropertyException(f"Could not find properties for node {node_to_string(node)}")
         assign_node = last_prop._node.parent
         node_idx = None
         if isinstance(assign_node, nodes.Tuple):
@@ -250,14 +257,14 @@ class PropertyHelper:
         return prop
 
     def _calculate_property_for_subscript(self, subscript_node: nodes.Subscript, context: CalculatePropertyContext) -> Any:
-        if not isinstance(subscript_node.slice, (nodes.Const, nodes.List, nodes.Name)):
+        if not isinstance(subscript_node.slice, (nodes.Const, nodes.List, AstroidName)):
             raise DilleNotImplementedError(
                 f"Expected slice of type [`List`, `Const`, `Name`], not {type(subscript_node.slice)}"
             )
 
-        if isinstance(subscript_node.slice, nodes.Name):
+        if isinstance(subscript_node.slice, AstroidName):
             # Figures out what type of slice we're working with.
-            slice_ = self._data_tracer.resolve_name(subscript_node.slice)
+            slice_ = self._data_tracer.resolve_to_assigned_value_node(subscript_node.slice)
             if not isinstance(slice_, (nodes.Const, nodes.List)):
                 raise NotImplementedError(f"Expected `Const` or `List`, received {type(slice_)}")
         else:
@@ -308,11 +315,15 @@ class PropertyHelper:
         prop = self._resolve_property(subscript_node, inner_context)
         return prop
 
-    def _calculate_property_for_name(self, name_node: nodes.Name, context: CalculatePropertyContext) -> Any:
+    def _calculate_property_for_name(self, name_node: AstroidName, context: CalculatePropertyContext) -> Any:
         # This happens with statements like `var_a = var_b`
         # We essentially just forward the request, but use the other name.
         new_context = CalculatePropertyContext.from_context(context=context)
         prop = self._resolve_property(name_node, new_context)
+        return prop
+
+    def _calculate_property_for_assignname(self, name_node: nodes.AssignName, context: CalculatePropertyContext) -> Any:
+        prop = self._calculate_property_for_name(name_node, context)
         return prop
 
 

@@ -1,10 +1,12 @@
 import logging
+from typing import Any
 
 import astroid.nodes as nodes
 
 from dille.astroid.call_name_resolver import CallNameResolver
 from dille.astroid.function_interface import get_function_interface
 from dille.astroid.kwargs import Kwarg, Kwargs, _is_astroid_kwarg_entry, build_kwargs_from_call
+from dille.astroid.types import AstroidName
 from dille.exceptions import DilleNotImplementedError
 from dille.tracing.data_tracer import DataTracer
 from dille.util.importing.dynamic_imports import import_object
@@ -15,7 +17,7 @@ logger = logging.getLogger(__name__)
 class EnrichedKwargs(Kwargs):
     """
     Wrapper class for `Kwargs` that enriches its functionality by using
-    Dille data tracing to resolve e.g., constants.
+    Dille data tracing to resolve constants and names.
     """
 
     def __init__(self, kwargs: dict[str, Kwarg], data_tracer: DataTracer):
@@ -27,11 +29,17 @@ class EnrichedKwargs(Kwargs):
         inst = cls(kwargs._kwargs, data_tracer)
         return inst
 
-    def get_const(self, keyword: str):
+    def get(self, keyword: str) -> Any:
+        argument = super().get(keyword)
+        if isinstance(argument, AstroidName):
+            argument = self._data_tracer.resolve_to_canonical_name_node(argument)
+        return argument
+
+    def get_const(self, keyword: str) -> Any:
         argument = self._get_value(keyword)
         if isinstance(argument, nodes.Const):
             return argument.value
-        elif isinstance(argument, nodes.Name):
+        elif isinstance(argument, AstroidName):
             argument = self._get_const_through_name_resolve(argument)
             return argument
         elif _is_astroid_kwarg_entry(argument):
@@ -39,8 +47,8 @@ class EnrichedKwargs(Kwargs):
         else:
             return argument
 
-    def _get_const_through_name_resolve(self, node: nodes.Name) -> str:
-        resolved_name = self._data_tracer.resolve_name(node)
+    def _get_const_through_name_resolve(self, node: AstroidName) -> str:
+        resolved_name = self._data_tracer.resolve_to_assigned_value_node(node)
         if not isinstance(resolved_name, nodes.Const):
             raise DilleNotImplementedError("Extracting constant from type", resolved_name)
         const = resolved_name.value

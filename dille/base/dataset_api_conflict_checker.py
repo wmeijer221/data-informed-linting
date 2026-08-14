@@ -7,6 +7,7 @@ from pylint.checkers import BaseChecker
 from pylint.interfaces import UNDEFINED
 
 # from dille.ast_transformation.old.transform import MLCodeTransformer
+from dille.astroid.types import AstroidName
 from dille.ast_transformation.node_identity import get_identity, has_identity
 from dille.astroid.name import SUBSCRIPT_NAME_FORMAT, resolve_named_object
 from dille.base.dataset_api_conflict_checker_config import DatasetApiConflictCheckerConfig
@@ -185,7 +186,7 @@ class DatasetApiConflictChecker(BaseChecker):
     def visit_subscript(self, subscript_node: nodes.Subscript) -> None:
         # If there's not trace for the parent object, there's no need to add one
         # for the subscript.
-        if not isinstance(subscript_node.value, nodes.Name | nodes.Subscript):
+        if not isinstance(subscript_node.value, AstroidName | nodes.Subscript):
             return
         parent_trace = self._data_tracer.get_trace(subscript_node.value)
         if parent_trace is None:

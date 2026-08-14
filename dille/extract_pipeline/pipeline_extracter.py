@@ -1,6 +1,5 @@
 import logging
-from collections.abc import MutableMapping
-from copy import deepcopy
+from collections.abc import MutableMapping, Generator
 from dataclasses import dataclass
 from typing import List, Optional, Tuple
 
@@ -10,7 +9,8 @@ from dille.astroid.astroid_command_helper import AstroidCommandHelper
 from dille.astroid.call_name_resolver import CallNameResolver
 from dille.astroid.enriched_kwargs import EnrichedKwargs, build_enriched_kwargs_from_call
 from dille.astroid.kwargs import Kwarg
-from dille.astroid.node_to_string import get_semantic_node_id
+from dille.astroid.node_to_string import node_to_string
+from dille.astroid.types import AstroidName
 from dille.exceptions.dille_exception import DilleException
 from dille.tracing.data_tracer import DataTracer
 
@@ -27,22 +27,18 @@ class PipelineNode:
     children: list["PipelineNode"] | None
 
     def __str__(self):
-        s = get_semantic_node_id(self.ast_node)
+        s = node_to_string(self.ast_node)
         return s
 
     def as_mapping(self) -> MutableMapping[str, "PipelineNode"]:
-        my_mapping = self._as_mapping()
-        my_mapping = deepcopy(my_mapping)
+        my_mapping = self._generate_pipeline()
+        my_mapping = {key: value for key, value in my_mapping}
         return my_mapping
 
-    def _as_mapping(self) -> MutableMapping[str, "PipelineNode"]:
-        my_mapping = dict()
-        my_name = str(self)
-        my_mapping[my_name] = self
+    def _generate_pipeline(self) -> Generator[Tuple[str, "PipelineNode"], None, None]:
+        yield str(self), self
         for parent in self.parents:
-            parent_mapping = parent._as_mapping()
-            my_mapping.update(parent_mapping)
-        return my_mapping
+            yield from parent._generate_pipeline()
 
     def add_child(self, child: "PipelineNode"):
         if self.children is None:
@@ -107,14 +103,14 @@ class PipelineExtracter(AstroidCommandHelper):
                 parent.add_child(node)
 
     def _get_from_cache(self, node: nodes.NodeNG) -> Optional[PipelineNode]:
-        nodename = get_semantic_node_id(node)
+        nodename = node_to_string(node)
         if nodename in self._all_nodes:
             node_ = self._all_nodes[nodename]
             return node_
         return None
 
     def _update_cache(self, node: nodes.NodeNG, pipeline: PipelineNode):
-        nodename = get_semantic_node_id(node)
+        nodename = node_to_string(node)
         self._all_nodes[nodename] = pipeline
 
     def extract_for(self, node: nodes.NodeNG) -> PipelineNode:
@@ -129,9 +125,6 @@ class PipelineExtracter(AstroidCommandHelper):
         return pipeline
 
     def _extract_for(self, node: nodes.NodeNG) -> PipelineNode:
-        is_terminal = isinstance(node, (nodes.Const))
-        if is_terminal:
-            return PipelineNode(ast_node=node, is_root_node=True, parents=list(), children=None)
         if not self.command_exists(node):
             logger.error(
                 f"Reached unsupported node of type {type(node)}, returning `BrokenPipelineNode` as the sub-pipeline of {node}"
@@ -148,18 +141,15 @@ class PipelineExtracter(AstroidCommandHelper):
             parent.add_child(pipeline)
         return pipeline
 
-    def _extract_trace_for_name(self, node: nodes.Name | nodes.AssignName) -> PipelineNode:
-        if isinstance(node, nodes.AssignName):
-            pass
-        assert isinstance(node, nodes.Name)
-        canonical_node = self._data_tracer.to_canonical_name(node)
-        source_node = self._data_tracer.resolve_name(node)
+    def _extract_trace_for_name(self, node: AstroidName) -> PipelineNode:
+        canonical_name_node = self._data_tracer.resolve_to_canonical_name_node(node)
+        source_node = self._data_tracer.resolve_to_assigned_value_node(node)
         if source_node is None:
             return BrokenPipelineNode(reason="error (no source)")
         parents = self.extract_for(source_node)
         if isinstance(parents, PipelineNode):
             parents = [parents]
-        pipeline = PipelineNode(ast_node=canonical_node, is_root_node=False, parents=parents, children=None)
+        pipeline = PipelineNode(ast_node=canonical_name_node, is_root_node=False, parents=parents, children=None)
         return pipeline
 
     def _extract_trace_for_assignname(self, node: nodes.AssignName) -> PipelineNode:
@@ -177,7 +167,7 @@ class PipelineExtracter(AstroidCommandHelper):
             args = kwargs.get(keyword)
             if isinstance(args, nodes.NodeNG):
                 args = [args]
-            args = (arg for arg in args if isinstance(arg, nodes.Name))
+            args = (arg for arg in args if isinstance(arg, AstroidName))
             for sub_arg in args:
                 sub_pipeline = self.extract_for(sub_arg)
                 parents.append(sub_pipeline)
@@ -192,10 +182,10 @@ class PipelineExtracter(AstroidCommandHelper):
     def _extract_trace_for_subscript(self, node: nodes.Subscript) -> PipelineNode:
         sub_pipeline_of_name = self.extract_for(node.value)
         parents = [sub_pipeline_of_name]
-        if isinstance(node.slice, nodes.Name):
+        if isinstance(node.slice, AstroidName):
             sub_pipeline_of_slice = self.extract_for(node.slice)
             parents.append(sub_pipeline_of_slice)
-        kwargs = EnrichedKwargs({"slice": Kwarg(node.slice)}, data_tracer=self._data_tracer)
+        kwargs = EnrichedKwargs({"slice": Kwarg(node.slice), 'self': Kwarg(node.value)}, data_tracer=self._data_tracer)
         pl = PipelineCallNode(ast_node=node, is_root_node=False, parents=parents, children=None, kwargs=kwargs)
         return pl
 
@@ -208,6 +198,10 @@ class PipelineExtracter(AstroidCommandHelper):
             pl = PipelineNode(ast_node=node, is_root_node=True, parents=list(), children=None)
             return pl
         return BrokenPipelineNode(reason="unsupported (non-constant List)")
+
+    def _extract_trace_for_const(self, node: nodes.Const) -> PipelineNode:
+        pl = PipelineNode(ast_node=node, is_root_node=True, parents=list(), children=None)
+        return pl
 
 
 def build_pipeline_trace_from(

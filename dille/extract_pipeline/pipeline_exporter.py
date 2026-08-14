@@ -6,8 +6,10 @@ from typing import Optional
 import astroid.nodes as nodes
 
 from dille.astroid.astroid_command_helper import AstroidVisitor
+from dille.astroid.types import AstroidName
 from dille.base.dataset_api_conflict_checker import DatasetApiConflictChecker
-from dille.exceptions.dille_exception import DilleException
+from dille.exceptions import DilleException
+from dille.exceptions.safe import safe
 from dille.extract_pipeline.formatters.factory import get_formatter_from_string
 from dille.extract_pipeline.pipeline_extracter import PipelineCallNode, PipelineExtracter, PipelineNode
 from dille.util.dicts.safe_dict import SafeDict
@@ -67,6 +69,7 @@ class PipelineExporter(AstroidVisitor):
             output_file.write(formatted_pipelines)
 
 
+@safe
 def export_pipeline(checker: DatasetApiConflictChecker, output_path: Path, export_format: str = "puml"):
     exporter = PipelineExporter(checker, export_format)
     exporter.export(output_path)
@@ -113,7 +116,7 @@ def _extract_call_order_dependencies(pipeline: dict[str, PipelineNode]) -> dict[
     for key_a, value_a, key_b, value_b in possible_matches:
         self_a = value_a.kwargs.get("self")
         self_b = value_b.kwargs.get("self")
-        assert isinstance(self_a, nodes.Name) and isinstance(self_b, nodes.Name)
+        assert isinstance(self_a, AstroidName) and isinstance(self_b, AstroidName)
         # NOTE: I'm making the assumption here that no variable is reused at any given point.
         if self_a.name == self_b.name:
             dependencies[key_b].add(key_a)

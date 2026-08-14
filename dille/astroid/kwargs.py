@@ -25,7 +25,7 @@ class Kwargs:
     def __init__(self, kwargs: dict[str, Kwarg]):
         self._kwargs: dict[str, Kwarg] = kwargs
         if any(not isinstance(key, str) for key in kwargs.keys()):
-            raise DilleException("Allkwargs must be string indexed")
+            raise DilleException("All kwargs must be string indexed")
 
     def get(self, keyword: str) -> Any:
         """

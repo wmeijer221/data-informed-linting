@@ -47,7 +47,7 @@ class TestSklearnRandomForest(DilleCheckerTestCase):
 
         script = load_data_based_script("simple_rf_3", ["numeric_uniform_dataset", "binary_labels"])
         _ = self.walk_script(script)
-        assert_not_adds_messages_with_pattern(self, NONLEAKY_RULE_ID)  # type: ignore
+        assert_not_adds_messages_with_pattern(self, NONLEAKY_RULE_ID)
 
     def test_identical_train_an_test_pipelines_is_incorrect(self):
         """Message should be added if there is a chain indexing on pandas dataframe."""
@@ -81,7 +81,6 @@ class TestSklearnRandomForest(DilleCheckerTestCase):
 
         # Violation unsplit data.
         rf_predict_call_expr: nodes.Expr = find_node(
-            # type: ignore
             ast.body,
             is_included_filter=string_match("rf1.predict"),
         )
@@ -102,7 +101,7 @@ class TestSklearnRandomForest(DilleCheckerTestCase):
         rf_fit_call_expr: nodes.Expr = find_node(ast.body, string_match("rf2.fit"))
         expected_msg_2 = RegexMessageTest.from_node(
             msg_id_pattern=TRAIN_TEST_RULE_ID, node=rf_fit_call_expr.value
-        )  # type: ignore
+        )
         assert_not_adds_messages_from(got_msg, expected_msg_2)
 
     def test_multi_split_rf(self):

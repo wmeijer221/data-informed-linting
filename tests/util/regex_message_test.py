@@ -59,7 +59,7 @@ def assert_not_adds_messages_from(
 ):
     no_msg = "No message."
     expected = "\n".join(repr(m) for m in expected_messages) or no_msg
-    msg = "Expected messages did not match actual.\n" f"\nExpected:\n{expected}\n\nGot:" "\n{got_str}\n"
+    msg = f"Expected messages did not match actual.\n\nExpected:\n{expected}\n\nGot:\n"
 
     for expected_msg in expected_messages:
         matching_msgs = [m for m in got_messages if expected_msg.matches(m)]
@@ -70,21 +70,23 @@ def assert_not_adds_messages_from(
         if ignore_position:
             continue
 
+        got_str_ = "\n".join(repr(m) for m in matching_msgs) or no_msg
+        error_msg = msg + got_str_
         assert not any(
             expected_msg.line == gotten_msg.line
             and expected_msg.col_offset == gotten_msg.col_offset
             and expected_msg.end_line == gotten_msg.end_line
             and expected_msg.end_col_offset == gotten_msg.end_col_offset
             for gotten_msg in matching_msgs
-        ), msg.format(got_str="\n".join(repr(m) for m in matching_msgs) or no_msg)
+        ), error_msg
 
 
 def assert_not_adds_messages_with_pattern(self: CheckerTestCase, *unexpected_msg_id_patterns: Sequence[re.Pattern]):
     got = self.linter.release_messages()
     for msg in got:
         for pattern in unexpected_msg_id_patterns:
-            if re.fullmatch(pattern, msg.msg_id):
-                assert False, f"Received unexpected message with id {msg.msg_id} matching pattern {pattern}"
+            matches = re.fullmatch(pattern, msg.msg_id)
+            assert matches is None, f"Received unexpected message with id {msg.msg_id} matching pattern {pattern}"
 
 
 def assert_not_adds_any_messages(self: CheckerTestCase):

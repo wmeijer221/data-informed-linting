@@ -1,13 +1,15 @@
 import logging
 from collections.abc import Mapping
+from functools import cache
 from typing import Dict, Optional, Tuple
 
 import astroid.nodes as nodes
 
 from dille.astroid.astroid_command_helper import AstroidCommandHelper
+from dille.astroid.types import AstroidName
 from dille.astroid.name import format_as_subscript, resolve_named_object
 from dille.astroid.node_timestamp import get_timestamp_from
-from dille.astroid.node_to_string import get_semantic_node_id
+from dille.astroid.node_to_string import node_to_string
 from dille.exceptions.dille_exception import DilleException
 from dille.exceptions.dille_not_implemented import DilleNotImplementedError
 from dille.properties.property_container import PropertyContainer
@@ -33,7 +35,7 @@ class DataTrace:
         if properties is None:
             # Logging this to be able to see how prevalent it is; and whether
             # we should just throw an error instead blaming the AST preprocessing.
-            logger.warning(f"Could not find properties for node: {get_semantic_node_id(node)}")
+            logger.warning(f"Could not find properties for node: {node_to_string(node)}")
         return properties
 
     def _get_properties_at(self, node: nodes.NodeNG, timestamp: Optional[int] = None) -> PropertyContainer | None:
@@ -81,7 +83,7 @@ class DataTracer:
         self._data[key] = trace
         return trace
 
-    def _add_trace_for_name(self, name_node: nodes.Name):
+    def _add_trace_for_name(self, name_node: AstroidName):
         # NOTE: We assume there's only one. i.e., we ignore `del` clauses for now.
         _name = name_node.name
         if _name in self._data:
@@ -107,7 +109,7 @@ class DataTracer:
             traces.append(res)
         return traces
 
-    def add_trace(self, target_node: nodes.Name | nodes.AssignName | nodes.Subscript | nodes.Tuple) -> DataTrace | None:
+    def add_trace(self, target_node: AstroidName | nodes.Subscript | nodes.Tuple) -> DataTrace | None:
         trace = self._add_trace_for(target_node)
         return trace
 
@@ -117,7 +119,7 @@ class DataTracer:
         trace = self._data[key]
         return trace
 
-    def _get_trace_of_name(self, name: nodes.Name | nodes.AssignName) -> DataTrace:
+    def _get_trace_of_name(self, name: AstroidName) -> DataTrace:
         name_ = name.name
         key = (name_,)
         trace = self._get_trace_with_key(key)
@@ -133,7 +135,7 @@ class DataTracer:
     def _get_trace_of_subscript(self, subscript: nodes.Subscript) -> DataTrace | Mapping[Tuple[str], DataTrace]:
         # Figures out what slice to use.
         if isinstance(subscript.slice, nodes.Name):
-            slice_ = self.resolve_name(subscript.slice)
+            slice_ = self.resolve_to_assigned_value_node(subscript.slice)
         else:
             slice_ = subscript.slice
 
@@ -175,45 +177,49 @@ class DataTracer:
         # it currently violates the interface contract. if we reach this
         # point, we're returning a dict...
         logger.debug(
-            f"Returning trace from subscript as a dict; this should not happen, yet it does : {get_semantic_node_id(subscript)}"
+            f"Returning trace from subscript as a dict; this should not happen, yet it does : {node_to_string(subscript)}"
         )
         return all_traces
 
-    def resolve_name(self, name: nodes.Name) -> Optional[nodes.NodeNG]:
+    def resolve_to_assigned_value_node(self, name: AstroidName) -> nodes.NodeNG | None:
         """
-        Recursively resolves names through its assignments until
-        a non-name object is found. This method allows you to be
-        lazy and pass a non-name object; in that case we'll just
-        return that object.
+        Retrieves the assigned value of the passed name node.
+        If this node was previously assigned to by a name, it
+        recursively continues resolving for that name until a
+        non-name value is reached. This value node is then
+        returned.
         """
         assign = self._resolve_name(name)
         value = assign.value
-        if isinstance(value, nodes.Name):
+        if isinstance(value, AstroidName):
             # Recursively resolves the name until an actual value is reached.
-            value = self.resolve_name(value)
+            value = self.resolve_to_assigned_value_node(value)
         return value
 
-    def to_canonical_name(self, name: nodes.Name) -> nodes.AssignName:
+    def resolve_to_canonical_name_node(self, name_node: AstroidName) -> nodes.AssignName:
         """
-        Very similar to `resolve_name` but, instead of
-        returning the assigned name, it returnes the assigned name.
+        Retrieves the `AssignName` node that, representing the same
+        object as the passed name node, in the position where it was
+        most recently assigned to with a non-Name value. This method
+        is very similar to `resolve_to_assigned_value_node`, but
+        returns the assigned name rather than the assigned value.
         """
 
-        def __find_name_in_assigned_targets(candidate: nodes.NodeNG) -> nodes.AssignName:
-            assert isinstance(candidate, nodes.AssignName | nodes.Tuple)
-            if isinstance(candidate, nodes.AssignName) and name.name == candidate.name:
-                return candidate
-            elif isinstance(candidate, nodes.Tuple):
-                for ele in candidate.elts:
+        def __find_name_in_assigned_targets(assigned_node: nodes.NodeNG) -> nodes.AssignName:
+            assert isinstance(assigned_node, nodes.AssignName | nodes.Tuple)
+            if isinstance(assigned_node, nodes.AssignName) and name_node.name == assigned_node.name:
+                return assigned_node
+            elif isinstance(assigned_node, nodes.Tuple):
+                for ele in assigned_node.elts:
                     assert isinstance(ele, nodes.AssignName), type(ele)
-                    if name.name == ele.name:
+                    if name_node.name == ele.name:
                         return ele
-            raise DilleException(f"Could not find assigned target name {name}")
+            raise DilleException(f"Could not find assigned target name {name_node}")
 
-        assign = self._resolve_name(name)
+        assign = self._resolve_name(name_node)
         if isinstance(assign.value, nodes.Name):
             # Recursively resolves the name until the root value is found.
-            root_name = self.to_canonical_name(assign.value)
+            root_name = self.resolve_to_canonical_name_node(assign.value)
             return root_name
 
         if isinstance(assign, nodes.AnnAssign):
@@ -227,18 +233,23 @@ class DataTracer:
             if root_name is not None:
                 return root_name
 
-        raise DilleException(f"Could not find assigned target name {name}")
+        raise DilleException(f"Could not find assigned target name {name_node}")
 
-    def _resolve_name(self, name: nodes.Name) -> nodes.Assign | nodes.AnnAssign:
+    @cache
+    def _resolve_name(self, name_node: AstroidName) -> nodes.Assign | nodes.AnnAssign:
         """Helper method that resolves a name to its last assignment."""
-        trace = self.get_trace_as_datatrace(name)
-        props = trace.get_properties_at(name)
-        assert isinstance(props, PropertyContainer), type(props)
-        source_node = props.get_node()
+        if isinstance(name_node, nodes.Name):
+            trace = self.get_trace_as_datatrace(name_node)
+            props = trace.get_properties_at(name_node)
+            assert isinstance(props, PropertyContainer), type(props)
+            source_node = props.get_node()
+        else:
+            # We don't need to resolve AssignName objects, as these are the assigned thing itself.
+            source_node = name_node
         if isinstance(source_node.parent, nodes.Tuple):
             source_node = source_node.parent
         if not isinstance(source_node.parent, nodes.Assign | nodes.AnnAssign):
-            raise DilleNotImplementedError(f"Expected [`Assign`, `AnnAssign`], not {type(source_node)}")
+            raise DilleNotImplementedError(f"Expected [`Assign`, `AnnAssign`], not {type(source_node.parent)}")
         return source_node.parent
 
     @dille_deprecated("Use `get_trace_as_datatrace` instead.")
