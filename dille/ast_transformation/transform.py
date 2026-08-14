@@ -1,6 +1,7 @@
 import logging
 from collections.abc import Sequence
 from typing import Dict, List, Optional, Type, Union, get_args, get_origin
+from types import UnionType
 
 import astroid
 import astroid.nodes as nodes
@@ -68,12 +69,13 @@ class MLCodeTransformer:
         else:
             # Registers a transforms for each type in the Union.
             origin_type = get_origin(ConcreteNodeNGType)
-            if not (origin_type is Union or str(origin_type) == "<node: Union>"):
-                raise ValueError(f"Expected Union[Type[NodeNG]], received {origin_type}")
+            # TODO: Check if this type check is still strictly necessary; it's rather complicated.
+            if not (origin_type is Union or origin_type is UnionType or str(origin_type) == "<node: Union>"):
+                raise ValueError(f"Expected `Union[Type[NodeNG]]`, received {origin_type}")
             unified_types = get_args(ConcreteNodeNGType)
             for InnerConcreteNodeNGType in unified_types:
                 if not issubclass(InnerConcreteNodeNGType, nodes.NodeNG):
-                    raise ValueError(f"Expected Type[NodeNG], received {InnerConcreteNodeNGType}")
+                    raise ValueError(f"Expected `Type[NodeNG]`, received {InnerConcreteNodeNGType}")
                 self.__register_transform(InnerConcreteNodeNGType, callback)
 
     def __deregister_all_transforms(self):
