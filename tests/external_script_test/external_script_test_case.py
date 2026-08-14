@@ -1,7 +1,7 @@
 import logging
 import os
-from pathlib import Path
 import shutil
+from pathlib import Path
 
 SCRIPT_PATH = Path(__file__).parent.joinpath("data")
 SCRIPT_PATH = SCRIPT_PATH.joinpath("my_test_file.py")

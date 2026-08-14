@@ -1,7 +1,7 @@
 import logging
 from collections.abc import Sequence
-from typing import Dict, List, Optional, Type, Union, get_args, get_origin
 from types import UnionType
+from typing import Dict, List, Optional, Type, Union, get_args, get_origin
 
 import astroid
 import astroid.nodes as nodes

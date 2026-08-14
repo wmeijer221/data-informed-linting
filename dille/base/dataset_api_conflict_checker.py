@@ -6,10 +6,11 @@ import astroid.nodes as nodes
 from pylint.checkers import BaseChecker
 from pylint.interfaces import UNDEFINED
 
-# from dille.ast_transformation.old.transform import MLCodeTransformer
-from dille.astroid.types import AstroidName
 from dille.ast_transformation.node_identity import get_identity, has_identity
 from dille.astroid.name import SUBSCRIPT_NAME_FORMAT, resolve_named_object
+
+# from dille.ast_transformation.old.transform import MLCodeTransformer
+from dille.astroid.types import AstroidName
 from dille.base.dataset_api_conflict_checker_config import DatasetApiConflictCheckerConfig
 from dille.data_loading.loaders.precomputed.writer import PrecomputeWriter
 from dille.exceptions.safe import safe

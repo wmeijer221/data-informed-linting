@@ -1,17 +1,14 @@
+import datetime
 import logging
-from functools import wraps
-from typing import Callable, TextIO
 import tempfile
 import traceback
-import datetime
+from functools import wraps
+from typing import Callable, TextIO
 
 logger = logging.getLogger(__name__)
 
 
-_SHARED_SAFETY_STATE: dict = {
-    "file_handle": None,
-    "run_safe_status": dict()
-}
+_SHARED_SAFETY_STATE: dict = {"file_handle": None, "run_safe_status": dict()}
 
 
 def set_run_safe(target_method: str, run_safe: bool):
@@ -28,14 +25,12 @@ def set_global_run_safe(run_safe: bool):
 
 
 def get_run_safe_status() -> dict:
-    status = _SHARED_SAFETY_STATE['run_safe_status']
+    status = _SHARED_SAFETY_STATE["run_safe_status"]
     return status
 
 
 def create_shared_log_file() -> TextIO:
-    temp_file = tempfile.NamedTemporaryFile(
-        mode="a", delete=False, suffix=".log", prefix="error_log_"
-    )
+    temp_file = tempfile.NamedTemporaryFile(mode="a", delete=False, suffix=".log", prefix="error_log_")
     _SHARED_SAFETY_STATE["file_handle"] = temp_file
     logger.info(f"Created new error log at: {temp_file.name}")
     return temp_file  # type: ignore
@@ -85,7 +80,7 @@ def _handle_exception(func: Callable, func_tag: str, ex: Exception) -> None:
         f"Exception: {type(ex).__name__}: {ex}\n",
         "Stack Trace:\n",
         traceback.format_exc(),
-        "\n\n"
+        "\n\n",
     ]
     log_file.writelines(lines)
     log_file.flush()

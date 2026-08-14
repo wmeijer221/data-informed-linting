@@ -99,9 +99,7 @@ class TestSklearnRandomForest(DilleCheckerTestCase):
 
         # Non-violation split data.
         rf_fit_call_expr: nodes.Expr = find_node(ast.body, string_match("rf2.fit"))
-        expected_msg_2 = RegexMessageTest.from_node(
-            msg_id_pattern=TRAIN_TEST_RULE_ID, node=rf_fit_call_expr.value
-        )
+        expected_msg_2 = RegexMessageTest.from_node(msg_id_pattern=TRAIN_TEST_RULE_ID, node=rf_fit_call_expr.value)
         assert_not_adds_messages_from(got_msg, expected_msg_2)
 
     def test_multi_split_rf(self):

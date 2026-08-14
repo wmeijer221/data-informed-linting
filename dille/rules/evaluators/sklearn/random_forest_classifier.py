@@ -5,10 +5,10 @@ from typing import List, Mapping, Tuple
 import astroid.nodes as nodes
 import numpy as np
 
-from dille.astroid.types import AstroidName
 from dille.astroid.enriched_kwargs import EnrichedKwargs, build_enriched_kwargs_from_call
 from dille.astroid.node_timestamp import get_timestamp_from
 from dille.astroid.node_to_string import node_to_string
+from dille.astroid.types import AstroidName
 from dille.exceptions.dille_exception import DilleException
 from dille.exceptions.dille_not_implemented import DilleNotImplementedError
 from dille.extract_pipeline.pipeline_extracter import PipelineCallNode, PipelineExtracter, PipelineNode
@@ -265,10 +265,12 @@ class PipelineConsistencyEvaluator(CommandHelper[PipelineNode, bool]):
         return True
 
     def _evaluate_pipeline_call(self, train_step: PipelineCallNode, test_step: PipelineCallNode) -> bool:
-        assert isinstance(train_step.ast_node, nodes.Call) and isinstance(
-            train_step.ast_node.func, nodes.Attribute), type(train_step.ast_node)
-        assert isinstance(test_step.ast_node, nodes.Call) and isinstance(
-            test_step.ast_node.func, nodes.Attribute), type(test_step.ast_node)
+        assert isinstance(train_step.ast_node, nodes.Call) and isinstance(train_step.ast_node.func, nodes.Attribute), type(
+            train_step.ast_node
+        )
+        assert isinstance(test_step.ast_node, nodes.Call) and isinstance(test_step.ast_node.func, nodes.Attribute), type(
+            test_step.ast_node
+        )
         train_name = train_step.ast_node.func.attrname  # type: ignore
         test_name = test_step.ast_node.func.attrname  # type: ignore
         if (train_name in self._TRAIN_TRANSFORMATIONS) ^ (test_name in self._TEST_TRANSFORMATIONS):
@@ -312,9 +314,9 @@ class PipelineConsistencyEvaluator(CommandHelper[PipelineNode, bool]):
 
         # The fit step cannot have happened before the previous transformation,
         # as that would mean its fitted on different data.
-        prev_data = train_step.get_parent_from_keyword('X')
+        prev_data = train_step.get_parent_from_keyword("X")
         if len(prev_data.parents) > 1:
-            raise DilleNotImplementedError('The queried data was assigned a tuple value.')
+            raise DilleNotImplementedError("The queried data was assigned a tuple value.")
         prev_train_transform = prev_data.parents[0]
         prev_train_transform_timestamp = get_timestamp_from(prev_train_transform.ast_node)
         if fit_timestamp <= prev_train_transform_timestamp:

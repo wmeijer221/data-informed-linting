@@ -6,10 +6,10 @@ from typing import Dict, Optional, Tuple
 import astroid.nodes as nodes
 
 from dille.astroid.astroid_command_helper import AstroidCommandHelper
-from dille.astroid.types import AstroidName
 from dille.astroid.name import format_as_subscript, resolve_named_object
 from dille.astroid.node_timestamp import get_timestamp_from
 from dille.astroid.node_to_string import node_to_string
+from dille.astroid.types import AstroidName
 from dille.exceptions.dille_exception import DilleException
 from dille.exceptions.dille_not_implemented import DilleNotImplementedError
 from dille.properties.property_container import PropertyContainer

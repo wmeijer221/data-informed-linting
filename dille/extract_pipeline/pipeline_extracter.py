@@ -1,5 +1,5 @@
 import logging
-from collections.abc import MutableMapping, Generator
+from collections.abc import Generator, MutableMapping
 from dataclasses import dataclass
 from typing import List, Optional, Tuple
 
@@ -185,7 +185,7 @@ class PipelineExtracter(AstroidCommandHelper):
         if isinstance(node.slice, AstroidName):
             sub_pipeline_of_slice = self.extract_for(node.slice)
             parents.append(sub_pipeline_of_slice)
-        kwargs = EnrichedKwargs({"slice": Kwarg(node.slice), 'self': Kwarg(node.value)}, data_tracer=self._data_tracer)
+        kwargs = EnrichedKwargs({"slice": Kwarg(node.slice), "self": Kwarg(node.value)}, data_tracer=self._data_tracer)
         pl = PipelineCallNode(ast_node=node, is_root_node=False, parents=parents, children=None, kwargs=kwargs)
         return pl
 

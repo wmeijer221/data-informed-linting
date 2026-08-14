@@ -40,7 +40,7 @@ class PlantUMLFormatter(BaseFormatter):
             "  <b>Node Types & Colors</b>",
             "  ----",
         ]
-        
+
         # Track added colors/types to avoid duplicates in legend (merging Const/List and Name/AssignName conceptually)
         seen_colors = set()
         for node_type, color in self.TYPE_COLORS.items():
@@ -48,7 +48,7 @@ class PlantUMLFormatter(BaseFormatter):
             if color in seen_colors:
                 continue
             seen_colors.add(color)
-            
+
             # Combine labels for merged types
             if node_type in ("Name", "AssignName"):
                 label = "Name / AssignName"
@@ -56,7 +56,7 @@ class PlantUMLFormatter(BaseFormatter):
                 label = "Const / List"
             else:
                 label = node_type
-                
+
             legend_lines.append(f"  <back:{color}>   </back> {label}")
 
         legend_lines.append(f"  <back:{self.TYPE_COLORS['AssignName']}>   </back> Leaf Node")
@@ -82,28 +82,30 @@ class PlantUMLFormatter(BaseFormatter):
         ]  # Removes the 'C' icon from class boxes
 
         # Determine out-degrees to identify leaf nodes (no outgoing edges A -> B)
-        # An edge exists if ref_id in references points from node_id to ref_id, 
+        # An edge exists if ref_id in references points from node_id to ref_id,
         # meaning a node references others. Let's check the edge creation logic:
         # lines.append(f"{ref_id} --> {node_id} : {ref_id}") -> ref_id points to node_id.
         # Wait, the prompt defines leaf nodes as: "all nodes A for which there is no edge A to B where B is some other node."
         # Let's check which nodes point to other nodes via references.
-        outgoing_edges_count = {nid: 0 for nid in nodes_data}
+        # outgoing_edges_count = {nid: 0 for nid in nodes_data}
         for node_id, data in nodes_data.items():
             references = data.get(_REFERENCES_KEY, [])
             for ref_id in set(references):
                 if ref_id in nodes_data and ref_id != node_id:
-                    # There is a reference from node_id to ref_id (or vice versa? Let's check edge direction: {ref_id} --> {node_id})
-                    # Wait, references are dependencies. If node A references B, does A point to B or B point to A?
+                    # There is a reference from node_id to ref_id (or vice versa?
+                    # Let's check edge direction: {ref_id} --> {node_id})
+                    # Wait, references are dependencies. If node A references B,
+                    # does A point to B or B point to A?
                     # The code does: lines.append(f"{ref_id} --> {node_id} : {ref_id}") where ref_id is in references of node_id.
-                    # This means ref_id (the target) points to node_id (the consumer). 
-                    # But the prompt explicitly defines leaf nodes using graph terminology: 
+                    # This means ref_id (the target) points to node_id (the consumer).
+                    # But the prompt explicitly defines leaf nodes using graph terminology:
                     # "all nodes A for which there is no edge A to B where B is some other node."
                     # An edge from A to B means A has a reference to B, or B has a reference to A depending on convention.
                     # Let's look at references: `references` list items are the IDs that this node references.
                     pass
 
         # Let's correctly compute outgoing edges based on the `references` list of each node.
-        # If node_id has references, it points to those references (or they point to it). 
+        # If node_id has references, it points to those references (or they point to it).
         # Usually, references mean the node depends on the referenced nodes.
         has_outgoing_edge = set()
         for node_id, data in nodes_data.items():
@@ -111,14 +113,14 @@ class PlantUMLFormatter(BaseFormatter):
             for ref_id in set(references):
                 if ref_id in nodes_data and ref_id != node_id:
                     # If node_id lists ref_id in its references, node_id points to ref_id (or vice versa).
-                    # Let's treat a node as having an outgoing edge if it references another valid node, 
+                    # Let's treat a node as having an outgoing edge if it references another valid node,
                     # or if another node references it, following the prompt's exact wording:
-                    # "no edge A to B where B is some other node." 
-                    # Since `references` are stored per node, a node A pointing to B means B is in A's references, 
+                    # "no edge A to B where B is some other node."
+                    # Since `references` are stored per node, a node A pointing to B means B is in A's references,
                     # OR A is in B's references. Let's check how edges are drawn:
                     # for ref_id in set(references): ... lines.append(f"{ref_id} --> {node_id} : {ref_id}")
                     # Here, `node_id` has `ref_id` in its references, and the edge is drawn from `ref_id` to `node_id`.
-                    # So the reference points FROM `ref_id` TO `node_id`. 
+                    # So the reference points FROM `ref_id` TO `node_id`.
                     # Therefore, `ref_id` has an outgoing edge to `node_id`.
                     has_outgoing_edge.add(ref_id)
 
@@ -133,14 +135,14 @@ class PlantUMLFormatter(BaseFormatter):
                 raw_semantic = data.get("semantic_name", "")
                 match = re.search(r'"([^"]*)"', str(raw_semantic))
                 semantic_name = match.group(1) if match else ""
-                
+
                 node_type = data.get("type", "")
-                
+
                 if semantic_name:
                     title = f"{semantic_name}: {node_type}"
                 else:
                     title = node_type
-                    
+
                 color = self.TYPE_COLORS.get(node_type, self.DEFAULT_COLOR)
 
                 # Override color for leaf nodes (no edge A to B where B is some other node)

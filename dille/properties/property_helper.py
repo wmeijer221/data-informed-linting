@@ -6,10 +6,10 @@ from typing import Any, Optional
 import astroid.nodes as nodes
 
 from dille.astroid.astroid_command_helper import AstroidCommandHelper
-from dille.astroid.types import AstroidName
 from dille.astroid.name import SUBSCRIPT_NAME_FORMAT, resolve_named_object
 from dille.astroid.node_timestamp import get_root_timestamp
 from dille.astroid.node_to_string import node_to_string
+from dille.astroid.types import AstroidName
 from dille.base.config_loading import DatasetApiConflictCheckerConfig
 from dille.exceptions.dille_exception import DilleException
 from dille.exceptions.dille_not_implemented import DilleNotImplementedError
@@ -55,8 +55,10 @@ class CalculatePropertyContext:
         column_name = context.column_name if column_name is None else column_name
         return CalculatePropertyContext(context.property_name, node_idx=node_idx, column_name=column_name)
 
+
 # TODO: We should rewrite this class to become dependent on the pipeline extracter rather than the data tracer.
 # It's a simpler and more intuitive interface.
+
 
 class PropertyHelper:
     def __init__(
@@ -200,7 +202,8 @@ class PropertyHelper:
                 raise DilleNotImplementedError(f"Expected object of type `AstroidName`, not {type(parent)}.")
             if context.column_name is None and not isinstance(subscript_node.slice, nodes.Const):
                 raise DilleNotImplementedError(
-                    f"Expected object of type `nodes.Const` when no column name is specified, not {type(subscript_node.slice)}")
+                    f"Expected object of type `nodes.Const` when no column name is specified, not {type(subscript_node.slice)}"
+                )
             if context.column_name is None:
                 context.column_name = subscript_node.slice.value
             prop = self._resolve_property(parent, context)
