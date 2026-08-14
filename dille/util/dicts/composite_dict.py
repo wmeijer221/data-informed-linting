@@ -1,19 +1,19 @@
-from typing import Any, Dict, Tuple, Union
+from typing import Any, Dict, Tuple, Optional
 
 
-class CompoundDictionary:
+class CompositeDict:
     """
-    A dictionary-like class that handles compound keys (tuples) by storing them
+    A dictionary-like class that handles composite keys (tuples) by storing them
     as nested dictionaries.
     """
 
-    def __init__(self, initial_dict: Dict[str, Any] = None):
+    def __init__(self, initial_dict: Optional[Dict[str, Any]] = None):
         if initial_dict is None:
-            self._data = {}
+            self._data = dict()
         else:
             self._data = initial_dict
 
-    def __setitem__(self, key: Union[Tuple, Any], value: Any) -> None:
+    def __setitem__(self, key: Tuple | Any, value: Any) -> None:
         """
         Sets a value. If key is a tuple (a, b, c), it stores it as
         self._data[a][b][c] = value.
@@ -22,7 +22,7 @@ class CompoundDictionary:
             current_level = self._data
             for Part in key[:-1]:
                 if Part not in current_level:
-                    current_level[Part] = {}
+                    current_level[Part] = dict()
                 current_level = current_level[Part]
                 if not isinstance(current_level, dict):
                     # This scenario might happen if a key prefix was previously set as a leaf value.
@@ -33,7 +33,7 @@ class CompoundDictionary:
                     # The prompt implies strictly nested structure.
                     # Let's enforce that intermediate nodes must be dicts.
                     # If we encounter a non-dict where we need one, we overwrite it.
-                    current_level = {}
+                    current_level = dict()
                     # Wait, if current_level was assigned from current_level[Part],
                     # and it's not a dict, we need to fix the PARENT's reference.
                     # This logic is slightly flawed for the overwrite case.
@@ -43,13 +43,13 @@ class CompoundDictionary:
             current = self._data
             for part in key[:-1]:
                 if part not in current or not isinstance(current[part], dict):
-                    current[part] = {}
+                    current[part] = dict()
                 current = current[part]
             current[key[-1]] = value
         else:
             self._data[key] = value
 
-    def __getitem__(self, key: Union[Tuple, Any]) -> Any:
+    def __getitem__(self, key: Tuple | Any) -> Any:
         """
         Gets a value. If key is a tuple (a, b, c), it retrieves
         self._data[a][b][c].
@@ -86,13 +86,13 @@ class CompoundDictionary:
                 # We reached the target depth.
                 # If we are at depth 1, current_path is empty tuple initially.
                 # However, we iterate over keys here.
-                # The prompt says: "if the key is a tuple (a, b, c) and a value q... yields that compound key"
+                # The prompt says: "if the key is a tuple (a, b, c) and a value q... yields that composite key"
                 # So if depth=3, we want to yield ((a,b,c), q).
 
                 # Wait, the logic is: we need to yield *entries* that are *at* that depth.
                 # Does "at depth" mean the leaf value is at that depth?
                 # Or that we return the sub-dictionary at that depth?
-                # "yields that compound key, and the underlyin value"
+                # "yields that composite key, and the underlyin value"
                 # If we have d[a][b] = {c: 1}, and we ask for depth=2:
                 # Should we yield ((a, b), {c: 1})? Yes, "underlying value".
                 for k, v in current_dict.items():

@@ -1,7 +1,7 @@
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Optional, Union
+from typing import Optional
 
 import astroid.nodes as nodes
 from pylint.testutils import CheckerTestCase
@@ -10,7 +10,7 @@ from pylint.testutils.output_line import MessageTest
 
 @dataclass
 class RegexMessageTest:
-    msg_id_pattern: Union[str, re.Pattern]
+    msg_id_pattern: str | re.Pattern
     node: Optional[nodes.NodeNG] = None
     args: Optional[tuple] = None
     confidence: Optional[str] = None
@@ -27,7 +27,7 @@ class RegexMessageTest:
     @classmethod
     def from_node(
         cls,
-        msg_id_pattern: Union[str, re.Pattern],
+        msg_id_pattern: str | re.Pattern,
         node: nodes.NodeNG,
         args: Optional[tuple] = None,
         confidence: Optional[str] = None,

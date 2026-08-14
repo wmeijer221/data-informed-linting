@@ -10,7 +10,7 @@ from dille.data_loading.loaders.precomputed.util import to_non_none_compound_key
 from dille.exceptions.dille_exception import DilleException
 from dille.guarantees.calculator import GuaranteeCalculationContext
 from dille.guarantees.calculators.shadow_properties.annotations import PropertyCalculator
-from dille.util.dicts.compound_dictionary import CompoundDictionary
+from dille.util.dicts.composite_dict import CompositeDict
 from dille.util.serialization.object_proxy import to_proxy_if_proxiable
 
 logger = logging.getLogger(__name__)
@@ -67,7 +67,7 @@ class PrecomputedCalculator(BasePandasReadCSVPropertyCalculator):
         if not os.path.exists(prop_path):
             raise DilleException(f"Global precomputed properties file does not exist: {prop_path}")
         data = self._loader.read(prop_path)
-        data = {key: CompoundDictionary(initial_dict=sub_dict) for key, sub_dict in data.items()}
+        data = {key: CompositeDict(initial_dict=sub_dict) for key, sub_dict in data.items()}
         self._loaded_props = data
 
     def _try_load_from_local(self, context: GuaranteeCalculationContext):
@@ -83,7 +83,7 @@ class PrecomputedCalculator(BasePandasReadCSVPropertyCalculator):
             if not os.path.exists(local_prec_path):
                 raise DilleException(f"Local precomputed properties file does not exist: {local_prec_path}")
             data = self._loader.read(local_prec_path)
-            data = CompoundDictionary(initial_dict=data)
+            data = CompositeDict(initial_dict=data)
             self._loaded_props[filepath] = data
         if filepath not in self._loaded_props:
             raise DilleException(f"Could not find precomputed properties for {filepath}")

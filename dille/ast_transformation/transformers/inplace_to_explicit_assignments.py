@@ -1,5 +1,5 @@
 from collections.abc import Sequence
-from typing import Optional, Union
+from typing import Optional
 
 import astroid.nodes as nodes
 from astroid import Context
@@ -30,7 +30,7 @@ class InplaceToExplicitAssignment(AstroidTransformer):
         ]
         return registrations
 
-    def __rewrite_inplace_to_explicit_assignment(self, node: nodes.Expr) -> Union[nodes.Expr, nodes.Assign]:
+    def __rewrite_inplace_to_explicit_assignment(self, node: nodes.Expr) -> nodes.Expr | nodes.Assign:
         if not isinstance(node.value, nodes.Call):
             return node
         call = node.value
@@ -52,7 +52,7 @@ class InplaceToExplicitAssignment(AstroidTransformer):
         if not isinstance(call.func, nodes.Attribute):
             return node
         # We need the the expression to which the call is made to be some assignable object.
-        if not isinstance(call.func.expr, Union[nodes.Name, nodes.Attribute, nodes.Subscript]):
+        if not isinstance(call.func.expr, nodes.Name | nodes.Attribute | nodes.Subscript):
             return node
 
         # Create the assignment

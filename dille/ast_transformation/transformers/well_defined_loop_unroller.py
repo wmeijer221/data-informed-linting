@@ -1,6 +1,6 @@
 import logging
 from itertools import chain
-from typing import Iterable, List, Optional, Tuple, TypeAlias, Union
+from typing import Iterable, List, Optional, Tuple, TypeAlias
 
 import astroid.nodes as nodes
 
@@ -11,9 +11,9 @@ from dille.ast_transformation.node_identity import safe_deepcopy
 from dille.ast_transformation.types import NodeWithBody, TransformerRegistration
 from dille.ast_transformation.util import get_body_and_root_statement
 
-_Assignment: TypeAlias = Union[nodes.Assign, nodes.AnnAssign]
-_WellDefinedIterable: TypeAlias = Union[nodes.Dict, nodes.List, nodes.Tuple]
-_LoopBreakStatement: TypeAlias = Union[nodes.Continue, nodes.Break]
+_Assignment: TypeAlias = nodes.Assign | nodes.AnnAssign
+_WellDefinedIterable: TypeAlias = nodes.Dict | nodes.List | nodes.Tuple
+_LoopBreakStatement: TypeAlias = nodes.Continue | nodes.Break
 
 
 logger = logging.getLogger(__name__)
@@ -217,7 +217,7 @@ class WellDefinedLoopUnroller(BodyInjectionTransformer, AstroidTransformer):
             yield new_tuple
 
     def __build_assignments(
-        self, values: Iterable[nodes.NodeNG], target: Union[nodes.AssignName, nodes.Tuple], parent: NodeWithBody
+        self, values: Iterable[nodes.NodeNG], target: nodes.AssignName | nodes.Tuple, parent: NodeWithBody
     ) -> Iterable[Iterable[nodes.Assign]]:
         values = list(values)
 

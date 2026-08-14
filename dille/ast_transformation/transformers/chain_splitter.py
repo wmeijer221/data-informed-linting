@@ -1,4 +1,4 @@
-from typing import List, TypeAlias, Union
+from typing import List, TypeAlias
 
 import astroid.nodes as nodes
 
@@ -8,7 +8,7 @@ from dille.ast_transformation.base_transformers.child_injection_transformer impo
 from dille.ast_transformation.node_factories import build_assign, build_assign_name, build_name
 from dille.ast_transformation.util import NameGenerator, get_body_and_root_statement
 
-_ChainNode: TypeAlias = Union[nodes.Call, nodes.Subscript]
+_ChainNode: TypeAlias = nodes.Call | nodes.Subscript
 
 
 class ChainSplitter(BodyInjectionTransformer, ChildInjectionTransformer, AstroidTransformer):

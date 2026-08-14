@@ -45,7 +45,8 @@ class BodyInjectionTransformer:
 
     def _get_body_injection_registration(self) -> TransformerRegistration:
         registration = (NodeWithBody, self.__inject_created_statements)
-        return registration  # type: ignore
+        # TODO: Fix this type issue.
+        return registration
 
     def _register_new_nodes_and_affected_bodies(
         self, node_with_body: NodeWithBody, statement_root: nodes.NodeNG, new_statements: Iterable[nodes.NodeNG]

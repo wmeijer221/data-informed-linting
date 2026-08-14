@@ -1,5 +1,5 @@
 from itertools import pairwise
-from typing import Dict, List, Set, TypeAlias, Union
+from typing import Dict, List, Set, TypeAlias
 
 import astroid.nodes as nodes
 
@@ -8,7 +8,7 @@ from dille.ast_transformation.base_transformers.child_injection_transformer impo
 from dille.ast_transformation.node_factories import build_attribute, build_import, build_name
 from dille.ast_transformation.types import TransformerRegistration
 
-_Import: TypeAlias = Union[nodes.Import, nodes.ImportFrom]
+_Import: TypeAlias = nodes.Import | nodes.ImportFrom
 
 
 class ImportExpander(ChildInjectionTransformer, AstroidTransformer):

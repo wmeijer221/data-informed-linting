@@ -1,4 +1,4 @@
-from typing import Dict, List, Optional, Tuple, TypeAlias, Union
+from typing import Dict, List, Optional, Tuple, TypeAlias
 
 import astroid.nodes as nodes
 
@@ -217,7 +217,7 @@ class SelfDefinedFunctionUnfolder(BodyInjectionTransformer, AstroidTransformer):
             # Add new tasks.
             todo_list.update(current.get_children())
             # Updates names if relevant.
-            if isinstance(current, Union[nodes.Name, nodes.AssignName]) and current.name in mapping_to_new_assignments:
+            if isinstance(current, nodes.Name | nodes.AssignName) and current.name in mapping_to_new_assignments:
                 new_name_node = mapping_to_new_assignments[current.name].targets
                 assert len(new_name_node) == 1
                 new_name_node = new_name_node[0]

@@ -2,7 +2,7 @@ import importlib
 import importlib.util
 import inspect
 from pathlib import Path
-from typing import List, Type, Union
+from typing import List, Type
 
 
 def import_object(dotted_path: str):
@@ -39,7 +39,7 @@ def import_object(dotted_path: str):
     return obj
 
 
-def load_subclasses_from_folder[T](folder_path: Union[str, Path], base_class: Type[T]) -> List[Type[T]]:
+def load_subclasses_from_folder[T](folder_path: str | Path, base_class: Type[T]) -> List[Type[T]]:
     """
     Dynamically imports all .py files in a local directory path
     and returns subclasses of `base_class`.
