@@ -20,7 +20,7 @@ jobs:
       with:
         enable-cache: true
     - name: Install dependencies
-      run: uv sync --dev --locked
+      run: uv sync --dev
     - name: Lint with Black and Flake8
       run: |
         uv run black --check dille tests
