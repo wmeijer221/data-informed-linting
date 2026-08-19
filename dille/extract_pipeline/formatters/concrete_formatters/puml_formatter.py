@@ -96,7 +96,8 @@ class PlantUMLFormatter(BaseFormatter):
                     # Let's check edge direction: {ref_id} --> {node_id})
                     # Wait, references are dependencies. If node A references B,
                     # does A point to B or B point to A?
-                    # The code does: lines.append(f"{ref_id} --> {node_id} : {ref_id}") where ref_id is in references of node_id.
+                    # The code does: lines.append(f"{ref_id} --> {node_id} : {ref_id}") where
+                    # ref_id is in references of node_id.
                     # This means ref_id (the target) points to node_id (the consumer).
                     # But the prompt explicitly defines leaf nodes using graph terminology:
                     # "all nodes A for which there is no edge A to B where B is some other node."

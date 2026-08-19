@@ -13,16 +13,11 @@ class FunctionInterface:
     self: Optional[str] = None
 
 
-def get_function_interface(func) -> FunctionInterface:
+def get_function_interface(func: Callable) -> FunctionInterface:
     """
     Returns the specified function's interface. Raises an exception
     if you didn't specify a function.
     """
-    # TODO: This raises `ValueError('no signature found for builtin <built-in function array>')` when
-    # using built-in methods; for example, when using `np.array`. Try looking into alternatives for
-    # `inspect.signature`
-    assert isinstance(func, Callable), type(func)
-
     sig = inspect.signature(func)
     interface = FunctionInterface()
 

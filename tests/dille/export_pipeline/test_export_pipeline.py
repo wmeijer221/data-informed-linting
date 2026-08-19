@@ -41,7 +41,7 @@ class TestPipelineExport(DilleCheckerTestCase):
         """Message should be added if there is a chain indexing on pandas dataframe."""
 
         script = load_data_based_script("simple_standard_scaler", ["numeric_uniform_dataset"])
-        _ = self.walk_script(script)
+        self.walk_script(script)
 
         exporter = PipelineExporter(self.checker, export_format="json")
         with tempfile.NamedTemporaryFile(dir=TEST_EXPORT_FOLDER, suffix=".json") as tmp_file:
@@ -49,7 +49,9 @@ class TestPipelineExport(DilleCheckerTestCase):
             exported = tmp_file.read()
 
         pipeline = json.loads(exported)
-        assert len(pipeline) > 0
-        assert any(len(node["references"]) > 0 if "references" in node else False for node in pipeline.values())
+        assert len(pipeline) > 0, "Pipeline cannot be empty."
+        assert any(
+            len(node["references"]) > 0 if "references" in node else False for node in pipeline.values()
+        ), "Expected at least one node to have parents."
 
         # TODO: Add more proper tests here.

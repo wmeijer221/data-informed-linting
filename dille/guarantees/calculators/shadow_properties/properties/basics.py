@@ -8,12 +8,13 @@ from dille.util.serialization.pandas_object_proxy import build_pandas_object_pro
 @shadow_property(rule_type=CalculatorType.SeriesOrDataFrame, with_context=True)
 def columns(data: DataFrame | Series, context: GuaranteeCalculationContext):
     if context.target_column is not None:
-        return [context.target_column]
+        cols = [context.target_column]
     else:
         # Please don't make this a `PandasObjectProxy`, it will mess up
         # the internals of `dille` as that assumes we can just use it
         # as an iterator.
-        return list(data.columns)
+        cols = list(data.columns)
+    return cols
 
 
 @shadow_property(rule_type=CalculatorType.SeriesOrDataFrame)

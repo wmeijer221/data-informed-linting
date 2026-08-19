@@ -1,8 +1,7 @@
-from typing import Any, Optional, Tuple
+from typing import Any, Optional
 
 import astroid.nodes as nodes
 
-from dille.exceptions.dille_exception import DilleException
 from dille.util.command_helper import CommandHelper
 
 
@@ -13,39 +12,20 @@ class AstroidCommandHelper[TReturn](CommandHelper[nodes.NodeNG, TReturn]):
     that is passed as an argument, the called method changes.
     """
 
-    def __init__(self, *, invoker: Optional[Any] = None, command_prefix: str = "visit_"):
+    def __init__(self, *, invoker: Optional[Any] = None, command_prefix: str = "visit_", pass_command_to_invoker=True):
         super().__init__(
             invoker=invoker,
             command_prefix=command_prefix,
             command_suffix_resolver=self._astroid_node_to_suffix,
-            pass_command_to_invoker=True,
+            pass_command_to_invoker=pass_command_to_invoker,
         )
 
     def __call__(self, node: nodes.NodeNG, **kwargs: Any) -> Any:
         res = self.invoke_command(node, **kwargs)
         return res
 
-    def safe_invoke_command(self, node: nodes.NodeNG, **kwargs) -> Tuple[bool, TReturn | None]:
-        if not isinstance(node, nodes.NodeNG):
-            raise DilleException(f"Object {node} is not an astroid object")
-        res = super().safe_invoke_command(node, **kwargs)
-        return res
-
-    def invoke_command(self, node: nodes.NodeNG, **kwargs) -> TReturn:
-        if not isinstance(node, nodes.NodeNG):
-            raise DilleException(f"Object {node} is not an astroid object")
-        res = super().invoke_command(node, **kwargs)
-        return res
-
-    def get_resolver_method(self, node: nodes.NodeNG):
-        if not isinstance(node, nodes.NodeNG):
-            raise DilleException(f"Object {node} is not an astroid object")
-        res = super().get_resolver_method(node)
-        return res
-
     def _astroid_node_to_suffix(self, node: nodes.NodeNG):
-        if not isinstance(node, nodes.NodeNG):
-            raise DilleException(f"Object {node} is not an astroid object")
+        assert isinstance(node, nodes.NodeNG), type(node)
         clz = node.__class__.__name__.lower()
         return clz
 

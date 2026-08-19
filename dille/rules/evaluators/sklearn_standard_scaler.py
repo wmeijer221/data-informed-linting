@@ -1,6 +1,6 @@
 import astroid.nodes as nodes
 
-from dille.astroid.enriched_kwargs import build_enriched_kwargs_from_call
+from dille.astroid.kwargs.enriched_kwargs import build_enriched_kwargs_from_call
 from dille.rules.evaluator import RuleEvaluationContext
 from dille.util.stats import aggregate_t_test
 
@@ -16,14 +16,14 @@ def mean_and_variance_are_similar(context: RuleEvaluationContext) -> bool:
     other_source = other_kwargs.get(other_data)
 
     def __get_mean_std_n(source: nodes.NodeNG, column: str):
-        mean, std, shape = context.property_helper.get_properties(source, ["mean", "std", "shape"], column_name=column)
+        mean, std, shape = context.property_resolver.get_properties(source, ["mean", "std", "shape"], column_name=column)
         n = shape[0]
         return mean, std, n
 
     min_p_value = context.rule.get_variable("min_p_value")
 
-    columns = context.property_helper.get_properties(node=my_source, properties="columns")
-    other_columns = context.property_helper.get_properties(node=other_source, properties="columns")
+    columns = context.property_resolver.get_properties(node=my_source, properties="columns")
+    other_columns = context.property_resolver.get_properties(node=other_source, properties="columns")
     shared_cols = set(columns).intersection(other_columns)
     for col in shared_cols:
         mean, std, n = __get_mean_std_n(my_source, col)

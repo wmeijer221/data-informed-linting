@@ -20,6 +20,7 @@ class SampledDatasetCalculator(BasePandasReadCSVPropertyCalculator):
     def _pandas_read_csv(self, context: GuaranteeCalculationContext) -> pd.DataFrame:
         filepath = context.kwargs.get_const(keyword="filepath_or_buffer")
         filepath = Path(filepath).absolute()
+        self._csv_filename = str(filepath)
 
         # We assume there's a header.
         df = pd.read_csv(filepath, header=0)

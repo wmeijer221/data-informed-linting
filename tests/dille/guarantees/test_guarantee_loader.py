@@ -1,14 +1,14 @@
 """Class which test ChainIndexingPandasChecker."""
 
 import inspect
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from typing import get_type_hints
 
 from dille.base.dataset_api_conflict_checker import DatasetApiConflictCheckerConfig
 from dille.guarantees.calculator import GuaranteeCalculationContext
 from dille.guarantees.guarantee import Guarantee
 from dille.guarantees.loading import GuaranteeLoader
-from dille.util.importing.dynamic_imports import import_object
+from dille.util.importing.dynamic_imports import import_method
 from dille.util.json_directory_reader import JsonDirectoryReader, filter_underscored_files
 
 
@@ -38,8 +38,7 @@ class TestGuaranteeLoader:
                 continue
 
             # Method is callable
-            method = import_object(guarantee.calculator)
-            assert isinstance(method, Callable), "The evaluator must be a method"
+            method = import_method(guarantee.calculator)
 
             # Input parameter
             sig = inspect.signature(method)

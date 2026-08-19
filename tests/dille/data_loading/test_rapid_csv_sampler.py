@@ -4,13 +4,13 @@ import astroid
 import pandas as pd
 from scipy.stats import chisquare
 
-from dille.astroid.function_interface import get_function_interface
-from dille.astroid.kwargs import Kwargs, build_kwargs_from_call
+from dille.astroid.kwargs.function_interface import get_function_interface
+from dille.astroid.kwargs.kwargs import Kwargs, build_kwargs_from_call
 from dille.base.dataset_api_conflict_checker_config import DatasetApiConflictCheckerConfig
-from dille.data_loading.loaders.rapid_csv import RapidCSVCalculator
-from dille.data_loading.loaders.sampling.rapid_csv_sampler import RapidCsvSampler
+from dille.data_loading.csv_loaders.rapid_csv import RapidCSVCalculator
+from dille.data_loading.csv_loaders.sampling.rapid_csv_sampler import RapidCsvSampler
 from dille.guarantees.calculator import GuaranteeCalculationContext
-from dille.util.importing.dynamic_imports import import_object
+from dille.util.importing.dynamic_imports import import_method
 from tests.resources.resource_management import get_dataset_path, load_data_based_script_and_path
 
 
@@ -35,7 +35,7 @@ class TestTestDatasetRead:
         pycode, pycode_path = load_data_based_script_and_path("pd_load_data", ["numeric_uniform_dataset"])
         tree = astroid.parse(pycode, path=pycode_path)
         call = tree.body[1].value
-        func = import_object("pandas.read_csv")
+        func = import_method("pandas.read_csv")
         func_interface = get_function_interface(func)
         kwargs = build_kwargs_from_call(call, func_interface, True)
         sample_size = 385
@@ -80,8 +80,8 @@ class TestTestDatasetRead:
 
 def _guarantee_factory(config: DatasetApiConflictCheckerConfig, kwargs: Kwargs) -> GuaranteeCalculationContext:
     guar = GuaranteeCalculationContext(
-        call_node=None,  # type: ignore
-        property_helper=None,  # type: ignore
+        node=None,  # type: ignore
+        property_resolver=None,  # type: ignore
         property_name=None,  # type: ignore
         output_idx=None,
         target_column=None,

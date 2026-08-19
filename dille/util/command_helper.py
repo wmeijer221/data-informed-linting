@@ -5,15 +5,7 @@ from typing import Any, Optional, Tuple
 
 import regex as re
 
-from dille.exceptions.dille_exception import DilleException
-
 logger = logging.getLogger(__name__)
-
-
-class CommandResolverException(DilleException):
-    """
-    Exception raised when the command resolver fails to resolve a key.
-    """
 
 
 class CommandHelper[TCommand, TReturn]:
@@ -57,9 +49,8 @@ class CommandHelper[TCommand, TReturn]:
         return result
 
     def get_resolver_method(self, command: TCommand) -> Callable:
-        command_key, exists = self._command_exists(command)
-        if not exists:
-            raise CommandResolverException("Could not find command", command_key)
+        command_key, command_exists = self._command_exists(command)
+        assert command_exists, command_key
         method = self._get_command_resolver_method_from_key(command_key)
         return method
 
@@ -86,8 +77,7 @@ class CommandHelper[TCommand, TReturn]:
             command_suffix = self._resolve_to_suffix(command)
         else:
             command_suffix = command
-        if not isinstance(command_suffix, str):
-            raise DilleException(f"Expected command to be string after resolution, but received {type(command)}")
+        assert isinstance(command_suffix, str), type(command_suffix)
         command_key = f"{self._command_prefix}{command_suffix}"
         exists = command_key in self._methods
         return command_key, exists
@@ -104,8 +94,5 @@ class CommandHelper[TCommand, TReturn]:
         Resolves the key to a method name.
         """
         assert self._command_suffix_resolver is not None
-        try:
-            command_suffix = self._command_suffix_resolver(command)
-        except Exception as ex:
-            raise CommandResolverException("Failed resolving command suffix", command) from ex
+        command_suffix = self._command_suffix_resolver(command)
         return command_suffix

@@ -4,7 +4,7 @@ from numbers import Number
 
 import astroid.nodes as nodes
 
-from dille.astroid.enriched_kwargs import build_enriched_kwargs_from_call
+from dille.astroid.kwargs.enriched_kwargs import build_enriched_kwargs_from_call
 from dille.exceptions.dille_exception import DilleException
 from dille.rules.decorators import dataframe_rule
 from dille.rules.evaluator import RuleEvaluationContext
@@ -20,7 +20,8 @@ def parameter_must_be_specified(context: RuleEvaluationContext) -> bool:
 
 
 def no_constructor_hyperparameter_incompatibility(context: RuleEvaluationContext) -> bool:
-    con_call = context.call_tracer.get_constructor_of(context.call_node)
+    full_endpoint = context.rule.get_full_endpoint()
+    con_call = context.call_tracer.get_constructor_of(context.call_node, full_endpoint)
     is_compatible = _has_expected_parameters(con_call, context)
     return is_compatible
 
@@ -101,7 +102,7 @@ def property_less_than_constructor_hyperparameter(context: RuleEvaluationContext
     target = context.rule.get_variable("target")
     target = context.kwargs.get(target)
     prop = context.rule.get_variable("property")
-    val = context.property_helper.get_properties(node=target, properties=prop, column_name=column)
+    val = context.property_resolver.get_properties(node=target, properties=prop, column_name=column)
     if context.rule.safe_get_variable("inclusive", False):
         low_enough = val <= parameter
     else:
@@ -119,7 +120,7 @@ def property_greater_than_constructor_hyperparameter(context: RuleEvaluationCont
     target = context.rule.get_variable("target")
     target = context.kwargs.get(target)
     prop = context.rule.get_variable("property")
-    val = context.property_helper.get_properties(node=target, properties=prop, column_name=column)
+    val = context.property_resolver.get_properties(node=target, properties=prop, column_name=column)
     if context.rule.safe_get_variable("inclusive", False):
         high_enough = val >= parameter
     else:

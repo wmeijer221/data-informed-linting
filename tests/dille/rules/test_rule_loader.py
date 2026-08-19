@@ -1,18 +1,18 @@
 """Class which test ChainIndexingPandasChecker."""
 
 import inspect
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from typing import get_type_hints
 
 import astroid
 
-from dille.astroid.function_interface import get_function_interface
-from dille.astroid.kwargs import build_kwargs_from_call
+from dille.astroid.kwargs.function_interface import get_function_interface
+from dille.astroid.kwargs.kwargs import build_kwargs_from_call
 from dille.base.dataset_api_conflict_checker import DatasetApiConflictCheckerConfig
 from dille.rules.evaluator import RuleEvaluationContext
 from dille.rules.loading import RuleLoader
 from dille.rules.rule import Rule
-from dille.util.importing.dynamic_imports import import_object
+from dille.util.importing.dynamic_imports import import_method
 from dille.util.json_directory_reader import JsonDirectoryReader, filter_underscored_files
 
 
@@ -40,8 +40,7 @@ class TestRuleLoader:
                 continue
 
             # Method is callable
-            method = import_object(rule.evaluator_function)
-            assert isinstance(method, Callable), "The evaluator must be a method"
+            method = import_method(rule.evaluator_function)
 
             # Input parameter
             sig = inspect.signature(method)
@@ -80,8 +79,7 @@ class TestRuleLoader:
                 continue
 
             endpoint = rule.get_full_endpoint()
-            obj = import_object(endpoint)
-            assert isinstance(obj, Callable), f'Target API "{endpoint}" must be callable'
+            obj = import_method(endpoint)
             interface = get_function_interface(obj)
             py_code = f"{endpoint}()"
             ast = astroid.parse(py_code)
@@ -107,8 +105,7 @@ class TestRuleLoader:
                 continue
 
             constructor = rule.api
-            obj = import_object(constructor)
-            assert isinstance(obj, Callable), f'Target API "{constructor}" must be callable: {rule}'
+            obj = import_method(constructor)
             interface = get_function_interface(obj)
             py_code = f"{constructor}()"
             ast = astroid.parse(py_code)

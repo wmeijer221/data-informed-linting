@@ -1,0 +1,66 @@
+{
+    "api_definitions": [
+        {
+            "version": "*",
+            "api": "dille.guantees",
+            "endpoint_definitions": [
+                {
+                    "endpoint": "subscript",
+                    "applies_to": [
+                        "columns"
+                    ],
+                    "description": "Gets columns after subscript",
+                    "concrete_definitions": [
+                        {
+                            "calculator": "dille.guarantees.calculators.subscript.columns_after_subscript"
+                        }
+                    ]
+                },
+                {
+                    "endpoint": "subscript",
+                    "applies_to": [
+                        "shape"
+                    ],
+                    "description": "Gets shape after subscript",
+                    "concrete_definitions": [
+                        {
+                            "calculator": "dille.guarantees.calculators.subscript.shape_after_subscript"
+                        }
+                    ]
+                },
+                {
+                    "endpoint": "subscript",
+                    "applies_to": [
+                        "column_count"
+                    ],
+                    "description": "Gets column_count after subscript",
+                    "concrete_definitions": [
+                        {
+                            "calculator": "dille.guarantees.calculators.subscript.column_count_after_subscript"
+                        }
+                    ]
+                },
+                {
+                    "endpoint": "subscript",
+                    "applies_to": [
+                        "*"
+                    ],
+                    "applies_not_to": [
+                        "columns",
+                        "shape",
+                        "column_count"
+                    ],
+                    "description": "Gets any property after subscript",
+                    "concrete_definitions": [
+                        {
+                            "calculator": "dille.guarantees.calculators.basics.inherit_property",
+                            "variables": {
+                                "from_input": "self"
+                            }
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

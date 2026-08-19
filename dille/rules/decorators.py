@@ -28,7 +28,7 @@ def _evaluate_rule_for_columns(
     they follow the set prerequisites, or if the first of them does if
     `evaluate_one_shot=True`.
     """
-    columns = context.property_helper.get_properties(node=df_name, properties=COLUMNS_KEY)
+    columns = context.property_resolver.get_properties(node=df_name, properties=COLUMNS_KEY)
     if context.rule.safe_get_variable(EVAL_ONE_SHOT_KEY, False):
         columns = [columns[0]]
 

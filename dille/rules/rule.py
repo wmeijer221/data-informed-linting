@@ -7,6 +7,8 @@ from dille.definitions.definition import Definition
 from dille.definitions.definition_loader import filter_kwargs
 from dille.definitions.prerequisites.parameter_prerequisite import CallParameterPrerequisite, ConstructorParameterPrerequisite
 
+FULLNAME_FORMAT = "{api}.{endpoint}"
+
 
 @dataclass(frozen=True, kw_only=True)
 class BasicRule(Definition, ConstructorParameterPrerequisite, CallParameterPrerequisite):

@@ -5,7 +5,7 @@ from typing import List, Mapping, Tuple
 import astroid.nodes as nodes
 import numpy as np
 
-from dille.astroid.enriched_kwargs import EnrichedKwargs, build_enriched_kwargs_from_call
+from dille.astroid.kwargs.enriched_kwargs import EnrichedKwargs, build_enriched_kwargs_from_call
 from dille.astroid.node_timestamp import get_timestamp_from
 from dille.astroid.node_to_string import node_to_string
 from dille.astroid.types import AstroidName
@@ -38,7 +38,7 @@ def no_large_max_features(context: RuleEvaluationContext) -> bool:
     input_data = context.kwargs.get("X")
     if not isinstance(input_data, nodes.NodeNG):
         raise ValueError("input_data must be astroid.nodes.NodeNG")
-    column_count = context.property_helper.get_properties(node=input_data, properties="column_count")
+    column_count = context.property_resolver.get_properties(node=input_data, properties="column_count")
     max_features = _map_max_features_to_number(max_features, column_count)
     minimum_number_of_features = context.rule.get_variable("minimum_number_of_features")
     if max_features <= minimum_number_of_features:
@@ -66,7 +66,7 @@ def no_large_max_samples(context: RuleEvaluationContext) -> bool:
         labels = context.kwargs.get("y")
         if not isinstance(labels, nodes.NodeNG):
             raise ValueError("labels must be astroid.nodes.NodeNG")
-        row_count = context.property_helper.get_properties(node=labels, properties="row_count")
+        row_count = context.property_resolver.get_properties(node=labels, properties="row_count", with_any_column=True)
         if not isinstance(row_count, float | int):
             raise ValueError("row_count must be a float or integer.")
         row_count = int(row_count)
@@ -79,8 +79,8 @@ def no_high_uniqueness(context: RuleEvaluationContext) -> bool:
     labels = context.kwargs.get("y")
     if not isinstance(labels, nodes.NodeNG):
         raise ValueError("labels must be astroid.nodes.NodeNG")
-    nunique, row_count = context.property_helper.get_properties(
-        node=labels, properties=["nunique", "row_count"], column_name=None
+    nunique, row_count = context.property_resolver.get_properties(
+        node=labels, properties=["nunique", "row_count"], with_any_column=True
     )
     minimum_rows_threshold = context.rule.get_variable("minimum_rows_threshold")
     uniqueness_threshold = context.rule.get_variable("uniqueness_threshold")
@@ -93,7 +93,7 @@ def active_tree_size_management(context: RuleEvaluationContext) -> bool:
     labels = context.kwargs.get("y")
     if not isinstance(labels, nodes.NodeNG):
         raise ValueError("labels must be astroid.nodes.NodeNG")
-    row_count = context.property_helper.get_properties(node=labels, properties="row_count")
+    row_count = context.property_resolver.get_properties(node=labels, properties="row_count", with_any_column=True)
     minimum_row_count = context.rule.get_variable("minimum_row_count")
     if row_count < minimum_row_count:
         return True
@@ -108,7 +108,7 @@ def proportional_feature_count(context: RuleEvaluationContext) -> bool:
     labels = context.kwargs.get("y")
     if not isinstance(labels, nodes.NodeNG):
         raise ValueError("labels must be astroid.nodes.NodeNG")
-    column_count = context.property_helper.get_properties(node=labels, properties="column_count")
+    column_count = context.property_resolver.get_properties(node=labels, properties="column_count", with_any_column=True)
     min_column_count = context.rule.get_variable("min_column_count")
     if column_count < min_column_count:
         return True
@@ -125,9 +125,9 @@ def proportional_feature_count(context: RuleEvaluationContext) -> bool:
 def low_feature_correlation(context: RuleEvaluationContext) -> bool:
     data = context.kwargs.get("X")
     corr_matrix = dict()
-    columns = context.property_helper.get_properties(node=data, properties="columns")
+    columns = context.property_resolver.get_properties(node=data, properties="columns")
     for feature in columns:
-        corr = context.property_helper.get_properties(node=data, properties="spearman", column_name=feature)
+        corr = context.property_resolver.get_properties(node=data, properties="spearman", column_name=feature)
         corr_matrix[feature] = corr
     max_correlation_threshold = context.rule.get_variable("max_correlation_threshold")
     low_enough_pairwise = all(

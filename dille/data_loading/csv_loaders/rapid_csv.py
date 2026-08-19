@@ -5,7 +5,7 @@ from pathlib import Path
 import pandas as pd
 
 from dille.data_loading.base_pandas_loader import BasePandasReadCSVPropertyCalculator
-from dille.data_loading.loaders.sampling.rapid_csv_sampler import RapidCsvSampler
+from dille.data_loading.csv_loaders.sampling.rapid_csv_sampler import RapidCsvSampler
 from dille.guarantees.calculator import GuaranteeCalculationContext
 from dille.util.depricated import dille_deprecated
 
@@ -20,6 +20,7 @@ class RapidCSVCalculator(BasePandasReadCSVPropertyCalculator):
     def _pandas_read_csv(self, context: GuaranteeCalculationContext) -> pd.DataFrame:
         filepath = context.kwargs.get_const(keyword="filepath_or_buffer")
         filepath = Path(filepath).absolute()
+        self._csv_filename = str(filepath)
 
         rapid_csv = RapidCsvSampler(filepath, with_header=True)
         estimated_rows = rapid_csv.get_estimated_rows()

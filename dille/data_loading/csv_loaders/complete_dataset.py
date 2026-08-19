@@ -4,7 +4,6 @@ from pathlib import Path
 import pandas as pd
 
 from dille.data_loading.base_pandas_loader import BasePandasReadCSVPropertyCalculator
-from dille.exceptions.dille_exception import DilleException
 from dille.exceptions.dille_not_implemented import DilleNotImplementedError
 from dille.guarantees.calculator import GuaranteeCalculationContext
 
@@ -16,9 +15,8 @@ class CompleteDatasetCalculator(BasePandasReadCSVPropertyCalculator):
 
     def _pandas_read_csv(self, context: GuaranteeCalculationContext) -> pd.DataFrame:
         filepath = context.kwargs.get_const(keyword="filepath_or_buffer")
-        if not isinstance(filepath, str):
-            raise DilleException(f"Cannot load file from non-string: {filepath}")
         filepath = Path(filepath).absolute()
+        self._csv_filename = str(filepath)
 
         # TODO: This only works when the csv is UTF-8 encoded. It crashes otherwise.
         try:

@@ -4,7 +4,7 @@ from typing import Any
 
 import astroid.nodes as nodes
 
-from dille.astroid.enriched_kwargs import EnrichedKwargs, build_enriched_kwargs_from_call
+from dille.astroid.kwargs.enriched_kwargs import EnrichedKwargs, build_enriched_kwargs_from_call
 from dille.definitions.prerequisites.parameter_prerequisite import CallParameterPrerequisite, ConstructorParameterPrerequisite
 from dille.exceptions.dille_exception import DilleException
 from dille.tracing.call_tracer import CallTracer

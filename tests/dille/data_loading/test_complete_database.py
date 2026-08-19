@@ -2,12 +2,12 @@
 
 import pandas as pd
 
-from dille.astroid.function_interface import get_function_interface
-from dille.astroid.kwargs import Kwargs, build_kwargs_from_call
+from dille.astroid.kwargs.function_interface import get_function_interface
+from dille.astroid.kwargs.kwargs import Kwargs, build_kwargs_from_call
 from dille.base.dataset_api_conflict_checker_config import DatasetApiConflictCheckerConfig
-from dille.data_loading.loaders.complete_dataset import CompleteDatasetCalculator
+from dille.data_loading.csv_loaders.complete_dataset import CompleteDatasetCalculator
 from dille.guarantees.calculator import GuaranteeCalculationContext
-from dille.util.importing.dynamic_imports import import_object
+from dille.util.importing.dynamic_imports import import_method
 from tests.resources.resource_management import load_data_based_script_as_ast
 from tests.util.ast_node_finder import find_node, string_match
 
@@ -19,7 +19,7 @@ class TestCompleteDatabaseLoader:
         tree = load_data_based_script_as_ast("pd_load_data", ["numeric_uniform_dataset"])
         function_id = "pandas.read_csv"
         read_csv_call_expr = find_node(tree.body, is_included_filter=string_match(function_id))
-        func = import_object(function_id)
+        func = import_method(function_id)
         func_interface = get_function_interface(func)
         kwargs = build_kwargs_from_call(read_csv_call_expr.value, func_interface, True)
         config = DatasetApiConflictCheckerConfig()
@@ -34,8 +34,8 @@ class TestCompleteDatabaseLoader:
 
 def _guarantee_factory(config: DatasetApiConflictCheckerConfig, kwargs: Kwargs) -> GuaranteeCalculationContext:
     guar = GuaranteeCalculationContext(
-        call_node=None,  # type: ignore
-        property_helper=None,  # type: ignore
+        node=None,  # type: ignore
+        property_resolver=None,  # type: ignore
         property_name=None,  # type: ignore
         output_idx=None,
         target_column=None,

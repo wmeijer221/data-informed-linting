@@ -17,11 +17,7 @@ IMBALANCE_RULE_ID = get_pattern_for_definition("Target Classes Must Be Balanced"
 class TestAstTransform(DilleCheckerTestCase):
     """Class which tests AST transform."""
 
-    CHECKER_KWARGS = {
-        "config": DatasetApiConflictCheckerConfig(
-            write_transformed_ast_to_tmp_file=True, load_depricated_guarantees=True, load_depricated_rules=True
-        )
-    }
+    CHECKER_KWARGS = {"config": DatasetApiConflictCheckerConfig(load_depricated_guarantees=True, load_depricated_rules=True)}
 
     def setup_method(self):
         super().setup_method()

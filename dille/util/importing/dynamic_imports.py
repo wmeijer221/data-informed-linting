@@ -1,11 +1,24 @@
 import importlib
 import importlib.util
 import inspect
+from functools import cache
 from pathlib import Path
-from typing import List, Type
+from types import ModuleType
+from typing import Any, Callable, List, Type
 
 
-def import_object(dotted_path: str):
+def import_method(dotted_path: str) -> Callable:
+    """
+    Wrapper method of `import_object` that asserts the loaded object
+    is a Callable object.
+    """
+    method = import_object(dotted_path)
+    assert isinstance(method, Callable), type(method)
+    return method
+
+
+@cache
+def import_object(dotted_path: str) -> ModuleType | Any:
     """
     Imports an object without assuming what parts are modules and are entities
     inside that module; i.e., it is able to load a class from some module, and

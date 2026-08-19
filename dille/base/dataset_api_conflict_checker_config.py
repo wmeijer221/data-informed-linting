@@ -43,9 +43,6 @@ class DatasetApiConflictCheckerConfig:
     rule_definition_path: Path = _APP_ROOT.joinpath("rules").joinpath("definitions")
     guarantee_definition_path: Path = _APP_ROOT.joinpath("guarantees").joinpath("definitions")
 
-    # Debug options
-    write_transformed_ast_to_tmp_file: bool = False
-
     def __post_init__(self):
         if self.data_backend not in {"rapid_csv", "precomputed", "complete_dataset", "sampled_dataset"}:
             raise DilleException(f"Invalid data_backend: {self.data_backend}")

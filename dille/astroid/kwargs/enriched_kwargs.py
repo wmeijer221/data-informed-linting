@@ -4,12 +4,12 @@ from typing import Any
 import astroid.nodes as nodes
 
 from dille.astroid.call_name_resolver import CallNameResolver
-from dille.astroid.function_interface import get_function_interface
-from dille.astroid.kwargs import Kwarg, Kwargs, _is_astroid_kwarg_entry, build_kwargs_from_call
+from dille.astroid.kwargs.function_interface import get_function_interface
+from dille.astroid.kwargs.kwargs import Kwarg, Kwargs, _is_astroid_kwarg_entry, build_kwargs_from_call
 from dille.astroid.types import AstroidName
 from dille.exceptions import DilleNotImplementedError
 from dille.tracing.data_tracer import DataTracer
-from dille.util.importing.dynamic_imports import import_object
+from dille.util.importing.dynamic_imports import import_method
 
 logger = logging.getLogger(__name__)
 
@@ -43,7 +43,9 @@ class EnrichedKwargs(Kwargs):
             argument = self._get_const_through_name_resolve(argument)
             return argument
         elif _is_astroid_kwarg_entry(argument):
-            raise DilleNotImplementedError("No support for resolving astroid objects other than Name; recieved:", argument)
+            raise DilleNotImplementedError(
+                f"No support for resolving astroid objects other than Name; received: {type(argument)}"
+            )
         else:
             return argument
 
@@ -56,12 +58,19 @@ class EnrichedKwargs(Kwargs):
 
 
 def build_enriched_kwargs_from_call(node: nodes.Call, data_tracer: DataTracer, set_defaults: bool = True) -> EnrichedKwargs:
-    """Factory method to load `EnrichedKwargs` intead of `Kwargs` objects."""
+    """Factory method to create `EnrichedKwargs` intead of `Kwargs` objects."""
     # TODO: We can't utilize caching here right now, so it's disabled, but it would be better if we did.
-    resolver = CallNameResolver(data_tracer, use_cache=False)
+    resolver = CallNameResolver(data_tracer)
     func_id = resolver.resolve(node)
-    func = import_object(func_id)
+    func = import_method(func_id)
     func_interface = get_function_interface(func)
     kwargs = build_kwargs_from_call(node, func_interface, set_defaults)
     kwargs = EnrichedKwargs(kwargs=kwargs._kwargs, data_tracer=data_tracer)
     return kwargs
+
+
+def build_enriched_kwargs_from_subscript(node: nodes.Subscript, data_tracer: DataTracer) -> EnrichedKwargs:
+    """Factory method to create `EnrichedKwargs` intead of `Kwargs` objects."""
+    kwargs = {"self": Kwarg(node.value), "slice": Kwarg(node.slice)}
+    enriched_kwargs = EnrichedKwargs(kwargs=kwargs, data_tracer=data_tracer)
+    return enriched_kwargs

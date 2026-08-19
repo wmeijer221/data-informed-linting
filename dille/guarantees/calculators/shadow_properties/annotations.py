@@ -8,7 +8,8 @@ from dille.exceptions.dille_exception import DilleException
 from dille.guarantees.calculator import GuaranteeCalculationContext
 from dille.guarantees.calculators.shadow_properties.helper import preprocess_for_numerical_operation
 
-IS_PROP_CALCULATOR_FLAG = "_is_property_calculator"
+IS_PROP_CALCULATOR_FLAG = "__dille_is_property_calculator"
+PROP_CALCULATOR_NAME = "__dille_property_calculator_name"
 
 T = TypeVar("T")
 
@@ -57,6 +58,8 @@ def shadow_property(
 
         calculator = wrapper
         setattr(calculator, IS_PROP_CALCULATOR_FLAG, True)
+        name = f"{property_calculator.__module__}.{property_calculator.__qualname__}"
+        setattr(calculator, PROP_CALCULATOR_NAME, name)
         return calculator
 
     return decorator

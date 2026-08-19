@@ -34,7 +34,7 @@ def test_write_to_automatically_created_file():
     with open(log_file.name, "r") as log_file:
         contents = log_file.read()
     assert len(contents) > 0
-    assert "raise DilleException('test_write_to_automatically_created_file')" in contents
+    assert 'raise DilleException("test_write_to_automatically_created_file")' in contents
     return log_file.name
 
 
@@ -56,7 +56,7 @@ def test_write_to_self_created_file():
     with open(log_file.name, "r") as log_file:
         contents = log_file.read()
     assert len(contents) > 0
-    assert "raise DilleException('test_write_to_self_created_file')" in contents
+    assert 'raise DilleException("test_write_to_self_created_file")' in contents
 
 
 @safe

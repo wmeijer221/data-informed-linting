@@ -7,8 +7,11 @@ import astroid.nodes as nodes
 
 from dille.astroid.astroid_command_helper import AstroidCommandHelper
 from dille.astroid.call_name_resolver import CallNameResolver
-from dille.astroid.enriched_kwargs import EnrichedKwargs, build_enriched_kwargs_from_call
-from dille.astroid.kwargs import Kwarg
+from dille.astroid.kwargs.enriched_kwargs import (
+    EnrichedKwargs,
+    build_enriched_kwargs_from_call,
+    build_enriched_kwargs_from_subscript,
+)
 from dille.astroid.node_to_string import node_to_string
 from dille.astroid.types import AstroidName
 from dille.exceptions.dille_exception import DilleException
@@ -85,7 +88,7 @@ class PipelineExtracter(AstroidCommandHelper):
         self._data_tracer = data_tracer
         self._use_cache = use_cache
         self._raise_on_exception = raise_on_exception
-        self._name_resolver = CallNameResolver(data_tracer, use_cache=True)
+        self._name_resolver = CallNameResolver(data_tracer)
         self._all_nodes: dict[str, PipelineNode] = dict()
 
     def get_all_pipeline_nodes(self) -> list[PipelineNode]:
@@ -185,7 +188,7 @@ class PipelineExtracter(AstroidCommandHelper):
         if isinstance(node.slice, AstroidName):
             sub_pipeline_of_slice = self.extract_for(node.slice)
             parents.append(sub_pipeline_of_slice)
-        kwargs = EnrichedKwargs({"slice": Kwarg(node.slice), "self": Kwarg(node.value)}, data_tracer=self._data_tracer)
+        kwargs = build_enriched_kwargs_from_subscript(node, self._data_tracer)
         pl = PipelineCallNode(ast_node=node, is_root_node=False, parents=parents, children=None, kwargs=kwargs)
         return pl
 

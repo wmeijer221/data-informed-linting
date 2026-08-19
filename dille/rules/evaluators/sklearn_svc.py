@@ -1,6 +1,6 @@
 import astroid.nodes as nodes
 
-from dille.astroid.enriched_kwargs import build_enriched_kwargs_from_call
+from dille.astroid.kwargs.enriched_kwargs import build_enriched_kwargs_from_call
 from dille.rules.evaluator import RuleEvaluationContext
 from dille.rules.evaluators.basics import no_multiclass_support
 
@@ -20,7 +20,7 @@ def sklearn_svm_SVC_fit_multiclass_ovr(context: RuleEvaluationContext) -> bool:
     fit_call = context.call_tracer.get_last_call_of_type(context.call_node, "sklearn.svm.SVC.fit")
     fit_kwargs = build_enriched_kwargs_from_call(fit_call, context.data_tracer)
     sub_context = RuleEvaluationContext(
-        context.property_helper, fit_call, context.call_tracer, context.data_tracer, context.rule, fit_kwargs
+        context.property_resolver, fit_call, context.call_tracer, context.data_tracer, context.rule, fit_kwargs
     )
     result = no_multiclass_support(sub_context)
     return result
@@ -38,7 +38,7 @@ def increase_cache_size(context: RuleEvaluationContext) -> bool:
     # feature_count = shape[1]
     if not isinstance(source, nodes.NodeNG):
         raise ValueError("source must be astroid.nodes.NodeNG")
-    cols = context.property_helper.get_properties(node=source, properties="columns")
+    cols = context.property_resolver.get_properties(node=source, properties="columns")
     feature_count = len(cols)
     # NOTE: This is a rough approximation.
     approx_memory_needed = (feature_count**2 * 8) / (1024**2)
@@ -50,6 +50,6 @@ def require_square_matrix(context: RuleEvaluationContext) -> bool:
     source = context.kwargs.get("X")
     if not isinstance(source, nodes.NodeNG):
         raise ValueError("source must be astroid.nodes.NodeNG")
-    shape = context.property_helper.get_properties(node=source, properties="shape")
+    shape = context.property_resolver.get_properties(node=source, properties="shape")
     is_matrix = len(shape) == 2 and shape[0] == shape[1]
     return is_matrix

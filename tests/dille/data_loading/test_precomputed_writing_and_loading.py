@@ -63,7 +63,7 @@ class TestPrecomputedWritingAndLoading(DilleCheckerTestCase):
     CHECKER_KWARGS = {"config": SAMPLED_GLOBAL_CONFIG}
 
     def setup_method(self):
-        self._collected_args: Set[Tuple[str, Tuple[str, ...]]] = set()
+        self._collected_args: Set[Tuple[str, str, Tuple[str, ...]]] = set()
         self._collect_test_args()
         super().setup_method()
 
@@ -79,7 +79,7 @@ class TestPrecomputedWritingAndLoading(DilleCheckerTestCase):
             tree = astroid.parse(py_code)
             calls = tree.nodes_of_class(nodes.Call)
             for call in calls:
-                if not hasattr(call.func, "name") or call.func.name not in {
+                if not hasattr(call.func, "name") or getattr(call.func, "name") not in {
                     "load_data_based_script",
                     "load_data_based_script_as_ast",
                     "load_data_based_script_as_ast_body",

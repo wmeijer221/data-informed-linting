@@ -1,185 +1,137 @@
 import logging
-from collections.abc import Mapping
+from dataclasses import dataclass
 from functools import cache
-from typing import Dict, Optional, Tuple
+from typing import Tuple, TypeAlias
 
 import astroid.nodes as nodes
+from astroid.const import Context
 
 from dille.astroid.astroid_command_helper import AstroidCommandHelper
-from dille.astroid.name import format_as_subscript, resolve_named_object
-from dille.astroid.node_timestamp import get_timestamp_from
-from dille.astroid.node_to_string import node_to_string
 from dille.astroid.types import AstroidName
 from dille.exceptions.dille_exception import DilleException
 from dille.exceptions.dille_not_implemented import DilleNotImplementedError
-from dille.properties.property_container import PropertyContainer
-from dille.util.depricated import dille_deprecated
+from dille.tracing.data_trace import DataTrace
 
 logger = logging.getLogger(__name__)
 
+_SUBSCRIPT_NAME_FORMAT = "[{}]"
 
-class DataTrace:
-    def __init__(self, node: nodes.NodeNG):
-        self._node = node
-        self._trace = dict()
 
-    def add_timestamp(self, node: nodes.NodeNG):
-        timestamp = get_timestamp_from(node)
-        if timestamp in self._trace:
-            # TODO: This breaks when assigning to a tuple.
-            raise ValueError(f"Duplicate timestamp {timestamp}.")
-        self._trace[timestamp] = PropertyContainer(node)
+DataTraceKey: TypeAlias = Tuple[str, ...]
 
-    def get_properties_at(self, node: nodes.NodeNG, timestamp: Optional[int] = None) -> PropertyContainer | None:
-        properties = self._get_properties_at(node, timestamp)
-        if properties is None:
-            # Logging this to be able to see how prevalent it is; and whether
-            # we should just throw an error instead blaming the AST preprocessing.
-            logger.warning(f"Could not find properties for node: {node_to_string(node)}")
-        return properties
 
-    def _get_properties_at(self, node: nodes.NodeNG, timestamp: Optional[int] = None) -> PropertyContainer | None:
-        if isinstance(node, nodes.AssignName):
-            e = 1
-        else:
-            e = 0
-        if timestamp is None:
-            timestamp = get_timestamp_from(node)
-        last_t = None
-        for t in self._trace.keys():
-            # NOTE: This assumption (>) is highly dependent on the granularity of time.
-            if (t - e) >= timestamp:
-                break
-            last_t = t
-        if last_t is None:
-            return None
-        trace = self._trace[last_t]
-        return trace
+@dataclass(frozen=True, kw_only=True)
+class _DataTraceKey:
+    """
+    Data object containing the generated key,
+    and the node on which it was based.
+    """
 
-    def get_node_at(self, node: nodes.NodeNG, timestamp: Optional[int] = None) -> nodes.NodeNG | None:
-        props = self.get_properties_at(node, timestamp=timestamp)
-        if props is None:
-            return None
-        prop_node = props._node
-        return prop_node
+    key: Tuple[str, ...]
+    node: nodes.NodeNG
 
-    def get_node(self) -> nodes.NodeNG:
-        return self._node
+    def __hash__(self) -> int:
+        return hash(self.key)
 
 
 class DataTracer:
+    """Data container for storing named objects: names, dicts, etc."""
+
     def __init__(self):
-        self._data: Dict[Tuple, DataTrace] = dict()
-        self._add_trace_for = AstroidCommandHelper(invoker=self, command_prefix="_add_trace_for_")
-        self._get_trace_of = AstroidCommandHelper(invoker=self, command_prefix="_get_trace_of_")
+        self._data: dict[DataTraceKey, DataTrace] = dict()
+        self._key_resolver = _DataTracerKeyResolver(data_tracer=self)
 
-    def add_trace_from_key(self, key: str | Tuple[str, ...], node: nodes.NodeNG, overwrite: bool = False) -> DataTrace:
-        if isinstance(key, str):
-            key = (key,)
-        if key in self._data and not overwrite:
-            trace = self._get_trace_with_key(key)
-            return trace
-        trace = DataTrace(node)
-        self._data[key] = trace
-        return trace
-
-    def _add_trace_for_name(self, name_node: AstroidName):
-        # NOTE: We assume there's only one. i.e., we ignore `del` clauses for now.
-        _name = name_node.name
-        if _name in self._data:
-            raise ValueError(f"Duplicate assignname {name_node}")
-        trace = self.add_trace_from_key(_name, name_node)
-        self._add_properties_at(name_node)
-        return trace
-
-    def _add_trace_for_assignname(self, assign_name_node: nodes.AssignName) -> DataTrace:
-        trace = self._add_trace_for_name(assign_name_node)
-        return trace
-
-    def _add_trace_for_subscript(self, subscript_node: nodes.Subscript) -> DataTrace:
-        key = resolve_named_object(subscript_node)
-        trace = self.add_trace_from_key(key, subscript_node)
-        self._add_properties_at(subscript_node)
-        return trace
-
-    def _add_trace_for_tuple(self, tuple: nodes.Tuple):
-        traces = list()
-        for ele in tuple.elts:
-            res = self._add_trace_for(ele)
-            traces.append(res)
-        return traces
-
-    def add_trace(self, target_node: AstroidName | nodes.Subscript | nodes.Tuple) -> DataTrace | None:
-        trace = self._add_trace_for(target_node)
-        return trace
-
-    def _get_trace_with_key(self, key: Tuple[str, ...]) -> DataTrace:
-        if key not in self._data:
-            raise KeyError(f"Unknown trace key, {key}")
-        trace = self._data[key]
-        return trace
-
-    def _get_trace_of_name(self, name: AstroidName) -> DataTrace:
-        name_ = name.name
-        key = (name_,)
-        trace = self._get_trace_with_key(key)
-        return trace
-
-    def _get_trace_of_assignname(self, assign_name: nodes.AssignName) -> DataTrace:
-        trace = self._get_trace_of_name(assign_name)
-        return trace
-
-    def _get_trace_of_attribute(self, attribute: nodes.Attribute) -> DataTrace:
-        raise DilleNotImplementedError()
-
-    def _get_trace_of_subscript(self, subscript: nodes.Subscript) -> DataTrace | Mapping[Tuple[str], DataTrace]:
-        # Figures out what slice to use.
-        if isinstance(subscript.slice, nodes.Name):
-            slice_ = self.resolve_to_assigned_value_node(subscript.slice)
+    def get_singular_key(self, node: nodes.NodeNG) -> DataTraceKey:
+        trace_key = self.get_key(node)
+        if isinstance(trace_key, list):
+            assert len(trace_key) == 1, len(trace_key)
+            return trace_key[0]
         else:
-            slice_ = subscript.slice
+            return trace_key
 
-        # Finds the trace for the slice.
-        if not isinstance(slice_, (nodes.Const, nodes.List)):
-            raise DilleNotImplementedError(f"Expected Const or List[Const], received {type(slice_)}")
+    def get_key(self, node: nodes.NodeNG) -> DataTraceKey | list[DataTraceKey]:
+        trace_keys = self._get_key(node)
+        trace_keys = self._parse_key_to_public_interface(trace_keys)
+        return trace_keys
 
-        # Gets traces of each column.
-        base_key = resolve_named_object(subscript.value)
-        all_traces = dict()
-        if isinstance(slice_, nodes.Const):
-            key_suffix = format_as_subscript(slice_.value)
-            key = (*base_key, key_suffix)
-            trace = self.get_trace_from_key(key)
-            all_traces[key] = trace
-        elif isinstance(slice_, nodes.List):
-            if any(not isinstance(ele, nodes.Const) for ele in slice_.elts):
-                raise DilleException(f"Expected List[Const], received {type(slice_)}")
-            keys = ((*base_key, format_as_subscript(ele.value)) for ele in slice_.elts)
-            for key in keys:
-                all_traces[key] = self.get_trace_from_key(key)
+    def add_trace(self, node: nodes.NodeNG) -> DataTraceKey | list[DataTraceKey]:
+        # We assert this because the node needs to be assignable (we require it
+        # to be on the left-hand side of an assignment; i.e., `x = ...`).
+        assert isinstance(node, nodes.AssignName | nodes.AssignAttr | nodes.Subscript | nodes.Tuple | nodes.List), type(node)
+        assert not isinstance(node, nodes.Tuple) or node.ctx == Context.Store, node.ctx
+        assert not isinstance(node, nodes.Subscript) or node.ctx == Context.Store, node.ctx
+        assert not isinstance(node, nodes.List) or node.ctx == Context.Store, node.ctx
 
-        # Fallback behaviour
-        has_missing = any(value is None for value in all_traces.values())
-        if has_missing:
-            base_trace = self.get_trace_from_key(base_key)
-        for key, value in all_traces.items():
-            if value is None:
-                all_traces[key] = base_trace
+        trace_keys = self._get_key(node)
+        if isinstance(trace_keys, list):
+            for ele in trace_keys:
+                assert isinstance(ele.node, nodes.AssignName | nodes.AssignAttr | nodes.Subscript), type(ele.node)
+                assert not isinstance(ele.node, nodes.Subscript) or ele.node.ctx == Context.Store, ele.node.ctx
+                self._add_trace_with_key(ele, ele.node)
+        else:
+            assert isinstance(trace_keys.node, nodes.AssignName | nodes.AssignAttr | nodes.Subscript), type(trace_keys.node)
+            assert not isinstance(trace_keys.node, nodes.Subscript) or trace_keys.node.ctx == Context.Store, trace_keys.node.ctx
+            self._add_trace_with_key(trace_keys, trace_keys.node)
+        trace_keys = self._parse_key_to_public_interface(trace_keys)
+        return trace_keys
 
-        # HACK: Workaround for the TODO I wrote at the top.
-        if isinstance(slice_, nodes.Const):
-            key_suffix = format_as_subscript(slice_.value)
-            key = (*base_key, key_suffix)
-            trace = all_traces[key]
+    def _get_key(self, node: nodes.NodeNG) -> _DataTraceKey | list[_DataTraceKey]:
+        trace_keys = self._key_resolver.build_key_from(node)
+        return trace_keys
+
+    def _parse_key_to_public_interface(
+        self, trace_keys: _DataTraceKey | list[_DataTraceKey]
+    ) -> DataTraceKey | list[DataTraceKey]:
+        if isinstance(trace_keys, list):
+            trace_keys_ = [ele.key for ele in trace_keys]
+        else:
+            trace_keys_ = trace_keys.key
+        return trace_keys_
+
+    def add_trace_with_other_canonical_name(
+        self, key_node: nodes.NodeNG, other_node: nodes.NodeNG
+    ) -> DataTraceKey | list[DataTraceKey]:
+        # HACK: This method is unintuitive, as we're now storing a value as if it's some other value.
+        # Please don't use this, future me. It's more or less exclusively here to support subscripts of
+        # which the slice is not explicitly assigned in the code.
+
+        # We need to verify whether the assigned name is on the left-hand side of the assignment.
+        assert isinstance(other_node, nodes.AssignName | nodes.AssignAttr | nodes.Subscript), type(other_node)
+        assert not isinstance(other_node, nodes.Subscript) or other_node.ctx == Context.Store, other_node.ctx
+
+        trace_key = self._get_key(key_node)
+        if isinstance(trace_key, list):
+            for ele in trace_key:
+                self._add_trace_with_key(ele, other_node)
+        else:
+            self._add_trace_with_key(trace_key, other_node)
+        trace_key = self._parse_key_to_public_interface(trace_key)
+        return trace_key
+
+    def get_trace(self, node: nodes.NodeNG) -> DataTrace | list[DataTrace]:
+        trace_key = self.get_key(node)
+        if isinstance(trace_key, list):
+            all_traces = list()
+            for ele in trace_key:
+                trace = self.get_trace_with_key(ele)
+                all_traces.append(trace)
+            return all_traces
+        else:
+            trace = self.get_trace_with_key(trace_key)
             return trace
 
-        # TODO: This method really should only return DataTrace objects;
-        # it currently violates the interface contract. if we reach this
-        # point, we're returning a dict...
-        logger.debug(
-            f"Returning trace from subscript as a dict; this should not happen, yet it does : {node_to_string(subscript)}"
-        )
-        return all_traces
+    def get_singular_trace(self, node: nodes.NodeNG) -> DataTrace:
+        """
+        Helper method that can be used when you're sure you
+        won't retrieve a dictionary as a DataTrace.
+        """
+        trace = self.get_trace(node)
+        if isinstance(trace, DataTrace):
+            return trace
+        else:
+            assert len(trace) == 1, len(trace)
+            trace = trace[0]
+            return trace
 
     def resolve_to_assigned_value_node(self, name: AstroidName) -> nodes.NodeNG | None:
         """
@@ -206,7 +158,7 @@ class DataTracer:
         """
 
         def __find_name_in_assigned_targets(assigned_node: nodes.NodeNG) -> nodes.AssignName:
-            assert isinstance(assigned_node, nodes.AssignName | nodes.Tuple)
+            assert isinstance(assigned_node, nodes.AssignName | nodes.Tuple), type(assigned_node)
             if isinstance(assigned_node, nodes.AssignName) and name_node.name == assigned_node.name:
                 return assigned_node
             elif isinstance(assigned_node, nodes.Tuple):
@@ -235,43 +187,123 @@ class DataTracer:
 
         raise DilleException(f"Could not find assigned target name {name_node}")
 
+    def _add_trace_with_key(self, key: _DataTraceKey, node: nodes.NodeNG):
+        if not self.trace_exists(key.key):
+            new_trace = DataTrace(key.key, node)
+            self._data[key.key] = new_trace
+        self._data[key.key].add_timestamp(node)
+
+    def get_trace_with_key(self, key: DataTraceKey) -> DataTrace:
+        assert self.trace_exists(key), key
+        trace = self._data[key]
+        return trace
+
+    def trace_exists(self, key: DataTraceKey) -> bool:
+        exists = key in self._data
+        return exists
+
     @cache
     def _resolve_name(self, name_node: AstroidName) -> nodes.Assign | nodes.AnnAssign:
         """Helper method that resolves a name to its last assignment."""
-        if isinstance(name_node, nodes.Name):
-            trace = self.get_trace_as_datatrace(name_node)
-            props = trace.get_properties_at(name_node)
-            assert isinstance(props, PropertyContainer), type(props)
-            source_node = props.get_node()
-        else:
-            # We don't need to resolve AssignName objects, as these are the assigned thing itself.
+        if isinstance(name_node, nodes.AssignName):
+            # Assign names don't need resolving.
             source_node = name_node
+        else:
+            # We resolve the name.
+            trace = self.get_trace(name_node)
+            assert isinstance(trace, DataTrace), type(trace)
+            source_node = trace.get_properties_at(name_node)
+            assert isinstance(source_node, nodes.NodeNG), type(source_node)
         if isinstance(source_node.parent, nodes.Tuple):
             source_node = source_node.parent
         if not isinstance(source_node.parent, nodes.Assign | nodes.AnnAssign):
             raise DilleNotImplementedError(f"Expected [`Assign`, `AnnAssign`], not {type(source_node.parent)}")
         return source_node.parent
 
-    @dille_deprecated("Use `get_trace_as_datatrace` instead.")
-    def get_trace(self, node: nodes.NodeNG) -> DataTrace | Mapping[Tuple[str], DataTrace] | None:
-        trace = self._get_trace_of.invoke_command(node)
-        return trace
-
-    def get_trace_as_datatrace(self, node: nodes.NodeNG) -> DataTrace:
-        # TODO: This becomes obsolete once we no longer return dicts as datatraces.
-        trace = self._get_trace_of.invoke_command(node)
-        if not isinstance(trace, DataTrace):
-            raise DilleNotImplementedError("Retrieved trace that was not of type `DataTrace`. This is not supported.")
-        return trace
-
-    def get_trace_from_key(self, key: str | Tuple[str]) -> DataTrace | None:
-        if isinstance(key, str):
-            key = (key,)
-        if key not in self._data:
-            return None
-        trace = self._data[key]
-        return trace
-
     def _add_properties_at(self, node: nodes.NodeNG):
-        trace: DataTrace = self._get_trace_of.invoke_command(node)
+        trace = self.get_trace(node)
+        assert isinstance(trace, DataTrace), type(trace)
         trace.add_timestamp(node)
+
+
+class _DataTracerKeyResolver(AstroidCommandHelper[_DataTraceKey | list[_DataTraceKey]]):
+    """Helper class that resolves astroid objects to data trace keys."""
+
+    def __init__(self, data_tracer: DataTracer):
+        self._data_tracer = data_tracer
+        super().__init__(command_prefix="_build_key_from_")
+
+    def build_key_from(self, node: nodes.NodeNG) -> _DataTraceKey | list[_DataTraceKey]:
+        trace_key = self.invoke_command(node)
+        return trace_key
+
+    def _build_key_from_name(self, node: AstroidName) -> _DataTraceKey:
+        key = _DataTraceKey(key=(node.name,), node=node)
+        return key
+
+    def _build_key_from_assignname(self, node: nodes.AssignName) -> _DataTraceKey:
+        key = self._build_key_from_name(node)
+        return key
+
+    def _build_key_from_subscript(self, node: nodes.Subscript) -> list[_DataTraceKey]:
+        all_keys = list()
+        root_key = self.build_key_from(node.value)
+        if isinstance(root_key, list):
+            for ele in root_key:
+                trace_key = self.__get_key_from_slice_element(ele, node, node.slice)
+                if isinstance(trace_key, list):
+                    all_keys.extend(trace_key)
+                else:
+                    all_keys.append(trace_key)
+        else:
+            trace_key = self.__get_key_from_slice_element(root_key, node, node.slice)
+            if isinstance(trace_key, list):
+                all_keys.extend(trace_key)
+            else:
+                all_keys.append(trace_key)
+        return all_keys
+
+    def __get_key_from_slice_element(
+        self, root_key: _DataTraceKey, parent_node: nodes.NodeNG, slice_node: nodes.NodeNG
+    ) -> _DataTraceKey | list[_DataTraceKey]:
+        """Helper method that resolves the keys of subscript slices."""
+        if isinstance(slice_node, nodes.Const):
+            key_suffix = format_as_subscript(slice_node.value)
+            trace_key = (*root_key.key, key_suffix)
+            trace_key = _DataTraceKey(key=trace_key, node=parent_node)
+            return trace_key
+        elif isinstance(slice_node, nodes.Name):
+            slice_node_value = self._data_tracer.resolve_to_assigned_value_node(slice_node)
+            assert not isinstance(slice_node_value, AstroidName | None), type(slice_node_value)
+            trace_key = self.__get_key_from_slice_element(root_key, parent_node, slice_node_value)
+            return trace_key
+        elif isinstance(slice_node, nodes.List):
+            all_keys = list()
+            for ele in slice_node.elts:
+                assert isinstance(ele, nodes.NodeNG), type(ele)
+                trace_key = self.__get_key_from_slice_element(root_key, parent_node, ele)
+                if isinstance(trace_key, list):
+                    all_keys.extend(trace_key)
+                else:
+                    all_keys.append(trace_key)
+            return all_keys
+        else:
+            raise DilleNotImplementedError(f"`__get_key_from_slice_element` with {type(slice_node)=}.")
+
+    def _build_key_from_tuple(self, node: nodes.Tuple | nodes.List) -> list[_DataTraceKey]:
+        all_keys = list()
+        for ele in node.elts:
+            assert isinstance(ele, nodes.NodeNG), type(ele)
+            ele_key = self.build_key_from(ele)
+            all_keys.append(ele_key)
+        return all_keys
+
+    def _build_key_from_list(self, node: nodes.List) -> list[_DataTraceKey]:
+        all_keys = self._build_key_from_tuple(node)
+        return all_keys
+
+
+def format_as_subscript(key: str) -> str:
+    """Helper method to format strings as if it's a substring."""
+    substring_key = _SUBSCRIPT_NAME_FORMAT.format(key)
+    return substring_key

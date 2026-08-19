@@ -1,7 +1,7 @@
 import inspect
 import itertools
 import logging
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from functools import cache
 
 import astroid.nodes as nodes
@@ -11,6 +11,7 @@ from dille.base.dataset_api_conflict_checker import DatasetApiConflictCheckerCon
 from dille.definitions.definition import Definition
 from dille.exceptions.dille_exception import DilleException
 from dille.exceptions.dille_not_implemented import DilleNotImplementedError
+from dille.exceptions.safe import safe
 from dille.guarantees.loading import GuaranteeLoader
 from dille.rules.loading import RuleLoader
 from dille.tracing.data_tracer import DataTracer
@@ -37,26 +38,18 @@ class CallNameResolver:
     alias mapping, and fails when it cannot find a related name.
     """
 
-    def __init__(self, data_tracer: DataTracer, use_cache: bool = True):
+    def __init__(self, data_tracer: DataTracer):
         if data_tracer is None:
             raise DilleException("data_tracer cannot be none")
         self._data_tracer = data_tracer
         self._imports: Mapping[str, Sequence[nodes.Import]] | None = None
-        self.resolve = self._resolve_cached if use_cache else self._resolve
         # We extract the supported packages from our rule set, and
         # find the relevant aliases.
         self._aliases = _load_dille_aliases()
 
+    @safe
     def resolve(self, call: nodes.Call) -> str:
-        raise Exception("This method must be overwritten in `__init__`")
-
-    @cache
-    def _resolve_cached(self, call: nodes.Call) -> str:
-        res = self._resolve(call)
-        return res
-
-    def _resolve(self, call: nodes.Call) -> str:
-        if not isinstance(call.func, (nodes.Attribute, nodes.Name)):
+        if not isinstance(call.func, nodes.Attribute | nodes.Name):
             raise DilleNotImplementedError(
                 f"Unsupported call.func type {type(call.func)}; supported are astroid.nodes.Attribute, astroid.nodes.Name"
             )
@@ -65,14 +58,10 @@ class CallNameResolver:
         name = self._aliases.map_to_public_alias(name)
         return name
 
-    def _get_import_name_of_name(self, named: nodes.Attribute | nodes.Name) -> str:
-        if not isinstance(named, (nodes.Name, nodes.Attribute)):
-            raise DilleNotImplementedError(
-                f"Unsupported named type {type(named)}; supported are astroid.nodes.Name, astroid.nodes.Attribute"
-            )
-        module_parts = self._resolve_attribute_name(named)
-        latest_import = self._get_latest_import(module_parts, named)
-        latest_assigned_value = self._get_latest_assigned_value(module_parts, named)
+    def _get_import_name_of_name(self, called_node: nodes.Attribute | nodes.Name) -> str:
+        module_parts = self._resolve_attribute_name(called_node)
+        latest_import = self._get_latest_import(module_parts, called_node)
+        latest_assigned_value = self._get_latest_assigned_value(module_parts, called_node)
 
         if latest_import is None and latest_assigned_value is None:
             name = ".".join(module_parts)
@@ -104,7 +93,7 @@ class CallNameResolver:
         else:
             raise DilleNotImplementedError("Resolve from latest assign value for type", latest_assign_value)
 
-    def _resolve_attribute_name(self, attribute: nodes.Attribute) -> str:
+    def _resolve_attribute_name(self, attribute: nodes.Attribute | nodes.Name) -> list[str]:
         parts = list()
         current = attribute
         while isinstance(current, nodes.Attribute):
@@ -124,32 +113,26 @@ class CallNameResolver:
         self._extract_imports_from_module(call)
         module_name = ".".join(module_parts[:-1])
         import_ = None
+        call_timestamp = get_timestamp_from(call)
+        assert self._imports is not None, self._imports
         if module_name in self._imports:
             for imp_ in self._imports[module_name]:
-                if get_timestamp_from(imp_) >= get_timestamp_from(call):
+                imp_timestamp = get_timestamp_from(imp_)
+                if imp_timestamp >= call_timestamp:
                     break
                 import_ = imp_
         return import_
 
-    def _get_latest_assigned_value(self, module_parts, call) -> nodes.NodeNG | None:
+    def _get_latest_assigned_value(self, module_parts: list[str], call: nodes.Call) -> nodes.NodeNG | None:
         # Finds the most recent related name assignment.
         value = None
-        name_str = module_parts[0]
-        trace = self._data_tracer.get_trace_from_key(name_str)
-        if trace is not None:
-            properties = trace.get_properties_at(call)
-            if properties is None:
-                raise ValueError(
-                    "Properties cannot be None; this probably happened because "
-                    "the properties could not be created previously."
-                )
-            name = properties.get_node()
-            if not (isinstance(name, (nodes.Name, nodes.AssignName)) and isinstance(name.parent, nodes.Assign)):
-                raise DilleNotImplementedError(
-                    f"Received name of type {type(name)} and name name.parent of type {type(name.parent)}; "
-                    "we only support name of type astroid.nodes.Name or astroid.nodes.AssignName, and "
-                    "name.parent of type astroid.nodes.Assign."
-                )
+        name_key = (module_parts[0],)
+        trace_exists = self._data_tracer.trace_exists(name_key)
+        if trace_exists:
+            trace = self._data_tracer.get_trace_with_key(name_key)
+            name = trace.get_properties_at(call)
+            assert isinstance(name, nodes.Name | nodes.AssignName), type(name)
+            assert isinstance(name.parent, nodes.Assign), type(name.parent)
             value = name.parent.value
         return value
 
@@ -204,6 +187,8 @@ class CallNameResolver:
             return name
 
         # When it's a regular method, it resolves the return type
+        if not isinstance(obj, Callable):
+            return name
         try:
             signature = inspect.signature(obj)
         except ValueError:
