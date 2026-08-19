@@ -2,7 +2,7 @@ build_run: build run
 
 build:
 	uv build
-	uv pip install ./dist/dille-0.11.2.tar.gz
+	uv pip install ./dist/dille-0.12.0.tar.gz
 
 run:
 	pylint --load-plugins=dille --enable=non-unique-returns ./dille/tests/resources/simple_svm.py

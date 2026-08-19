@@ -1,9 +1,9 @@
 # Dille 🍃
 
 [![CI](https://github.com/wmeijer221/data-informed-linting/actions/workflows/ci.yml/badge.svg)](https://github.com/wmeijer221/data-informed-linting/actions/workflows/ci.yml)
-[![GitHub release](https://img.shields.io/badge/Release-0.11.2-8A2BE2)](https://github.com/wmeijer221/data-informed-linting/releases/tag/0.11.2)
-[![Project size](https://img.shields.io/badge/Project_size-10199_LOC,_7149_SLOC-146ab5)](./scripts/project_complexity/complexity_over_time.pdf)
-[![Maintainability index](https://img.shields.io/badge/Maintainability-A_(71.0_±_18.8)-44cc11)](./scripts/project_complexity/complexity_over_time.pdf)
+[![GitHub release](https://img.shields.io/badge/Release-0.12.0-8A2BE2)](https://github.com/wmeijer221/data-informed-linting/releases/tag/0.12.0)
+[![Project size](https://img.shields.io/badge/Project_size-10672_LOC,_7432_SLOC-146ab5)](./scripts/project_complexity/complexity_over_time.pdf)
+[![Maintainability index](https://img.shields.io/badge/Maintainability-A_(71.6_±_19.0)-44cc11)](./scripts/project_complexity/complexity_over_time.pdf)
 
 
 Dille is a static analysis prototype for machine learning and statistical software that detects semantic faults by leveraging data characteristics. It operates as a plugin for [Pylint](https://pylint.pycqa.org/).
