@@ -93,7 +93,7 @@ In this case, run `Ctrl+Shift+P` (to open the vscode's command panel), and type 
 
 This project is licensed under the MIT License.
 
-## Related pubications
+## Related publications
 
 - Willem Meijer, Kristian Sandahl, and Dániel Varró. 2026. Data-aware Static Analysis: Improving Detection of Semantic Faults in Machine Learning Code Using Data Characteristics. In _Proceedings of IEEE/ACM 48th International Conference on Software Engineering: New Ideas and Emerging Results (ICSE-NIER ’26)._ ACM, New York, NY, USA, 5 pages. https://doi.org/10.1145/3786582.3786805
 - Willem Meijer, Louis Ohl, Kristian Sandahl, and Dániel Varró. 2026. Are we lost in the woods? Detecting silent semantic faults for random forest classifiers with data-informed static analysis. _arXiv._ https://doi.org/10.48550/arXiv.2606.07709
