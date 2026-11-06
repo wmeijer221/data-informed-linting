@@ -25,7 +25,11 @@ def shapiro(series: Series):
 
 @shadow_property(is_numerical=True)
 def anderson(series: Series):
-    return stats.anderson(series)
+    # `AndersonResult` holds a `FitParams` object which cannot be pickled, which breaks
+    # writing precomputed files. Only keep the (picklable) values that the rules consume.
+    result = stats.anderson(series)
+    prop = (result.statistic, result.critical_values, result.significance_level)
+    return prop
 
 
 @shadow_property(is_numerical=True)
