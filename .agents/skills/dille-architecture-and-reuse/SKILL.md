@@ -12,12 +12,13 @@ parallel mechanisms.
 
 ## Repository role and entry points
 
-Dille is a Pylint plugin for data-informed static analysis of machine-learning
+Dille is a Pylint-based tool for data-informed static analysis of machine-learning
 and statistical Python code.
 
-- [`dille/plugin.py`](../../../dille/plugin.py) registers the Pylint checker.
 - [`dille/api.py`](../../../dille/api.py) provides the programmatic `analyze`
-  and `extract` entry points.
+  and `extract` entry points. It preprocesses the source, creates a
+  `PyLinter`, and registers the checker. Dille is not loadable as a Pylint
+  plugin, because plugin mode would skip the preprocessing step.
 - [`dille/cli.py`](../../../dille/cli.py) exposes the command-line interface.
 - [`dille/base/dataset_api_conflict_checker.py`](../../../dille/base/dataset_api_conflict_checker.py)
   is the orchestration boundary. It owns checker lifecycle methods, receives

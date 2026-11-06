@@ -7,7 +7,7 @@ from pylint.lint import PyLinter
 from pylint.message import Message
 from pylint.reporters.json_reporter import JSONReporter
 
-from dille import LOG_FORMAT, register
+from dille import LOG_FORMAT
 from dille.ast_transformation.old.transform import preprocess_pycode
 from dille.base.config_loading import load_config
 from dille.base.dataset_api_conflict_checker import DatasetApiConflictChecker
@@ -82,17 +82,14 @@ def _register_linter(config: Optional[dict], dille_only: bool) -> Tuple[PyLinter
     reporter = JSONReporter()
     linter.set_reporter(reporter)
 
-    # Load plugins programmatically
-    register(linter, preloaded_config=config)
+    checker_config = load_config(preloaded_config=config)
+    checker = DatasetApiConflictChecker(linter=linter, config=checker_config)
+    linter.register_checker(checker)
 
     if dille_only:
-        checker_config = load_config(preloaded_config=config)
-        # Instantiate checker to get the dynamically generated message prefixes
-        checker = DatasetApiConflictChecker(linter=linter, config=checker_config)
-        enable_names = list(checker.msgs.keys())
-
+        # The checker's message IDs are generated dynamically from the loaded config.
         linter.disable("all")
-        for msg_name in enable_names:
+        for msg_name in checker.msgs.keys():
             linter.enable(msg_name)
 
     return linter, reporter

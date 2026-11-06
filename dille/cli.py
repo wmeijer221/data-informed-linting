@@ -23,7 +23,7 @@ def analyze(
 ):
     """
     Run the dille linter on the specified files or directories.
-    This acts as a wrapper around pylint, automatically loading the dille plugin.
+    The code is preprocessed by dille and then analyzed with dille's Pylint-based checker.
     """
 
     messages = api_analyze(paths, dille_only, verbose)

@@ -7,7 +7,7 @@
 [![Code coverage](https://img.shields.io/badge/Coverage-72%25-yellow)](https://github.com/wmeijer221/data-informed-linting/actions/workflows/ci.yml)
 
 
-Dille is a static analysis prototype for machine learning and statistical software that detects semantic faults by leveraging data characteristics. It operates as a plugin for [Pylint](https://pylint.pycqa.org/).
+Dille is a static analysis prototype for machine learning and statistical software that detects semantic faults by leveraging data characteristics. It is built on top of [Pylint](https://pylint.pycqa.org/).
 
 ## Features
 
@@ -33,11 +33,11 @@ uv pip install dille
 
 ## Usage
 
-You can use `dille` either as a standalone command-line interface (CLI) tool or as a plugin for Pylint.
+You can use `dille` as a standalone command-line interface (CLI) tool or programmatically via `dille.api`.
 
 ### Standalone CLI
 
-The easiest way to use `dille` is via its standalone CLI, which automatically wraps Pylint and loads the plugin. 
+The easiest way to use `dille` is via its standalone CLI, which preprocesses your code and runs dille's Pylint-based checker on it.
 
 ```bash
 dille analyze your_script.py
@@ -52,16 +52,7 @@ Example:
 dille analyze your_script.py --dille-only --verbose
 ```
 
-### Pylint Plugin
-
-> **Deprecated:** plugin mode will be removed in a future release. In this mode, Pylint analyzes your source without
-> dille's preprocessing step, so most rules cannot be evaluated. Use the standalone CLI (`dille analyze`) instead.
-
-If you prefer to integrate `dille` into your existing Pylint workflow, you can load it as a plugin.
-
-```bash
-pylint --load-plugins=dille your_script.py
-```
+### Configuration
 
 Rule and guarantee sets can be selected independently in `pyproject.toml`. Empty
 include lists leave all entries eligible; excluded tags default to

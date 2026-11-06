@@ -1,10 +1,8 @@
-"""Plugin for the pylint package which allows static code analysis on data science code."""
+"""Data-informed static analysis of data science and machine learning code."""
 
 from __future__ import absolute_import
 
 import logging
-
-from dille import plugin
 
 LOG_FORMAT = "%(levelname)s:%(name)s:%(lineno)d:%(message)s"
 
@@ -15,5 +13,3 @@ logger = logging.getLogger(__name__)
 __version__ = "0.13.2"
 
 logger.info(f"Initializing dille v{__version__}")
-
-register = plugin.register  # pylint: disable=invalid-name

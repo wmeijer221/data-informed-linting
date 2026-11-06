@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "dille"
 version = "0.13.2"
-description = "`dille` is a pylint plugin for linting data science and machine learning code using data-informed linting."
+description = "`dille` is a static analysis tool for linting data science and machine learning code using data-informed linting."
 readme = "README.md"
 license = { text = "MIT License" }
 authors = [{ name = "Willem Meijer" }]
