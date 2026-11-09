@@ -33,6 +33,9 @@ def analyze(
     _configure_logger(verbose)
     linter, reporter = _register_linter(config, dille_only)
     _do_analysis(linter, paths)
+    # TODO: Currently, figuring out where your local precomputed
+    # files are is a bit of a mess as they could literally be anywhere.
+    # We should probably output these in some manner.
     return reporter.messages
 
 
