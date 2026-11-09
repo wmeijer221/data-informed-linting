@@ -22,6 +22,8 @@ class DatasetApiConflictCheckerConfig:
 
     # Data storage
     create_precomputed_files_on_close: bool | str = False
+    # TODO: Merge `global_precomputed_output_file_path` with `global_precomputed_input_file_path`.
+    # They're redundant and using them is confusing as they're too easy to mix up.
     global_precomputed_output_file_path: Path | None = _PROJECT_ROOT.joinpath("data").joinpath(
         "global_precomputed_properties.pickle"
     )
