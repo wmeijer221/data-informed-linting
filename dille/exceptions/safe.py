@@ -87,11 +87,11 @@ def _handle_exception(func: Callable, func_tag: str, ex: Exception) -> None:
     # Log the specific function name and the error encountered.
     timestamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     log_file = get_shared_log_file()
-    logger.error(f"Method `{func.__name__}` raised `{type(ex).__qualname__}` (details in {log_file.name}).")
+    logger.error(f"Method `{func.__name__}` raised `{repr(ex)}` (details in {log_file.name}).")
     lines = [
         f"--- Error Log [{timestamp}] ---\n",
         f"Function: {func.__name__}\n",
-        f"Exception: {type(ex).__name__}: {ex}\n",
+        f"Exception: {repr(ex)}\n",
         "Stack Trace:\n",
         traceback.format_exc(),
         "\n\n",
