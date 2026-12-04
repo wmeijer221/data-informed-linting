@@ -66,6 +66,20 @@ class TestCompleteLoaderParsingOptions(FitArgumentTestCase):
         self._walk_reader(path, arguments='sep=";", usecols=["a", "label"]')
         assert self.fit_property("X", "columns") == ["a", "label"]
 
+    @pytest.mark.parametrize(
+        ("arguments", "expected_b"),
+        [
+            ('sep=";", dtype="string"', "string"),
+            ('sep=";", dtype={"a": "string"}', "int64"),
+        ],
+    )
+    def test_respects_literal_dtype(self, tmp_path: Path, arguments: str, expected_b: str):
+        path = _write_csv(tmp_path, lines=[_HEADER, "001;2;0", *_ROWS[1:]])
+        self._walk_reader(path, arguments=arguments)
+        assert self.fit_property("X", "dtype", "a") == "string"
+        assert self.fit_property("X", "unique", "a")[0] == "001"
+        assert self.fit_property("X", "dtype", "b") == expected_b
+
     def test_decodes_the_file_with_its_encoding(self, tmp_path: Path):
         path = _write_csv(tmp_path, lines=["größe;b;label", *_ROWS], encoding="latin-1")
         self._walk_reader(path, arguments='sep=";", encoding="latin-1"')
@@ -108,3 +122,10 @@ class TestSampledLoaderParsingOptions(FitArgumentTestCase):
         self.walk_script(source)
         assert self.fit_property("X", "columns") == _COLUMNS
         assert self.fit_property("X", "row_count") == 2
+
+    def test_respects_literal_dtype(self, tmp_path: Path):
+        path = _write_csv(tmp_path, lines=[_HEADER, *_ROWS])
+        source = _reader_script(path, arguments='sep=";", dtype={"a": "string"}', assignments=tuple())
+        self.walk_script(source)
+        assert self.fit_property("X", "dtype", "a") == "string"
+        assert self.fit_property("X", "dtype", "b") == "int64"
