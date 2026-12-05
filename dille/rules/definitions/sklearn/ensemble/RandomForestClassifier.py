@@ -557,8 +557,9 @@ def random_train_and_validation_data(context: RuleEvaluationContext) -> bool:
     generalizes. Additionally, using non-random samples to train and validate your model might make
     your model susceptible to, for example, concept drift within your dataset due to, e.g., grouping
     effects. Randomly splitting your data without overlap can mitigate this risk: the validation data
-    should come from a different output of the same random split as the training data (e.g., of
-    `train_test_split`, or the folds of a cross-validation splitter), or be loaded from a separate file.
+    should come from a different output of the same random split as the training data (e.g., of the
+    same `train_test_split` call, without `shuffle=False`, or the folds of a cross-validation splitter),
+    or be loaded from a separate file.
     Validating on exactly the training data is reported by RFC-0207 instead (see efron_prediction_2020).
     """
     is_random = use_random_train_and_test_data(

@@ -1,5 +1,5 @@
 """
-S2: the test data of an estimator must not overlap with its training data.
+S2: the training and test data of an estimator must be random, non-overlapping samples of the data.
 
 S2 is evaluated at a predict-like call (e.g., `predict` or `score`) of an estimator. It compares the data passed to that
 call (the test data) to the data passed to the estimator's last `fit` call (the training data). Without a predict-like
@@ -10,18 +10,20 @@ call, S2 can't be violated. The two must be either identical or certainly distin
    other.
 2. **Otherwise, the data must be distinct.** Wherever the training data and the test data have a shared origin, the
    data must be separated on its way to the two calls by
-   a. **different outputs of the same split**: the training and test outputs of a `train_test_split` call (e.g.,
-      `X_train` and `X_test`), or the training and test indices of a cross-validation splitter that is iterated in a
-      loop around the evaluated call (e.g., `X[train_indices]` and `X[test_indices]`). These are certainly disjoint.
-      Separate `train_test_split` calls count as the same split when they split the same data with the same explicit
-      `random_state` and the same parameters, as they then produce the same split.
+   a. **different outputs of the same random split**: the training and test outputs of a `train_test_split` call
+      (e.g., `X_train` and `X_test`), or the training and test indices of a cross-validation splitter that is iterated
+      in a loop around the evaluated call, selecting rows from the same data (e.g., `X[train_indices]` and
+      `X[test_indices]`). These are certainly disjoint. Each `train_test_split` call is a split of its own, even when
+      another call splits the same data with the same `random_state`. Outputs of a split can be split again (e.g., into
+      training and validation data), and `train_test_split(..., shuffle=False)` isn't random, so it doesn't separate
+      the data.
 
    Data from origins that only one side uses is distinct as well:
-   b. **separate origins**, e.g., files that are loaded separately. These are assumed to be disjoint, which defers the
-      responsibility to whoever created them.
-3. **Everything else overlaps**, which is an S2 fault. For example, data with a shared origin that is separated by
-   other means (e.g., slicing, `DataFrame.sample`, or resampling), test data that is taken from the training output of
-   a split, or outputs of a split that are combined again (e.g., `pandas.concat([X_train, X_test])`).
+   b. **separate origins**, e.g., files that are loaded separately. These are assumed to be random and disjoint, which
+      defers the responsibility to whoever created them.
+3. **Everything else is an S2 fault.** For example, data with a shared origin that is separated by other means (e.g.,
+   slicing, `DataFrame.sample`, or resampling), test data that is taken from the training output of a split, or
+   outputs of a split that are combined again (e.g., `pandas.concat([X_train, X_test])`).
 
 Cross-validation elsewhere in the module (e.g., `cross_val_score(model, X, y)`) doesn't change this, as it doesn't
 change the data of the evaluated call. Wrappers that cross-validate internally (e.g., `GridSearchCV`) are evaluated in
@@ -58,12 +60,9 @@ DATA_LOADER_ENDPOINT_PREFIXES = (
     "sklearn.datasets.fetch_",
 )
 
-# The parameters of `train_test_split` that determine which rows end up in which output.
-_SPLIT_PARAMETERS = ("test_size", "train_size", "random_state", "shuffle", "stratify")
-_RANDOM_STATE_PARAMETER = "random_state"
+_SHUFFLE_PARAMETER = "shuffle"
 _SPLIT_ARRAYS_PARAMETER = "arrays"
 _SUBSCRIPT_VALUE_PARAMETER = "self"
-_UNSET_PARAMETER = ("unset",)
 
 # A part of a split that data passes through: the identity of the split, and the index of the part (e.g., 0 for the
 # training output and 1 for the test output).
@@ -85,6 +84,9 @@ def use_random_train_and_test_data(
     Check whether the test data passed to the evaluated call is identical to, or certainly distinct from, the training
     data passed to the last call to one of `fit_endpoints` on the same object (see the module docstring).
     """
+    # TODO: The last fit isn't always what the estimator learned from. With `warm_start=True`, a forest keeps the trees
+    # of its earlier fits, so it learned from the data of all of them. Estimators taken from an attribute (e.g.,
+    # `grid.best_estimator_`), loaded from a file, or copied have no fit of their own, so they aren't evaluated.
     fit_call = context.state.call_tracer.get_last_call_of_type(context.call_node, fit_endpoints)
     if not isinstance(fit_call, nodes.Call):
         raise DilleException(f"Could not find a previous fit call for {fit_endpoints}.")
@@ -104,10 +106,10 @@ def use_random_train_and_test_data(
     train_flows = tracer.trace(train_data)
     test_flows = tracer.trace(test_data)
     if _have_overlapping_flows(train_flows, test_flows):
-        return False  # Data with a shared origin reaches both calls without being separated by a split.
+        return False  # Data with a shared origin reaches both calls without being separated by a random split.
     if _may_hide_overlap(train_flows, test_flows):
         raise DilleException("Could not trace the origin of the training or test data, which could hide an overlap.")
-    return True  # All data with a shared origin is separated by a split, and all other data has separate origins.
+    return True  # All data with a shared origin is separated by a random split, and all other data has separate origins.
 
 
 @dataclass
@@ -199,10 +201,26 @@ class _DataFlowTracer:
             return fold
         if not self._is_train_test_split(node) or output_index is None:
             return None  # The node doesn't split data, or it isn't known which of its outputs is used.
-        split = self._train_test_split_identity(check_type(node, PipelineCallNode), array_index=output_index // 2)
-        # The outputs of `train_test_split` alternate between the training and the test part of each input array.
-        split_part = (split, output_index % 2)
+        split = check_type(node, PipelineCallNode)
+        if not self._shuffles(split):
+            return None  # Without shuffling, the split isn't random (e.g., the test data are the last rows of the data).
+        # Each call is a split of its own. Its outputs alternate between the training and the test part of each input array.
+        split_part = (split.ast_node, output_index % 2)
         return split_part
+
+    def _shuffles(self, split: PipelineCallNode) -> bool:
+        """Whether a call to `train_test_split` shuffles the data before splitting it, which makes the split random."""
+        if not split.kwargs.has(keyword=_SHUFFLE_PARAMETER):
+            return True  # `train_test_split` shuffles the data by default.
+        argument = split.kwargs.get_node(keyword=_SHUFFLE_PARAMETER)
+        value = argument
+        if isinstance(argument, AstroidName):
+            # Preprocessing assigns each argument to a separate name.
+            value = self._context.state.data_tracer.resolve_to_assigned_value_node(argument)
+        if value is None or not isinstance(value, nodes.Const):
+            raise DilleException("Could not determine whether the split shuffles the data.", split.ast_node)
+        shuffles = bool(value.value)
+        return shuffles
 
     def _fold_split_part(self, subscript: nodes.Subscript) -> SplitPart | None:
         """
@@ -212,6 +230,22 @@ class _DataFlowTracer:
         index = subscript.slice
         if not isinstance(index, nodes.Name):
             return None  # Folds are selected with the indices that the splitter yields.
+        fold = self._enclosing_fold(subscript, index)
+        if fold is None:
+            return None  # The index isn't one of the indices yielded by a cross-validation splitter.
+        loop, part = fold
+        # The indices of the folds are positions, so they only separate rows that they select from the same data.
+        selected_data = self._fold_data_identity(subscript.value)
+        if selected_data is None:
+            return None  # It's unknown which data the indices select rows from, so they can't be shown to separate it.
+        split_part = ((loop, selected_data), part)
+        return split_part
+
+    def _enclosing_fold(self, subscript: nodes.Subscript, index: nodes.Name) -> tuple[nodes.For, int] | None:
+        """
+        Returns the loop over the folds of a cross-validation splitter that yields `index`, and the position of `index`
+        among the indices it yields (e.g., 0 for the training indices), if `subscript` is inside such a loop.
+        """
         # NOTE: Loop variables aren't traced, so they are matched by name.
         current: nodes.NodeNG | None = subscript.parent
         while current is not None:
@@ -220,41 +254,26 @@ class _DataFlowTracer:
                     element.name if isinstance(element, nodes.AssignName) else None for element in current.target.elts
                 ]
                 if index.name in target_names and is_splitter_iteration(self._context, current):
-                    split_part = (current, target_names.index(index.name))
-                    return split_part
+                    fold = (current, target_names.index(index.name))
+                    return fold
             current = current.parent
-        return None  # The index isn't one of the indices yielded by a cross-validation splitter.
+        return None  # No enclosing loop over the folds of a cross-validation splitter yields the index.
 
-    def _train_test_split_identity(self, split: PipelineCallNode, *, array_index: int) -> Hashable:
+    def _fold_data_identity(self, data: nodes.NodeNG) -> Hashable | None:
         """
-        Returns an identity that is equal for calls to `train_test_split` that split the data of the input array at
-        `array_index` in the same way: the call itself, or any call that splits the same data with the same explicit
-        `random_state` and the same parameters.
+        Returns an identity of the data that fold indices select rows from, which is equal for the same data (e.g., `X`
+        or `X.iloc` in `X.iloc[train_indices]` and `X.iloc[test_indices]`), or `None` if the data can't be identified.
         """
-        call = check_type(split.ast_node, nodes.Call)
-        parameter_values = tuple(self._split_parameter_value(split, parameter) for parameter in _SPLIT_PARAMETERS)
-        random_state = parameter_values[_SPLIT_PARAMETERS.index(_RANDOM_STATE_PARAMETER)]
-        if random_state in (_UNSET_PARAMETER, ("value", None)):
-            return call  # Without an explicit seed, each call splits its data differently.
-        split_input = call.args[array_index]
-        if isinstance(split_input, AstroidName):
-            split_input = self._context.state.data_tracer.resolve_to_canonical_name_node(split_input)
-        identity = ("seeded train_test_split", split_input, parameter_values)
-        return identity
-
-    def _split_parameter_value(self, split: PipelineCallNode, parameter: str) -> Hashable:
-        if not split.kwargs.has(keyword=parameter):
-            return _UNSET_PARAMETER
-        value = split.kwargs.get_node(keyword=parameter)
-        if isinstance(value, AstroidName):
-            # Preprocessing assigns each argument to a separate name, so constants are compared by value.
-            value = self._context.state.data_tracer.resolve_to_assigned_value_node(value)
-        if isinstance(value, nodes.Const):
-            constant = ("value", value.value)
-            return constant
-        # Other values (e.g., `stratify=y`) are the same when they are the same data.
-        node = ("node", value)
-        return node
+        if isinstance(data, nodes.Attribute):
+            expression_identity = self._fold_data_identity(data.expr)
+            if expression_identity is None:
+                return None  # The data that the attribute belongs to can't be identified.
+            identity = (expression_identity, data.attrname)
+            return identity
+        if not isinstance(data, AstroidName) or not self._context.state.data_tracer.trace_exists(data):
+            return None  # Only data that is assigned to a name can be identified.
+        canonical_name = self._context.state.data_tracer.resolve_to_canonical_name_node(data)
+        return canonical_name
 
     def _data_parents(self, node: PipelineNode, output_index: int | None) -> list[PipelineNode]:
         """Returns the parents of `node` that its data comes from, leaving out constants such as file paths."""
@@ -351,8 +370,8 @@ def _have_overlapping_flows(train_flows: _DataFlows, test_flows: _DataFlows) -> 
         for train_parts in train_split_parts:
             for test_parts in test_split_parts:
                 if not _are_separated(train_parts, test_parts):
-                    return True  # The same data reaches both sides without being split.
-    return False  # No data reaches both sides without being split.
+                    return True  # The same data reaches both sides without being split randomly.
+    return False  # No data reaches both sides without being split randomly.
 
 
 def _may_hide_overlap(train_flows: _DataFlows, test_flows: _DataFlows) -> bool:
