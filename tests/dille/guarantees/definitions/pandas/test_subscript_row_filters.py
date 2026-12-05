@@ -7,8 +7,9 @@ from textwrap import dedent
 
 import pytest
 
+from dille.guarantees.guarantee_not_implemented_error import GuaranteeNotImplementedError
 from dille.tracing.data_tracer import DataTraceException
-from tests.dille.guarantees.guarantee_test_util import FitArgumentTestCase, assert_not_derivable, load
+from tests.dille.guarantees.guarantee_test_util import FitArgumentTestCase, assert_caused_by, assert_not_derivable, load
 
 _MIXED = "mixed_dataset_with_missing_values"
 _LABELS = "binary_labels"
@@ -65,6 +66,15 @@ class TestSubscriptRows(FitArgumentTestCase):
             # The subscript itself is not derivable because it selects rows, rather than an operation that precedes it.
             assert cause.property_name == property_name
             assert cause.reason == _ROW_FILTER_REASON
+
+    def test_does_not_implement_the_columns_of_masks_and_slices(self):
+        """A mask or a slice keeps every column, but `columns_after_subscript` only resolves column selections."""
+        selections = ['X = X[X["x3"] > 0]', 'X = X[(X["x3"] > 0) & (X["x2"] < 0)]', "X = X[10:20]"]
+        for selection in selections:
+            self._walk(selection)
+            for property_name in ["columns", "column_count"]:
+                error = assert_caused_by(lambda: self.fit_property("X", property_name), GuaranteeNotImplementedError)
+                assert "Subscript guarantees do not support keys" in str(error), (selection, property_name)
 
     @pytest.mark.parametrize("selection", _MASKS_AND_SLICES)
     def test_keeps_the_frame_level_structure_of_masks_and_slices(self, selection: str):

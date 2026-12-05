@@ -71,8 +71,7 @@ def simple_imputer_has_no_missing_values(context: GuaranteeCalculationContext) -
 def simple_imputer_feature_structure(context: GuaranteeCalculationContext) -> Any:
     """Features are retained one-to-one unless features that were empty during fitting are dropped."""
     if _may_drop_empty_features(context) and _has_empty_fitted_feature(context):
-        # TODO: Raise `GuaranteeNotImplementedError` instead, or a `ValueError` if this case should not be supported (#99).
-        raise NotImplementedError("SimpleImputer drops features that are empty during fitting")
+        raise GuaranteeNotImplementedError("SimpleImputer drops features that are empty during fitting")
     structure = inherit_property(context, data_parameter="X")
     return structure
 

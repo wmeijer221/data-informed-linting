@@ -150,6 +150,38 @@ class TestSimpleImputerGuarantee(_FitArgumentTestCase):
         with pytest.raises(GuaranteeCalculatorError):
             self.fit_property("X", "column_count")
 
+    def _walk_imputation_with_empty_feature(self, arguments: str) -> None:
+        source = _script(
+            f"""
+            X = data[["x1", "x3"]]
+            X = X.reindex(columns=["x1", "empty", "x3"])
+            y = labels["y"]
+            imputer = sklearn.impute.SimpleImputer({arguments})
+            X = imputer.fit_transform(X)
+            """,
+            data="mixed_dataset_with_missing_values",
+            labels="binary_labels",
+        )
+        self.walk_script(source)
+
+    def test_does_not_implement_dropping_empty_features(self):
+        self._walk_imputation_with_empty_feature('strategy="mean"')
+        for property_name in ["columns", "column_count", "shape"]:
+            error = _assert_caused_by(lambda: self.fit_property("X", property_name), GuaranteeNotImplementedError)
+            assert "empty during fitting" in str(error), property_name
+
+    def test_keeps_empty_features_that_are_not_dropped(self):
+        data = _load("mixed_dataset_with_missing_values")[["x1", "x3"]]
+        data = data.reindex(columns=["x1", "empty", "x3"])
+        for arguments, keywords in [
+            ("keep_empty_features=True", dict(keep_empty_features=True)),
+            ('strategy="constant"', dict(strategy="constant")),
+        ]:
+            self._walk_imputation_with_empty_feature(arguments)
+            expected_shape = sklearn.impute.SimpleImputer(**keywords).fit_transform(data).shape
+            assert self.fit_property("X", "columns") == ["x1", "empty", "x3"], arguments
+            assert self.fit_property("X", "shape") == expected_shape, arguments
+
     def _walk_imputation(self, columns: list[str], arguments: str = 'strategy="mean"') -> None:
         source = _script(
             f"""

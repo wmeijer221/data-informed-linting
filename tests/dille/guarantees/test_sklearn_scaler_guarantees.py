@@ -313,6 +313,22 @@ class TestRobustScalerValueCounts(_ScalerTestCase):
         assert "found 0" in str(error)
 
 
+class TestRobustScalerArguments(_ScalerTestCase):
+    def test_rejects_non_boolean_centering_and_scaling(self) -> None:
+        for arguments in ["with_centering=1", "with_scaling=None"]:
+            self._walk_transform(f"scaler = sklearn.preprocessing.RobustScaler({arguments})\nX = scaler.fit_transform(X)")
+            for property_name in ["mean", "value_counts"]:
+                error = assert_caused_by(lambda: self.fit_property("X", property_name, "x1"), ValueError)
+                assert "requires boolean with_centering and with_scaling" in str(error), (arguments, property_name)
+
+
+@pytest.mark.parametrize("keywords", [dict(with_centering=1), dict(with_scaling=None)])
+def test_scikit_learn_rejects_non_boolean_robust_scaler_arguments(keywords: dict[str, Any]) -> None:
+    # Guards the assumption that the RobustScaler guarantees reject these arguments as invalid, rather than unsupported.
+    with pytest.raises(ValueError):
+        sklearn.preprocessing.RobustScaler(**keywords).fit(load(_NUMERIC)[_FEATURES])
+
+
 def test_nan_is_a_float() -> None:
     # Guards the assumption that the default `encoded_missing_value` is a float NaN.
     assert math.isnan(sklearn.preprocessing.OrdinalEncoder().encoded_missing_value)

@@ -113,15 +113,3 @@ def min(series: Series):
 @shadow_property(is_numerical=True, tags=(COLUMN_STATISTIC_TAG,))
 def max(series: Series):
     return series.max()
-
-
-@shadow_property()
-def is_numeric(series: Series):
-    # TODO: Not implemented, and no longer used by any guarantee or rule (#99).
-    raise NotImplementedError("is_numeric")
-
-
-@shadow_property()
-def is_categorical(series: Series):
-    # TODO: Not implemented, and no longer used by any guarantee or rule (#99).
-    raise NotImplementedError("is_categorical")

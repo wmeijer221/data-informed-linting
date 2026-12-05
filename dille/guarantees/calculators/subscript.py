@@ -4,6 +4,7 @@ import astroid.nodes as nodes
 
 from dille.astroid_tools.types import AstroidName
 from dille.guarantees.calculator import GuaranteeCalculationContext
+from dille.guarantees.guarantee_not_implemented_error import GuaranteeNotImplementedError
 
 
 # TODO: The subscript calculators below are specific to subscripts; move them to their guarantee definitions (#98).
@@ -33,8 +34,8 @@ def __columns_after_subscript(slice_node: nodes.NodeNG, context: GuaranteeCalcul
             columns = context.state.property_resolver.get_property(node=slice_node, property="columns", prop_type=list[str])
             yield from columns
     else:
-        # TODO: Raise `GuaranteeNotImplementedError` instead, or a `ValueError` if this case should not be supported (#99).
-        raise NotImplementedError(f"`columns_after_subscript` with `{type(slice_node)=}`.")
+        # Other keys are valid as well (e.g., a boolean mask or a slice, which keep every column), but are not resolved yet.
+        raise GuaranteeNotImplementedError(f"Subscript guarantees do not support keys of type {type(slice_node).__name__}")
 
 
 def column_count_after_subscript(context: GuaranteeCalculationContext) -> int:

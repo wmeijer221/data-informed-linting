@@ -19,8 +19,6 @@ from dille.guarantees.util import get_value_counts_dict
 
 # The properties of a single column that `calculate_indicator_property` calculates.
 INDICATOR_PROPERTIES = (
-    "is_categorical",
-    "is_numeric",
     "hasna",
     "dtype",
     "min",
@@ -78,12 +76,6 @@ def calculate_indicator_property(
         raise GuaranteeNotImplementedError("The statistics of an empty indicator column are undefined")
     numpy_dtype = numpy.dtype(dtype)
     match context.property_name:
-        case "is_categorical":
-            # Indicators are encoded, binary numbers.
-            return False
-        case "is_numeric":
-            # Indicators are encoded, binary numbers.
-            return True
         case "hasna":
             # Indicators are set for every row, including rows with a missing source value.
             return False
