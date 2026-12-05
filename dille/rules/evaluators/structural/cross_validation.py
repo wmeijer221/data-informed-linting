@@ -29,6 +29,26 @@ def use_cross_validation(
     return uses_cv
 
 
+def is_splitter_iteration(
+    context: RuleEvaluationContext,
+    loop: nodes.For,
+    *,
+    cross_validation_splitter_endpoints: Collection[str] = CROSS_VALIDATION_SPLITTER_ENDPOINTS,
+) -> bool:
+    """
+    Check whether `loop` iterates over the folds of an sklearn cross-validation splitter, e.g.,
+    `for train_indices, test_indices in splitter.split(X):`.
+    """
+    finder = CrossValidationFinder(
+        context,
+        cross_validation_endpoints=CROSS_VALIDATION_ENDPOINTS,
+        cross_validation_splitter_endpoints=cross_validation_splitter_endpoints,
+        grid_search_endpoints=GRID_SEARCH_ENDPOINTS,
+    )
+    is_iteration = finder._is_splitter_iteration(loop)
+    return is_iteration
+
+
 class CrossValidationFinder:
     def __init__(
         self,
@@ -116,11 +136,14 @@ class CrossValidationFinder:
     ) -> bool:
         search_target = _assigned_search_target(search_call)
         for call in module.nodes_of_class(nodes.Call):
-            endpoint = self._context.state.call_name_resolver.resolve(call)
-            if not endpoint.endswith(".fit"):
-                continue
             fit_function = call.func
+            # Checked before resolving the call, as resolving every call in the module is expensive, and some
+            # unrelated calls can't be resolved (#119).
             if not isinstance(fit_function, nodes.Attribute) or fit_function.attrname != "fit":
+                continue
+            endpoint = self._context.state.call_name_resolver.resolve(call)
+            if not isinstance(endpoint, str) or not endpoint.endswith(".fit"):
+                # In safe mode, the resolver returns `None` for calls it can't resolve.
                 continue
             receiver = fit_function.expr
             if receiver is search_call:

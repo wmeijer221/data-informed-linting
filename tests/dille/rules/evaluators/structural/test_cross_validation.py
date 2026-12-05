@@ -224,3 +224,32 @@ class TestMissingCrossValidation(DilleCheckerTestCase):
 
         expected = RegexMessageTest.from_node(_MISSING_CV_ID, fit_call.value)
         assert_adds_messages(self, expected)
+
+
+class TestMissingCrossValidationWithUnresolvableCalls(DilleCheckerTestCase):
+    # `CallNameResolver.resolve` only returns `None` for unresolvable calls in safe mode; otherwise, it raises when the
+    # checker visits that call (#119).
+    RUN_SAFE = True
+    TARGET_RULES = [_MISSING_CV_ID]
+
+    def test_fit_without_cross_validation_in_module_with_grid_search_and_unresolvable_call_is_reported(self) -> None:
+        source = dedent("""
+            import pandas
+            import sklearn.ensemble
+            import sklearn.model_selection
+            import sklearn.tree
+
+            X = pandas.read_csv("features.csv")
+            y = pandas.read_csv("labels.csv")
+            Xtrain, Xtest = X[100:], X[:100]
+            summary = Xtrain.describe()
+            search = sklearn.model_selection.GridSearchCV(sklearn.tree.DecisionTreeClassifier(), {"max_depth": [2]})
+            search.fit(X, y)
+            model = sklearn.ensemble.RandomForestClassifier()
+            model.fit(Xtrain, y)
+            """)
+        ast = self.walk_script(source)
+        fit_call = find_node(ast.body, string_match("model.fit"))
+
+        expected = RegexMessageTest.from_node(_MISSING_CV_ID, fit_call.value)
+        assert_adds_messages(self, expected)
