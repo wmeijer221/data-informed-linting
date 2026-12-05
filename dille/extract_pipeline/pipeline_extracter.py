@@ -226,7 +226,11 @@ class PipelineExtracter(AstroidCommandHelper[PipelineNode]):
             return pl
         else:
             if node_idx is None:
-                return BrokenPipelineNode(reason="unsupported (name w/o node_idx)")
+                # The sequence is used as a whole (e.g., `pandas.concat(_dil_cae_0)` after preprocessing hoisted
+                # `[a, b]` into `_dil_cae_0`), so its data comes from all of its elements.
+                element_pipelines = [self.extract_for(element) for element in node.elts]
+                pl = PipelineNode(ast_node=node, is_root_node=False, parents=element_pipelines, children=None)
+                return pl
             parent = node.elts[node_idx]
             if not isinstance(parent, nodes.NodeNG):
                 raise TypeError(f"Expected nodes.NodeNG for parent, received {type(parent)}")
@@ -293,6 +297,17 @@ class PipelineExtracter(AstroidCommandHelper[PipelineNode]):
             kwargs=kwargs,
             keyword_to_parent_mapping=kw_to_parent,
         )
+        return pl
+
+    def _extract_trace_for_attribute(self, node: nodes.Attribute, **kwargs) -> PipelineNode:
+        expression = node.expr
+        if isinstance(expression, AstroidName) and not self._state.data_tracer.trace_exists(expression):
+            # Names without a trace aren't data (e.g., the module in `numpy.nan`), so the attribute is a root.
+            pl = PipelineNode(ast_node=node, is_root_node=True, parents=list(), children=None)
+            return pl
+        # The attribute is read from the data of its expression (e.g., `X.iloc` or `X.values`).
+        expression_pipeline = self.extract_for(expression)
+        pl = PipelineNode(ast_node=node, is_root_node=False, parents=[expression_pipeline], children=None)
         return pl
 
     def _extract_trace_for_const(self, node: nodes.Const, **kwargs) -> PipelineNode:

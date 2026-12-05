@@ -7,7 +7,7 @@ label_data = pandas.read_csv(r"{data_path_1}")
 y = label_data["y"]
 
 rf1 = sklearn.ensemble.RandomForestClassifier(random_state=42, max_samples=0.6)
-# Fault: Fitted and predicted with non-randomized data.
+# Fitted and predicted on the same data: missing validation (RFC-0207), which RFC-0203 leaves alone.
 rf1.fit(X, y)
 predictions = rf1.predict(X)
 
