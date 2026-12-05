@@ -91,15 +91,66 @@ class TestNonOverlappingData(DilleCheckerTestCase):
 
         self._assert_allows(source)
 
-    def test_allows_a_validation_split_of_the_training_output(self) -> None:
+    def test_allows_splitting_off_validation_data_before_splitting_training_and_test_data(self) -> None:
         source = _source(body="""
-            Xrest, Xtest, yrest, ytest = sklearn.model_selection.train_test_split(X, y, random_state=0)
-            Xtrain, Xval, ytrain, yval = sklearn.model_selection.train_test_split(Xrest, yrest, random_state=0)
+            Xtraintest, Xval, ytraintest, yval = sklearn.model_selection.train_test_split(X, y, random_state=0)
+            Xtrain, Xtest, ytrain, ytest = sklearn.model_selection.train_test_split(Xtraintest, ytraintest, random_state=0)
             model.fit(Xtrain, ytrain)
-            predictions = model.predict(Xval)
+            test_predictions = model.predict(Xtest)
+            validation_predictions = model.predict(Xval)
+            model.fit(Xtraintest, ytraintest)
+            final_predictions = model.predict(Xval)
             """)
 
         self._assert_allows(source)
+
+    def test_allows_splitting_off_training_data_before_splitting_test_and_validation_data(self) -> None:
+        source = _source(body="""
+            Xtrain, Xtestval, ytrain, ytestval = sklearn.model_selection.train_test_split(X, y, random_state=0)
+            Xtest, Xval, ytest, yval = sklearn.model_selection.train_test_split(Xtestval, ytestval, random_state=0)
+            model.fit(Xtrain, ytrain)
+            validation_predictions = model.predict(Xval)
+            test_predictions = model.predict(Xtest)
+            testval_predictions = model.predict(Xtestval)
+            """)
+
+        self._assert_allows(source)
+
+    def test_allows_refitting_on_training_and_validation_data_before_testing(self) -> None:
+        source = _source(body="""
+            Xtrain, Xtestval, ytrain, ytestval = sklearn.model_selection.train_test_split(X, y, random_state=0)
+            Xtest, Xval, ytest, yval = sklearn.model_selection.train_test_split(Xtestval, ytestval, random_state=0)
+            model.fit(Xtrain, ytrain)
+            validation_predictions = model.predict(Xval)
+            _features = [Xtrain, Xval]
+            Xfinal = pandas.concat(_features)
+            _labels = [ytrain, yval]
+            yfinal = pandas.concat(_labels)
+            model.fit(Xfinal, yfinal)
+            test_predictions = model.predict(Xtest)
+            """)
+
+        self._assert_allows(source)
+
+    def test_reports_evaluation_on_the_split_that_the_training_data_is_split_from(self) -> None:
+        source = _source(body="""
+            Xtraintest, Xval, ytraintest, yval = sklearn.model_selection.train_test_split(X, y, random_state=0)
+            Xtrain, Xtest, ytrain, ytest = sklearn.model_selection.train_test_split(Xtraintest, ytraintest, random_state=0)
+            model.fit(Xtrain, ytrain)
+            predictions = model.predict(Xtraintest)
+            """)
+
+        self._assert_reports_predict(source)
+
+    def test_reports_evaluation_on_data_split_from_the_training_data(self) -> None:
+        source = _source(body="""
+            Xtrain, Xtestval, ytrain, ytestval = sklearn.model_selection.train_test_split(X, y, random_state=0)
+            Xtest, Xval, ytest, yval = sklearn.model_selection.train_test_split(Xtestval, ytestval, random_state=0)
+            model.fit(Xtestval, ytestval)
+            predictions = model.predict(Xtest)
+            """)
+
+        self._assert_reports_predict(source)
 
     def test_allows_test_data_concatenated_from_test_outputs_only(self) -> None:
         source = _source(body="""
@@ -156,7 +207,7 @@ class TestNonOverlappingData(DilleCheckerTestCase):
 
         self._assert_reports_predict(source)
 
-    def test_allows_data_from_separate_splits_with_the_same_seed(self) -> None:
+    def test_reports_data_from_separate_splits_with_the_same_seed(self) -> None:
         source = _source(body="""
             Xtrain, _ = sklearn.model_selection.train_test_split(X, train_size=0.8, random_state=42)
             _, Xtest = sklearn.model_selection.train_test_split(X, train_size=0.8, random_state=42)
@@ -164,41 +215,7 @@ class TestNonOverlappingData(DilleCheckerTestCase):
             predictions = model.predict(Xtest)
             """)
 
-        self._assert_allows(source)
-
-    def test_allows_data_from_separate_splits_with_the_same_hoisted_seed(self) -> None:
-        # Preprocessing assigns each argument to a separate name before the checker sees it.
-        source = _source(body="""
-            _train_size_0 = 0.8
-            _seed_0 = 42
-            Xtrain, _ = sklearn.model_selection.train_test_split(X, train_size=_train_size_0, random_state=_seed_0)
-            _train_size_1 = 0.8
-            _seed_1 = 42
-            _, Xtest = sklearn.model_selection.train_test_split(X, train_size=_train_size_1, random_state=_seed_1)
-            model.fit(Xtrain, y)
-            predictions = model.predict(Xtest)
-            """)
-
-        self._assert_allows(source)
-
-    def test_allows_separate_splits_with_matching_parameters(self) -> None:
-        parameters = {
-            "test_size": "test_size=0.2, random_state=42",
-            "train_size": "train_size=0.8, random_state=42",
-            "random_state": "train_size=0.8, random_state=42",
-            "shuffle": "train_size=0.8, random_state=42, shuffle=True, stratify=None",
-            "stratify": "train_size=0.8, random_state=42, stratify=y",
-        }
-
-        for parameter_values in parameters.values():
-            source = _source(body=f"""
-                    Xtrain, _, ytrain, _ = sklearn.model_selection.train_test_split(X, y, {parameter_values})
-                    _, Xtest, _, ytest = sklearn.model_selection.train_test_split(X, y, {parameter_values})
-                    model.fit(Xtrain, ytrain)
-                    predictions = model.predict(Xtest)
-                    """)
-
-            self._assert_allows(source)
+        self._assert_reports_predict(source)
 
     def test_reports_data_from_separate_splits_with_different_seeds(self) -> None:
         source = _source(body="""
@@ -220,55 +237,48 @@ class TestNonOverlappingData(DilleCheckerTestCase):
 
         self._assert_reports_predict(source)
 
-    def test_reports_separate_splits_with_random_states_of_none(self) -> None:
+    def test_allows_data_from_a_split_that_shuffles_explicitly(self) -> None:
         source = _source(body="""
-            Xtrain, _ = sklearn.model_selection.train_test_split(X, train_size=0.8, random_state=None)
-            _, Xtest = sklearn.model_selection.train_test_split(X, train_size=0.8, random_state=None)
-            model.fit(Xtrain, y)
+            Xtrain, Xtest, ytrain, ytest = sklearn.model_selection.train_test_split(X, y, shuffle=True)
+            model.fit(Xtrain, ytrain)
+            predictions = model.predict(Xtest)
+            """)
+
+        self._assert_allows(source)
+
+    def test_reports_data_from_a_split_without_shuffling(self) -> None:
+        # Preprocessing assigns each argument to a separate name before the checker sees it.
+        source = _source(body="""
+            _shuffle = False
+            Xtrain, Xtest, ytrain, ytest = sklearn.model_selection.train_test_split(X, y, shuffle=_shuffle)
+            model.fit(Xtrain, ytrain)
             predictions = model.predict(Xtest)
             """)
 
         self._assert_reports_predict(source)
 
-    def test_reports_separate_seeded_splits_of_different_data(self) -> None:
+    def test_reports_a_validation_split_without_shuffling(self) -> None:
         source = _source(body="""
-            Xother = X.dropna()
-            Xtrain, _ = sklearn.model_selection.train_test_split(X, train_size=0.8, random_state=42)
-            _, Xtest = sklearn.model_selection.train_test_split(Xother, train_size=0.8, random_state=42)
-            model.fit(Xtrain, y)
-            predictions = model.predict(Xtest)
+            Xtrainval, Xtest, ytrainval, ytest = sklearn.model_selection.train_test_split(X, y, random_state=0)
+            Xtrain, Xval, ytrain, yval = sklearn.model_selection.train_test_split(Xtrainval, ytrainval, shuffle=False)
+            model.fit(Xtrain, ytrain)
+            predictions = model.predict(Xval)
             """)
 
         self._assert_reports_predict(source)
 
-    def test_reports_separate_splits_with_different_parameters(self) -> None:
-        parameters = {
-            "test_size": ("test_size=0.2, random_state=42", "test_size=0.3, random_state=42"),
-            "train_size": ("train_size=0.8, random_state=42", "train_size=0.7, random_state=42"),
-            "random_state": ("train_size=0.8, random_state=42", "train_size=0.8, random_state=7"),
-            "shuffle": (
-                "train_size=0.8, random_state=42, shuffle=True, stratify=None",
-                "train_size=0.8, random_state=42, shuffle=False, stratify=None",
-            ),
-            "stratify": (
-                "train_size=0.8, random_state=42, stratify=y",
-                "train_size=0.8, random_state=42, stratify=None",
-            ),
-        }
+    def test_raises_for_a_split_that_may_not_shuffle(self) -> None:
+        source = _source(body="""
+            import config
 
-        for train_parameter, test_parameter in parameters.values():
-            source = _source(body=f"""
-                Xtrain, _, ytrain, _ = sklearn.model_selection.train_test_split(
-                    X, y, {train_parameter}
-                )
-                _, Xtest, _, ytest = sklearn.model_selection.train_test_split(
-                    X, y, {test_parameter}
-                )
-                model.fit(Xtrain, ytrain)
-                predictions = model.predict(Xtest)
-                """)
-            self._assert_reports_predict(source)
-            self.linter.release_messages()
+            _shuffle = config.shuffle
+            Xtrain, Xtest, ytrain, ytest = sklearn.model_selection.train_test_split(X, y, shuffle=_shuffle)
+            model.fit(Xtrain, ytrain)
+            predictions = model.predict(Xtest)
+            """)
+
+        with pytest.raises(DilleException):
+            self.walk_script(source)
 
     def test_allows_manual_cross_validation_splits(self) -> None:
         splitters = _splitter_constructors()
@@ -303,6 +313,31 @@ class TestNonOverlappingData(DilleCheckerTestCase):
             """)
 
         self._assert_allows(source)
+
+    def test_allows_manual_cross_validation_folds_selected_from_other_data_than_the_split_data(self) -> None:
+        # Fold indices are positions, so they separate the rows of any data that both folds are selected from.
+        source = _source(body="""
+            Xvalues = X.to_numpy()
+            splitter = sklearn.model_selection.KFold(n_splits=5)
+            for train_indices, test_indices in splitter.split(X):
+                model.fit(Xvalues[train_indices], y)
+                predictions = model.predict(Xvalues[test_indices])
+            """)
+
+        self._assert_allows(source)
+
+    def test_reports_manual_cross_validation_folds_selected_from_different_data(self) -> None:
+        # The rows of `X` are in another order in `Xshuffled`, so the same positions select other rows.
+        source = _source(body="""
+            _fraction = 1
+            Xshuffled = X.sample(frac=_fraction)
+            splitter = sklearn.model_selection.KFold(n_splits=5)
+            for train_indices, test_indices in splitter.split(X):
+                model.fit(Xshuffled.iloc[train_indices], y)
+                predictions = model.predict(X.iloc[test_indices])
+            """)
+
+        self._assert_reports_predict(source)
 
     def test_reports_full_data_evaluated_in_a_manual_cross_validation_loop(self) -> None:
         source = _source(body="""
