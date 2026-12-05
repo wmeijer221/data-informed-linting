@@ -11,6 +11,7 @@ from tests.util.regex_message_test import (
 )
 
 MULTIPLE_COMPARISONS_ID = "SKM-0201"
+MULTIPLE_COMPARISONS_ID_PATTERN = f"{MULTIPLE_COMPARISONS_ID}-.*"
 
 
 class TestMultipleComparisons(DilleCheckerTestCase):
@@ -34,7 +35,7 @@ class TestMultipleComparisons(DilleCheckerTestCase):
             """)
         self.walk_script(source)
 
-        assert_not_adds_messages_with_pattern(self, f"{MULTIPLE_COMPARISONS_ID}-.*")
+        assert_not_adds_messages_with_pattern(self, MULTIPLE_COMPARISONS_ID_PATTERN)
 
     def test_report_cross_model_comparisons_with_same_classifier(self) -> None:
         calls = "\n".join(
@@ -60,7 +61,7 @@ class TestMultipleComparisons(DilleCheckerTestCase):
         source += calls
         ast = self.walk_script(source)
         expected = [
-            RegexMessageTest.from_node(f"{MULTIPLE_COMPARISONS_ID}-.*", call.value)
+            RegexMessageTest.from_node(MULTIPLE_COMPARISONS_ID_PATTERN, call.value)
             for metric in ALL_EVALUATION_METRIC_FUNCTIONS
             for call in find_k_nodes(ast.body, 2, string_match(f"sklearn.metrics.{metric}"))
         ]
@@ -90,7 +91,7 @@ class TestMultipleComparisons(DilleCheckerTestCase):
         source += calls
         ast = self.walk_script(source)
         expected = [
-            RegexMessageTest.from_node(f"{MULTIPLE_COMPARISONS_ID}-.*", call.value)
+            RegexMessageTest.from_node(MULTIPLE_COMPARISONS_ID_PATTERN, call.value)
             for metric in ALL_EVALUATION_METRIC_FUNCTIONS
             for call in find_k_nodes(ast.body, 2, string_match(f"sklearn.metrics.{metric}"))
         ]
@@ -122,7 +123,7 @@ class TestMultipleComparisons(DilleCheckerTestCase):
         source += calls
         ast = self.walk_script(source)
         expected = [
-            RegexMessageTest.from_node(f"{MULTIPLE_COMPARISONS_ID}-.*", call.value)
+            RegexMessageTest.from_node(MULTIPLE_COMPARISONS_ID_PATTERN, call.value)
             for metric in ALL_EVALUATION_METRIC_FUNCTIONS
             for call in find_k_nodes(ast.body, 2, string_match(f"sklearn.metrics.{metric}"))
         ]
@@ -150,7 +151,7 @@ class TestMultipleComparisons(DilleCheckerTestCase):
         ast = self.walk_script(source)
         expected = [
             RegexMessageTest.from_node(
-                "SKM-0201-.*",
+                MULTIPLE_COMPARISONS_ID_PATTERN,
                 find_node(ast.body, string_match(f"sklearn.metrics.{metric}")).value,
             )
             for metric in ("accuracy_score", "f1_score")
@@ -178,7 +179,7 @@ class TestMultipleComparisons(DilleCheckerTestCase):
             """)
         ast = self.walk_script(source)
         expected = [
-            RegexMessageTest.from_node(f"{MULTIPLE_COMPARISONS_ID}-.*", call.value)
+            RegexMessageTest.from_node(MULTIPLE_COMPARISONS_ID_PATTERN, call.value)
             for call in find_k_nodes(ast.body, 2, string_match("sklearn.metrics.classification_report"))
         ]
         assert_adds_messages_strict(self, *expected)
@@ -201,7 +202,7 @@ class TestMultipleComparisons(DilleCheckerTestCase):
             """)
         self.walk_script(source)
 
-        assert_not_adds_messages_with_pattern(self, f"{MULTIPLE_COMPARISONS_ID}-.*")
+        assert_not_adds_messages_with_pattern(self, MULTIPLE_COMPARISONS_ID_PATTERN)
 
     def test_allow_two_model_evaluations_with_different_test_data(self) -> None:
         source = dedent("""
@@ -228,7 +229,7 @@ class TestMultipleComparisons(DilleCheckerTestCase):
             """)
         self.walk_script(source)
 
-        assert_not_adds_messages_with_pattern(self, f"{MULTIPLE_COMPARISONS_ID}-.*")
+        assert_not_adds_messages_with_pattern(self, MULTIPLE_COMPARISONS_ID_PATTERN)
 
     def test_report_cross_model_evaluations_with_different_preprocessing_types(self) -> None:
         source = dedent("""
@@ -255,7 +256,7 @@ class TestMultipleComparisons(DilleCheckerTestCase):
             """)
         ast = self.walk_script(source)
         expected = [
-            RegexMessageTest.from_node(f"{MULTIPLE_COMPARISONS_ID}-.*", call.value)
+            RegexMessageTest.from_node(MULTIPLE_COMPARISONS_ID_PATTERN, call.value)
             for call in find_k_nodes(ast.body, 2, string_match("sklearn.metrics.accuracy_score"))
         ]
         assert_adds_messages(self, *expected)
@@ -285,7 +286,7 @@ class TestMultipleComparisons(DilleCheckerTestCase):
             """)
         ast = self.walk_script(source)
         expected = [
-            RegexMessageTest.from_node(f"{MULTIPLE_COMPARISONS_ID}-.*", call.value)
+            RegexMessageTest.from_node(MULTIPLE_COMPARISONS_ID_PATTERN, call.value)
             for call in find_k_nodes(ast.body, 2, string_match("sklearn.metrics.accuracy_score"))
         ]
         assert_adds_messages(self, *expected)
@@ -318,7 +319,7 @@ class TestMultipleComparisons(DilleCheckerTestCase):
             """)
         self.walk_script(source)
 
-        assert_not_adds_messages_with_pattern(self, f"{MULTIPLE_COMPARISONS_ID}-.*")
+        assert_not_adds_messages_with_pattern(self, MULTIPLE_COMPARISONS_ID_PATTERN)
 
     def test_reports_cross_model_comparisons_on_test_data_transformed_like_training_data(self) -> None:
         source = dedent("""
@@ -343,7 +344,7 @@ class TestMultipleComparisons(DilleCheckerTestCase):
             """)
         ast = self.walk_script(source)
         expected = [
-            RegexMessageTest.from_node(f"{MULTIPLE_COMPARISONS_ID}-.*", call.value)
+            RegexMessageTest.from_node(MULTIPLE_COMPARISONS_ID_PATTERN, call.value)
             for call in find_k_nodes(ast.body, 2, string_match("sklearn.metrics.accuracy_score"))
         ]
 
@@ -375,7 +376,7 @@ class TestMultipleComparisons(DilleCheckerTestCase):
             """)
         self.walk_script(source)
 
-        assert_not_adds_messages_with_pattern(self, f"{MULTIPLE_COMPARISONS_ID}-.*")
+        assert_not_adds_messages_with_pattern(self, MULTIPLE_COMPARISONS_ID_PATTERN)
 
     def test_allow_evaluate_one_algorithm_with_multiple_metrics(self) -> None:
         calls = "\n".join(f"sklearn.metrics.{metric}(y_test, predictions)" for metric in ALL_EVALUATION_METRIC_FUNCTIONS)
@@ -395,7 +396,7 @@ class TestMultipleComparisons(DilleCheckerTestCase):
         source += calls
         self.walk_script(source)
 
-        assert_not_adds_messages_with_pattern(self, f"{MULTIPLE_COMPARISONS_ID}-.*")
+        assert_not_adds_messages_with_pattern(self, MULTIPLE_COMPARISONS_ID_PATTERN)
 
     def test_allow_manual_kfold_evaluations_of_one_algorithm(self) -> None:
         source = dedent("""
@@ -415,7 +416,7 @@ class TestMultipleComparisons(DilleCheckerTestCase):
             """)
         self.walk_script(source)
 
-        assert_not_adds_messages_with_pattern(self, f"{MULTIPLE_COMPARISONS_ID}-.*")
+        assert_not_adds_messages_with_pattern(self, MULTIPLE_COMPARISONS_ID_PATTERN)
 
 
 class TestMultipleComparisonsInSafeMode(DilleCheckerTestCase):
@@ -448,7 +449,7 @@ class TestMultipleComparisonsInSafeMode(DilleCheckerTestCase):
         ast = self.walk_script(source)
         expected = [
             RegexMessageTest.from_node(
-                f"{MULTIPLE_COMPARISONS_ID}-.*", find_node(ast.body, string_match(f"score_{name} = ")).value
+                MULTIPLE_COMPARISONS_ID_PATTERN, find_node(ast.body, string_match(f"score_{name} = ")).value
             )
             for name in ("a", "b")
         ]

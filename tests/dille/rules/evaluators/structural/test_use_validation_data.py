@@ -70,6 +70,195 @@ class TestUseValidationData(DilleCheckerTestCase):
 
         assert_not_adds_messages_with_pattern(self, _USE_VALIDATION_DATA_ID_PATTERN)
 
+    def test_reports_prediction_on_training_data(self) -> None:
+        source = dedent("""
+            import pandas
+            import sklearn.ensemble
+            X = pandas.read_csv("dataset.csv")
+
+            y = pandas.read_csv("labels.csv")
+            model = sklearn.ensemble.RandomForestClassifier()
+            model.fit(X, y)
+            model.predict(X)
+            """)
+        ast = self.walk_script(source)
+        prediction: nodes.Expr = find_node(ast.body, string_match("model.predict"))
+        expected = RegexMessageTest.from_node(_USE_VALIDATION_DATA_ID_PATTERN, prediction.value)
+
+        assert_adds_messages(self, expected)
+
+    def test_allows_prediction_on_distinct_validation_data(self) -> None:
+        source = dedent("""
+            import pandas
+            import sklearn.ensemble
+            X_train = pandas.read_csv("training_data.csv")
+            X_validation = pandas.read_csv("validation_data.csv")
+
+            y_train = pandas.read_csv("training_labels.csv")
+            model = sklearn.ensemble.RandomForestClassifier()
+            model.fit(X_train, y_train)
+            model.predict(X_validation)
+            """)
+        self.walk_script(source)
+
+        assert_not_adds_messages_with_pattern(self, _USE_VALIDATION_DATA_ID_PATTERN)
+
+    def test_reports_prediction_on_alias_of_training_data(self) -> None:
+        source = dedent("""
+            import pandas
+            import sklearn.ensemble
+            X = pandas.read_csv("dataset.csv")
+
+            y = pandas.read_csv("labels.csv")
+            training_data = X
+            model = sklearn.ensemble.RandomForestClassifier()
+            model.fit(training_data, y)
+            model.predict(X)
+            """)
+        ast = self.walk_script(source)
+        prediction: nodes.Expr = find_node(ast.body, string_match("model.predict"))
+        expected = RegexMessageTest.from_node(_USE_VALIDATION_DATA_ID_PATTERN, prediction.value)
+
+        assert_adds_messages(self, expected)
+
+    def test_allows_scoring_with_k_fold_cross_validation_on_numpy_data(self) -> None:
+        source = dedent("""
+            import numpy
+            import sklearn.ensemble
+            import sklearn.model_selection
+
+            X = numpy.loadtxt("dataset.csv", delimiter=",")
+            y = numpy.loadtxt("labels.csv", delimiter=",")
+            model = sklearn.ensemble.RandomForestClassifier()
+            splitter = sklearn.model_selection.KFold(n_splits=5)
+            for train_indices, test_indices in splitter.split(X):
+                model.fit(X[train_indices], y[train_indices])
+                model.score(X[test_indices], y[test_indices])
+            """)
+        self.walk_script(source)
+
+        assert_not_adds_messages_with_pattern(self, _USE_VALIDATION_DATA_ID_PATTERN)
+
+    def test_allows_scoring_on_separate_validation_data_after_k_fold_training(self) -> None:
+        source = dedent("""
+            import numpy
+            import sklearn.ensemble
+            import sklearn.model_selection
+
+            X = numpy.loadtxt("dataset.csv", delimiter=",")
+            y = numpy.loadtxt("labels.csv", delimiter=",")
+            X_validation = numpy.loadtxt("validation_dataset.csv", delimiter=",")
+            y_validation = numpy.loadtxt("validation_labels.csv", delimiter=",")
+            model = sklearn.ensemble.RandomForestClassifier()
+            splitter = sklearn.model_selection.KFold(n_splits=5)
+            for train_indices, test_indices in splitter.split(X):
+                model.fit(X[train_indices], y[train_indices])
+                model.score(X_validation, y_validation)
+            """)
+        self.walk_script(source)
+
+        assert_not_adds_messages_with_pattern(self, _USE_VALIDATION_DATA_ID_PATTERN)
+
+    def test_allows_scoring_on_scaled_distinct_validation_data(self) -> None:
+        source = dedent("""
+            import pandas
+            import sklearn.ensemble
+            import sklearn.preprocessing
+
+            X_train = pandas.read_csv("training_data.csv")
+            y_train = pandas.read_csv("training_labels.csv")
+            X_validation = pandas.read_csv("validation_data.csv")
+            y_validation = pandas.read_csv("validation_labels.csv")
+            scaler = sklearn.preprocessing.StandardScaler()
+            X_train_scaled = scaler.fit_transform(X_train)
+            X_validation_scaled = scaler.transform(X_validation)
+            model = sklearn.ensemble.RandomForestClassifier()
+            model.fit(X_train_scaled, y_train)
+            model.score(X_validation_scaled, y_validation)
+            """)
+        self.walk_script(source)
+
+        assert_not_adds_messages_with_pattern(self, _USE_VALIDATION_DATA_ID_PATTERN)
+
+    def test_reports_scoring_on_scaled_training_data(self) -> None:
+        source = dedent("""
+            import pandas
+            import sklearn.ensemble
+            import sklearn.preprocessing
+
+            X = pandas.read_csv("dataset.csv")
+            y = pandas.read_csv("labels.csv")
+            scaler = sklearn.preprocessing.StandardScaler()
+            X_train_scaled = scaler.fit_transform(X)
+            X_validation_scaled = scaler.transform(X)
+            model = sklearn.ensemble.RandomForestClassifier()
+            model.fit(X_train_scaled, y)
+            model.score(X_validation_scaled, y)
+            """)
+        ast = self.walk_script(source)
+        score: nodes.Expr = find_node(ast.body, string_match("model.score"))
+        expected = RegexMessageTest.from_node(_USE_VALIDATION_DATA_ID_PATTERN, score.value)
+
+        assert_adds_messages(self, expected)
+
+    def test_reports_scoring_on_unscaled_training_data_after_fitting_on_scaled_data(self) -> None:
+        source = dedent("""
+            import pandas
+            import sklearn.ensemble
+            import sklearn.preprocessing
+
+            X = pandas.read_csv("dataset.csv")
+            y = pandas.read_csv("labels.csv")
+            scaler = sklearn.preprocessing.StandardScaler()
+            X_train_scaled = scaler.fit_transform(X)
+            model = sklearn.ensemble.RandomForestClassifier()
+            model.fit(X_train_scaled, y)
+            X_validation = X
+            model.score(X_validation, y)
+            """)
+        ast = self.walk_script(source)
+        score: nodes.Expr = find_node(ast.body, string_match("model.score"))
+        expected = RegexMessageTest.from_node(_USE_VALIDATION_DATA_ID_PATTERN, score.value)
+
+        assert_adds_messages(self, expected)
+
+    def test_allows_scoring_on_distinct_validation_data_after_fitting_on_scaled_data(self) -> None:
+        source = dedent("""
+            import pandas
+            import sklearn.ensemble
+            import sklearn.preprocessing
+
+            X = pandas.read_csv("dataset.csv")
+            y = pandas.read_csv("labels.csv")
+            y_validation = pandas.read_csv("validation_labels.csv")
+            scaler = sklearn.preprocessing.StandardScaler()
+            X_train_scaled = scaler.fit_transform(X)
+            model = sklearn.ensemble.RandomForestClassifier()
+            model.fit(X_train_scaled, y)
+            X_validation = pandas.read_csv("validation_dataset.csv")
+            model.score(X_validation, y_validation)
+            """)
+        self.walk_script(source)
+
+        assert_not_adds_messages_with_pattern(self, _USE_VALIDATION_DATA_ID_PATTERN)
+
+    def test_reports_scoring_on_training_data(self) -> None:
+        source = dedent("""
+            import pandas
+            import sklearn.ensemble
+            X = pandas.read_csv("dataset.csv")
+
+            y = pandas.read_csv("labels.csv")
+            model = sklearn.ensemble.RandomForestClassifier()
+            model.fit(X, y)
+            model.score(X, y)
+            """)
+        ast = self.walk_script(source)
+        score: nodes.Expr = find_node(ast.body, string_match("model.score"))
+        expected = RegexMessageTest.from_node(_USE_VALIDATION_DATA_ID_PATTERN, score.value)
+
+        assert_adds_messages(self, expected)
+
     def test_allows_same_method_on_distinct_files(self) -> None:
         source = dedent("""
             import pandas
