@@ -370,8 +370,110 @@ class TestEquivalentPreprocessing(DilleCheckerTestCase):
 
             assert_adds_messages(self, expected_message)
 
+    def test_reports_missing_test_transform_with_aliased_data(self) -> None:
+        train_steps = dedent("""
+            scaler = sklearn.preprocessing.StandardScaler()
+            Xtrain = scaler.fit_transform(Xtrain)
+            """)
+        cases = [
+            ("self-assigned-test-data", "", "Xtest = Xtest", "Xtrain", "Xtest"),
+            ("aliased-test-data", "", "Xeval = Xtest", "Xtrain", "Xeval"),
+            ("alias-chain-test-data", "", "Xeval = Xtest\nXfinal = Xeval", "Xtrain", "Xfinal"),
+            ("aliased-test-data-before-transform", "", "Xeval = Xtest\nXtest = scaler.transform(Xtest)", "Xtrain", "Xeval"),
+            ("self-assigned-train-data", "Xtrain = Xtrain", "", "Xtrain", "Xtest"),
+            ("aliased-train-data", "Xfit = Xtrain", "", "Xfit", "Xtest"),
+            ("tuple-aliased-data", "Xfit, Xeval = Xtrain, Xtest", "", "Xfit", "Xeval"),
+            ("aliased-tuple-alias", "Xfit, Xeval = Xtrain, Xtest", "Xfinal = Xeval", "Xfit", "Xfinal"),
+        ]
+        for name, train_alias, test_steps, fit_data, predict_data in cases:
+            source = _pipeline_source(
+                train_steps=train_steps + train_alias,
+                test_steps=test_steps,
+                fit_data=fit_data,
+                predict_data=predict_data,
+                name=name,
+            )
+            expected_message = _expected_prediction_message(self, source)
 
-def _pipeline_source(*, train_steps: str, test_steps: str, columns: str = '["x1", "x2"]', name: str = "") -> str:
+            assert_adds_messages(self, expected_message)
+
+    def test_allows_equal_transforms_with_aliased_data(self) -> None:
+        train_steps = dedent("""
+            scaler = sklearn.preprocessing.StandardScaler()
+            Xtrain = scaler.fit_transform(Xtrain)
+            """)
+        cases = [
+            ("self-assigned-test-data", "", "Xtest = Xtest", "Xtrain", "Xtest"),
+            ("aliased-test-data", "", "Xeval = Xtest", "Xtrain", "Xeval"),
+            ("alias-chain-test-data", "", "Xeval = Xtest\nXfinal = Xeval", "Xtrain", "Xfinal"),
+            ("self-assigned-train-data", "Xtrain = Xtrain", "", "Xtrain", "Xtest"),
+            ("aliased-train-data", "Xfit = Xtrain", "", "Xfit", "Xtest"),
+            ("tuple-aliased-data", "", "Xfit, Xeval = Xtrain, Xtest", "Xtrain", "Xeval"),
+            ("aliased-tuple-alias", "", "Xfit, Xeval = Xtrain, Xtest\nXfinal = Xeval", "Xtrain", "Xfinal"),
+        ]
+        for name, train_alias, test_alias, fit_data, predict_data in cases:
+            source = _pipeline_source(
+                train_steps=train_steps + train_alias,
+                test_steps="Xtest = scaler.transform(Xtest)\n" + test_alias,
+                fit_data=fit_data,
+                predict_data=predict_data,
+                name=name,
+            )
+            self.walk_script(source)
+
+            assert_not_adds_messages_with_pattern(self, _EQUIVALENT_PREPROCESSING_ID_PATTERN)
+
+    def test_allows_equal_transforms_on_selected_columns_with_aliased_data(self) -> None:
+        source = _pipeline_source(
+            train_steps=dedent("""
+                scaler = sklearn.preprocessing.StandardScaler()
+                tmp_Xtrain_x1 = Xtrain[['x1']]
+                Xtrain[['x1']] = scaler.fit_transform(tmp_Xtrain_x1)
+                """),
+            test_steps=dedent("""
+                tmp_Xtest_x1 = Xtest[['x1']]
+                Xtest[['x1']] = scaler.transform(tmp_Xtest_x1)
+                Xeval = Xtest
+                """),
+            predict_data="Xeval",
+        )
+        self.walk_script(source)
+
+        assert_not_adds_messages_with_pattern(self, _EQUIVALENT_PREPROCESSING_ID_PATTERN)
+
+    def test_reports_unequal_transforms_on_selected_columns_with_aliased_data(self) -> None:
+        train_steps = dedent("""
+            scaler = sklearn.preprocessing.StandardScaler()
+            tmp_Xtrain_x1 = Xtrain[['x1']]
+            Xtrain[['x1']] = scaler.fit_transform(tmp_Xtrain_x1)
+            """)
+        cases = [
+            ("missing-test-transform", "Xeval = Xtest"),
+            (
+                "fit-test-data",
+                dedent("""
+                    tmp_Xtest_x1 = Xtest[['x1']]
+                    Xtest[['x1']] = scaler.fit_transform(tmp_Xtest_x1)
+                    Xeval = Xtest
+                    """),
+            ),
+        ]
+        for name, test_steps in cases:
+            source = _pipeline_source(train_steps=train_steps, test_steps=test_steps, predict_data="Xeval", name=name)
+            expected_message = _expected_prediction_message(self, source)
+
+            assert_adds_messages(self, expected_message)
+
+
+def _pipeline_source(
+    *,
+    train_steps: str,
+    test_steps: str,
+    columns: str = '["x1", "x2"]',
+    fit_data: str = "Xtrain",
+    predict_data: str = "Xtest",
+    name: str = "",
+) -> str:
     source = dedent(f"""
         # Test case: {name}
 
@@ -391,9 +493,9 @@ def _pipeline_source(*, train_steps: str, test_steps: str, columns: str = '["x1"
         )
         __TRAIN_STEPS__
         model = sklearn.ensemble.RandomForestClassifier(random_state=42)
-        model.fit(Xtrain, ytrain)
+        model.fit({fit_data}, ytrain)
         __TEST_STEPS__
-        predictions = model.predict(Xtest)
+        predictions = model.predict({predict_data})
         """)
     # NOTE: Don't replace these placeholders with f-strings. This will mess up the dedent operation.
     source = source.replace("__TRAIN_STEPS__", train_steps)

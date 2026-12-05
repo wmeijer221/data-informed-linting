@@ -3,7 +3,6 @@ from typing import Optional, TypeAlias, overload
 
 from astroid import nodes
 
-from dille.astroid_tools.node_to_string import node_to_string
 from dille.astroid_tools.types import AstroidName
 from dille.extract_pipeline.pipeline_extracter import PipelineCallNode, PipelineExtracter, PipelineNode
 from dille.rules.evaluator import RuleEvaluationContext
@@ -62,18 +61,9 @@ class PipelineConsistencyEvaluator(CommandHelper[PipelineCallNode, bool]):
         return xtrain, xtest
 
     def _extract_pipeline_node_for_data(self, data_node: AstroidName) -> PipelineNode:
-        pipeline = self._pipeline_extracter.extract_for(data_node)
-        # TODO: Identify whether the rest of this method is really necessary,
-        # or whether `pipelline` is already the node we're looking for; as it
-        # seems that pipeline_node is VERY frequently the same node.
-        pipeline_mapping = pipeline.as_mapping()
-        pipeline_node = pipeline_mapping.get(node_to_string(data_node))
-        if pipeline_node is None:
-            canonical_name = self._context.state.data_tracer.resolve_to_canonical_name_node(data_node)
-            pipeline_node = pipeline_mapping.get(node_to_string(canonical_name))
-        if not isinstance(pipeline_node, PipelineNode):
-            raise TypeError(f"Expected AstroidName, received {type(pipeline_node)} for node '{node_to_string(data_node)}'")
-        return pipeline_node
+        # NOTE: The extracted pipeline's leaf is the data's pipeline node. Don't look it up by the data's canonical
+        # name: the extracter and canonical name resolution treat name to name assignments differently (#115).
+        return self._pipeline_extracter.extract_for(data_node)
 
     def _get_pipeline_steps_cached(self, node: PipelineNode) -> Pipeline:
         """

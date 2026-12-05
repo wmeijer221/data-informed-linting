@@ -265,6 +265,26 @@ class TestDataTracer:
 
         assert value_node == resolved_value_node, resolved_value_node
 
+    def test_resolves_name_to_directly_assigned_name_without_following_names(self) -> None:
+        code = "a = foo(asdf)\nb = a\nc = b"
+        ast = astroid.parse(code, apply_transforms=False)
+
+        for assign in ast.body:
+            assert isinstance(assign, nodes.Assign), f"test code error: expected Assign, not {type(assign)}"
+            target = assign.targets[0]
+            _ = self._data_tracer.add_trace(target)
+
+        start_name = ast.body[2]
+        assert isinstance(start_name, nodes.Assign), f"test code error: expected Assign, not {type(start_name)}"
+        value_node = start_name.value
+        assert isinstance(value_node, nodes.Name), f"test code error: expected Name, not {type(value_node)}"
+        start_name = start_name.targets[0]
+        assert isinstance(start_name, nodes.AssignName), f"test code error: expected AssignName, not {type(start_name)}"
+
+        resolved_value_node = self._data_tracer.resolve_to_assigned_value_node(start_name, follow_names=False)
+
+        assert value_node == resolved_value_node, resolved_value_node
+
 
 class TestCanonicalNamesOfTupleTargets:
     """
