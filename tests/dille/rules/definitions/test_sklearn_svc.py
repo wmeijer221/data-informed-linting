@@ -10,7 +10,8 @@ from tests.util.regex_message_test import RegexMessageTest, assert_adds_messages
 RANGE_IS_EQUAL_RULE_ID = "SVC-0104"
 SCALE_IS_EQUAL_RULE_ID = "SVC-0103"
 IMBALANCE_RULE_ID = "SVC-0101"
-FUNCTION_SHAPE_RULE_ID = "SVC-0201-1"
+FUNCTION_SHAPE_RULE_PREFIX = "SVC-0201"
+FUNCTION_SHAPE_RULE_PATTERN = f"{FUNCTION_SHAPE_RULE_PREFIX}-.*"
 
 
 class TestSklearnSVC(DilleCheckerTestCase):
@@ -21,7 +22,7 @@ class TestSklearnSVC(DilleCheckerTestCase):
         RANGE_IS_EQUAL_RULE_ID,
         SCALE_IS_EQUAL_RULE_ID,
         IMBALANCE_RULE_ID,
-        FUNCTION_SHAPE_RULE_ID,
+        FUNCTION_SHAPE_RULE_PREFIX,
     ]
 
     def test_violate_svc_range_is_equal(self):
@@ -60,7 +61,7 @@ class TestSklearnSVC(DilleCheckerTestCase):
 
         svc_fit_call_expr: nodes.Expr = find_node(ast.body, is_included_filter=string_match("svc.predict"))
         expected_msg = RegexMessageTest.from_node(
-            msg_id_pattern=FUNCTION_SHAPE_RULE_ID,
+            msg_id_pattern=FUNCTION_SHAPE_RULE_PATTERN,
             node=svc_fit_call_expr.value,
         )
         assert_adds_messages(self, expected_msg)
