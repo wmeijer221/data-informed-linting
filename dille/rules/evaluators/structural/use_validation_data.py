@@ -29,13 +29,32 @@ def uses_distinct_validation_data(
     kwargs = context.state.node_kwarg_resolver.get(context.call_node)
     validation_data = kwargs.get_node(keyword=validation_data_parameter)
 
+    uses_distinct_data = not are_identical_datasets(context, training_data, validation_data)
+    return uses_distinct_data
+
+
+def are_identical_datasets(context: RuleEvaluationContext, first_dataset: nodes.NodeNG, second_dataset: nodes.NodeNG) -> bool:
+    """
+    Check whether two dataset expressions denote the same data, i.e., whether they are derived from the same
+    sources through the same operations. This is the comparison that S6 (missing validation) reports on.
+    """
     # Shared between both signatures so that common ancestors yield the very same sub-signature objects;
     # tuple comparison skips identical elements, which keeps the comparison below linear.
     signature_cache: DatasetSignatureCache = dict()
-    training_signature = _dataset_signature(training_data, context, signature_cache)
-    validation_signature = _dataset_signature(validation_data, context, signature_cache)
-    uses_distinct_data = training_signature != validation_signature
-    return uses_distinct_data
+    first_signature = _dataset_signature(first_dataset, context, signature_cache)
+    second_signature = _dataset_signature(second_dataset, context, signature_cache)
+    are_identical = first_signature == second_signature
+    return are_identical
+
+
+def dataset_signature(context: RuleEvaluationContext, node: nodes.NodeNG) -> tuple[object, ...]:
+    """
+    Returns a hashable signature of the dataset expression `node` that is equal for expressions that are derived
+    from the same sources through the same operations (see `are_identical_datasets`).
+    """
+    signature_cache: DatasetSignatureCache = dict()
+    signature = _dataset_signature(node, context, signature_cache)
+    return signature
 
 
 def _dataset_signature(node: nodes.NodeNG, context: RuleEvaluationContext, cache: DatasetSignatureCache) -> tuple[object, ...]:
