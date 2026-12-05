@@ -175,17 +175,18 @@ class DataTracer:
             return trace
 
     @raise_as(DataTraceException)
-    def resolve_to_assigned_value_node(self, name: NameLike) -> nodes.NodeNG | None:
+    def resolve_to_assigned_value_node(self, name: NameLike, *, follow_names: bool = True) -> nodes.NodeNG | None:
         """
         Retrieves the assigned value of the passed name node.
         If this node was previously assigned to by a name, it
         recursively continues resolving for that name until a
         non-name value is reached. This value node is then
-        returned.
+        returned. With `follow_names` disabled, it returns the
+        directly assigned value instead, which can be a name.
         """
         assign = self._resolve_name(name)
         value = assign.value
-        if isinstance(value, AstroidName):
+        if follow_names and isinstance(value, AstroidName):
             # Recursively resolves the name until an actual value is reached.
             value = self.resolve_to_assigned_value_node(value)
         return value

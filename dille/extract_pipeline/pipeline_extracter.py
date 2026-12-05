@@ -172,8 +172,15 @@ class PipelineExtracter(AstroidCommandHelper[PipelineNode]):
                 # back on the super-object's properties.
                 continue
             last_prop_node = check_type(last_prop_node, (nodes.AssignName, nodes.Subscript))
-            source_node = self._state.data_tracer.resolve_to_assigned_value_node(last_prop_node)
+            source_node = self._state.data_tracer.resolve_to_assigned_value_node(last_prop_node, follow_names=False)
             source_node = check_type(source_node, nodes.NodeNG)
+            if isinstance(source_node, AstroidName):
+                # This is a name to name assignment (e.g., `x = y` or `x = x`); these are not relevant to visualize
+                # or extract. The assigned name holds the same data as the source name, so we use its pipeline,
+                # which includes the source name's sub-object (e.g., column) assignments.
+                source_pipeline = self.extract_for(source_node)
+                pipeline_nodes.append(source_pipeline)
+                continue
 
             # We need to know what result we're requesting if the method assigns to a tuple.
             node_idx = None
@@ -183,8 +190,10 @@ class PipelineExtracter(AstroidCommandHelper[PipelineNode]):
             parents = self.extract_for(source_node, node_idx=node_idx)
             if isinstance(parents, PipelineNode):
                 if isinstance(parents.ast_node, AstroidName):
-                    # This is a name to name assignment; these are not relevant to visualize or extract.
-                    return parents
+                    # This is a name to name assignment in a tuple (e.g., `x, y = a, b`); these are not relevant to
+                    # visualize or extract either.
+                    pipeline_nodes.append(parents)
+                    continue
                 parents = [parents]
             new_node = PipelineNode(ast_node=last_prop_node, is_root_node=False, parents=parents, children=None)
             pipeline_nodes.append(new_node)
