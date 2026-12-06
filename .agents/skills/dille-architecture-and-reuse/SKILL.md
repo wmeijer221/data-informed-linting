@@ -1,6 +1,6 @@
 ---
 name: dille-architecture-and-reuse
-description: "Use when developing Dille, deciding where new functionality belongs, tracing analysis flow, adding rules or guarantees, debugging data flow, or looking for reusable repository modules and state/context objects."
+description: "Use when developing Dille, deciding where new functionality belongs, tracing analysis flow, adding rules or guarantees, debugging data flow or unexpected diagnostics, predicting what Dille reports for a script, or looking for reusable repository modules and state/context objects. Dille never analyzes a script as written: it first rewrites it into a canonical form, and every rule, guarantee, and tracer sees only that form."
 ---
 
 # Dille Architecture and Reuse
@@ -9,6 +9,118 @@ Use this skill before implementing Dille functionality. The primary goal is to
 preserve the architecture and reuse the existing analysis state, tracers,
 resolvers, registries, evaluators, calculators, and helpers instead of creating
 parallel mechanisms.
+
+## The analysis never sees the source as written
+
+`dille.api.analyze` and `extract` rewrite every input file with
+[`preprocess_pyfile`](../../../dille/ast_transformation/transform.py) and let
+Pylint analyze the rewritten copy. Every Astroid node that reaches the checker,
+a rule evaluator, a guarantee calculator, a tracer, or the pipeline extractor
+comes from that rewritten tree. When you reason about a rule, a trace, a false
+positive, or a crash, reason about the transformed code, not the user's
+script. A script such as:
+
+```python
+import pandas as pd
+from sklearn.ensemble import RandomForestClassifier as RFC
+
+def load(path):
+    return pd.read_csv(path).dropna()
+
+df = load("data.csv")
+df.drop(columns=["id"], inplace=True)
+model = RFC(n_estimators=10)
+for data in [X_train]:
+    model.fit(data, y_train)
+print(model.score(X_test, y_test))
+```
+
+is analyzed as:
+
+```python
+import dille_v0_14_2_auxiliary          # `load` was moved here
+import pandas
+import sklearn.ensemble
+_dil_sdf_path_0 = 'data.csv'            # `load` inlined
+_dil_cs_0 = pandas.read_csv(_dil_sdf_path_0)
+_dil_sdf_return_1 = _dil_cs_0.dropna()  # chain split
+df = _dil_sdf_return_1
+_dil_cae_0 = ['id']
+df = df.drop(columns=_dil_cae_0)        # in-place call made explicit
+_dil_cae_1 = 10                         # even literals are hoisted
+model = sklearn.ensemble.RandomForestClassifier(n_estimators=_dil_cae_1)
+_dil_wdl_data_0 = X_train               # loop unrolled
+_dil_eta_0 = model.fit(_dil_wdl_data_0, y_train)
+_dil_cae_2 = model.score(X_test, y_test)
+_dil_eta_1 = print(_dil_cae_2)          # bare expression assigned
+```
+
+Downstream code may rely on this canonical form:
+
+- Imports are plain `import a.b`; call names are fully qualified and never go
+  through an import alias or a `from` import.
+- Every call is a statement of its own, assigned to a name. Its receiver is a
+  name, and each of its arguments is a name, literals included. Resolve values
+  through `EnrichedKwargs.get`/`get_const` or the `DataTracer`, never by
+  expecting a `nodes.Const` in `call.args` or `call.keywords`.
+- `inplace=True` calls are reassignments; statically known `for` loops are
+  unrolled; calls to self-defined functions are inlined (definitions move to
+  the auxiliary module) and self-defined classes are removed.
+- Generated names carry the prefix of the step that made them: `_dil_cae_`
+  (`CallArgumentExtractor`), `_dil_cs_` (`ChainSplitter`), `_dil_eta_`
+  (`ExpressionToAssignment`), `_dil_sdf_` (`SelfDefinedFunctionUnfolder`),
+  `_dil_wdl_` (`WellDefinedLoopUnroller`). They show up in traces and pipeline
+  nodes.
+
+Consequences:
+
+- Do not handle these syntactic variants in a rule, guarantee, tracer, or
+  resolver. If a consumer meets a shape that the canonical form should have
+  removed, the fix belongs in the transformation step and its tests.
+- Name-to-name aliases (`b = a`) are the exception: preprocessing does not
+  remove them, and inlining and loop unrolling even create them
+  (`_dil_sdf_frame_0 = X_test`, `_dil_wdl_data_0 = X_train`). Tracers and
+  resolvers handle them, for example through
+  `DataTracer.resolve_to_canonical_name_node`; fix an alias problem in the
+  tracer or resolver that meets it. Changing data through one name and
+  reading it through another is an unsupported antipattern (#130); changing
+  estimator state through an alias, such as `fit` on an unrolled loop name,
+  must work (#94).
+- Dille's diagnostics are mapped back to the original source through the
+  source map ([`origin.py`](../../../dille/ast_transformation/origin.py),
+  [`source_map.py`](../../../dille/ast_transformation/source_map.py)). Pylint's
+  own messages and `extract` exports still point into the transformed copy
+  (#88).
+- The checker test harness (`walk_script`) does not preprocess. Rule tests are
+  written directly in the canonical shape; see the `checker-test-architecture`
+  skill. Only `dille.api.analyze` and the tests that call `preprocess_pycode`
+  or `preprocess_pyfile` exercise the full pipeline.
+
+The canonical form is incomplete in known places; check these before assuming
+a shape is impossible:
+
+- Calls nested in operators or subscript slices (`(m.predict(X) > 0.5)`,
+  `df[df["a"].isna()]`) are not extracted (#92).
+- `CallTracer` does not yet follow aliases: calls made through one name are
+  not found from the other (#94).
+- Only some loop shapes are unrolled (#95).
+- A file whose transformation fails is not analyzed at all; Pylint reports it
+  as a missing file, F0001 (#89).
+
+To see what the checker sees, print the transformed code. The auxiliary
+module is written to the given directory, so use a temporary one:
+
+```bash
+uv run python - path/to/script.py <<'EOF'
+import sys, tempfile
+from pathlib import Path
+from dille.ast_transformation.transform import preprocess_pycode
+
+with tempfile.TemporaryDirectory() as directory:
+    code, _ = preprocess_pycode(Path(sys.argv[1]).read_text(), Path(directory))
+print(code)
+EOF
+```
 
 ## Repository role and entry points
 
@@ -32,14 +144,12 @@ Extend the appropriate subsystem and let the checker coordinate it.
 
 The analysis is a staged pipeline:
 
-1. Incoming source is preprocessed by
-   [`dille/ast_transformation/transform.py`](../../../dille/ast_transformation/transform.py).
-   The transformation pipeline canonicalizes code before Pylint sees it:
-   it expands imports, extracts and unfolds local functions/classes where
-   applicable, rewrites in-place operations, unrolls statically known loops,
-   extracts call arguments, splits chains, removes classes, and turns bare
-   expressions into assignments. Source identity metadata is retained so
-   diagnostics can refer back to the original code.
+1. Incoming source is rewritten into the canonical form described above by
+   the transformer list in
+   [`preprocess_pycode`](../../../dille/ast_transformation/transform.py),
+   whose order matters (for example, `CallArgumentExtractor` runs again after
+   `ChainSplitter`). Source identity metadata is retained so diagnostics can
+   refer back to the original code.
 2. Pylint walks the canonical Astroid tree. The checker observes assignments,
    annotated assignments, and calls. It updates the data and call traces while
    evaluating applicable rules at calls.
@@ -163,8 +273,11 @@ existing pattern:
 
 Use this decision sequence:
 
-1. Is the behavior purely source normalization? Extend the relevant AST
-   transformation and its transformation tests.
+1. Is the behavior purely source normalization, or would a consumer otherwise
+   have to special-case a syntactic variant (an import alias, a nested call, a
+   chain, an in-place call, a loop)? Extend the relevant AST transformation and
+   its transformation tests. Name-to-name aliases are not such a variant; see
+   above.
 2. Is it a reusable relationship or lineage fact? Use or extend tracing.
 3. Is it a reusable property of a value or an operation's effect on a
    property? Add or reuse a guarantee/calculator and expose it through the
@@ -203,11 +316,13 @@ canonical call resolution.
 
 Before editing:
 
-1. Identify which phase and subsystem owns the behavior.
-2. Search for analogous rules, guarantees, calculators, resolvers, tracers,
+1. If the work involves a concrete script (a bug report, a demo, a false
+   positive), print its transformed code and reason about that.
+2. Identify which phase and subsystem owns the behavior.
+3. Search for analogous rules, guarantees, calculators, resolvers, tracers,
    helpers, and tests.
-3. Inspect the relevant context object and use its existing services.
-4. Check whether configuration filtering or registry discovery changes the
+4. Inspect the relevant context object and use its existing services.
+5. Check whether configuration filtering or registry discovery changes the
    behavior.
 
 After editing:
