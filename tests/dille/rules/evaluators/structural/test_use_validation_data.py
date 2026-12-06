@@ -48,6 +48,17 @@ _PREPROCESSING = [
 # fold: pandas frames, whose rows are selected with `iloc`, and NumPy arrays.
 _FOLD_FORMATS = [("", "X.iloc"), ("X = X.to_numpy()\nX_validation = X_validation.to_numpy()", "X")]
 
+# Fits of `model` and `other_model`, some through an alias (as unrolling a loop over models binds the loop variable to each
+# model), and the name that `model` is evaluated through. Each case fits `model` on `X` last; its earlier fits and the fits
+# of `other_model` are on `X_validation`.
+_ALIASED_FITS = [
+    ("estimator = model\n_ = estimator.fit(X, y)", "model"),
+    ("_ = model.fit(X, y)\nestimator = model", "estimator"),
+    ("estimator, other_estimator = model, other_model\n_ = estimator.fit(X, y)", "model"),
+    ("_ = model.fit(X_validation, y)\nestimator = model\n_ = estimator.fit(X, y)", "model"),
+    ("estimator = model\n_ = estimator.fit(X, y)\nestimator = other_model\n_ = estimator.fit(X_validation, y)", "model"),
+]
+
 
 class TestUseValidationData(DilleCheckerTestCase):
     """
@@ -268,6 +279,28 @@ class TestUseValidationDataInKFoldCrossValidation(DilleCheckerTestCase):
                 _assert_allows(self, source)
 
 
+class TestUseValidationDataThroughAliases(DilleCheckerTestCase):
+    """
+    The model is fitted or evaluated through an alias of its name. The training data is that of the model's last fit through
+    any of its names, and not that of another model that one of these names refers to at another time.
+    """
+
+    RUN_SAFE = False
+    TARGET_RULES = [_USE_VALIDATION_DATA_ID]
+
+    def test_reports_evaluation_on_training_data_through_an_alias(self) -> None:
+        for fits, evaluated in _ALIASED_FITS:
+            source = _aliased_source(fits=fits, evaluated=evaluated, evaluated_data="X")
+
+            _assert_reports(self, source, evaluation=f"{evaluated}.predict(X)")
+
+    def test_allows_evaluation_on_distinct_data_through_an_alias(self) -> None:
+        for fits, evaluated in _ALIASED_FITS:
+            source = _aliased_source(fits=fits, evaluated=evaluated, evaluated_data="X_validation")
+
+            _assert_allows(self, source)
+
+
 def _assert_reports(test_case: DilleCheckerTestCase, source: str, *, evaluation: str) -> None:
     """Walk `source`, and assert that the rule reports only the statement that holds `evaluation`."""
     ast = test_case.walk_script(source)
@@ -383,5 +416,26 @@ def _k_fold_source(*, setup: str, indexer: str, training_data: str, evaluated_da
     source = source.replace("__SETUP__", setup)
     source = source.replace("__INDEXER__", indexer)
     source = source.replace("__TRAINING_DATA__", training_data)
+    source = source.replace("__EVALUATED_DATA__", evaluated_data)
+    return source
+
+
+def _aliased_source(*, fits: str, evaluated: str, evaluated_data: str) -> str:
+    """A script that fits `model` and `other_model` with `fits`, and evaluates `evaluated` on `evaluated_data`."""
+    source = dedent("""
+        import pandas
+        import sklearn.ensemble
+
+        X = pandas.read_csv("dataset.csv")
+        y = pandas.read_csv("labels.csv")
+        X_validation = pandas.read_csv("validation_dataset.csv")
+        model = sklearn.ensemble.RandomForestClassifier()
+        other_model = sklearn.ensemble.RandomForestClassifier()
+        __FITS__
+        predictions = __EVALUATED__.predict(__EVALUATED_DATA__)
+        """)
+    # Replacing the placeholders after `dedent` keeps multi-line fits from breaking its common indentation.
+    source = source.replace("__FITS__", fits)
+    source = source.replace("__EVALUATED__", evaluated)
     source = source.replace("__EVALUATED_DATA__", evaluated_data)
     return source

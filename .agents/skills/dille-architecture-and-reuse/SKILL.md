@@ -85,7 +85,9 @@ Consequences:
   tracer or resolver that meets it. Changing data through one name and
   reading it through another is an unsupported antipattern (#130); changing
   estimator state through an alias, such as `fit` on an unrolled loop name,
-  must work (#94).
+  must work (#94). `CallTracer` therefore keys its traces by the canonical
+  name of the receiver, so the calls made through every alias of an object,
+  including tuple aliases (`a, b = x, y`), end up in one trace.
 - Dille's diagnostics are mapped back to the original source through the
   source map ([`origin.py`](../../../dille/ast_transformation/origin.py),
   [`source_map.py`](../../../dille/ast_transformation/source_map.py)). Pylint's
@@ -101,8 +103,6 @@ a shape is impossible:
 
 - Calls nested in operators or subscript slices (`(m.predict(X) > 0.5)`,
   `df[df["a"].isna()]`) are not extracted (#92).
-- `CallTracer` does not yet follow aliases: calls made through one name are
-  not found from the other (#94).
 - Only some loop shapes are unrolled (#95).
 - A file whose transformation fails is not analyzed at all; Pylint reports it
   as a missing file, F0001 (#89).

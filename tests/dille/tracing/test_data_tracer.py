@@ -2,6 +2,8 @@ import astroid
 from astroid import nodes
 
 from dille.tracing.data_tracer import DataTrace, DataTracer, format_as_subscript
+from dille.util.check_type import check_type
+from tests.util.ast_node_finder import find_node, string_match
 
 
 class TestDataTracer:
@@ -260,3 +262,95 @@ class TestDataTracer:
         resolved_value_node = self._data_tracer.resolve_to_assigned_value_node(start_name)
 
         assert value_node == resolved_value_node, resolved_value_node
+
+
+class TestCanonicalNamesOfTupleTargets:
+    """
+    The canonical name of an element of a tuple target. An element that a tuple of names is assigned to (e.g., `a` in
+    `a, b = x, y`) is an alias of the name at its position, like a name that a name is assigned to. An element that one
+    value is unpacked into (e.g., `a` in `a, b = pair`) is an object of its own, even when that value is a name.
+    """
+
+    def test_resolves_tuple_aliases_to_the_name_at_their_position(self) -> None:
+        # Each case aliases `x` and `y`, and lists the aliased name that is used, and the name that it refers to.
+        cases = [
+            ("a, b = x, y", "a", "x"),
+            ("a, b = x, y", "b", "y"),
+            ("a, b = [x, y]", "b", "y"),
+            ("a, b = x, y\nc = b", "c", "y"),
+            ("a = y\nb, c = x, a", "c", "y"),
+            ("x, y = y, x", "x", "y"),
+        ]
+        for aliasing, used_name, aliased_name in cases:
+            code = f"x = foo()\ny = bar()\n{aliasing}\nresult = use({used_name})"
+            # A tracer per case, as a tracer keeps the first node that it traces at a line.
+            data_tracer = DataTracer()
+            ast = _add_traces_of_targets(data_tracer, code)
+
+            canonical_name = data_tracer.resolve_to_canonical_name_node(_get_used_name(ast))
+
+            aliased_target = find_node(ast.body, string_match(f"{aliased_name} = ")).targets[0]
+            assert canonical_name is aliased_target, (aliasing, canonical_name)
+
+    def test_resolves_unpacked_names_to_themselves(self) -> None:
+        # Each case unpacks a value into `a` and `b`, and lists the name that is used.
+        cases = [
+            ("a, b = pair", "a"),
+            ("a, b = pair", "b"),
+            ("a, b = foo()", "a"),
+        ]
+        for unpacking, used_name in cases:
+            code = f"pair = foo()\n{unpacking}\nresult = use({used_name})"
+            # A tracer per case, as a tracer keeps the first node that it traces at a line.
+            data_tracer = DataTracer()
+            ast = _add_traces_of_targets(data_tracer, code)
+
+            canonical_name = data_tracer.resolve_to_canonical_name_node(_get_used_name(ast))
+
+            unpacked_names = ast.body[1].targets[0].elts
+            unpacked_name = next(name for name in unpacked_names if name.name == used_name)
+            assert canonical_name is unpacked_name, (unpacking, canonical_name)
+
+
+class TestCanonicalNamesOfChainedTargets:
+    """The canonical name of a target of a chained assignment (e.g., `b` in `a = b = foo()`), which each refer to the value."""
+
+    def test_resolves_chained_targets_to_themselves(self) -> None:
+        # Each case assigns a value to a chain of targets, and lists the name that is used.
+        cases = [("a = b = foo()", "a"), ("a = b = foo()", "b"), ("d = foo()\nd['a'] = b = foo()", "b")]
+        for assignment, used_name in cases:
+            code = f"{assignment}\nresult = use({used_name})"
+            data_tracer = DataTracer()
+            ast = _add_traces_of_targets(data_tracer, code)
+
+            canonical_name = data_tracer.resolve_to_canonical_name_node(_get_used_name(ast))
+
+            chained_targets = ast.body[-2].targets
+            chained_target = next(target for target in chained_targets if getattr(target, "name", None) == used_name)
+            assert canonical_name is chained_target, assignment
+
+    def test_resolves_chained_aliases_to_the_assigned_name(self) -> None:
+        for used_name in ["a", "b"]:
+            code = f"x = foo()\na = b = x\nresult = use({used_name})"
+            data_tracer = DataTracer()
+            ast = _add_traces_of_targets(data_tracer, code)
+
+            canonical_name = data_tracer.resolve_to_canonical_name_node(_get_used_name(ast))
+
+            assert canonical_name is ast.body[0].targets[0], used_name
+
+
+def _add_traces_of_targets(data_tracer: DataTracer, code: str) -> nodes.Module:
+    """Parse `code`, a sequence of assignments, and trace the targets of each assignment."""
+    ast = astroid.parse(code, apply_transforms=False)
+    for statement in ast.body:
+        for target in statement.targets:
+            _ = data_tracer.add_trace(target)
+    return ast
+
+
+def _get_used_name(ast: nodes.Module) -> nodes.Name:
+    """Return the name that is passed to the call in the last statement (e.g., `a` in `result = use(a)`)."""
+    used_name = ast.body[-1].value.args[0]
+    used_name = check_type(used_name, nodes.Name)
+    return used_name

@@ -1,3 +1,7 @@
+from textwrap import dedent
+
+import astroid
+
 from dille.astroid_tools.call_name_resolver import CallNameResolver
 from dille.base.dataset_api_conflict_checker import DatasetApiConflictChecker
 from tests.resources.resource_management import load_data_based_script_as_ast
@@ -100,3 +104,40 @@ class TestSklearnLogisticRegression(DilleCheckerTestCase):
         x_describe_call_expr = find_node(ast.body, is_included_filter=string_match("X.describe"))
         x_describe_name = state.call_name_resolver.resolve(x_describe_call_expr.value)
         assert x_describe_name == "pandas.DataFrame.describe"
+
+
+class TestCallNameResolutionThroughAliases(DilleCheckerTestCase):
+    """Calls made through an alias of an object resolve to the endpoint of the object that the alias refers to."""
+
+    RUN_SAFE = False
+    # A rule prefix that no rule has, so that walking a script only traces it.
+    TARGET_RULES = ["NO-RULES"]
+
+    def test_resolves_calls_made_through_an_alias(self) -> None:
+        # Each case binds `model` to the forest or the regression, and lists the endpoint of `model.fit`.
+        cases = [
+            ("model = rf", "sklearn.ensemble.RandomForestClassifier.fit"),
+            ("model, other = rf, lr", "sklearn.ensemble.RandomForestClassifier.fit"),
+            ("other, model = rf, lr", "sklearn.linear_model.LogisticRegression.fit"),
+            ("alias, other = rf, lr\nmodel = alias", "sklearn.ensemble.RandomForestClassifier.fit"),
+        ]
+        for aliasing, expected_endpoint in cases:
+            source = dedent("""
+                import sklearn.ensemble
+                import sklearn.linear_model
+
+                rf = sklearn.ensemble.RandomForestClassifier()
+                lr = sklearn.linear_model.LogisticRegression()
+                __ALIASING__
+                _ = model.fit(X, y)
+                """)
+            # Replacing the placeholder after `dedent` keeps multi-line aliasing from breaking its common indentation.
+            source = source.replace("__ALIASING__", aliasing)
+            # The walked tree is used, rather than a copy, as the resolver looks up the traces of its nodes.
+            ast = astroid.parse(source)
+            self.walk(ast)
+            fit_call = find_node(ast.body, is_included_filter=string_match("model.fit(")).value
+
+            endpoint = self.checker.state.call_name_resolver.resolve(fit_call)
+
+            assert endpoint == expected_endpoint, aliasing

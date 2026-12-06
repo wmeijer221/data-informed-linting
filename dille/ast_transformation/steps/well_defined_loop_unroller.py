@@ -7,9 +7,6 @@ from dille.ast_transformation.steps.helpers.name_replacer import NameReplacer
 from dille.ast_transformation.steps.trace_decorator import trace_new_nodes
 from dille.util.dicts.safe_dict import SafeDict
 
-# TODO: The loop variable becomes an alias of each element, and calls made through an alias aren't found through
-# the element's own name (#94).
-
 
 class WellDefinedLoopUnroller(ast.NodeTransformer):
     """
