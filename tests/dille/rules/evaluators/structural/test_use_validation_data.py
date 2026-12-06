@@ -1,9 +1,15 @@
-from pathlib import Path
+"""
+The scripts in these tests are written in the shape that the analysis preprocessing gives a script before the checker sees
+it, as `walk_script` doesn't preprocess them. Hence, every call is assigned (e.g., `_ = model.fit(X, y)`, which a script
+would typically write as a bare call), data that is passed to a call is a name (e.g., `frames` in `pandas.concat(frames)`),
+and a subscript is assigned to a name of its own before it is subscripted again or a method is called on it. Literal
+arguments (e.g., `"dataset.csv"`) stay inline, as assigning them to a name doesn't change what the rule compares.
+"""
+
 from textwrap import dedent
 
 from astroid import nodes
 
-from dille.ast_transformation.transform import preprocess_pycode
 from tests.util.ast_node_finder import find_node, string_match
 from tests.util.checker_test_case_with_args import DilleCheckerTestCase
 from tests.util.regex_message_test import (
@@ -19,18 +25,28 @@ _USE_VALIDATION_DATA_ID_PATTERN = f"{_USE_VALIDATION_DATA_ID}-.*"
 _PREDICTION = "model.predict(evaluated_data)"
 _EVALUATIONS = [_PREDICTION, "model.predict_proba(evaluated_data)", "model.score(evaluated_data, y)"]
 
-# Preprocessing of the training and of the evaluated data: by a fitted transformer, a function, or a method of the data.
+# Preprocessing of the training data and of the evaluated data: by a fitted transformer, a function, or a method of the
+# data, applied to both or to one of them. Methods that take arguments (e.g., `fillna(0)`) are only applied to both, as
+# applying them to one of them hides evaluation on the training data, which is a known false negative.
 _PREPROCESSING = [
     ("scaler.transform({data})", "scaler.transform({data})"),
     ("scaler.fit_transform({data})", "scaler.transform({data})"),
     ("scaler.transform({data})", "{data}"),
     ("{data}", "scaler.transform({data})"),
     ("numpy.log({data})", "numpy.log({data})"),
+    ("numpy.log({data})", "{data}"),
+    ("{data}", "numpy.log({data})"),
+    ("{data}.to_numpy()", "{data}.to_numpy()"),
+    ("{data}.to_numpy()", "{data}"),
+    ("{data}", "{data}.to_numpy()"),
     ('{data}.drop(columns=["Name"])', '{data}.drop(columns=["Name"])'),
     ("{data}.fillna(0)", "{data}.fillna(0)"),
-    ("{data}.to_numpy()", "{data}.to_numpy()"),
     ('{data}.values.astype("float32")', '{data}.values.astype("float32")'),
 ]
+
+# The formats of the data in a K-fold loop, as the setup that converts the data and the indexer that selects the rows of a
+# fold: pandas frames, whose rows are selected with `iloc`, and NumPy arrays.
+_FOLD_FORMATS = [("", "X.iloc"), ("X = X.to_numpy()\nX_validation = X_validation.to_numpy()", "X")]
 
 
 class TestUseValidationData(DilleCheckerTestCase):
@@ -90,7 +106,13 @@ class TestUseValidationDataWithPreprocessing(DilleCheckerTestCase):
             _assert_reports(self, source, evaluation=_PREDICTION)
 
     def test_allows_evaluation_on_preprocessed_distinct_data(self) -> None:
-        cases = [("X", "X_validation"), ("X.iloc[:800]", "X.iloc[800:]")]
+        cases = [
+            ("X", "X_validation"),
+            ("X.iloc[:800]", "X.iloc[800:]"),
+            # Rows that overlap with the training rows are left to the rule for overlapping training and test data (S2), as
+            # they are without preprocessing (see `TestUseValidationDataWithRowSelections`).
+            ("X.iloc[:800]", "X.iloc[600:]"),
+        ]
         for training_preprocessing, evaluated_preprocessing in _PREPROCESSING:
             for training_rows, evaluated_rows in cases:
                 source = _preprocessed_source(
@@ -102,46 +124,13 @@ class TestUseValidationDataWithPreprocessing(DilleCheckerTestCase):
 
                 _assert_allows(self, source)
 
-    def test_allows_evaluation_on_preprocessed_rows_that_overlap_with_the_training_rows(self) -> None:
-        # Rows that overlap only partly are left to S2, as without preprocessing (see `TestUseValidationDataWithRowSelections`).
-        for training_preprocessing, evaluated_preprocessing in _PREPROCESSING:
-            source = _preprocessed_source(
-                training_rows="X.iloc[:800]",
-                evaluated_rows="X.iloc[600:]",
-                training_preprocessing=training_preprocessing,
-                evaluated_preprocessing=evaluated_preprocessing,
-            )
-
-            _assert_allows(self, source)
-
-    def test_allows_identical_in_place_preprocessing_of_distinct_files(self, tmp_path: Path) -> None:
-        # The in-place calls only reach the rule as assignments after the analysis preprocessing.
-        source = dedent("""
-            import pandas
-            import sklearn.ensemble
-
-            train_data = pandas.read_csv("train.csv")
-            train_data.drop(columns=["Name", "Ticket", "Cabin"], inplace=True)
-            test_data = pandas.read_csv("test.csv")
-            test_data.drop(columns=["Name", "Ticket", "Cabin"], inplace=True)
-            features = ["Sex", "Pclass", "Fare"]
-            X = pandas.get_dummies(train_data[features])
-            X_test = pandas.get_dummies(test_data[features])
-            y = train_data["Survived"]
-            model = sklearn.ensemble.RandomForestClassifier()
-            model.fit(X, y)
-            predictions = model.predict(X_test)
-            """)
-        preprocessed_source, _ = preprocess_pycode(source, tmp_path)
-
-        _assert_allows(self, preprocessed_source)
-
 
 class TestUseValidationDataWithRowSelections(DilleCheckerTestCase):
     """
-    Evaluated data that contains the training data (e.g., `predict(X)` after `fit(X.iloc[:800])`) isn't distinct from it.
-    Evaluated data that holds only some of the training rows overlaps with the training data instead, which is left to
-    the rule for overlapping training and test data (S2), as concatenating train and test data has this shape.
+    Selections of rows of one dataset, and concatenations of datasets. Evaluated data that holds a dataset that the
+    training rows are selected from contains the training data (e.g., `predict(X)` after `fit(X.iloc[:800])`), so it isn't
+    distinct from it. The rule doesn't compare which rows other selections hold: whether they overlap with the training
+    rows is left to the rule for overlapping training and test data (S2).
     """
 
     RUN_SAFE = False
@@ -183,7 +172,9 @@ class TestUseValidationDataWithRowSelections(DilleCheckerTestCase):
 
                 _assert_reports(self, source, evaluation=_PREDICTION)
 
-    def test_allows_evaluation_on_data_that_is_disjoint_from_the_training_data(self) -> None:
+    def test_allows_evaluation_on_data_that_the_training_rows_are_not_selected_from(self) -> None:
+        # Selections aren't compared by the rows they hold, so complementary selections (e.g., `X.query("a > 0")` and
+        # `X.query("a <= 0")`) are allowed like any other selection of the same dataset, and so are overlapping ones.
         cases = [
             ("", "X.iloc[:800]", "X.iloc[800:]"),
             ("", "X[:800]", "X[800:]"),
@@ -192,8 +183,10 @@ class TestUseValidationDataWithRowSelections(DilleCheckerTestCase):
             ("", 'X.loc[X["year"] < 2020]', 'X.loc[X["year"] >= 2020]'),
             ("", 'X_train[["a", "b"]]', 'X_test[["a", "b"]]'),
             ("frames = [X, X_validation]\ncombined = pandas.concat(frames)", "combined[:800]", "combined[800:]"),
+            ("", "X.iloc[:800]", "X.iloc[600:]"),
+            ("", "X.sample(frac=0.8, random_state=0)", "X.sample(frac=0.2, random_state=0)"),
+            # Training data concatenated from other datasets, and the same selection of a name that is reassigned in between.
             ("frames = [X_train, X_test]", "pandas.concat(frames)", "X_validation"),
-            # The same selection of a name that is reassigned in between.
             ("indices = [0, 1, 2]\nX_first = X.iloc[indices]\nX = X_validation", "X_first", "X.iloc[indices]"),
         ]
         for setup, training_data, evaluated_data in cases:
@@ -201,10 +194,11 @@ class TestUseValidationDataWithRowSelections(DilleCheckerTestCase):
 
             _assert_allows(self, source)
 
-    def test_allows_evaluation_on_some_of_the_training_rows(self) -> None:
+    def test_allows_evaluation_on_a_subset_of_the_training_data(self) -> None:
+        # Evaluated data that holds only some of the training rows overlaps with the training data, which is left to S2, as
+        # concatenating training and test data has this shape.
         cases = [
             ("", "X", "X.iloc[:200]"),
-            ("", "X.iloc[:800]", "X.iloc[600:]"),
             ("frames = [X_train, X_test]", "pandas.concat(frames)", "X_test"),
         ]
         for setup, training_data, evaluated_data in cases:
@@ -214,63 +208,66 @@ class TestUseValidationDataWithRowSelections(DilleCheckerTestCase):
 
 
 class TestUseValidationDataInKFoldCrossValidation(DilleCheckerTestCase):
-    """Evaluation in a manual K-fold loop, on pandas frames and on NumPy arrays (`X = X.to_numpy()`)."""
+    """Evaluation in a manual K-fold loop, on pandas frames and on NumPy arrays, with and without scaling in each fold."""
 
     RUN_SAFE = False
     TARGET_RULES = [_USE_VALIDATION_DATA_ID]
 
     def test_reports_evaluation_on_the_training_fold(self) -> None:
         cases = [
-            ("", "X.iloc[train_indices]", "X.iloc[train_indices]"),
-            ("X = X.to_numpy()", "X[train_indices]", "X[train_indices]"),
+            ("training_fold", "training_fold"),
+            ("scaler.fit_transform(training_fold)", "scaler.transform(training_fold)"),
         ]
-        for setup, training_data, evaluated_data in cases:
-            source = _k_fold_source(setup=setup, training_data=training_data, evaluated_data=evaluated_data)
+        for setup, indexer in _FOLD_FORMATS:
+            for training_data, evaluated_data in cases:
+                source = _k_fold_source(
+                    setup=setup, indexer=indexer, training_data=training_data, evaluated_data=evaluated_data
+                )
 
-            _assert_reports(self, source, evaluation=_PREDICTION)
+                _assert_reports(self, source, evaluation=_PREDICTION)
 
     def test_reports_evaluation_on_all_data(self) -> None:
-        cases = [
-            ("", "X.iloc[train_indices]", "X"),
-            ("X = X.to_numpy()", "X[train_indices]", "X"),
-            (
-                "scaler = sklearn.preprocessing.StandardScaler()",
-                "scaler.fit_transform(X.iloc[train_indices])",
-                "scaler.transform(X)",
-            ),
-        ]
-        for setup, training_data, evaluated_data in cases:
-            source = _k_fold_source(setup=setup, training_data=training_data, evaluated_data=evaluated_data)
+        cases = [("training_fold", "X"), ("scaler.fit_transform(training_fold)", "scaler.transform(X)")]
+        for setup, indexer in _FOLD_FORMATS:
+            for training_data, evaluated_data in cases:
+                source = _k_fold_source(
+                    setup=setup, indexer=indexer, training_data=training_data, evaluated_data=evaluated_data
+                )
 
-            _assert_reports(self, source, evaluation=_PREDICTION)
+                _assert_reports(self, source, evaluation=_PREDICTION)
 
     def test_allows_evaluation_on_the_held_out_fold(self) -> None:
         cases = [
-            ("", "X.iloc[train_indices]", "X.iloc[test_indices]"),
-            ("X = X.to_numpy()", "X[train_indices]", "X[test_indices]"),
-            ('columns = ["a", "b"]', "X.iloc[train_indices][columns]", "X.iloc[test_indices][columns]"),
+            ("training_fold", "held_out_fold"),
+            ("scaler.fit_transform(training_fold)", "scaler.transform(held_out_fold)"),
         ]
-        for setup, training_data, evaluated_data in cases:
-            source = _k_fold_source(setup=setup, training_data=training_data, evaluated_data=evaluated_data)
+        for setup, indexer in _FOLD_FORMATS:
+            for training_data, evaluated_data in cases:
+                source = _k_fold_source(
+                    setup=setup, indexer=indexer, training_data=training_data, evaluated_data=evaluated_data
+                )
 
-            _assert_allows(self, source)
+                _assert_allows(self, source)
 
     def test_allows_evaluation_on_separate_validation_data(self) -> None:
         cases = [
-            ("", "X.iloc[train_indices]", "X_validation"),
-            ("X = X.to_numpy()", "X[train_indices]", "X_validation"),
+            ("training_fold", "X_validation"),
+            ("scaler.fit_transform(training_fold)", "scaler.transform(X_validation)"),
         ]
-        for setup, training_data, evaluated_data in cases:
-            source = _k_fold_source(setup=setup, training_data=training_data, evaluated_data=evaluated_data)
+        for setup, indexer in _FOLD_FORMATS:
+            for training_data, evaluated_data in cases:
+                source = _k_fold_source(
+                    setup=setup, indexer=indexer, training_data=training_data, evaluated_data=evaluated_data
+                )
 
-            _assert_allows(self, source)
+                _assert_allows(self, source)
 
 
 def _assert_reports(test_case: DilleCheckerTestCase, source: str, *, evaluation: str) -> None:
     """Walk `source`, and assert that the rule reports only the statement that holds `evaluation`."""
     ast = test_case.walk_script(source)
     statement: nodes.Assign = find_node(ast.body, string_match(evaluation))
-    expected = RegexMessageTest.from_node(_USE_VALIDATION_DATA_ID_PATTERN, statement.value)
+    expected = RegexMessageTest.from_node(msg_id_pattern=_USE_VALIDATION_DATA_ID_PATTERN, node=statement.value)
     assert_adds_messages_strict(test_case, expected)
 
 
@@ -283,6 +280,7 @@ def _preprocessed_source(
     *, training_rows: str, evaluated_rows: str, training_preprocessing: str, evaluated_preprocessing: str
 ) -> str:
     """A script that preprocesses `training_rows` and `evaluated_rows`, and fits and predicts on the results."""
+    # The scaler is fitted beforehand for the preprocessing that only calls `transform`.
     setup = dedent(f"""
         training_rows = {training_rows}
         evaluated_rows = {evaluated_rows}
@@ -349,8 +347,11 @@ def _refit_source(*, evaluated_data: str) -> str:
     return source
 
 
-def _k_fold_source(*, setup: str, training_data: str, evaluated_data: str) -> str:
-    """A script that fits a model on `training_data` and predicts on `evaluated_data` in each fold, after `setup`."""
+def _k_fold_source(*, setup: str, indexer: str, training_data: str, evaluated_data: str) -> str:
+    """
+    A script that selects the rows of each fold with `indexer`, after `setup`, and that fits a model on `training_data` and
+    predicts on `evaluated_data` in each fold.
+    """
     source = dedent("""
         import pandas
         import sklearn.ensemble
@@ -362,16 +363,20 @@ def _k_fold_source(*, setup: str, training_data: str, evaluated_data: str) -> st
         X_validation = pandas.read_csv("validation_dataset.csv")
         __SETUP__
         model = sklearn.ensemble.RandomForestClassifier()
+        scaler = sklearn.preprocessing.StandardScaler()
         splitter = sklearn.model_selection.KFold(n_splits=5)
         for train_indices, test_indices in splitter.split(X):
-            training_data = __TRAINING_DATA__
+            training_fold = __INDEXER__[train_indices]
+            held_out_fold = __INDEXER__[test_indices]
             training_labels = y.iloc[train_indices]
+            training_data = __TRAINING_DATA__
             evaluated_data = __EVALUATED_DATA__
             _ = model.fit(training_data, training_labels)
             predictions = model.predict(evaluated_data)
         """)
     # Replacing the placeholders after `dedent` keeps multi-line setups from breaking its common indentation.
     source = source.replace("__SETUP__", setup)
+    source = source.replace("__INDEXER__", indexer)
     source = source.replace("__TRAINING_DATA__", training_data)
     source = source.replace("__EVALUATED_DATA__", evaluated_data)
     return source

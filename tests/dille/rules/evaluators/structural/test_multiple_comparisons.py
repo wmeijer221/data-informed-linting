@@ -61,7 +61,7 @@ class TestMultipleComparisons(DilleCheckerTestCase):
         source += calls
         ast = self.walk_script(source)
         expected = [
-            RegexMessageTest.from_node(MULTIPLE_COMPARISONS_ID_PATTERN, call.value)
+            RegexMessageTest.from_node(msg_id_pattern=MULTIPLE_COMPARISONS_ID_PATTERN, node=call.value)
             for metric in ALL_EVALUATION_METRIC_FUNCTIONS
             for call in find_k_nodes(ast.body, 2, string_match(f"sklearn.metrics.{metric}"))
         ]
@@ -91,7 +91,7 @@ class TestMultipleComparisons(DilleCheckerTestCase):
         source += calls
         ast = self.walk_script(source)
         expected = [
-            RegexMessageTest.from_node(MULTIPLE_COMPARISONS_ID_PATTERN, call.value)
+            RegexMessageTest.from_node(msg_id_pattern=MULTIPLE_COMPARISONS_ID_PATTERN, node=call.value)
             for metric in ALL_EVALUATION_METRIC_FUNCTIONS
             for call in find_k_nodes(ast.body, 2, string_match(f"sklearn.metrics.{metric}"))
         ]
@@ -123,7 +123,7 @@ class TestMultipleComparisons(DilleCheckerTestCase):
         source += calls
         ast = self.walk_script(source)
         expected = [
-            RegexMessageTest.from_node(MULTIPLE_COMPARISONS_ID_PATTERN, call.value)
+            RegexMessageTest.from_node(msg_id_pattern=MULTIPLE_COMPARISONS_ID_PATTERN, node=call.value)
             for metric in ALL_EVALUATION_METRIC_FUNCTIONS
             for call in find_k_nodes(ast.body, 2, string_match(f"sklearn.metrics.{metric}"))
         ]
@@ -151,8 +151,8 @@ class TestMultipleComparisons(DilleCheckerTestCase):
         ast = self.walk_script(source)
         expected = [
             RegexMessageTest.from_node(
-                MULTIPLE_COMPARISONS_ID_PATTERN,
-                find_node(ast.body, string_match(f"sklearn.metrics.{metric}")).value,
+                msg_id_pattern=MULTIPLE_COMPARISONS_ID_PATTERN,
+                node=find_node(ast.body, string_match(f"sklearn.metrics.{metric}")).value,
             )
             for metric in ("accuracy_score", "f1_score")
         ]
@@ -179,7 +179,7 @@ class TestMultipleComparisons(DilleCheckerTestCase):
             """)
         ast = self.walk_script(source)
         expected = [
-            RegexMessageTest.from_node(MULTIPLE_COMPARISONS_ID_PATTERN, call.value)
+            RegexMessageTest.from_node(msg_id_pattern=MULTIPLE_COMPARISONS_ID_PATTERN, node=call.value)
             for call in find_k_nodes(ast.body, 2, string_match("sklearn.metrics.classification_report"))
         ]
         assert_adds_messages_strict(self, *expected)
@@ -256,7 +256,7 @@ class TestMultipleComparisons(DilleCheckerTestCase):
             """)
         ast = self.walk_script(source)
         expected = [
-            RegexMessageTest.from_node(MULTIPLE_COMPARISONS_ID_PATTERN, call.value)
+            RegexMessageTest.from_node(msg_id_pattern=MULTIPLE_COMPARISONS_ID_PATTERN, node=call.value)
             for call in find_k_nodes(ast.body, 2, string_match("sklearn.metrics.accuracy_score"))
         ]
         assert_adds_messages(self, *expected)
@@ -286,7 +286,7 @@ class TestMultipleComparisons(DilleCheckerTestCase):
             """)
         ast = self.walk_script(source)
         expected = [
-            RegexMessageTest.from_node(MULTIPLE_COMPARISONS_ID_PATTERN, call.value)
+            RegexMessageTest.from_node(msg_id_pattern=MULTIPLE_COMPARISONS_ID_PATTERN, node=call.value)
             for call in find_k_nodes(ast.body, 2, string_match("sklearn.metrics.accuracy_score"))
         ]
         assert_adds_messages(self, *expected)
@@ -334,21 +334,24 @@ class TestMultipleComparisons(DilleCheckerTestCase):
             X_train = train_data.drop(columns=["id"])
             X_test = test_data.drop(columns=["id"])
             model_a = sklearn.ensemble.RandomForestClassifier()
-            model_a.fit(X_train, y_train)
+            _ = model_a.fit(X_train, y_train)
             predictions_a = model_a.predict(X_test)
             model_b = sklearn.ensemble.RandomForestClassifier()
-            model_b.fit(X_train, y_train)
+            _ = model_b.fit(X_train, y_train)
             predictions_b = model_b.predict(X_test)
-            sklearn.metrics.accuracy_score(y_test, predictions_a)
-            sklearn.metrics.accuracy_score(y_test, predictions_b)
+            accuracy_a = sklearn.metrics.accuracy_score(y_test, predictions_a)
+            accuracy_b = sklearn.metrics.accuracy_score(y_test, predictions_b)
             """)
         ast = self.walk_script(source)
+        accuracy_calls = find_k_nodes(
+            ast.body, k=2, is_included_filter=string_match(search_string="sklearn.metrics.accuracy_score")
+        )
         expected = [
-            RegexMessageTest.from_node(MULTIPLE_COMPARISONS_ID_PATTERN, call.value)
-            for call in find_k_nodes(ast.body, 2, string_match("sklearn.metrics.accuracy_score"))
+            RegexMessageTest.from_node(msg_id_pattern=MULTIPLE_COMPARISONS_ID_PATTERN, node=call.value)
+            for call in accuracy_calls
         ]
 
-        assert_adds_messages(self, *expected)
+        assert_adds_messages_strict(self, *expected)
 
     def test_allows_cross_model_evaluations_on_distinct_test_data_transformed_alike(self) -> None:
         source = dedent("""
@@ -366,13 +369,13 @@ class TestMultipleComparisons(DilleCheckerTestCase):
             X_test_a = test_data_a.drop(columns=["id"])
             X_test_b = test_data_b.drop(columns=["id"])
             model_a = sklearn.ensemble.RandomForestClassifier()
-            model_a.fit(X_train, y_train)
+            _ = model_a.fit(X_train, y_train)
             predictions_a = model_a.predict(X_test_a)
             model_b = sklearn.ensemble.RandomForestClassifier()
-            model_b.fit(X_train, y_train)
+            _ = model_b.fit(X_train, y_train)
             predictions_b = model_b.predict(X_test_b)
-            sklearn.metrics.accuracy_score(y_test_a, predictions_a)
-            sklearn.metrics.accuracy_score(y_test_b, predictions_b)
+            accuracy_a = sklearn.metrics.accuracy_score(y_test_a, predictions_a)
+            accuracy_b = sklearn.metrics.accuracy_score(y_test_b, predictions_b)
             """)
         self.walk_script(source)
 
@@ -449,7 +452,8 @@ class TestMultipleComparisonsInSafeMode(DilleCheckerTestCase):
         ast = self.walk_script(source)
         expected = [
             RegexMessageTest.from_node(
-                MULTIPLE_COMPARISONS_ID_PATTERN, find_node(ast.body, string_match(f"score_{name} = ")).value
+                msg_id_pattern=MULTIPLE_COMPARISONS_ID_PATTERN,
+                node=find_node(ast.body, string_match(f"score_{name} = ")).value,
             )
             for name in ("a", "b")
         ]
