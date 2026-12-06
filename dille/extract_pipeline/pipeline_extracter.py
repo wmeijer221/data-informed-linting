@@ -161,6 +161,7 @@ class PipelineExtracter(AstroidCommandHelper[PipelineNode]):
         trace_keys = self._state.data_tracer.get_key(node, include_sub_keys=True)
         trace_keys = check_type(trace_keys, list[DataTraceKey])
         pipeline_nodes = list()
+        alias_timestamp = None
         for trace_key in trace_keys:
             trace = self._state.data_tracer.get_trace_with_key(trace_key)
             timestamp = get_root_timestamp(node)
@@ -172,6 +173,10 @@ class PipelineExtracter(AstroidCommandHelper[PipelineNode]):
                 # back on the super-object's properties.
                 continue
             last_prop_node = check_type(last_prop_node, (nodes.AssignName, nodes.Subscript))
+            if alias_timestamp is not None and get_root_timestamp(last_prop_node) < alias_timestamp:
+                # This sub-object assignment precedes a name to name assignment of the name itself (e.g.,
+                # `x[["a"]] = ...` before `x = x`), so it is part of the source name's pipeline already (#115).
+                continue
             source_node = self._state.data_tracer.resolve_to_assigned_value_node(last_prop_node, follow_names=False)
             source_node = check_type(source_node, nodes.NodeNG)
             if isinstance(source_node, AstroidName):
@@ -180,6 +185,8 @@ class PipelineExtracter(AstroidCommandHelper[PipelineNode]):
                 # which includes the source name's sub-object (e.g., column) assignments.
                 source_pipeline = self.extract_for(source_node)
                 pipeline_nodes.append(source_pipeline)
+                # NOTE: This relies on `get_key` listing the name's own key before the keys of its sub-objects.
+                alias_timestamp = get_root_timestamp(last_prop_node)
                 continue
 
             # We need to know what result we're requesting if the method assigns to a tuple.

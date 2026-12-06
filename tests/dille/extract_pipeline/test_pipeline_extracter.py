@@ -10,7 +10,7 @@ import astroid
 import astroid.nodes as nodes
 
 from dille.astroid_tools.node_to_string import node_to_string
-from dille.extract_pipeline.pipeline_extracter import PipelineExtracter
+from dille.extract_pipeline.pipeline_extracter import PipelineExtracter, PipelineNode
 from tests.util.ast_node_finder import find_node, string_match
 from tests.util.checker_test_case_with_args import DilleCheckerTestCase
 
@@ -55,22 +55,29 @@ class TestPipelineExtracterAliases(DilleCheckerTestCase):
                 pipeline.ast_node is expected_leaf
             ), f"{name}: expected leaf {node_to_string(expected_leaf)}, received {pipeline}"
 
-    def test_extracts_column_assignments_of_aliased_name_for_alias(self) -> None:
-        steps = dedent("""
+    def test_extracts_column_assignments_of_aliased_name_once_for_alias(self) -> None:
+        column_steps = dedent("""
             tmp_Xtest_x1 = Xtest[['x1']]
             Xtest[['x1']] = scaler.transform(tmp_Xtest_x1)
-            Xeval = Xtest
             """)
-        ast = _walk_pipeline_source(self, steps=steps, used_name="Xeval", name="aliased-column-assigned-name")
-        used = _find_used_name(ast)
-        column_assignment = find_node(ast.body, string_match(search_string="Xtest[['x1']] = "))
-        assert isinstance(column_assignment, nodes.Assign), f"test code error: expected Assign, not {type(column_assignment)}"
-        column_target = column_assignment.targets[0]
+        cases = [
+            # (name, alias, used name)
+            ("aliased-column-assigned-name", "Xeval = Xtest", "Xeval"),
+            ("self-assigned-column-assigned-name", "Xtest = Xtest", "Xtest"),
+        ]
+        for name, alias, used_name in cases:
+            ast = _walk_pipeline_source(self, steps=column_steps + alias, used_name=used_name, name=name)
+            used = _find_used_name(ast)
+            column_assignment = find_node(ast.body, string_match(search_string="Xtest[['x1']] = "))
+            assert isinstance(
+                column_assignment, nodes.Assign
+            ), f"test code error: expected Assign, not {type(column_assignment)}"
+            column_target = column_assignment.targets[0]
 
-        pipeline = PipelineExtracter(self.checker.state).extract_for(used)
+            pipeline = PipelineExtracter(self.checker.state).extract_for(used)
 
-        pipeline_mapping = pipeline.as_mapping()
-        assert node_to_string(column_target) in pipeline_mapping, list(pipeline_mapping.keys())
+            column_nodes = _find_pipeline_nodes_of(pipeline, ast_node=column_target)
+            assert len(column_nodes) == 1, f"{name}: expected the column assignment once, found {len(column_nodes)} times"
 
 
 def _walk_pipeline_source(test_case: DilleCheckerTestCase, *, steps: str, used_name: str, name: str) -> nodes.Module:
@@ -118,6 +125,22 @@ def _find_used_name(ast: nodes.Module) -> nodes.Name:
     used = last_statement.value
     assert isinstance(used, nodes.Name), f"test code error: expected Name, not {type(used)}"
     return used
+
+
+def _find_pipeline_nodes_of(pipeline: PipelineNode, *, ast_node: nodes.NodeNG) -> list[PipelineNode]:
+    """Returns the distinct nodes of `pipeline` that represent `ast_node`."""
+    found_nodes = list()
+    visited = set()
+    to_visit = [pipeline]
+    while len(to_visit) > 0:
+        current = to_visit.pop()
+        if id(current) in visited:
+            continue
+        visited.add(id(current))
+        if current.ast_node is ast_node:
+            found_nodes.append(current)
+        to_visit.extend(current.parents)
+    return found_nodes
 
 
 def _find_assigned_name(ast: nodes.Module, *, statement: str, name: str) -> nodes.AssignName:
