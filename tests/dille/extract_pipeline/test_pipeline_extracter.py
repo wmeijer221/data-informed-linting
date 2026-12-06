@@ -1,10 +1,10 @@
 """
-Tests how `PipelineExtracter` extracts the pipeline of a name that was last assigned from another name (an alias),
-such as `Xeval = Xtest` or `Xtest = Xtest`. An alias holds the same data as the aliased name, so its pipeline is the
-aliased name's pipeline at the position of the alias.
+Tests how `PipelineExtracter` extracts the pipeline of a name: from another name that it was last assigned from (an
+alias), and from its last assignment before the statement that uses it.
 """
 
-# TODO: These are the only direct tests of `PipelineExtracter`, and they cover aliases only. Its other behavior is only
+# TODO: These are the only direct tests of `PipelineExtracter`, and they cover aliases and the statement that a name is
+# extracted at only. Its other behavior is only
 # tested indirectly, through S5, S2 and the metric rules: names with sub-object (e.g., column) assignments, calls and the
 # parents of their arguments, subscripts, tuples and lists (`node_idx`), dicts, constants, the cache, and the
 # `BrokenPipelineNode` that it returns for unsupported nodes and errors.
@@ -22,6 +22,11 @@ from tests.util.no_rules import NO_RULES
 
 
 class TestPipelineExtracterAliases(DilleCheckerTestCase):
+    """
+    A name that was last assigned from another name (an alias), such as `Xeval = Xtest` or `Xtest = Xtest`, holds the
+    same data as the aliased name, so its pipeline is the aliased name's pipeline at the position of the alias.
+    """
+
     RUN_SAFE = False
     TARGET_RULES = NO_RULES
 
@@ -85,6 +90,109 @@ class TestPipelineExtracterAliases(DilleCheckerTestCase):
             assert len(column_nodes) == 1, f"{name}: expected the column assignment once, found {len(column_nodes)} times"
 
 
+class TestPipelineExtracterAtStatements(DilleCheckerTestCase):
+    """
+    A name is extracted from its last assignment before the statement that uses it. That is the innermost statement,
+    such as an assignment in the body of a loop that preprocessing doesn't unroll (e.g., a loop over the folds of a
+    cross-validation splitter), and not the loop itself.
+    """
+
+    RUN_SAFE = False
+    TARGET_RULES = NO_RULES
+
+    def test_extracts_a_name_from_its_assignment_inside_a_loop(self) -> None:
+        source = dedent("""
+            import pandas
+
+            data_path = "data.csv"
+            X = pandas.read_csv(data_path)
+            Xfold = X
+            for indices in index_sets:
+                Xfold = X.iloc[indices]
+                used = Xfold
+            """)
+        ast = astroid.parse(source)
+        self.walk(ast)
+        used = _find_used_name(ast)
+        fold_target = _find_assigned_name(ast, statement="X.iloc[indices]", name="Xfold")
+
+        # Loop variables aren't traced, so the index of the subscript can't be extracted.
+        pipeline = PipelineExtracter(self.checker.state, raise_on_exception=False).extract_for(used)
+
+        assert pipeline.ast_node is fold_target, f"expected leaf {node_to_string(fold_target)}, received {pipeline}"
+
+    def test_extracts_column_assignments_of_aliased_name_once_for_alias_inside_a_loop(self) -> None:
+        # The column assignment precedes the alias in the same loop body, so it is part of the aliased name's pipeline.
+        cases = [
+            # (name, alias, used name)
+            ("aliased-column-assigned-fold", "Xeval = Xfold", "Xeval"),
+            ("self-assigned-column-assigned-fold", "Xfold = Xfold", "Xfold"),
+            ("tuple-self-assigned-column-assigned-fold", "Xfold, yfold = Xfold, yfold", "Xfold"),
+        ]
+        for name, alias, used_name in cases:
+            source = dedent("""
+                # Test case: __NAME__
+
+                import pandas
+                import sklearn.preprocessing
+
+                data_path = "data.csv"
+                X = pandas.read_csv(data_path)
+                labels_path = "labels.csv"
+                y = pandas.read_csv(labels_path)
+                scaler = sklearn.preprocessing.StandardScaler()
+                for indices in index_sets:
+                    Xfold = X.iloc[indices]
+                    yfold = y.iloc[indices]
+                    tmp_Xfold_x1 = Xfold[['x1']]
+                    Xfold[['x1']] = scaler.fit_transform(tmp_Xfold_x1)
+                    __ALIAS__
+                    used = __USED_NAME__
+                """)
+            # NOTE: Don't replace these placeholders with f-strings. This will mess up the dedent operation.
+            source = source.replace("__NAME__", name)
+            source = source.replace("__ALIAS__", alias)
+            source = source.replace("__USED_NAME__", used_name)
+            ast = astroid.parse(source)
+            self.walk(ast)
+            used = _find_used_name(ast)
+            column_assignment = find_node(ast.body, string_match(search_string="Xfold[['x1']] = "))
+            assert isinstance(
+                column_assignment, nodes.Assign
+            ), f"test code error: expected Assign, not {type(column_assignment)}"
+            column_target = column_assignment.targets[0]
+
+            pipeline = PipelineExtracter(self.checker.state, raise_on_exception=False).extract_for(used)
+
+            column_nodes = _find_pipeline_nodes_of(pipeline, ast_node=column_target)
+            assert len(column_nodes) == 1, f"{name}: expected the column assignment once, found {len(column_nodes)} times"
+
+    def test_extracts_a_name_in_a_multiline_statement_from_an_earlier_assignment(self) -> None:
+        # The name on the second line follows the assignment on the first line, but the assignment uses its earlier value.
+        source = dedent("""
+            import pandas
+
+            data_path = "data.csv"
+            X = pandas.read_csv(data_path)
+            columns = ["a"]
+            X = X.drop(
+                columns=columns,
+                labels=X,
+            )
+            """)
+        ast = astroid.parse(source)
+        self.walk(ast)
+        drop_assignment = find_node(ast.body, string_match(search_string="X.drop("))
+        assert isinstance(drop_assignment, nodes.Assign), f"test code error: expected Assign, not {type(drop_assignment)}"
+        assert isinstance(drop_assignment.value, nodes.Call)
+        later_line_name = drop_assignment.value.keywords[1].value
+        load_target = _find_assigned_name(ast, statement="pandas.read_csv", name="X")
+
+        pipeline = PipelineExtracter(self.checker.state).extract_for(later_line_name)
+
+        assert pipeline.ast_node is load_target, f"expected leaf {node_to_string(load_target)}, received {pipeline}"
+
+
 def _walk_pipeline_source(test_case: DilleCheckerTestCase, *, steps: str, used_name: str, name: str) -> nodes.Module:
     """
     Walks the script through the checker and returns the walked AST, so the
@@ -124,8 +232,10 @@ def _walk_pipeline_source(test_case: DilleCheckerTestCase, *, steps: str, used_n
 
 
 def _find_used_name(ast: nodes.Module) -> nodes.Name:
-    """Returns the name on the right-hand side of the script's last statement."""
+    """Returns the name on the right-hand side of the script's last statement, or of the last statement in a final loop."""
     last_statement = ast.body[-1]
+    if isinstance(last_statement, nodes.For):
+        last_statement = last_statement.body[-1]
     assert isinstance(last_statement, nodes.Assign), f"test code error: expected Assign, not {type(last_statement)}"
     used = last_statement.value
     assert isinstance(used, nodes.Name), f"test code error: expected Name, not {type(used)}"

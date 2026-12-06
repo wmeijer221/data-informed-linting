@@ -121,6 +121,29 @@ class TestMissingCrossValidation(DilleCheckerTestCase):
 
         assert_not_adds_messages_with_pattern(self, _MISSING_CV_ID)
 
+    def test_allows_fit_in_a_loop_over_numbered_folds(self) -> None:
+        source = dedent("""
+            import pandas
+            import sklearn.ensemble
+            import sklearn.model_selection
+
+            _feature_path = "features.csv"
+            X = pandas.read_csv(_feature_path)
+            _labels_path = "labels.csv"
+            labels = pandas.read_csv(_labels_path)
+            y = labels["y"]
+            model = sklearn.ensemble.RandomForestClassifier()
+            _n_splits = 5
+            splitter = sklearn.model_selection.KFold(n_splits=_n_splits)
+            for fold, (train_indices, test_indices) in enumerate(splitter.split(X)):
+                Xtrain = X.iloc[train_indices]
+                ytrain = y.iloc[train_indices]
+                _result = model.fit(Xtrain, ytrain)
+            """)
+        self.walk_script(source)
+
+        assert_not_adds_messages_with_pattern(self, _MISSING_CV_ID)
+
     def test_unconsumed_manual_kfold_splits_do_not_count_as_cross_validation(self) -> None:
         source = dedent("""
             import pandas

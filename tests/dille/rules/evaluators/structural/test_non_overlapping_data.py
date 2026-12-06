@@ -27,6 +27,11 @@ _WRAPPER_CONSTRUCTORS = dict(
     RFECV=f"sklearn.feature_selection.RFECV({_ESTIMATOR})",
 )
 _WRAPPER_RULE_PATTERN = r"(GCV|RSC|TTC|CCV|RFE|RFECV)-0203-.*"
+# The statements that construct the cross-validation splitter that the manual cross-validation loops iterate over.
+_KFOLD_SPLITTER = """
+_n_splits = 5
+splitter = sklearn.model_selection.KFold(n_splits=_n_splits)
+"""
 
 
 class _NonOverlappingDataTestCase(DilleCheckerTestCase):
@@ -418,91 +423,108 @@ class TestNonOverlappingDataInConcatenatedData(_NonOverlappingDataTestCase):
 class TestNonOverlappingDataInManualCrossValidation(_NonOverlappingDataTestCase):
     """
     The training and test folds of a cross-validation splitter that is iterated in a loop around the evaluation.
-
-    NOTE: Unlike the other tests, these pass the folds to the calls directly, while preprocessing assigns them to names
-    inside the loop. Names assigned inside a loop that isn't unrolled can't be traced, so the rule raises for that form.
+    Preprocessing doesn't unroll these loops, so it assigns each fold to a name inside the loop.
     """
 
-    def test_allows_manual_cross_validation_splits(self) -> None:
+    def test_allows_folds_of_every_cross_validation_splitter(self) -> None:
         constructions = _splitter_constructions()
         loops = [constructions[name] + dedent(f"""
                 for train_indices, test_indices in splitter_{name}.split(X):
-                    _result = model.fit(X[train_indices], y[train_indices])
-                    predictions = model.predict(X[test_indices])
+                    Xtrain = X[train_indices]
+                    ytrain = y[train_indices]
+                    _result = model.fit(Xtrain, ytrain)
+                    Xtest = X[test_indices]
+                    predictions = model.predict(Xtest)
                 """) for name in constructions]
         source = _source(body="\n".join(loops))
 
         self._assert_allows(source)
 
-    def test_allows_named_manual_cross_validation_split_iterators(self) -> None:
-        constructions = _splitter_constructions()
-        loops = [constructions[name] + dedent(f"""
-                splits_{name} = splitter_{name}.split(X)
-                for train_indices, test_indices in splits_{name}:
-                    _result = model.fit(X[train_indices], y[train_indices])
-                    predictions = model.predict(X[test_indices])
-                """) for name in constructions]
-        source = _source(body="\n".join(loops))
+    def test_allows_folds_in_other_loop_shapes(self) -> None:
+        loops = dict(
+            named_split_iterator="""
+                splits = splitter.split(X)
+                for train_indices, test_indices in splits:
+                    Xtrain = X[train_indices]
+                    _result = model.fit(Xtrain, y)
+                    Xtest = X[test_indices]
+                    predictions = model.predict(Xtest)
+                """,
+            numbered_folds="""
+                for fold, (train_indices, test_indices) in enumerate(splitter.split(X)):
+                    Xtrain = X[train_indices]
+                    _result = model.fit(Xtrain, y)
+                    Xtest = X[test_indices]
+                    predictions = model.predict(Xtest)
+                """,
+            folds_selected_through_iloc="""
+                for train_indices, test_indices in splitter.split(X):
+                    Xtrain = X.iloc[train_indices]
+                    _result = model.fit(Xtrain, y)
+                    Xtest = X.iloc[test_indices]
+                    predictions = model.predict(Xtest)
+                """,
+            folds_assigned_together="""
+                for train_indices, test_indices in splitter.split(X):
+                    Xtrain, Xtest = X.iloc[train_indices], X.iloc[test_indices]
+                    _result = model.fit(Xtrain, y)
+                    predictions = model.predict(Xtest)
+                """,
+            # Fold indices are positions, so they separate the rows of any data that both folds are selected from.
+            folds_selected_from_other_data_than_the_split_data="""
+                Xvalues = X.to_numpy()
+                for train_indices, test_indices in splitter.split(X):
+                    Xtrain = Xvalues[train_indices]
+                    _result = model.fit(Xtrain, y)
+                    Xtest = Xvalues[test_indices]
+                    predictions = model.predict(Xtest)
+                """,
+        )
+        for loop in loops.values():
+            source = _source(body=_KFOLD_SPLITTER + dedent(loop))
 
-        self._assert_allows(source)
+            self._assert_allows(source)
 
-    def test_allows_manual_cross_validation_folds_selected_through_iloc(self) -> None:
-        source = _source(body="""
-            _n_splits = 5
-            splitter = sklearn.model_selection.KFold(n_splits=_n_splits)
-            for train_indices, test_indices in splitter.split(X):
-                _result = model.fit(X.iloc[train_indices], y)
-                predictions = model.predict(X.iloc[test_indices])
-            """)
+    def test_allows_evaluation_on_data_that_contains_the_training_fold(self) -> None:
+        # See `TestNonOverlappingDataOnDataContainingTheTrainingData`.
+        evaluations = dict(
+            full_data="predictions = model.predict(X)",
+            training_fold="predictions = model.predict(Xtrain)",
+        )
+        for evaluation in evaluations.values():
+            loop = f"""
+                for train_indices, test_indices in splitter.split(X):
+                    Xtrain = X[train_indices]
+                    _result = model.fit(Xtrain, y)
+                    {evaluation}
+                """
+            source = _source(body=_KFOLD_SPLITTER + dedent(loop))
 
-        self._assert_allows(source)
+            self._assert_allows(source)
 
-    def test_allows_manual_cross_validation_folds_selected_from_other_data_than_the_split_data(self) -> None:
-        # Fold indices are positions, so they separate the rows of any data that both folds are selected from.
-        source = _source(body="""
-            Xvalues = X.to_numpy()
-            _n_splits = 5
-            splitter = sklearn.model_selection.KFold(n_splits=_n_splits)
-            for train_indices, test_indices in splitter.split(X):
-                _result = model.fit(Xvalues[train_indices], y)
-                predictions = model.predict(Xvalues[test_indices])
-            """)
-
-        self._assert_allows(source)
-
-    def test_reports_manual_cross_validation_folds_selected_from_different_data(self) -> None:
+    def test_reports_folds_selected_from_different_data(self) -> None:
         # The rows of `X` are in another order in `Xshuffled`, so the same positions select other rows.
-        source = _source(body="""
+        source = _source(body=_KFOLD_SPLITTER + dedent("""
             _fraction = 1
             Xshuffled = X.sample(frac=_fraction)
-            _n_splits = 5
-            splitter = sklearn.model_selection.KFold(n_splits=_n_splits)
             for train_indices, test_indices in splitter.split(X):
-                _result = model.fit(Xshuffled.iloc[train_indices], y)
-                predictions = model.predict(X.iloc[test_indices])
-            """)
+                Xtrain = Xshuffled.iloc[train_indices]
+                _result = model.fit(Xtrain, y)
+                Xtest = X.iloc[test_indices]
+                predictions = model.predict(Xtest)
+            """))
 
         self._assert_reports_predict(source)
-
-    def test_allows_full_data_evaluated_in_a_manual_cross_validation_loop(self) -> None:
-        # The full data contains the training fold (see `TestNonOverlappingDataOnDataContainingTheTrainingData`).
-        source = _source(body="""
-            _n_splits = 5
-            splitter = sklearn.model_selection.KFold(n_splits=_n_splits)
-            for train_indices, test_indices in splitter.split(X):
-                _result = model.fit(X[train_indices], y[train_indices])
-                predictions = model.predict(X)
-            """)
-
-        self._assert_allows(source)
 
     def test_reports_indices_that_a_non_splitter_loop_yields(self) -> None:
         # The pairs aren't a literal, as preprocessing unrolls loops over literals.
         source = _source(body="""
             index_pairs = zip(train_index_sets, test_index_sets)
             for train_indices, test_indices in index_pairs:
-                _result = model.fit(X[train_indices], y[train_indices])
-                predictions = model.predict(X[test_indices])
+                Xtrain = X[train_indices]
+                _result = model.fit(Xtrain, y)
+                Xtest = X[test_indices]
+                predictions = model.predict(Xtest)
             """)
 
         self._assert_reports_predict(source)

@@ -43,7 +43,7 @@ from dille.astroid_tools.types import AstroidName
 from dille.exceptions.dille_exception import DilleException
 from dille.extract_pipeline.pipeline_extracter import BrokenPipelineNode, PipelineCallNode, PipelineExtracter, PipelineNode
 from dille.rules.evaluator import RuleEvaluationContext
-from dille.rules.evaluators.structural.cross_validation import is_splitter_iteration
+from dille.rules.evaluators.structural.cross_validation import get_fold_target
 from dille.rules.evaluators.structural.dataset_signatures import DatasetSignatureCache, dataset_signature
 from dille.rules.evaluators.structural.use_validation_data import (
     DEFAULT_ROW_LINEAGE_CONFIG,
@@ -257,11 +257,10 @@ class _DataFlowTracer:
         # NOTE: Loop variables aren't traced, so they are matched by name.
         current: nodes.NodeNG | None = subscript.parent
         while current is not None:
-            if isinstance(current, nodes.For) and isinstance(current.target, nodes.Tuple):
-                target_names = [
-                    element.name if isinstance(element, nodes.AssignName) else None for element in current.target.elts
-                ]
-                if index.name in target_names and is_splitter_iteration(self._context, current):
+            fold_target = get_fold_target(self._context, current) if isinstance(current, nodes.For) else None
+            if isinstance(fold_target, nodes.Tuple):
+                target_names = [element.name if isinstance(element, nodes.AssignName) else None for element in fold_target.elts]
+                if index.name in target_names:
                     fold = (current, target_names.index(index.name))
                     return fold
             current = current.parent

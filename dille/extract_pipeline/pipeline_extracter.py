@@ -8,7 +8,7 @@ import astroid.nodes as nodes
 
 from dille.astroid_tools.astroid_command_helper import AstroidCommandHelper
 from dille.astroid_tools.kwargs.enriched_kwargs import EnrichedKwargs
-from dille.astroid_tools.node_timestamp import get_root_timestamp
+from dille.astroid_tools.node_timestamp import get_statement_timestamp
 from dille.astroid_tools.node_to_string import node_to_string
 from dille.astroid_tools.types import AstroidName
 from dille.base.checker_state import CheckerState
@@ -163,7 +163,7 @@ class PipelineExtracter(AstroidCommandHelper[PipelineNode]):
         alias_timestamp = None
         for trace_key in trace_keys:
             trace = self._state.data_tracer.get_trace_with_key(trace_key)
-            timestamp = get_root_timestamp(node)
+            timestamp = get_statement_timestamp(node)
             last_prop_node = trace.get_properties_at(node, timestamp)
             if last_prop_node is None and len(trace_key) > 1:
                 # This means that there's no trace for this object yet. This is possible when dealing
@@ -172,7 +172,7 @@ class PipelineExtracter(AstroidCommandHelper[PipelineNode]):
                 # back on the super-object's properties.
                 continue
             last_prop_node = check_type(last_prop_node, (nodes.AssignName, nodes.Subscript))
-            if alias_timestamp is not None and get_root_timestamp(last_prop_node) < alias_timestamp:
+            if alias_timestamp is not None and get_statement_timestamp(last_prop_node) < alias_timestamp:
                 # This sub-object assignment precedes a name to name assignment of the name itself (e.g.,
                 # `x[["a"]] = ...` before `x = x` or `y, x = z, x`), so it is part of the source name's pipeline
                 # already (#115).
@@ -186,7 +186,7 @@ class PipelineExtracter(AstroidCommandHelper[PipelineNode]):
                 source_pipeline = self.extract_for(source_node)
                 pipeline_nodes.append(source_pipeline)
                 # NOTE: This relies on `get_key` listing the name's own key before the keys of its sub-objects.
-                alias_timestamp = get_root_timestamp(last_prop_node)
+                alias_timestamp = get_statement_timestamp(last_prop_node)
                 continue
 
             # We need to know what result we're requesting if the method assigns to a tuple.
@@ -201,7 +201,7 @@ class PipelineExtracter(AstroidCommandHelper[PipelineNode]):
                     # visualize or extract either. Like above, the source name's pipeline includes its sub-object
                     # assignments.
                     pipeline_nodes.append(parents)
-                    alias_timestamp = get_root_timestamp(last_prop_node)
+                    alias_timestamp = get_statement_timestamp(last_prop_node)
                     continue
                 parents = [parents]
             new_node = PipelineNode(ast_node=last_prop_node, is_root_node=False, parents=parents, children=None)
