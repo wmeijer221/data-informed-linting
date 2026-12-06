@@ -13,14 +13,12 @@ from dille.astroid_tools.node_to_string import node_to_string
 from dille.extract_pipeline.pipeline_extracter import PipelineExtracter, PipelineNode
 from tests.util.ast_node_finder import find_node, string_match
 from tests.util.checker_test_case_with_args import DilleCheckerTestCase
-
-# Matches no rule; these tests only need the data traces that the checker builds while walking the script.
-_NO_RULES_PREFIX = "TEST-NO-RULES"
+from tests.util.no_rules import NO_RULES
 
 
 class TestPipelineExtracterAliases(DilleCheckerTestCase):
     RUN_SAFE = False
-    TARGET_RULES = [_NO_RULES_PREFIX]
+    TARGET_RULES = NO_RULES
 
     def test_extracts_pipeline_of_aliased_name_for_alias(self) -> None:
         cases = [
@@ -56,17 +54,18 @@ class TestPipelineExtracterAliases(DilleCheckerTestCase):
             ), f"{name}: expected leaf {node_to_string(expected_leaf)}, received {pipeline}"
 
     def test_extracts_column_assignments_of_aliased_name_once_for_alias(self) -> None:
-        column_steps = dedent("""
-            tmp_Xtest_x1 = Xtest[['x1']]
-            Xtest[['x1']] = scaler.transform(tmp_Xtest_x1)
-            """)
         cases = [
             # (name, alias, used name)
             ("aliased-column-assigned-name", "Xeval = Xtest", "Xeval"),
             ("self-assigned-column-assigned-name", "Xtest = Xtest", "Xtest"),
         ]
         for name, alias, used_name in cases:
-            ast = _walk_pipeline_source(self, steps=column_steps + alias, used_name=used_name, name=name)
+            steps = dedent(f"""
+                tmp_Xtest_x1 = Xtest[['x1']]
+                Xtest[['x1']] = scaler.transform(tmp_Xtest_x1)
+                {alias}
+                """)
+            ast = _walk_pipeline_source(self, steps=steps, used_name=used_name, name=name)
             used = _find_used_name(ast)
             column_assignment = find_node(ast.body, string_match(search_string="Xtest[['x1']] = "))
             assert isinstance(

@@ -386,7 +386,11 @@ class TestEquivalentPreprocessingInMultiStepPipelines(DilleCheckerTestCase):
         second = sklearn.preprocessing.StandardScaler()
         Xtrain = second.fit_transform(Xtrain)
         """)
-    _THREE_TRAIN_STEPS = _TWO_TRAIN_STEPS + dedent("""
+    _THREE_TRAIN_STEPS = dedent("""
+        first = sklearn.impute.SimpleImputer(strategy='median')
+        Xtrain = first.fit_transform(Xtrain)
+        second = sklearn.preprocessing.StandardScaler()
+        Xtrain = second.fit_transform(Xtrain)
         third = sklearn.preprocessing.Binarizer(threshold=0)
         Xtrain = third.fit_transform(Xtrain)
         """)
@@ -495,10 +499,10 @@ class TestEquivalentPreprocessingWithAliasedData(DilleCheckerTestCase):
         for preprocessing_name, train_steps, equal_test_steps, _ in _PREPROCESSING:
             for name, train_alias, test_alias, fit_data, predict_data in _ALIASES:
                 source = _pipeline_source(
-                    train_steps=train_steps + train_alias,
-                    test_steps=equal_test_steps + "\n" + test_alias,
-                    fit_data=fit_data,
-                    predict_data=predict_data,
+                    train_steps=_aliased_steps(steps=train_steps, alias=train_alias),
+                    test_steps=_aliased_steps(steps=equal_test_steps, alias=test_alias),
+                    fit_steps=f"model.fit({fit_data}, ytrain)",
+                    prediction=f"model.predict({predict_data})",
                     name=f"{preprocessing_name}-{name}",
                 )
 
@@ -510,10 +514,10 @@ class TestEquivalentPreprocessingWithAliasedData(DilleCheckerTestCase):
             for test_steps in ["", unequal_test_steps]:
                 for name, train_alias, test_alias, fit_data, predict_data in _ALIASES:
                     source = _pipeline_source(
-                        train_steps=train_steps + train_alias,
-                        test_steps=test_steps + "\n" + test_alias,
-                        fit_data=fit_data,
-                        predict_data=predict_data,
+                        train_steps=_aliased_steps(steps=train_steps, alias=train_alias),
+                        test_steps=_aliased_steps(steps=test_steps, alias=test_alias),
+                        fit_steps=f"model.fit({fit_data}, ytrain)",
+                        prediction=f"model.predict({predict_data})",
                         name=f"{preprocessing_name}-{name}",
                     )
 
@@ -549,8 +553,8 @@ class TestEquivalentPreprocessingWithAliasedData(DilleCheckerTestCase):
             source = _pipeline_source(
                 train_steps=train_steps,
                 test_steps=test_steps,
-                fit_data=fit_data,
-                predict_data=predict_data,
+                fit_steps=f"model.fit({fit_data}, ytrain)",
+                prediction=f"model.predict({predict_data})",
                 name=name,
             )
 
@@ -632,6 +636,18 @@ class TestEquivalentPreprocessingInInlinedFunctions(DilleCheckerTestCase):
             _assert_reports_prediction(self, source)
 
 
+def _aliased_steps(*, steps: str, alias: str) -> str:
+    """Returns `steps` followed by `alias`."""
+    aliased_steps = dedent("""
+        __STEPS__
+        __ALIAS__
+        """)
+    # NOTE: Replace the placeholders after `dedent`, as values that span several lines break its common indentation.
+    aliased_steps = aliased_steps.replace("__STEPS__", steps)
+    aliased_steps = aliased_steps.replace("__ALIAS__", alias)
+    return aliased_steps
+
+
 def _assert_allows(test_case: DilleCheckerTestCase, source: str) -> None:
     """Walks `source`, and asserts that the rule reports nothing."""
     test_case.walk_script(source)
@@ -651,8 +667,8 @@ def _pipeline_source(
     train_steps: str,
     test_steps: str,
     columns: str = '["x1", "x2"]',
-    fit_data: str = "Xtrain",
-    predict_data: str = "Xtest",
+    fit_steps: str = "model.fit(Xtrain, ytrain)",
+    prediction: str = "model.predict(Xtest)",
     name: str = "",
 ) -> str:
     source = dedent(f"""
@@ -674,11 +690,12 @@ def _pipeline_source(
         )
         __TRAIN_STEPS__
         model = sklearn.ensemble.RandomForestClassifier(random_state=42)
-        model.fit({fit_data}, ytrain)
+        __FIT_STEPS__
         __TEST_STEPS__
-        predictions = model.predict({predict_data})
+        predictions = {prediction}
         """)
     # NOTE: Don't replace these placeholders with f-strings. This will mess up the dedent operation.
     source = source.replace("__TRAIN_STEPS__", train_steps)
+    source = source.replace("__FIT_STEPS__", fit_steps)
     source = source.replace("__TEST_STEPS__", test_steps)
     return source
