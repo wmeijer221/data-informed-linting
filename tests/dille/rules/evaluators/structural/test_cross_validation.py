@@ -232,21 +232,25 @@ class TestMissingCrossValidationWithUnresolvableCalls(DilleCheckerTestCase):
     RUN_SAFE = True
     TARGET_RULES = [_MISSING_CV_ID]
 
-    def test_fit_without_cross_validation_in_module_with_grid_search_and_unresolvable_call_is_reported(self) -> None:
+    def test_reports_fit_without_cross_validation_in_module_with_grid_search_and_unresolvable_call(self) -> None:
         source = dedent("""
             import pandas
             import sklearn.ensemble
             import sklearn.model_selection
             import sklearn.tree
 
-            X = pandas.read_csv("features.csv")
-            y = pandas.read_csv("labels.csv")
+            _feature_path = "features.csv"
+            X = pandas.read_csv(_feature_path)
+            _labels_path = "labels.csv"
+            y = pandas.read_csv(_labels_path)
             Xtrain, Xtest = X[100:], X[:100]
             summary = Xtrain.describe()
-            search = sklearn.model_selection.GridSearchCV(sklearn.tree.DecisionTreeClassifier(), {"max_depth": [2]})
-            search.fit(X, y)
+            _search_estimator = sklearn.tree.DecisionTreeClassifier()
+            _param_grid = {"max_depth": [2]}
+            search = sklearn.model_selection.GridSearchCV(_search_estimator, _param_grid)
+            _search_result = search.fit(X, y)
             model = sklearn.ensemble.RandomForestClassifier()
-            model.fit(Xtrain, y)
+            _result = model.fit(Xtrain, y)
             """)
         ast = self.walk_script(source)
         fit_call = find_node(ast.body, string_match("model.fit"))

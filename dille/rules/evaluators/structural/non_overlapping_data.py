@@ -218,14 +218,12 @@ class _DataFlowTracer:
         """Whether a call to `train_test_split` shuffles the data before splitting it, which makes the split random."""
         if not split.kwargs.has(keyword=_SHUFFLE_PARAMETER):
             return True  # `train_test_split` shuffles the data by default.
-        argument = split.kwargs.get_node(keyword=_SHUFFLE_PARAMETER)
-        value = argument
-        if isinstance(argument, AstroidName):
-            # Preprocessing assigns each argument to a separate name.
-            value = self._context.state.data_tracer.resolve_to_assigned_value_node(argument)
-        if value is None or not isinstance(value, nodes.Const):
-            raise DilleException("Could not determine whether the split shuffles the data.", split.ast_node)
-        shuffles = bool(value.value)
+        try:
+            value = split.kwargs.get_const(keyword=_SHUFFLE_PARAMETER)
+        except NotImplementedError as error:
+            # The argument isn't assigned a constant (e.g., `shuffle=config.shuffle`).
+            raise DilleException("Could not determine whether the split shuffles the data.", split.ast_node) from error
+        shuffles = bool(value)
         return shuffles
 
     def _fold_split_part(self, subscript: nodes.Subscript) -> SplitPart | None:

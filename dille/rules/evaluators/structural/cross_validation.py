@@ -45,7 +45,7 @@ def is_splitter_iteration(
         cross_validation_splitter_endpoints=cross_validation_splitter_endpoints,
         grid_search_endpoints=GRID_SEARCH_ENDPOINTS,
     )
-    is_iteration = finder._is_splitter_iteration(loop)
+    is_iteration = finder.is_splitter_iteration(loop)
     return is_iteration
 
 
@@ -160,12 +160,13 @@ class CrossValidationFinder:
     def _uses_manual_cross_validation(self) -> bool:
         current: nodes.NodeNG | None = self._context.call_node
         while current is not None:
-            if isinstance(current, nodes.For) and self._is_splitter_iteration(current):
+            if isinstance(current, nodes.For) and self.is_splitter_iteration(current):
                 return True
             current = current.parent
         return False
 
-    def _is_splitter_iteration(self, loop: nodes.For) -> bool:
+    def is_splitter_iteration(self, loop: nodes.For) -> bool:
+        """Check whether `loop` iterates over the folds of a cross-validation splitter (e.g., `splitter.split(X)`)."""
         split_call = loop.iter
         if isinstance(split_call, AstroidName):
             split_call_key = self._context.state.data_tracer.get_singular_key(split_call)

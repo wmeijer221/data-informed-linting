@@ -695,7 +695,7 @@ def _wrapper_trains_random_forest(context: RuleEvaluationContext) -> bool:
     wrapper's `fit` call). Forests inside pipelines are not accepted, as these are trained on
     transformed data. Raises when tracing fails.
     """
-    wrapper_endpoint = context.rule.api_endpoint.rsplit(".", 1)[0]
+    wrapper_endpoint = context.rule.api_endpoint.rsplit(sep=".", maxsplit=1)[0]
     if wrapper_endpoint in _METHOD_WRAPPER_ENDPOINTS:
         # Method wrapper: the estimator is passed to the constructor of the object whose method is called.
         constructor = context.state.call_tracer.get_constructor_of(context.call_node)
@@ -1178,7 +1178,7 @@ _CALIBRATED_CLASSIFIER_EVALUATION_ENDPOINTS = ("predict", "predict_proba", "scor
 
 
 def _random_train_and_validation_data_in_wrapper(context: RuleEvaluationContext) -> bool:
-    wrapper_endpoint = context.rule.api_endpoint.rsplit(".", 1)[0]
+    wrapper_endpoint = context.rule.api_endpoint.rsplit(sep=".", maxsplit=1)[0]
     is_random = use_random_train_and_test_data(
         context,
         fit_endpoints=(f"{wrapper_endpoint}.fit",),
