@@ -1,11 +1,17 @@
 """Class which test ChainIndexingPandasChecker."""
 
+from textwrap import dedent
+
 import astroid
 import pytest
+from astroid import nodes
 
 from dille.base.dataset_api_conflict_checker import DatasetApiConflictChecker
 from dille.tracing.call_tracer import CallTracer, CallTracerException
+from dille.util.check_type import check_type
+from tests.util.ast_node_finder import find_node, string_match
 from tests.util.checker_test_case_with_args import DilleCheckerTestCase
+from tests.util.no_rules import NO_RULES
 
 
 class TestCallTracer(DilleCheckerTestCase):
@@ -93,3 +99,140 @@ class TestCallTracer(DilleCheckerTestCase):
         tracer.add_trace(predict_call)
         call = tracer.get_constructor_of(predict_call)
         assert call == con_call.value
+
+
+class TestCallTracerThroughAliases(DilleCheckerTestCase):
+    """
+    The calls made on an object through any of its names. An alias (e.g., `model = rf`), which loop unrolling and function
+    inlining create, is traced with the object that it refers to, and a name refers to another object once it is rebound.
+    """
+
+    RUN_SAFE = False
+    TARGET_RULES = NO_RULES
+
+    def test_finds_calls_made_through_another_name_of_the_object(self) -> None:
+        # Each case binds names to `rf` and `lr`, and lists the names that `fit` and `predict` are called through.
+        cases = [
+            ("model = rf", "model", "rf"),
+            ("model = rf", "rf", "model"),
+            ("model = rf\nother = model", "other", "rf"),
+            ("model = rf\nother = rf", "model", "other"),
+            ("model, other = rf, lr", "model", "rf"),
+            ("model, other = rf, lr", "rf", "model"),
+        ]
+        for aliasing, fitted, predicted in cases:
+            calls = dedent(f"""
+                _ = {fitted}.fit(X, y)
+                predictions = {predicted}.predict(X)
+                """)
+            ast = self._walk_source(setup=aliasing, calls=calls)
+            fit_call = _find_call(ast, f"{fitted}.fit(")
+            predict_call = _find_call(ast, f"{predicted}.predict(")
+
+            last_fit = self.checker.state.call_tracer.get_last_call_of_type(predict_call, "*.fit")
+            trace = self.checker.state.call_tracer.get_trace(predict_call)
+
+            assert last_fit is fit_call, aliasing
+            assert trace == [fit_call, predict_call], aliasing
+
+    def test_finds_calls_on_each_object_that_a_rebound_name_refers_to(self) -> None:
+        # Loop unrolling binds the loop variable to each element in turn (e.g., `for model in [rf, lr]`).
+        calls = dedent("""
+            _ = model.fit(X, y)
+            first_predictions = model.predict(X)
+            model = lr
+            _ = model.fit(X_validation, y)
+            second_predictions = model.predict(X)
+            rf_predictions = rf.predict(X)
+            lr_predictions = lr.predict(X)
+            """)
+        ast = self._walk_source(setup="model = rf", calls=calls)
+        rf_fit = _find_call(ast, "model.fit(X, y)")
+        lr_fit = _find_call(ast, "model.fit(X_validation, y)")
+        expected_fits = [
+            ("first_predictions", rf_fit),
+            ("second_predictions", lr_fit),
+            ("rf_predictions", rf_fit),
+            ("lr_predictions", lr_fit),
+        ]
+        for predictions, expected_fit in expected_fits:
+            predict_call = _find_call(ast, f"{predictions} = ")
+
+            last_fit = self.checker.state.call_tracer.get_last_call_of_type(predict_call, "*.fit")
+
+            assert last_fit is expected_fit, predictions
+
+    def test_raises_for_objects_that_are_fitted_through_a_name_of_another_object_only(self) -> None:
+        # Each case fits through a name that doesn't refer to the object that `predicted` refers to at the prediction.
+        cases = [
+            ("model = rf\n_ = model.fit(X, y)\nmodel = lr", "model"),
+            ("model = rf\nrf = sklearn.ensemble.RandomForestClassifier()\n_ = model.fit(X, y)", "rf"),
+        ]
+        for fits, predicted in cases:
+            ast = self._walk_source(setup=fits, calls=f"predictions = {predicted}.predict(X)")
+            predict_call = _find_call(ast, f"{predicted}.predict(")
+
+            with pytest.raises(CallTracerException):
+                self.checker.state.call_tracer.get_last_call_of_type(predict_call, "*.fit")
+
+    def test_finds_calls_made_through_names_that_are_not_traced(self) -> None:
+        # A loop that isn't unrolled binds its variable without an assignment that the data tracer traces.
+        calls = dedent("""
+            for model in models:
+                _ = model.fit(X, y)
+                predictions = model.predict(X)
+            """)
+        ast = self._walk_source(setup="", calls=calls)
+        fit_call = _find_call(ast, "model.fit(")
+        predict_call = _find_call(ast, "model.predict(")
+
+        last_fit = self.checker.state.call_tracer.get_last_call_of_type(predict_call, "*.fit")
+
+        assert last_fit is fit_call
+
+    def test_finds_the_constructor_through_another_name_of_the_object(self) -> None:
+        # Each case binds names to an object, and lists the name that `fit` is called through and the object's assignment.
+        cases = [
+            ("model = rf", "model", "rf = "),
+            ("model, other = rf, lr", "model", "rf = "),
+            ("model, other = rf, lr", "other", "lr = "),
+            ("model = other = sklearn.ensemble.RandomForestClassifier()", "other", "model = other = "),
+        ]
+        for aliasing, fitted, assignment in cases:
+            ast = self._walk_source(setup=aliasing, calls=f"_ = {fitted}.fit(X, y)")
+            fit_call = _find_call(ast, f"{fitted}.fit(")
+            expected_constructor = _find_call(ast, assignment)
+
+            constructor = self.checker.state.call_tracer.get_constructor_of(fit_call)
+
+            assert constructor is expected_constructor, aliasing
+
+    def _walk_source(self, *, setup: str, calls: str) -> nodes.Module:
+        """Walk a script that constructs `rf` and `lr`, runs `setup` (e.g., binds names to them), and then makes `calls`."""
+        source = dedent("""
+            import pandas
+            import sklearn.ensemble
+            import sklearn.linear_model
+
+            X = pandas.read_csv("dataset.csv")
+            X_validation = pandas.read_csv("validation_dataset.csv")
+            y = pandas.read_csv("labels.csv")
+            rf = sklearn.ensemble.RandomForestClassifier()
+            lr = sklearn.linear_model.LogisticRegression()
+            __SETUP__
+            __CALLS__
+            """)
+        # Replacing the placeholders after `dedent` keeps multi-line snippets from breaking its common indentation.
+        source = source.replace("__SETUP__", setup)
+        source = source.replace("__CALLS__", calls)
+        # The walked tree is returned, rather than a copy, as the tracer is queried with its nodes.
+        ast = astroid.parse(source)
+        self.walk(ast)
+        return ast
+
+
+def _find_call(ast: nodes.Module, code: str) -> nodes.Call:
+    """Return the call that is assigned by the first statement that contains `code`."""
+    statement = find_node(ast.body, string_match(code))
+    call = check_type(statement.value, nodes.Call)
+    return call

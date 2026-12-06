@@ -198,36 +198,32 @@ class DataTracer:
         most recently assigned to with a non-Name value. This method
         is very similar to `resolve_to_assigned_value_node`, but
         returns the assigned name rather than the assigned value.
+        Aliases are followed, including the elements of a tuple alias
+        (e.g., `a` in `a, b = x, y` resolves through `x`); a name that
+        a value is unpacked into (e.g., `a` in `a, b = pair`) is not an
+        alias, and is its own canonical name.
         """
 
-        def __find_name_in_assigned_targets(assigned_node: nodes.NodeNG) -> nodes.AssignName:
-            if not isinstance(assigned_node, nodes.AssignName | nodes.Tuple):
-                raise TypeError(
-                    "Expected nodes.AssignName or nodes.Tuple for assigned_node, " f"received {type(assigned_node)}."
-                )
+        def __find_name_in_assigned_targets(assigned_node: nodes.NodeNG) -> nodes.AssignName | None:
             if isinstance(assigned_node, nodes.AssignName) and name_node.name == assigned_node.name:
                 return assigned_node
             elif isinstance(assigned_node, nodes.Tuple):
                 for ele in assigned_node.elts:
-                    if not isinstance(ele, nodes.AssignName):
-                        raise TypeError(f"Expected nodes.AssignName for ele, received {type(ele)}")
-                    if name_node.name == ele.name:
+                    if isinstance(ele, nodes.AssignName) and name_node.name == ele.name:
                         return ele
-            raise DilleException(f"Could not find assigned target name {name_node}")
+            # Another target of a chained assignment (e.g., `b` in `d["a"] = b = foo()`) may hold the name.
+            return None
 
         assign = self._resolve_name(name_node)
-        if isinstance(assign.value, nodes.Name):
+        aliased_name = _get_aliased_name(assign, name_node)
+        if aliased_name is not None:
             # Recursively resolves the name until the root value is found.
-            root_name = self.resolve_to_canonical_name_node(assign.value)
+            root_name = self.resolve_to_canonical_name_node(aliased_name)
             return root_name
 
-        if isinstance(assign, nodes.AnnAssign):
-            root_name = __find_name_in_assigned_targets(assign.target)
-            return root_name
-
-        # Searches for it in a nodes.Assign object.
-        root_name = None
-        for assign_name in assign.targets:
+        # Searches for it in the targets of the assignment.
+        targets = [assign.target] if isinstance(assign, nodes.AnnAssign) else assign.targets
+        for assign_name in targets:
             root_name = __find_name_in_assigned_targets(assign_name)
             if root_name is not None:
                 return root_name
@@ -313,6 +309,45 @@ class DataTracer:
         if not isinstance(trace, DataTrace):
             raise TypeError(f"Expected DataTrace for trace, received {type(trace)}")
         trace.add_timestamp(node)
+
+
+def _get_aliased_name(assign: nodes.Assign | nodes.AnnAssign, name_node: AstroidName) -> nodes.Name | None:
+    """
+    Returns the name that `name_node` is an alias of in `assign`, the assignment that it refers to: the assigned name of a
+    target (`a` in `b = a`), or the name at the position of an element of a tuple target in an assigned tuple (`a` in
+    `b, d = a, c`). Returns `None` when the target is assigned another value.
+    """
+    targets = [assign.target] if isinstance(assign, nodes.AnnAssign) else assign.targets
+    for target in targets:
+        if isinstance(target, nodes.Tuple):
+            aliased_name = _get_aliased_element(target, assign.value, name_node)
+            if aliased_name is not None:
+                return aliased_name
+        elif isinstance(target, nodes.AssignName) and target.name == name_node.name and isinstance(assign.value, nodes.Name):
+            aliased_name = assign.value
+            return aliased_name
+    # The name is assigned a value other than a name, or a value is unpacked into it (e.g., `b` in `b, d = pair`), which
+    # makes it an object of its own.
+    return None
+
+
+def _get_aliased_element(target: nodes.Tuple, value: nodes.NodeNG, name_node: AstroidName) -> nodes.Name | None:
+    """Returns the name in the assigned tuple or list `value` at the position of `name_node` in the tuple `target`, if any."""
+    if not isinstance(value, nodes.Tuple | nodes.List):
+        # A value is unpacked into the elements (e.g., `b, d = pair`).
+        return None
+    elements = [*target.elts, *value.elts]
+    if len(target.elts) != len(value.elts) or any(isinstance(element, nodes.Starred) for element in elements):
+        # A starred element shifts the positions that the elements are assigned from.
+        return None
+    for target_element, value_element in zip(target.elts, value.elts):
+        if isinstance(target_element, nodes.AssignName) and target_element.name == name_node.name:
+            if not isinstance(value_element, nodes.Name):
+                # The element is assigned a value other than a name.
+                return None
+            return value_element
+    # The name is not an element of the target.
+    return None
 
 
 class _DataTracerKeyResolver(AstroidCommandHelper[_DataTraceKey | list[_DataTraceKey]]):

@@ -33,6 +33,12 @@ user explicitly asks you to refactor it.
   `set.intersection_update()` for set intersection. When a new collection is
   required, construct it explicitly and populate it with those operations.
 
+## Paths
+
+- Join paths with `Path.joinpath()`, never with the `/` operator. Pass every
+  part to one call: write `tests_directory.joinpath("util", "no_rules.py")`
+  rather than `tests_directory / "util" / "no_rules.py"`.
+
 ## Return values
 
 - Assign a computed return value to a clearly named local variable, then
