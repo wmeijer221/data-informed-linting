@@ -74,7 +74,10 @@ class TestSubscriptRows(FitArgumentTestCase):
     @pytest.mark.xfail(
         strict=True,
         raises=DataTraceException,
-        reason="The data tracer cannot build the keys of a subscript that selects rows, so its columns cannot be requested",
+        reason=(
+            "The data tracer cannot build the keys of a subscript that selects rows, so its columns cannot be requested "
+            "(#139)"
+        ),
     )
     def test_keeps_the_dtypes_but_not_the_statistics_of_masks_and_slices(self):
         data = load(_MIXED)
