@@ -14,7 +14,7 @@ Use this skill before editing a rule, guarantee, evaluator, or endpoint constant
 2. Generate a fresh endpoint inventory from the active Python environment:
 
    ```bash
-   python .github/skills/sklearn-endpoint-grounding/scripts/list_sklearn_endpoints.py
+   python .agents/skills/sklearn-endpoint-grounding/scripts/list_sklearn_endpoints.py
    ```
 
    The command writes a uniquely named JSON file below the system temporary directory, never the repository, and prints its path. Use `uv run` instead of `python` when the repository environment is not active.

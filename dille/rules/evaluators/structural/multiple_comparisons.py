@@ -11,7 +11,7 @@ from dille.astroid_tools.types import AstroidName
 from dille.exceptions.safe import safe
 from dille.rules.evaluator import RuleEvaluationContext
 from dille.rules.evaluators.sklearn_endpoint_sets import ALL_EVALUATION_METRIC_FUNCTIONS, ALL_SCORING_FUNCTIONS
-from dille.rules.evaluators.structural.use_validation_data import DatasetSignatureCache, _dataset_signature
+from dille.rules.evaluators.structural.dataset_signatures import DatasetSignatureCache, dataset_signature, get_data_receiver
 
 _COMPARISON_CACHE: WeakKeyDictionary[nodes.Module, dict[nodes.Call, bool]] = WeakKeyDictionary()
 
@@ -142,8 +142,8 @@ class MultipleComparisonsEvaluator:
             raise TypeError("Expected a fit call.")
         fit_kwargs = context.state.node_kwarg_resolver.get(fit_call, set_defaults=False)
         training_data = fit_kwargs.get_node(keyword=self._config.training_data_parameter)
-        test_signature = _dataset_signature(test_data, context, self._signature_cache)
-        training_signature = _dataset_signature(training_data, context, self._signature_cache)
+        test_signature = dataset_signature(test_data, context, self._signature_cache)
+        training_signature = dataset_signature(training_data, context, self._signature_cache)
         if test_signature == training_signature:
             record = (model, None)
             return record
@@ -238,7 +238,17 @@ def _compute_dataset_source_signature(
                 raise ValueError(f"Expected one input argument for preprocessing call {node.as_string()}.")
             signature = _dataset_source_signature(node.args[0], context, preprocessing_methods, cache)
             return signature
-        arguments = tuple(_dataset_source_signature(argument, context, preprocessing_methods, cache) for argument in node.args)
+        positional_arguments = list()
+        receiver = get_data_receiver(node, context)
+        if receiver is not None:
+            # Distinct test sets that go through the same method (e.g., `test.drop(columns=...)`) only differ in the data
+            # that the method is called on.
+            receiver_signature = _dataset_source_signature(receiver, context, preprocessing_methods, cache)
+            positional_arguments.append(receiver_signature)
+        positional_arguments.extend(
+            _dataset_source_signature(argument, context, preprocessing_methods, cache) for argument in node.args
+        )
+        arguments = tuple(positional_arguments)
         keyword_arguments = tuple(
             (keyword.arg, _dataset_source_signature(keyword.value, context, preprocessing_methods, cache))
             for keyword in node.keywords

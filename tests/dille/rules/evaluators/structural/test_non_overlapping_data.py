@@ -27,7 +27,7 @@ class TestNonOverlappingData(DilleCheckerTestCase):
 
         self.walk_script(source)
 
-        assert_not_adds_messages_with_pattern(self, _NON_OVERLAPPING_DATA_ID)
+        assert_not_adds_messages_with_pattern(self, _NON_OVERLAPPING_DATA_ID_PATTERN)
 
     def test_allows_data_from_separate_splits_with_the_same_seed(self) -> None:
         source = _source(body="""
@@ -39,7 +39,7 @@ class TestNonOverlappingData(DilleCheckerTestCase):
 
         self.walk_script(source)
 
-        assert_not_adds_messages_with_pattern(self, _NON_OVERLAPPING_DATA_ID)
+        assert_not_adds_messages_with_pattern(self, _NON_OVERLAPPING_DATA_ID_PATTERN)
 
     def test_allows_separate_splits_without_seeds_for_different_sources(self) -> None:
         feature_path = get_dataset_path("numeric_uniform_dataset")
@@ -63,7 +63,7 @@ class TestNonOverlappingData(DilleCheckerTestCase):
 
         self.walk_script(source)
 
-        assert_not_adds_messages_with_pattern(self, _NON_OVERLAPPING_DATA_ID)
+        assert_not_adds_messages_with_pattern(self, _NON_OVERLAPPING_DATA_ID_PATTERN)
 
     def test_reports_data_from_separate_splits_with_different_seeds(self) -> None:
         source = _source(body="""
@@ -111,7 +111,7 @@ class TestNonOverlappingData(DilleCheckerTestCase):
                     """)
             self.walk_script(source)
 
-            assert_not_adds_messages_with_pattern(self, _NON_OVERLAPPING_DATA_ID)
+            assert_not_adds_messages_with_pattern(self, _NON_OVERLAPPING_DATA_ID_PATTERN)
 
     def test_reports_separate_splits_with_different_parameters(self) -> None:
         parameters = {
@@ -165,14 +165,14 @@ class TestNonOverlappingData(DilleCheckerTestCase):
 
         self.walk_script(source)
 
-        assert_not_adds_messages_with_pattern(self, _NON_OVERLAPPING_DATA_ID)
+        assert_not_adds_messages_with_pattern(self, _NON_OVERLAPPING_DATA_ID_PATTERN)
 
     def test_allows_single_file_training_without_prediction_data(self) -> None:
         source = _source(body="model.fit(X, y)")
 
         self.walk_script(source)
 
-        assert_not_adds_messages_with_pattern(self, _NON_OVERLAPPING_DATA_ID)
+        assert_not_adds_messages_with_pattern(self, _NON_OVERLAPPING_DATA_ID_PATTERN)
 
     def test_allows_manual_cross_validation_splits(self) -> None:
         splitters = _splitter_constructors()
@@ -185,7 +185,7 @@ class TestNonOverlappingData(DilleCheckerTestCase):
 
         self.walk_script(source)
 
-        assert_not_adds_messages_with_pattern(self, _NON_OVERLAPPING_DATA_ID)
+        assert_not_adds_messages_with_pattern(self, _NON_OVERLAPPING_DATA_ID_PATTERN)
 
     def test_allows_named_manual_cross_validation_split_iterators(self) -> None:
         splitters = _splitter_constructors()
@@ -199,7 +199,7 @@ class TestNonOverlappingData(DilleCheckerTestCase):
 
         self.walk_script(source)
 
-        assert_not_adds_messages_with_pattern(self, _NON_OVERLAPPING_DATA_ID)
+        assert_not_adds_messages_with_pattern(self, _NON_OVERLAPPING_DATA_ID_PATTERN)
 
     @pytest.mark.skip(reason="sklearn.utils.resample is not currently part of the non-overlapping data specification.")
     def test_reports_resampling_with_replacement(self) -> None:
@@ -231,7 +231,7 @@ class TestNonOverlappingData(DilleCheckerTestCase):
 
         self.walk_script(source)
 
-        assert_not_adds_messages_with_pattern(self, _NON_OVERLAPPING_DATA_ID)
+        assert_not_adds_messages_with_pattern(self, _NON_OVERLAPPING_DATA_ID_PATTERN)
 
     def test_reports_overlapping_random_samples(self) -> None:
         source = _source(body="""
