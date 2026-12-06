@@ -48,43 +48,8 @@ class _NonOverlappingDataTestCase(DilleCheckerTestCase):
         assert_not_adds_messages_with_pattern(self, _NON_OVERLAPPING_DATA_ID_PATTERN)
 
 
-class TestNonOverlappingDataOnIdenticalData(_NonOverlappingDataTestCase):
-    """Evaluation on exactly the training data is missing validation, which is left to S6 (RFC-0207)."""
-
-    def test_allows_evaluation_on_identical_unsplit_data(self) -> None:
-        source = _source(body="""
-            _result = model.fit(X, y)
-            predictions = model.predict(X)
-            """)
-
-        self._assert_allows(source)
-
-    def test_allows_evaluation_on_the_training_output_of_a_split(self) -> None:
-        source = _source(body="""
-            _seed = 42
-            Xtrain, Xtest, ytrain, ytest = sklearn.model_selection.train_test_split(X, y, random_state=_seed)
-            _result = model.fit(Xtrain, ytrain)
-            predictions = model.predict(Xtrain)
-            """)
-
-        self._assert_allows(source)
-
-    def test_allows_evaluation_on_an_alias_of_the_training_data(self) -> None:
-        source = _source(body="""
-            _seed = 42
-            Xtrain, Xval, ytrain, yval = sklearn.model_selection.train_test_split(X, y, random_state=_seed)
-            _parts = [Xtrain, Xval]
-            Xtrain = pandas.concat(_parts)
-            Xtest = Xtrain
-            _result = model.fit(Xtrain, ytrain)
-            predictions = model.predict(Xtest)
-            """)
-
-        self._assert_allows(source)
-
-
-class TestNonOverlappingDataInSingleSplits(_NonOverlappingDataTestCase):
-    """Training and test data that come from one `train_test_split` call."""
+class TestNonOverlappingData(_NonOverlappingDataTestCase):
+    """The basic cases: training and test data that come from one `train_test_split` call."""
 
     def test_allows_data_split_with_one_train_test_split_call(self) -> None:
         source = _source(body="""
@@ -110,15 +75,66 @@ class TestNonOverlappingDataInSingleSplits(_NonOverlappingDataTestCase):
 
         self._assert_reports_predict(source)
 
-    def test_reports_test_data_that_is_the_input_of_a_split(self) -> None:
-        source = _source(body="""
-            _seed = 0
-            Xtrain, Xtest, ytrain, ytest = sklearn.model_selection.train_test_split(X, y, random_state=_seed)
-            _result = model.fit(Xtrain, ytrain)
-            predictions = model.predict(X)
-            """)
 
-        self._assert_reports_predict(source)
+class TestNonOverlappingDataOnDataContainingTheTrainingData(_NonOverlappingDataTestCase):
+    """
+    Test data that equals or contains the training data is missing validation, which S6 (RFC-0207) reports. S2 allows
+    it, so that the two rules don't overlap.
+    """
+
+    def test_allows_test_data_that_equals_the_training_data(self) -> None:
+        bodies = dict(
+            unsplit_data="""
+                _result = model.fit(X, y)
+                predictions = model.predict(X)
+                """,
+            training_output_of_a_split="""
+                _seed = 42
+                Xtrain, Xtest, ytrain, ytest = sklearn.model_selection.train_test_split(X, y, random_state=_seed)
+                _result = model.fit(Xtrain, ytrain)
+                predictions = model.predict(Xtrain)
+                """,
+            alias_of_the_training_data="""
+                _seed = 42
+                Xtrain, Xval, ytrain, yval = sklearn.model_selection.train_test_split(X, y, random_state=_seed)
+                _parts = [Xtrain, Xval]
+                Xtrain = pandas.concat(_parts)
+                Xtest = Xtrain
+                _result = model.fit(Xtrain, ytrain)
+                predictions = model.predict(Xtest)
+                """,
+        )
+        for body in bodies.values():
+            source = _source(body=body)
+
+            self._assert_allows(source)
+
+    def test_allows_test_data_that_contains_the_training_data(self) -> None:
+        bodies = dict(
+            input_of_a_split="""
+                _seed = 0
+                Xtrain, Xtest, ytrain, ytest = sklearn.model_selection.train_test_split(X, y, random_state=_seed)
+                _result = model.fit(Xtrain, ytrain)
+                predictions = model.predict(X)
+                """,
+            data_that_training_rows_are_selected_from="""
+                Xtrain = X[100:]
+                _result = model.fit(Xtrain, y)
+                predictions = model.predict(X)
+                """,
+            concatenation_of_the_split_outputs="""
+                _seed = 0
+                Xtrain, Xtest, ytrain, ytest = sklearn.model_selection.train_test_split(X, y, random_state=_seed)
+                _parts = [Xtrain, Xtest]
+                Xall = pandas.concat(_parts)
+                _result = model.fit(Xtrain, ytrain)
+                predictions = model.predict(Xall)
+                """,
+        )
+        for body in bodies.values():
+            source = _source(body=body)
+
+            self._assert_allows(source)
 
 
 class TestNonOverlappingDataInSeparateSplits(_NonOverlappingDataTestCase):
@@ -253,9 +269,10 @@ class TestNonOverlappingDataInNestedSplits(_NonOverlappingDataTestCase):
 
             self._assert_allows(source)
 
-    def test_reports_evaluation_on_data_that_the_training_data_is_split_from(self) -> None:
-        # Per data that is split off first: training on an output of the second split, and evaluating on its input.
-        # When the training data is split off first, the second split only separates the test and validation data.
+    def test_allows_evaluation_on_data_that_the_training_data_is_split_from(self) -> None:
+        # Per data that is split off first: training on an output of the second split, and evaluating on its input, which
+        # contains the training data (see `TestNonOverlappingDataOnDataContainingTheTrainingData`). When the training
+        # data is split off first, the second split only separates the test and validation data.
         evaluations = dict(
             validation="""
                 _result = model.fit(Xtrain, ytrain)
@@ -274,7 +291,7 @@ class TestNonOverlappingDataInNestedSplits(_NonOverlappingDataTestCase):
         for split_off_first, evaluation in evaluations.items():
             source = _source(body=dedent(nested_splits[split_off_first]) + dedent(evaluation))
 
-            self._assert_reports_predict(source)
+            self._assert_allows(source)
 
     def test_reports_evaluation_on_data_that_is_split_from_the_training_data(self) -> None:
         # Per data that is split off first: training on the input of the second split, and evaluating on an output of it.
@@ -368,18 +385,6 @@ class TestNonOverlappingDataInConcatenatedData(_NonOverlappingDataTestCase):
             ytrain = pandas.concat(_labels)
             _result = model.fit(Xtrain, ytrain)
             predictions = model.predict(Xval)
-            """)
-
-        self._assert_reports_predict(source)
-
-    def test_reports_test_data_that_contains_the_training_output_of_a_split(self) -> None:
-        source = _source(body="""
-            _seed = 0
-            Xtrain, Xtest, ytrain, ytest = sklearn.model_selection.train_test_split(X, y, random_state=_seed)
-            _parts = [Xtrain, Xtest]
-            Xall = pandas.concat(_parts)
-            _result = model.fit(Xtrain, ytrain)
-            predictions = model.predict(Xall)
             """)
 
         self._assert_reports_predict(source)
@@ -479,7 +484,8 @@ class TestNonOverlappingDataInManualCrossValidation(_NonOverlappingDataTestCase)
 
         self._assert_reports_predict(source)
 
-    def test_reports_full_data_evaluated_in_a_manual_cross_validation_loop(self) -> None:
+    def test_allows_full_data_evaluated_in_a_manual_cross_validation_loop(self) -> None:
+        # The full data contains the training fold (see `TestNonOverlappingDataOnDataContainingTheTrainingData`).
         source = _source(body="""
             _n_splits = 5
             splitter = sklearn.model_selection.KFold(n_splits=_n_splits)
@@ -488,7 +494,7 @@ class TestNonOverlappingDataInManualCrossValidation(_NonOverlappingDataTestCase)
                 predictions = model.predict(X)
             """)
 
-        self._assert_reports_predict(source)
+        self._assert_allows(source)
 
     def test_reports_indices_that_a_non_splitter_loop_yields(self) -> None:
         # The pairs aren't a literal, as preprocessing unrolls loops over literals.

@@ -3,10 +3,11 @@ S2: the training and test data of an estimator must be random, non-overlapping s
 
 S2 is evaluated at a predict-like call (e.g., `predict` or `score`) of an estimator. It compares the data passed to that
 call (the test data) to the data passed to the estimator's last `fit` call (the training data). Without a predict-like
-call, S2 can't be violated. The two must be either identical or certainly distinct:
+call, S2 can't be violated. Unless the test data contains the training data, the two must be certainly distinct:
 
-1. **Identical data is allowed by S2.** Evaluating an estimator on exactly its training data is missing validation,
-   which S6 reports. S2 recognizes identical data by the same dataset signatures as S6 (see `dataset_signatures`).
+1. **Test data that equals or contains the training data is allowed by S2.** Evaluating an estimator on its training
+   data, or on data that the training rows were selected from (e.g., `predict(X)` after `fit(X_train)`), is missing
+   validation, which S6 reports. S2 uses the same check as S6 (`contains_training_data`), so the two rules don't overlap.
 2. **Otherwise, the data must be distinct.** Wherever the training data and the test data have a shared origin, the
    data must be separated on its way to the two calls by
    a. **different outputs of the same random split**: the training and test outputs of a `train_test_split` call
@@ -22,7 +23,8 @@ call, S2 can't be violated. The two must be either identical or certainly distin
       defers the responsibility to whoever created them.
 3. **Everything else is an S2 fault.** For example, data with a shared origin that is separated by other means (e.g.,
    slicing, `DataFrame.sample`, or resampling), test data that is taken from the training output of a split, or
-   outputs of a split that are combined again (e.g., `pandas.concat([X_train, X_test])`).
+   training data that combines the outputs of a split again (e.g., `fit(pandas.concat([X_train, X_test]))` before
+   `predict(X_test)`).
 
 Cross-validation elsewhere in the module (e.g., `cross_val_score(model, X, y)`) doesn't change this, as it doesn't
 change the data of the evaluated call. Wrappers that cross-validate internally (e.g., `GridSearchCV`) are evaluated in
@@ -43,6 +45,11 @@ from dille.extract_pipeline.pipeline_extracter import BrokenPipelineNode, Pipeli
 from dille.rules.evaluator import RuleEvaluationContext
 from dille.rules.evaluators.structural.cross_validation import is_splitter_iteration
 from dille.rules.evaluators.structural.dataset_signatures import DatasetSignatureCache, dataset_signature
+from dille.rules.evaluators.structural.use_validation_data import (
+    DEFAULT_ROW_LINEAGE_CONFIG,
+    RowLineageConfig,
+    contains_training_data,
+)
 from dille.util.check_type import check_type
 
 logger = logging.getLogger(__name__)
@@ -78,10 +85,12 @@ def use_random_train_and_test_data(
     test_data_parameter: str,
     train_test_split_endpoint: str = TRAIN_TEST_SPLIT_ENDPOINT,
     data_loader_endpoint_prefixes: Collection[str] = DATA_LOADER_ENDPOINT_PREFIXES,
+    row_lineage: RowLineageConfig = DEFAULT_ROW_LINEAGE_CONFIG,
 ) -> bool:
     """
-    Check whether the test data passed to the evaluated call is identical to, or certainly distinct from, the training
-    data passed to the last call to one of `fit_endpoints` on the same object (see the module docstring).
+    Check whether the test data passed to the evaluated call contains, or is certainly distinct from, the training data
+    passed to the last call to one of `fit_endpoints` on the same object (see the module docstring). `row_lineage` is
+    passed to S6's check of whether the test data contains the training data.
     """
     # TODO: The last fit isn't always what the estimator learned from. With `warm_start=True`, a forest keeps the trees
     # of its earlier fits, so it learned from the data of all of them. Estimators taken from an attribute (e.g.,
@@ -94,16 +103,11 @@ def use_random_train_and_test_data(
     kwargs = context.state.node_kwarg_resolver.get(context.call_node)
     test_data = kwargs.get_node(keyword=test_data_parameter)
 
-    # Shared between all signatures, so that common ancestors are computed once.
-    signature_cache: DatasetSignatureCache = dict()
-    train_signature = dataset_signature(train_data, context, signature_cache)
-    test_signature = dataset_signature(test_data, context, signature_cache)
-    if train_signature == test_signature:
-        return True  # Evaluating on exactly the training data is missing validation, which S6 reports instead.
+    if contains_training_data(context, train_data, test_data, row_lineage=row_lineage):
+        return True  # Evaluating on data that contains the training data is missing validation, which S6 reports instead.
 
     tracer = _DataFlowTracer(
         context,
-        signature_cache=signature_cache,
         train_test_split_endpoint=train_test_split_endpoint,
         data_loader_endpoint_prefixes=data_loader_endpoint_prefixes,
     )
@@ -139,12 +143,12 @@ class _DataFlowTracer:
         self,
         context: RuleEvaluationContext,
         *,
-        signature_cache: DatasetSignatureCache,
         train_test_split_endpoint: str,
         data_loader_endpoint_prefixes: Collection[str],
     ) -> None:
         self._context = context
-        self._signature_cache = signature_cache
+        # Shared between all origin signatures, so that common ancestors are computed once.
+        self._signature_cache: DatasetSignatureCache = dict()
         self._train_test_split_endpoint = train_test_split_endpoint
         self._data_loader_endpoint_prefixes = tuple(data_loader_endpoint_prefixes)
         # Nodes that can't be extracted become `BrokenPipelineNode`s instead of raising, as not every node in a pipeline
