@@ -1,7 +1,8 @@
 """Reusable checks for validation data usage."""
 
 from collections.abc import Callable, Collection, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass
+from functools import partial
 from types import MappingProxyType
 from typing import Final, TypeAlias
 
@@ -26,10 +27,10 @@ ROW_SELECTING_METHODS: Final[frozenset[str]] = frozenset(
 # Attributes of data that hold only its rows; the indexers among them select rows when subscripted (e.g., `X.iloc[:800]`).
 ROW_SELECTING_ATTRIBUTES: Final[frozenset[str]] = frozenset({"iloc", "loc", "values"})
 # Functions whose outputs each hold rows of the arrays that are passed to the mapped parameter.
-SPLIT_ENDPOINTS: Final[Mapping[str, str]] = MappingProxyType({"sklearn.model_selection.train_test_split": "arrays"})
+SPLIT_ENDPOINTS: Final[Mapping[str, str]] = MappingProxyType(dict([("sklearn.model_selection.train_test_split", "arrays")]))
 # Functions whose result holds every row of the datasets in the sequence that is passed to the mapped parameter.
 CONCATENATION_ENDPOINTS: Final[Mapping[str, str]] = MappingProxyType(
-    {"pandas.concat": "objs", "numpy.concatenate": "arrays", "numpy.vstack": "tup"}
+    dict([("pandas.concat", "objs"), ("numpy.concatenate", "arrays"), ("numpy.vstack", "tup")])
 )
 
 
@@ -42,8 +43,8 @@ class RowLineageConfig:
 
     row_selecting_methods: Collection[str] = ROW_SELECTING_METHODS
     row_selecting_attributes: Collection[str] = ROW_SELECTING_ATTRIBUTES
-    split_endpoints: Mapping[str, str] = field(default_factory=lambda: SPLIT_ENDPOINTS)
-    concatenation_endpoints: Mapping[str, str] = field(default_factory=lambda: CONCATENATION_ENDPOINTS)
+    split_endpoints: Mapping[str, str] = SPLIT_ENDPOINTS
+    concatenation_endpoints: Mapping[str, str] = CONCATENATION_ENDPOINTS
 
 
 DEFAULT_ROW_LINEAGE_CONFIG = RowLineageConfig()
@@ -77,24 +78,23 @@ def uses_distinct_validation_data(
     # skips identical elements, which keeps the comparisons below linear. Signatures are compared rather than hashed
     # (e.g., in a set), as hashing a tuple hashes its shared sub-signatures again every time it reaches them.
     signature_cache: DatasetSignatureCache = dict()
-    training_sources = _collect_signatures(training_data, context, signature_cache, row_lineage, expand=_get_row_sources)
-    evaluated_parts = _collect_signatures(
-        validation_data, context, signature_cache, row_lineage, expand=_get_concatenated_parts
-    )
+    expand_training_data = partial(_get_row_sources, row_lineage=row_lineage)
+    training_sources = _collect_signatures(training_data, context, signature_cache, expand=expand_training_data)
+    expand_evaluated_data = partial(_get_concatenated_parts, concatenation_endpoints=row_lineage.concatenation_endpoints)
+    evaluated_parts = _collect_signatures(validation_data, context, signature_cache, expand=expand_evaluated_data)
     # Both lists start with the signature of the data itself, so this includes evaluating on the training data itself.
     contains_training_data = any(part == source for part in evaluated_parts for source in training_sources)
     uses_distinct_data = not contains_training_data
     return uses_distinct_data
 
 
-_NodeExpander: TypeAlias = Callable[[nodes.NodeNG, RuleEvaluationContext, RowLineageConfig], list[nodes.NodeNG]]
+_NodeExpander: TypeAlias = Callable[[nodes.NodeNG, RuleEvaluationContext], list[nodes.NodeNG]]
 
 
 def _collect_signatures(
     node: nodes.NodeNG,
     context: RuleEvaluationContext,
     cache: DatasetSignatureCache,
-    row_lineage: RowLineageConfig,
     *,
     expand: _NodeExpander,
 ) -> list[DatasetSignature]:
@@ -112,19 +112,21 @@ def _collect_signatures(
         visited.add(current)
         signature = dataset_signature(current, context, cache)
         signatures.append(signature)
-        next_nodes = expand(current, context, row_lineage)
+        next_nodes = expand(current, context)
         pending.extend(next_nodes)
     return signatures
 
 
-def _get_row_sources(node: nodes.NodeNG, context: RuleEvaluationContext, row_lineage: RowLineageConfig) -> list[nodes.NodeNG]:
+def _get_row_sources(
+    node: nodes.NodeNG, context: RuleEvaluationContext, *, row_lineage: RowLineageConfig
+) -> list[nodes.NodeNG]:
     """
     Returns the datasets that `node` holds only rows of, such as `X` for `X.iloc[:800]`, `X.head(800)`, or the training
     split of `X`. Any subscript selects rows of its object, as a column selection keeps all of them.
     """
     sources = _get_same_data(node, context)
     if isinstance(node, AstroidName):
-        split_inputs = _get_split_inputs(node, context, row_lineage)
+        split_inputs = _get_split_inputs(node, context, split_endpoints=row_lineage.split_endpoints)
         sources.extend(split_inputs)
     elif isinstance(node, nodes.Subscript):
         sources.append(node.value)
@@ -141,7 +143,9 @@ def _get_row_sources(node: nodes.NodeNG, context: RuleEvaluationContext, row_lin
     return sources
 
 
-def _get_split_inputs(name: AstroidName, context: RuleEvaluationContext, row_lineage: RowLineageConfig) -> list[nodes.NodeNG]:
+def _get_split_inputs(
+    name: AstroidName, context: RuleEvaluationContext, *, split_endpoints: Mapping[str, str]
+) -> list[nodes.NodeNG]:
     """
     Returns the arrays that `name` holds rows of when it is unpacked from a split, such as `X` and `y` for `X_train` in
     `X_train, X_test, y_train, y_test = train_test_split(X, y)`.
@@ -150,7 +154,7 @@ def _get_split_inputs(name: AstroidName, context: RuleEvaluationContext, row_lin
     assignment = resolve_assignment(name, context)
     if assignment is None or assignment.tuple_index is None or not isinstance(assignment.value, nodes.Call):
         return split_inputs
-    parameter = _get_endpoint_parameter(assignment.value, context, endpoints=row_lineage.split_endpoints)
+    parameter = _get_endpoint_parameter(assignment.value, context, endpoints=split_endpoints)
     if parameter is None:
         return split_inputs
     kwargs = context.state.node_kwarg_resolver.get(assignment.value, set_defaults=False)
@@ -161,7 +165,7 @@ def _get_split_inputs(name: AstroidName, context: RuleEvaluationContext, row_lin
 
 
 def _get_concatenated_parts(
-    node: nodes.NodeNG, context: RuleEvaluationContext, row_lineage: RowLineageConfig
+    node: nodes.NodeNG, context: RuleEvaluationContext, *, concatenation_endpoints: Mapping[str, str]
 ) -> list[nodes.NodeNG]:
     """Returns the datasets that `node` holds every row of, such as `X_train` for `pandas.concat([X_train, X_test])`."""
     parts = _get_same_data(node, context)
@@ -169,7 +173,7 @@ def _get_concatenated_parts(
         # A sequence is reached as the datasets that are concatenated.
         parts.extend(node.elts)
     elif isinstance(node, nodes.Call):
-        parameter = _get_endpoint_parameter(node, context, endpoints=row_lineage.concatenation_endpoints)
+        parameter = _get_endpoint_parameter(node, context, endpoints=concatenation_endpoints)
         if parameter is not None:
             kwargs = context.state.node_kwarg_resolver.get(node, set_defaults=False)
             concatenated = kwargs.get_node(keyword=parameter)

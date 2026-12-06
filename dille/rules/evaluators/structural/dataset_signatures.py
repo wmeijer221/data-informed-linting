@@ -141,9 +141,10 @@ def get_data_receiver(call: nodes.Call, context: RuleEvaluationContext) -> nodes
         return None  # A function that is called by its bare name (e.g., `len(X)`) has no receiver.
     receiver = call.func.expr
     receiver_root = receiver
-    while isinstance(receiver_root, nodes.Attribute | nodes.Subscript):
-        # The object of an attribute or a subscript (e.g., `df` in `df.values.reshape(...)`) is the data.
-        receiver_root = receiver_root.value if isinstance(receiver_root, nodes.Subscript) else receiver_root.expr
+    # The analysis preprocessing assigns a subscript to a name of its own before a method is called on it, so a receiver
+    # is a name or an attribute of one (e.g., `df.values` in `df.values.reshape(...)`).
+    while isinstance(receiver_root, nodes.Attribute):
+        receiver_root = receiver_root.expr
     if not isinstance(receiver_root, AstroidName) or not context.state.data_tracer.trace_exists(receiver_root):
         # Modules (e.g., `pandas` in `pandas.read_csv(...)`) are imported rather than assigned, so they aren't traced.
         return None
