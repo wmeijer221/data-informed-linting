@@ -636,6 +636,104 @@ class TestEquivalentPreprocessingInInlinedFunctions(DilleCheckerTestCase):
             _assert_reports_prediction(self, source)
 
 
+class TestEquivalentPreprocessingWithEstimatorsFittedThroughAliases(DilleCheckerTestCase):
+    """
+    Models and scalers that are fitted through an alias (e.g., `estimator = model` followed by `estimator.fit(...)`), whose
+    fit S5 finds through the estimator's other names (#94). This includes the canonical form of a helper function that
+    fits a model and returns it, which binds the model to new names.
+    """
+
+    RUN_SAFE = False
+    TARGET_RULES = [_EQUIVALENT_PREPROCESSING_ID]
+
+    _SCALED_TRAIN_DATA = dedent("""
+        scaler = sklearn.preprocessing.StandardScaler()
+        Xtrain = scaler.fit_transform(Xtrain)
+        """)
+    _SCALER_FITTED_THROUGH_ALIAS = dedent("""
+        scaler = sklearn.preprocessing.StandardScaler()
+        s = scaler
+        _ = s.fit(Xtrain)
+        Xtrain = scaler.transform(Xtrain)
+        """)
+    _MODEL_FITTED_THROUGH_ALIAS = "estimator = model\n_ = estimator.fit(Xtrain, ytrain)"
+    # The canonical form of `trained = train(model, Xtrain, ytrain)`, which calls
+    # `def train(estimator, features, labels): estimator.fit(features, labels); return estimator`.
+    _MODEL_FITTED_IN_INLINED_FUNCTION = dedent("""
+        estimator_0 = model
+        features_0 = Xtrain
+        labels_0 = ytrain
+        _fit_result = estimator_0.fit(features_0, labels_0)
+        return_0 = estimator_0
+        trained = return_0
+        """)
+
+    def test_allows_equal_preprocessing_with_estimators_fitted_through_aliases(self) -> None:
+        cases = [
+            # (name, train steps, fit steps, test steps, prediction)
+            (
+                "model-fitted-through-alias",
+                self._SCALED_TRAIN_DATA,
+                self._MODEL_FITTED_THROUGH_ALIAS,
+                "Xtest = scaler.transform(Xtest)",
+                "model.predict(Xtest)",
+            ),
+            (
+                "scaler-fitted-through-alias",
+                self._SCALER_FITTED_THROUGH_ALIAS,
+                "model.fit(Xtrain, ytrain)",
+                "Xtest = scaler.transform(Xtest)",
+                "model.predict(Xtest)",
+            ),
+        ]
+        for name, train_steps, fit_steps, test_steps, prediction in cases:
+            source = _pipeline_source(
+                train_steps=train_steps,
+                test_steps=test_steps,
+                fit_steps=fit_steps,
+                prediction=prediction,
+                name=name,
+            )
+
+            _assert_allows(self, source)
+
+    def test_reports_unequal_preprocessing_with_estimators_fitted_through_aliases(self) -> None:
+        cases = [
+            # (name, train steps, fit steps, test steps, prediction)
+            (
+                "model-fitted-through-alias-without-test-transform",
+                self._SCALED_TRAIN_DATA,
+                self._MODEL_FITTED_THROUGH_ALIAS,
+                "",
+                "model.predict(Xtest)",
+            ),
+            (
+                "model-fitted-in-inlined-function-without-test-transform",
+                self._SCALED_TRAIN_DATA,
+                self._MODEL_FITTED_IN_INLINED_FUNCTION,
+                "",
+                "trained.predict(Xtest)",
+            ),
+            (
+                "scaler-fitted-through-alias-refitted-on-test-data",
+                self._SCALER_FITTED_THROUGH_ALIAS,
+                "model.fit(Xtrain, ytrain)",
+                "_ = s.fit(Xtest)\nXtest = scaler.transform(Xtest)",
+                "model.predict(Xtest)",
+            ),
+        ]
+        for name, train_steps, fit_steps, test_steps, prediction in cases:
+            source = _pipeline_source(
+                train_steps=train_steps,
+                test_steps=test_steps,
+                fit_steps=fit_steps,
+                prediction=prediction,
+                name=name,
+            )
+
+            _assert_reports_prediction(self, source)
+
+
 def _aliased_steps(*, steps: str, alias: str) -> str:
     """Returns `steps` followed by `alias`."""
     aliased_steps = dedent("""
