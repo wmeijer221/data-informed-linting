@@ -622,7 +622,8 @@ class TestNonOverlappingDataInSamples(_NonOverlappingDataTestCase):
         self._assert_reports_predict(source)
 
     def test_reports_resampling_with_replacement(self) -> None:
-        # Resampled data has the same origin, and isn't separated by a split.
+        # Resampled data has the same origin, and isn't separated by a random split. Whether a bootstrap may be evaluated
+        # on its out-of-bag rows is still open (#138).
         source = _source(body="""
             import sklearn.utils
 
