@@ -1171,7 +1171,7 @@ class TestColumnTraceability(_FitArgumentTestCase):
         strict=True,
         reason=(
             "Existing tracing gap (also on the original branch): a property request on a frame with a column name resolves "
-            "through the last assignment of the whole frame, and ignores the column traces of `X[...] = ...`"
+            "through the last assignment of the whole frame, and ignores the column traces of `X[...] = ...` (#78)"
         ),
     )
     def test_traces_an_imputed_column_assigned_back_into_the_frame(self):

@@ -201,9 +201,9 @@ class TestNonOverlappingData(DilleCheckerTestCase):
 
         assert_not_adds_messages_with_pattern(self, _NON_OVERLAPPING_DATA_ID_PATTERN)
 
-    @pytest.mark.skip(reason="sklearn.utils.resample is not currently part of the non-overlapping data specification.")
+    @pytest.mark.skip(reason="sklearn.utils.resample is not currently part of the non-overlapping data specification (#138).")
     def test_reports_resampling_with_replacement(self) -> None:
-        # TODO: Define whether resampling with replacement should be reported as potential overlap.
+        # TODO: Define whether resampling with replacement should be reported as potential overlap (#138).
         source = _source(body="""
             Xtrain = sklearn.utils.resample(X, replace=True, random_state=42)
             Xtest = sklearn.utils.resample(X, replace=True, random_state=7)
