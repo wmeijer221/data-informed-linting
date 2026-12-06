@@ -1,3 +1,5 @@
+from textwrap import dedent
+
 import astroid
 from astroid import nodes
 
@@ -282,7 +284,15 @@ class TestCanonicalNamesOfTupleTargets:
             ("x, y = y, x", "x", "y"),
         ]
         for aliasing, used_name, aliased_name in cases:
-            code = f"x = foo()\ny = bar()\n{aliasing}\nresult = use({used_name})"
+            code = dedent("""
+                x = foo()
+                y = bar()
+                __ALIASING__
+                result = use(__USED_NAME__)
+                """)
+            # Replacing the placeholders after `dedent` keeps multi-line aliasing from breaking its common indentation.
+            code = code.replace("__ALIASING__", aliasing)
+            code = code.replace("__USED_NAME__", used_name)
             # A tracer per case, as a tracer keeps the first node that it traces at a line.
             data_tracer = DataTracer()
             ast = _add_traces_of_targets(data_tracer, code)
@@ -300,7 +310,11 @@ class TestCanonicalNamesOfTupleTargets:
             ("a, b = foo()", "a"),
         ]
         for unpacking, used_name in cases:
-            code = f"pair = foo()\n{unpacking}\nresult = use({used_name})"
+            code = dedent(f"""
+                pair = foo()
+                {unpacking}
+                result = use({used_name})
+                """)
             # A tracer per case, as a tracer keeps the first node that it traces at a line.
             data_tracer = DataTracer()
             ast = _add_traces_of_targets(data_tracer, code)
@@ -319,7 +333,13 @@ class TestCanonicalNamesOfChainedTargets:
         # Each case assigns a value to a chain of targets, and lists the name that is used.
         cases = [("a = b = foo()", "a"), ("a = b = foo()", "b"), ("d = foo()\nd['a'] = b = foo()", "b")]
         for assignment, used_name in cases:
-            code = f"{assignment}\nresult = use({used_name})"
+            code = dedent("""
+                __ASSIGNMENT__
+                result = use(__USED_NAME__)
+                """)
+            # Replacing the placeholders after `dedent` keeps multi-line assignments from breaking its common indentation.
+            code = code.replace("__ASSIGNMENT__", assignment)
+            code = code.replace("__USED_NAME__", used_name)
             data_tracer = DataTracer()
             ast = _add_traces_of_targets(data_tracer, code)
 
@@ -331,7 +351,11 @@ class TestCanonicalNamesOfChainedTargets:
 
     def test_resolves_chained_aliases_to_the_assigned_name(self) -> None:
         for used_name in ["a", "b"]:
-            code = f"x = foo()\na = b = x\nresult = use({used_name})"
+            code = dedent(f"""
+                x = foo()
+                a = b = x
+                result = use({used_name})
+                """)
             data_tracer = DataTracer()
             ast = _add_traces_of_targets(data_tracer, code)
 

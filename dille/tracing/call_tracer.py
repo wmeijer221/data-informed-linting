@@ -100,7 +100,8 @@ class CallTracer(AstroidCommandHelper[None]):
             # A function that is called by its name (e.g., `print(x)`) isn't called on an object; these calls share a trace.
             return tuple()
         # The object is the called attribute's owner (e.g., `model` in `model.fit`).
-        root = _get_root_name(check_type(call_node.func, nodes.Attribute))
+        called_attribute = check_type(call_node.func, nodes.Attribute)
+        root = _get_root_name(called_attribute)
         key = self._get_key(root, name[:-1])
         return key
 

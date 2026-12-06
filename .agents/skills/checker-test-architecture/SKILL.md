@@ -1,6 +1,6 @@
 ---
 name: checker-test-architecture
-description: "Use when writing or changing repository tests for Dille checkers, structuring test modules into test classes, understanding the custom Checker test harness, managing test resources, or adding generated test datasets."
+description: "Use when writing or changing repository tests for Dille checkers, structuring test modules into test classes, understanding the custom Checker test harness, testing tracers or resolvers on a walked script without rules, managing test resources, or adding generated test datasets."
 ---
 
 # Checker Test Architecture
@@ -244,6 +244,47 @@ When adding a checker test:
 
    Check the resulting source shape when composing strings, because
    concatenated fragments need appropriate newline boundaries.
+
+## Walking a Script Without Rules
+
+Tests of tracers and resolvers (e.g., `DataTracer`, `CallTracer`,
+`CallNameResolver`, or `PipelineExtracter`) need the state that the checker
+builds while it walks a script, but no rule evaluation. Select no rules with
+`NO_RULES` from [`tests/util/no_rules.py`](../../../tests/util/no_rules.py),
+and query the state with nodes of the walked tree:
+
+```python
+from tests.util.no_rules import NO_RULES
+
+
+class TestCallTracerThroughAliases(DilleCheckerTestCase):
+    RUN_SAFE = False
+    TARGET_RULES = NO_RULES
+
+    def test_finds_calls_made_through_an_alias(self) -> None:
+        source = dedent("""
+            ...
+            """)
+        ast = astroid.parse(source)
+        self.walk(ast)
+        predict_call = find_node(ast.body, string_match("rf.predict(")).value
+
+        last_fit = self.checker.state.call_tracer.get_last_call_of_type(predict_call, "*.fit")
+        ...
+```
+
+- Use `NO_RULES` rather than an empty list: an empty `TARGET_RULES` selects
+  every rule. `NO_RULES` holds a rule ID prefix that no rule has, which
+  [`test_no_rules.py`](../../../tests/util/test_no_rules.py) checks for the
+  rule definition packages and for the rules that tests define. Don't combine
+  it with `TEST_RULES`, as injected rules are pruned by the same selection.
+- Parse the script yourself and pass the tree to `walk`, rather than using
+  `walk_script`. `walk_script` walks one parse and returns another, so the
+  nodes that it returns are not the ones in the traces.
+- Keep `RUN_SAFE = False`, so that a failure while tracing fails the test. The
+  checker still resolves the name of every call while it looks for rules, so a
+  call that can't be resolved fails the test too (e.g., a call on a name that
+  a value is unpacked into, #137).
 
 ## Test Resource Management
 

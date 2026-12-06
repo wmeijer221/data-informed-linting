@@ -11,6 +11,7 @@ from dille.tracing.call_tracer import CallTracer, CallTracerException
 from dille.util.check_type import check_type
 from tests.util.ast_node_finder import find_node, string_match
 from tests.util.checker_test_case_with_args import DilleCheckerTestCase
+from tests.util.no_rules import NO_RULES
 
 
 class TestCallTracer(DilleCheckerTestCase):
@@ -100,10 +101,6 @@ class TestCallTracer(DilleCheckerTestCase):
         assert call == con_call.value
 
 
-# A rule prefix that no rule has, so that walking a script only traces it.
-_NO_RULES = "NO-RULES"
-
-
 class TestCallTracerThroughAliases(DilleCheckerTestCase):
     """
     The calls made on an object through any of its names. An alias (e.g., `model = rf`), which loop unrolling and function
@@ -111,7 +108,7 @@ class TestCallTracerThroughAliases(DilleCheckerTestCase):
     """
 
     RUN_SAFE = False
-    TARGET_RULES = [_NO_RULES]
+    TARGET_RULES = NO_RULES
 
     def test_finds_calls_made_through_another_name_of_the_object(self) -> None:
         # Each case binds names to `rf` and `lr`, and lists the names that `fit` and `predict` are called through.
@@ -124,8 +121,11 @@ class TestCallTracerThroughAliases(DilleCheckerTestCase):
             ("model, other = rf, lr", "rf", "model"),
         ]
         for aliasing, fitted, predicted in cases:
-            calls = f"_ = {fitted}.fit(X, y)\npredictions = {predicted}.predict(X)"
-            ast = self._walk_source(aliasing=aliasing, calls=calls)
+            calls = dedent(f"""
+                _ = {fitted}.fit(X, y)
+                predictions = {predicted}.predict(X)
+                """)
+            ast = self._walk_source(setup=aliasing, calls=calls)
             fit_call = _find_call(ast, f"{fitted}.fit(")
             predict_call = _find_call(ast, f"{predicted}.predict(")
 
@@ -146,7 +146,7 @@ class TestCallTracerThroughAliases(DilleCheckerTestCase):
             rf_predictions = rf.predict(X)
             lr_predictions = lr.predict(X)
             """)
-        ast = self._walk_source(aliasing="model = rf", calls=calls)
+        ast = self._walk_source(setup="model = rf", calls=calls)
         rf_fit = _find_call(ast, "model.fit(X, y)")
         lr_fit = _find_call(ast, "model.fit(X_validation, y)")
         expected_fits = [
@@ -168,8 +168,8 @@ class TestCallTracerThroughAliases(DilleCheckerTestCase):
             ("model = rf\n_ = model.fit(X, y)\nmodel = lr", "model"),
             ("model = rf\nrf = sklearn.ensemble.RandomForestClassifier()\n_ = model.fit(X, y)", "rf"),
         ]
-        for calls, predicted in cases:
-            ast = self._walk_source(aliasing="", calls=f"{calls}\npredictions = {predicted}.predict(X)")
+        for fits, predicted in cases:
+            ast = self._walk_source(setup=fits, calls=f"predictions = {predicted}.predict(X)")
             predict_call = _find_call(ast, f"{predicted}.predict(")
 
             with pytest.raises(CallTracerException):
@@ -182,7 +182,7 @@ class TestCallTracerThroughAliases(DilleCheckerTestCase):
                 _ = model.fit(X, y)
                 predictions = model.predict(X)
             """)
-        ast = self._walk_source(aliasing="", calls=calls)
+        ast = self._walk_source(setup="", calls=calls)
         fit_call = _find_call(ast, "model.fit(")
         predict_call = _find_call(ast, "model.predict(")
 
@@ -199,7 +199,7 @@ class TestCallTracerThroughAliases(DilleCheckerTestCase):
             ("model = other = sklearn.ensemble.RandomForestClassifier()", "other", "model = other = "),
         ]
         for aliasing, fitted, assignment in cases:
-            ast = self._walk_source(aliasing=aliasing, calls=f"_ = {fitted}.fit(X, y)")
+            ast = self._walk_source(setup=aliasing, calls=f"_ = {fitted}.fit(X, y)")
             fit_call = _find_call(ast, f"{fitted}.fit(")
             expected_constructor = _find_call(ast, assignment)
 
@@ -207,8 +207,8 @@ class TestCallTracerThroughAliases(DilleCheckerTestCase):
 
             assert constructor is expected_constructor, aliasing
 
-    def _walk_source(self, *, aliasing: str, calls: str) -> nodes.Module:
-        """Walk a script that constructs `rf` and `lr`, binds names to them with `aliasing`, and then makes `calls`."""
+    def _walk_source(self, *, setup: str, calls: str) -> nodes.Module:
+        """Walk a script that constructs `rf` and `lr`, runs `setup` (e.g., binds names to them), and then makes `calls`."""
         source = dedent("""
             import pandas
             import sklearn.ensemble
@@ -219,11 +219,11 @@ class TestCallTracerThroughAliases(DilleCheckerTestCase):
             y = pandas.read_csv("labels.csv")
             rf = sklearn.ensemble.RandomForestClassifier()
             lr = sklearn.linear_model.LogisticRegression()
-            __ALIASING__
+            __SETUP__
             __CALLS__
             """)
         # Replacing the placeholders after `dedent` keeps multi-line snippets from breaking its common indentation.
-        source = source.replace("__ALIASING__", aliasing)
+        source = source.replace("__SETUP__", setup)
         source = source.replace("__CALLS__", calls)
         # The walked tree is returned, rather than a copy, as the tracer is queried with its nodes.
         ast = astroid.parse(source)

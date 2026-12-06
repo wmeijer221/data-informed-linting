@@ -7,6 +7,7 @@ from dille.base.dataset_api_conflict_checker import DatasetApiConflictChecker
 from tests.resources.resource_management import load_data_based_script_as_ast
 from tests.util.ast_node_finder import find_node, string_match
 from tests.util.checker_test_case_with_args import DilleCheckerTestCase
+from tests.util.no_rules import NO_RULES
 
 
 class TestSklearnLogisticRegression(DilleCheckerTestCase):
@@ -110,8 +111,7 @@ class TestCallNameResolutionThroughAliases(DilleCheckerTestCase):
     """Calls made through an alias of an object resolve to the endpoint of the object that the alias refers to."""
 
     RUN_SAFE = False
-    # A rule prefix that no rule has, so that walking a script only traces it.
-    TARGET_RULES = ["NO-RULES"]
+    TARGET_RULES = NO_RULES
 
     def test_resolves_calls_made_through_an_alias(self) -> None:
         # Each case binds `model` to the forest or the regression, and lists the endpoint of `model.fit`.
