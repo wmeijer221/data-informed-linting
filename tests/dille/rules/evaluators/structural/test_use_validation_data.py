@@ -173,16 +173,21 @@ class TestUseValidationDataWithRowSelections(DilleCheckerTestCase):
                 _assert_reports(self, source, evaluation=_PREDICTION)
 
     def test_allows_evaluation_on_data_that_the_training_rows_are_not_selected_from(self) -> None:
-        # Selections aren't compared by the rows they hold, so complementary selections (e.g., `X.query("a > 0")` and
-        # `X.query("a <= 0")`) are allowed like any other selection of the same dataset, and so are overlapping ones.
         cases = [
+            # Disjoint selections of the same dataset.
             ("", "X.iloc[:800]", "X.iloc[800:]"),
             ("", "X[:800]", "X[800:]"),
             ("", "X.head(800)", "X.tail(200)"),
-            ("", 'X.query("a > 0")', 'X.query("a <= 0")'),
-            ("", 'X.loc[X["year"] < 2020]', 'X.loc[X["year"] >= 2020]'),
             ("", 'X_train[["a", "b"]]', 'X_test[["a", "b"]]'),
             ("frames = [X, X_validation]\ncombined = pandas.concat(frames)", "combined[:800]", "combined[800:]"),
+            # Selections with inverse conditions. The rule doesn't check that the conditions are each other's inverse: the
+            # evaluated selection is allowed because it is neither the training data (its condition differs) nor a dataset
+            # that the training rows are selected from (that is only `X`). Any other condition on `X` is allowed as well,
+            # including one that selects some of the training rows.
+            ("", 'X.query("a > 0")', 'X.query("a <= 0")'),
+            ("", 'X.loc[X["year"] < 2020]', 'X.loc[X["year"] >= 2020]'),
+            # Selections that overlap with the training rows, which are left to the rule for overlapping training and test
+            # data (S2).
             ("", "X.iloc[:800]", "X.iloc[600:]"),
             ("", "X.sample(frac=0.8, random_state=0)", "X.sample(frac=0.2, random_state=0)"),
             # Training data concatenated from other datasets, and the same selection of a name that is reassigned in between.
