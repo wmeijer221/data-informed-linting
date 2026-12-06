@@ -27,7 +27,7 @@ _EVALUATIONS = [_PREDICTION, "model.predict_proba(evaluated_data)", "model.score
 
 # Preprocessing of the training data and of the evaluated data: by a fitted transformer, a function, or a method of the
 # data, applied to both or to one of them. Methods that take arguments (e.g., `fillna(0)`) are only applied to both, as
-# applying them to one of them hides evaluation on the training data, which is a known false negative.
+# applying them to one of them hides evaluation on the training data, which is a known false negative (#131).
 _PREPROCESSING = [
     ("scaler.transform({data})", "scaler.transform({data})"),
     ("scaler.fit_transform({data})", "scaler.transform({data})"),
