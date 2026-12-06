@@ -148,7 +148,7 @@ class CallNameResolver:
                 raise TypeError(f"Expected nodes.Name | nodes.AssignName for name, received {type(name)}")
             if isinstance(name.parent, nodes.Tuple):
                 # An element of a tuple alias (e.g., `a` in `a, b = x, y`) has the value of the object that it refers to.
-                # TODO: The value of a name that a value is unpacked into (e.g., `a` in `a, b = pair`) is not resolved.
+                # TODO: The value of a name that a value is unpacked into (e.g., `a` in `a, b = pair`) is not resolved (#137).
                 name = self._state.data_tracer.resolve_to_canonical_name_node(name)
             if name.parent is None:
                 raise TypeError("name.parent cannot be None.")
@@ -219,7 +219,7 @@ class CallNameResolver:
             # TODO: scikit-learn doesn't annotate return types. Methods that return the estimator itself (e.g., `fit`,
             # `set_params`, and `set_output`) document `self : object` in their docstrings only, so calls on a name that is
             # assigned their result (e.g., `model.predict(X)` after `model = model.fit(X, y)`) resolve to an endpoint such
-            # as `sklearn.ensemble.RandomForestClassifier.fit.predict`, which no rule or guarantee targets.
+            # as `sklearn.ensemble.RandomForestClassifier.fit.predict`, which no rule or guarantee targets (#136).
             return name
 
         # Parses the return type annotation names to their full type names.
