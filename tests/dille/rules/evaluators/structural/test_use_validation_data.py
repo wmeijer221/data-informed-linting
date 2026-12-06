@@ -6,351 +6,115 @@ from astroid import nodes
 from dille.ast_transformation.transform import preprocess_pycode
 from tests.util.ast_node_finder import find_node, string_match
 from tests.util.checker_test_case_with_args import DilleCheckerTestCase
-from tests.util.regex_message_test import RegexMessageTest, assert_adds_messages, assert_not_adds_messages_with_pattern
+from tests.util.regex_message_test import (
+    RegexMessageTest,
+    assert_adds_messages_strict,
+    assert_not_adds_messages_with_pattern,
+)
 
 _USE_VALIDATION_DATA_ID = "RFC-0207"
 _USE_VALIDATION_DATA_ID_PATTERN = f"{_USE_VALIDATION_DATA_ID}-.*"
 
+# Calls that evaluate the fitted model on `evaluated_data`.
+_PREDICTION = "model.predict(evaluated_data)"
+_EVALUATIONS = [_PREDICTION, "model.predict_proba(evaluated_data)", "model.score(evaluated_data, y)"]
+
+# Preprocessing of the training and of the evaluated data: by a fitted transformer, a function, or a method of the data.
+_PREPROCESSING = [
+    ("scaler.transform({data})", "scaler.transform({data})"),
+    ("scaler.fit_transform({data})", "scaler.transform({data})"),
+    ("scaler.transform({data})", "{data}"),
+    ("{data}", "scaler.transform({data})"),
+    ("numpy.log({data})", "numpy.log({data})"),
+    ('{data}.drop(columns=["Name"])', '{data}.drop(columns=["Name"])'),
+    ("{data}.fillna(0)", "{data}.fillna(0)"),
+    ("{data}.to_numpy()", "{data}.to_numpy()"),
+    ('{data}.values.astype("float32")', '{data}.values.astype("float32")'),
+]
+
 
 class TestUseValidationData(DilleCheckerTestCase):
+    """
+    Evaluation on the training data and on distinct data, with each evaluation method. The other test classes evaluate
+    with `predict` only, as the evaluation method doesn't change which data is compared.
+    """
+
     RUN_SAFE = False
     TARGET_RULES = [_USE_VALIDATION_DATA_ID]
 
-    def test_allows_evaluation_on_train_test_split_data_loaded_from_csv(self) -> None:
-        source = dedent("""
-            import pandas
-            import sklearn.ensemble
-            import sklearn.model_selection
+    def test_reports_evaluation_on_training_data(self) -> None:
+        cases = [("X", "X"), ("X_train", "X_train")]
+        for evaluation in _EVALUATIONS:
+            for training_data, evaluated_data in cases:
+                source = _source(setup="", training_data=training_data, evaluated_data=evaluated_data, evaluation=evaluation)
 
-            X = pandas.read_csv("features.csv")
-            y = pandas.read_csv("labels.csv")
-            X_train, X_test, y_train, y_test = sklearn.model_selection.train_test_split(X, y)
-            model = sklearn.ensemble.RandomForestClassifier()
-            model.fit(X_train, y_train)
-            predictions = model.predict(X_test)
-            """)
-        self.walk_script(source)
+                _assert_reports(self, source, evaluation=evaluation)
 
-        assert_not_adds_messages_with_pattern(self, _USE_VALIDATION_DATA_ID_PATTERN)
+    def test_allows_evaluation_on_distinct_data(self) -> None:
+        cases = [("X_train", "X_test"), ("X", "X_validation")]
+        for evaluation in _EVALUATIONS:
+            for training_data, evaluated_data in cases:
+                source = _source(setup="", training_data=training_data, evaluated_data=evaluated_data, evaluation=evaluation)
 
-    def test_reports_evaluation_without_predicting_on_test_data(self) -> None:
-        source = dedent("""
-            import pandas
-            import sklearn.ensemble
-            import sklearn.model_selection
+                _assert_allows(self, source)
 
-            X = pandas.read_csv("features.csv")
-            y = pandas.read_csv("labels.csv")
-            X_train, X_test, y_train, y_test = sklearn.model_selection.train_test_split(X, y)
-            model = sklearn.ensemble.RandomForestClassifier()
-            model.fit(X_train, y_train)
-            predictions = model.predict(X_train)
-            """)
-        ast = self.walk_script(source)
-        prediction: nodes.Assign = find_node(ast.body, string_match("model.predict"))
-        expected = RegexMessageTest.from_node(_USE_VALIDATION_DATA_ID_PATTERN, prediction.value)
+    def test_reports_evaluation_on_training_data_of_the_latest_fit(self) -> None:
+        source = _refit_source(evaluated_data="X_train")
 
-        assert_adds_messages(self, expected)
+        _assert_reports(self, source, evaluation="model.predict(X_train)")
 
-    def test_allows_evaluation_with_k_fold_cross_validation(self) -> None:
-        source = dedent("""
-            import pandas
-            import sklearn.ensemble
-            import sklearn.model_selection
+    def test_allows_evaluation_on_training_data_of_earlier_fits_and_other_models(self) -> None:
+        source = _refit_source(evaluated_data="X_test")
 
-            X = pandas.read_csv("features.csv")
-            y = pandas.read_csv("labels.csv")
-            model = sklearn.ensemble.RandomForestClassifier()
-            splitter = sklearn.model_selection.KFold(n_splits=5)
-            for train_indices, test_indices in splitter.split(X):
-                model.fit(X[train_indices], y[train_indices])
-                predictions = model.predict(X[test_indices])
-            """)
-        self.walk_script(source)
+        _assert_allows(self, source)
 
-        assert_not_adds_messages_with_pattern(self, _USE_VALIDATION_DATA_ID_PATTERN)
 
-    def test_reports_prediction_on_training_data(self) -> None:
-        source = dedent("""
-            import pandas
-            import sklearn.ensemble
-            X = pandas.read_csv("dataset.csv")
+class TestUseValidationDataWithPreprocessing(DilleCheckerTestCase):
+    """
+    Preprocessing keeps the rows of the data: preprocessed training data is still the training data, and distinct data
+    that is preprocessed alike is still distinct.
+    """
 
-            y = pandas.read_csv("labels.csv")
-            model = sklearn.ensemble.RandomForestClassifier()
-            model.fit(X, y)
-            model.predict(X)
-            """)
-        ast = self.walk_script(source)
-        prediction: nodes.Expr = find_node(ast.body, string_match("model.predict"))
-        expected = RegexMessageTest.from_node(_USE_VALIDATION_DATA_ID_PATTERN, prediction.value)
+    RUN_SAFE = False
+    TARGET_RULES = [_USE_VALIDATION_DATA_ID]
 
-        assert_adds_messages(self, expected)
+    def test_reports_evaluation_on_preprocessed_training_data(self) -> None:
+        for training_preprocessing, evaluated_preprocessing in _PREPROCESSING:
+            source = _preprocessed_source(
+                training_rows="X",
+                evaluated_rows="X",
+                training_preprocessing=training_preprocessing,
+                evaluated_preprocessing=evaluated_preprocessing,
+            )
 
-    def test_allows_prediction_on_distinct_validation_data(self) -> None:
-        source = dedent("""
-            import pandas
-            import sklearn.ensemble
-            X_train = pandas.read_csv("training_data.csv")
-            X_validation = pandas.read_csv("validation_data.csv")
+            _assert_reports(self, source, evaluation=_PREDICTION)
 
-            y_train = pandas.read_csv("training_labels.csv")
-            model = sklearn.ensemble.RandomForestClassifier()
-            model.fit(X_train, y_train)
-            model.predict(X_validation)
-            """)
-        self.walk_script(source)
+    def test_allows_evaluation_on_preprocessed_distinct_data(self) -> None:
+        cases = [("X", "X_validation"), ("X.iloc[:800]", "X.iloc[800:]")]
+        for training_preprocessing, evaluated_preprocessing in _PREPROCESSING:
+            for training_rows, evaluated_rows in cases:
+                source = _preprocessed_source(
+                    training_rows=training_rows,
+                    evaluated_rows=evaluated_rows,
+                    training_preprocessing=training_preprocessing,
+                    evaluated_preprocessing=evaluated_preprocessing,
+                )
 
-        assert_not_adds_messages_with_pattern(self, _USE_VALIDATION_DATA_ID_PATTERN)
+                _assert_allows(self, source)
 
-    def test_reports_prediction_on_alias_of_training_data(self) -> None:
-        source = dedent("""
-            import pandas
-            import sklearn.ensemble
-            X = pandas.read_csv("dataset.csv")
+    def test_allows_evaluation_on_preprocessed_rows_that_overlap_with_the_training_rows(self) -> None:
+        # Rows that overlap only partly are left to S2, as without preprocessing (see `TestUseValidationDataWithRowSelections`).
+        for training_preprocessing, evaluated_preprocessing in _PREPROCESSING:
+            source = _preprocessed_source(
+                training_rows="X.iloc[:800]",
+                evaluated_rows="X.iloc[600:]",
+                training_preprocessing=training_preprocessing,
+                evaluated_preprocessing=evaluated_preprocessing,
+            )
 
-            y = pandas.read_csv("labels.csv")
-            training_data = X
-            model = sklearn.ensemble.RandomForestClassifier()
-            model.fit(training_data, y)
-            model.predict(X)
-            """)
-        ast = self.walk_script(source)
-        prediction: nodes.Expr = find_node(ast.body, string_match("model.predict"))
-        expected = RegexMessageTest.from_node(_USE_VALIDATION_DATA_ID_PATTERN, prediction.value)
+            _assert_allows(self, source)
 
-        assert_adds_messages(self, expected)
-
-    def test_allows_scoring_with_k_fold_cross_validation_on_numpy_data(self) -> None:
-        source = dedent("""
-            import numpy
-            import sklearn.ensemble
-            import sklearn.model_selection
-
-            X = numpy.loadtxt("dataset.csv", delimiter=",")
-            y = numpy.loadtxt("labels.csv", delimiter=",")
-            model = sklearn.ensemble.RandomForestClassifier()
-            splitter = sklearn.model_selection.KFold(n_splits=5)
-            for train_indices, test_indices in splitter.split(X):
-                model.fit(X[train_indices], y[train_indices])
-                model.score(X[test_indices], y[test_indices])
-            """)
-        self.walk_script(source)
-
-        assert_not_adds_messages_with_pattern(self, _USE_VALIDATION_DATA_ID_PATTERN)
-
-    def test_allows_scoring_on_separate_validation_data_after_k_fold_training(self) -> None:
-        source = dedent("""
-            import numpy
-            import sklearn.ensemble
-            import sklearn.model_selection
-
-            X = numpy.loadtxt("dataset.csv", delimiter=",")
-            y = numpy.loadtxt("labels.csv", delimiter=",")
-            X_validation = numpy.loadtxt("validation_dataset.csv", delimiter=",")
-            y_validation = numpy.loadtxt("validation_labels.csv", delimiter=",")
-            model = sklearn.ensemble.RandomForestClassifier()
-            splitter = sklearn.model_selection.KFold(n_splits=5)
-            for train_indices, test_indices in splitter.split(X):
-                model.fit(X[train_indices], y[train_indices])
-                model.score(X_validation, y_validation)
-            """)
-        self.walk_script(source)
-
-        assert_not_adds_messages_with_pattern(self, _USE_VALIDATION_DATA_ID_PATTERN)
-
-    def test_allows_scoring_on_scaled_distinct_validation_data(self) -> None:
-        source = dedent("""
-            import pandas
-            import sklearn.ensemble
-            import sklearn.preprocessing
-
-            X_train = pandas.read_csv("training_data.csv")
-            y_train = pandas.read_csv("training_labels.csv")
-            X_validation = pandas.read_csv("validation_data.csv")
-            y_validation = pandas.read_csv("validation_labels.csv")
-            scaler = sklearn.preprocessing.StandardScaler()
-            X_train_scaled = scaler.fit_transform(X_train)
-            X_validation_scaled = scaler.transform(X_validation)
-            model = sklearn.ensemble.RandomForestClassifier()
-            model.fit(X_train_scaled, y_train)
-            model.score(X_validation_scaled, y_validation)
-            """)
-        self.walk_script(source)
-
-        assert_not_adds_messages_with_pattern(self, _USE_VALIDATION_DATA_ID_PATTERN)
-
-    def test_reports_scoring_on_scaled_training_data(self) -> None:
-        source = dedent("""
-            import pandas
-            import sklearn.ensemble
-            import sklearn.preprocessing
-
-            X = pandas.read_csv("dataset.csv")
-            y = pandas.read_csv("labels.csv")
-            scaler = sklearn.preprocessing.StandardScaler()
-            X_train_scaled = scaler.fit_transform(X)
-            X_validation_scaled = scaler.transform(X)
-            model = sklearn.ensemble.RandomForestClassifier()
-            model.fit(X_train_scaled, y)
-            model.score(X_validation_scaled, y)
-            """)
-        ast = self.walk_script(source)
-        score: nodes.Expr = find_node(ast.body, string_match("model.score"))
-        expected = RegexMessageTest.from_node(_USE_VALIDATION_DATA_ID_PATTERN, score.value)
-
-        assert_adds_messages(self, expected)
-
-    def test_reports_scoring_on_unscaled_training_data_after_fitting_on_scaled_data(self) -> None:
-        source = dedent("""
-            import pandas
-            import sklearn.ensemble
-            import sklearn.preprocessing
-
-            X = pandas.read_csv("dataset.csv")
-            y = pandas.read_csv("labels.csv")
-            scaler = sklearn.preprocessing.StandardScaler()
-            X_train_scaled = scaler.fit_transform(X)
-            model = sklearn.ensemble.RandomForestClassifier()
-            model.fit(X_train_scaled, y)
-            X_validation = X
-            model.score(X_validation, y)
-            """)
-        ast = self.walk_script(source)
-        score: nodes.Expr = find_node(ast.body, string_match("model.score"))
-        expected = RegexMessageTest.from_node(_USE_VALIDATION_DATA_ID_PATTERN, score.value)
-
-        assert_adds_messages(self, expected)
-
-    def test_allows_scoring_on_distinct_validation_data_after_fitting_on_scaled_data(self) -> None:
-        source = dedent("""
-            import pandas
-            import sklearn.ensemble
-            import sklearn.preprocessing
-
-            X = pandas.read_csv("dataset.csv")
-            y = pandas.read_csv("labels.csv")
-            y_validation = pandas.read_csv("validation_labels.csv")
-            scaler = sklearn.preprocessing.StandardScaler()
-            X_train_scaled = scaler.fit_transform(X)
-            model = sklearn.ensemble.RandomForestClassifier()
-            model.fit(X_train_scaled, y)
-            X_validation = pandas.read_csv("validation_dataset.csv")
-            model.score(X_validation, y_validation)
-            """)
-        self.walk_script(source)
-
-        assert_not_adds_messages_with_pattern(self, _USE_VALIDATION_DATA_ID_PATTERN)
-
-    def test_reports_scoring_on_training_data(self) -> None:
-        source = dedent("""
-            import pandas
-            import sklearn.ensemble
-            X = pandas.read_csv("dataset.csv")
-
-            y = pandas.read_csv("labels.csv")
-            model = sklearn.ensemble.RandomForestClassifier()
-            model.fit(X, y)
-            model.score(X, y)
-            """)
-        ast = self.walk_script(source)
-        score: nodes.Expr = find_node(ast.body, string_match("model.score"))
-        expected = RegexMessageTest.from_node(_USE_VALIDATION_DATA_ID_PATTERN, score.value)
-
-        assert_adds_messages(self, expected)
-
-    def test_allows_same_method_on_distinct_files(self) -> None:
-        source = dedent("""
-            import pandas
-            import sklearn.ensemble
-
-            train_data = pandas.read_csv("train.csv")
-            test_data = pandas.read_csv("test.csv")
-            y = pandas.read_csv("labels.csv")
-            train_data = train_data.drop(columns=["Name"])
-            test_data = test_data.drop(columns=["Name"])
-            model = sklearn.ensemble.RandomForestClassifier()
-            model.fit(train_data, y)
-            predictions = model.predict(test_data)
-            """)
-        self.walk_script(source)
-
-        assert_not_adds_messages_with_pattern(self, _USE_VALIDATION_DATA_ID_PATTERN)
-
-    def test_allows_same_method_on_distinct_rows_of_one_file(self) -> None:
-        source = dedent("""
-            import pandas
-            import sklearn.ensemble
-
-            df = pandas.read_csv("dataset.csv")
-            train_df = df.iloc[:800]
-            valid_df = df.iloc[800:]
-            X_train = train_df.drop(["Class"], axis=1)
-            X_valid = valid_df.drop(["Class"], axis=1)
-            y_train = train_df["Class"]
-            model = sklearn.ensemble.RandomForestClassifier()
-            model.fit(X_train, y_train)
-            predictions = model.predict(X_valid)
-            """)
-        self.walk_script(source)
-
-        assert_not_adds_messages_with_pattern(self, _USE_VALIDATION_DATA_ID_PATTERN)
-
-    def test_allows_same_argumentless_method_on_distinct_files(self) -> None:
-        source = dedent("""
-            import pandas
-            import sklearn.ensemble
-
-            train_data = pandas.read_csv("train.csv")
-            test_data = pandas.read_csv("test.csv")
-            y = pandas.read_csv("labels.csv")
-            X_train = train_data.to_numpy()
-            X_test = test_data.to_numpy()
-            model = sklearn.ensemble.RandomForestClassifier()
-            model.fit(X_train, y)
-            predictions = model.predict(X_test)
-            """)
-        self.walk_script(source)
-
-        assert_not_adds_messages_with_pattern(self, _USE_VALIDATION_DATA_ID_PATTERN)
-
-    def test_allows_same_single_argument_method_on_distinct_files(self) -> None:
-        source = dedent("""
-            import pandas
-            import sklearn.ensemble
-
-            train_data = pandas.read_csv("train.csv")
-            test_data = pandas.read_csv("test.csv")
-            y = pandas.read_csv("labels.csv")
-            X_train = train_data.fillna(0)
-            X_test = test_data.fillna(0)
-            model = sklearn.ensemble.RandomForestClassifier()
-            model.fit(X_train, y)
-            predictions = model.predict(X_test)
-            """)
-        self.walk_script(source)
-
-        assert_not_adds_messages_with_pattern(self, _USE_VALIDATION_DATA_ID_PATTERN)
-
-    def test_allows_same_method_on_attributes_of_distinct_files(self) -> None:
-        source = dedent("""
-            import pandas
-            import sklearn.ensemble
-
-            train_data = pandas.read_csv("train.csv")
-            test_data = pandas.read_csv("test.csv")
-            y = pandas.read_csv("labels.csv")
-            X_train = train_data.values.astype("float32")
-            X_test = test_data.values.astype("float32")
-            model = sklearn.ensemble.RandomForestClassifier()
-            model.fit(X_train, y)
-            predictions = model.predict(X_test)
-            """)
-        self.walk_script(source)
-
-        assert_not_adds_messages_with_pattern(self, _USE_VALIDATION_DATA_ID_PATTERN)
-
-    def test_allows_same_in_place_method_on_distinct_files(self, tmp_path: Path) -> None:
+    def test_allows_identical_in_place_preprocessing_of_distinct_files(self, tmp_path: Path) -> None:
         # The in-place calls only reach the rule as assignments after the analysis preprocessing.
         source = dedent("""
             import pandas
@@ -369,261 +133,205 @@ class TestUseValidationData(DilleCheckerTestCase):
             predictions = model.predict(X_test)
             """)
         preprocessed_source, _ = preprocess_pycode(source, tmp_path)
-        self.walk_script(preprocessed_source)
 
-        assert_not_adds_messages_with_pattern(self, _USE_VALIDATION_DATA_ID_PATTERN)
-
-    def test_reports_same_method_on_training_data(self) -> None:
-        source = dedent("""
-            import pandas
-            import sklearn.ensemble
-
-            X = pandas.read_csv("dataset.csv")
-            y = pandas.read_csv("labels.csv")
-            X_train = X.drop(columns=["Class"])
-            X_validation = X.drop(columns=["Class"])
-            model = sklearn.ensemble.RandomForestClassifier()
-            model.fit(X_train, y)
-            predictions = model.predict(X_validation)
-            """)
-        ast = self.walk_script(source)
-        prediction: nodes.Assign = find_node(ast.body, string_match("model.predict"))
-        expected = RegexMessageTest.from_node(_USE_VALIDATION_DATA_ID_PATTERN, prediction.value)
-
-        assert_adds_messages(self, expected)
+        _assert_allows(self, preprocessed_source)
 
 
-class TestUseValidationDataContainingTrainingData(DilleCheckerTestCase):
-    """Evaluated data that contains the training data (e.g., `predict(X)` after `fit(X.iloc[:800])`) is not distinct."""
+class TestUseValidationDataWithRowSelections(DilleCheckerTestCase):
+    """
+    Evaluated data that contains the training data (e.g., `predict(X)` after `fit(X.iloc[:800])`) isn't distinct from it.
+    Evaluated data that holds only some of the training rows overlaps with the training data instead, which is left to
+    the rule for overlapping training and test data (S2), as concatenating train and test data has this shape.
+    """
 
     RUN_SAFE = False
     TARGET_RULES = [_USE_VALIDATION_DATA_ID]
 
-    def test_reports_prediction_on_all_data_after_fitting_on_a_fold(self) -> None:
-        source = dedent("""
-            import numpy
-            import sklearn.ensemble
-            import sklearn.model_selection
-
-            X = numpy.loadtxt("dataset.csv", delimiter=",")
-            y = numpy.loadtxt("labels.csv", delimiter=",")
-            model = sklearn.ensemble.RandomForestClassifier()
-            splitter = sklearn.model_selection.KFold(n_splits=5)
-            for train_indices, test_indices in splitter.split(X):
-                model.fit(X[train_indices], y[train_indices])
-                model.predict_proba(X)
-            """)
-        ast = self.walk_script(source)
-
-        self._assert_reported_at(ast, evaluation="model.predict_proba(X)")
-
-    def test_reports_prediction_on_all_data_after_fitting_on_a_slice(self) -> None:
-        source = dedent("""
-            import pandas
-            import sklearn.ensemble
-
-            X = pandas.read_csv("dataset.csv")
-            y = pandas.read_csv("labels.csv")
-            model = sklearn.ensemble.RandomForestClassifier()
-            model.fit(X.iloc[:800], y.iloc[:800])
-            model.predict(X)
-            """)
-        ast = self.walk_script(source)
-
-        self._assert_reported_at(ast, evaluation="model.predict(X)")
-
-    def test_reports_prediction_on_training_data_after_fitting_on_a_sample(self) -> None:
-        source = dedent("""
-            import pandas
-            import sklearn.ensemble
-
-            X_train = pandas.read_csv("train.csv")
-            y_train = pandas.read_csv("train_labels.csv")
-            model = sklearn.ensemble.RandomForestClassifier()
-            model.fit(X_train.sample(frac=0.9, random_state=0), y_train.sample(frac=0.9, random_state=0))
-            model.predict(X_train)
-            """)
-        ast = self.walk_script(source)
-
-        self._assert_reported_at(ast, evaluation="model.predict(X_train)")
-
-    def test_reports_prediction_on_concatenated_training_and_test_data(self) -> None:
-        source = dedent("""
-            import pandas
-            import sklearn.ensemble
-            import sklearn.model_selection
-
-            X = pandas.read_csv("dataset.csv")
-            y = pandas.read_csv("labels.csv")
-            X_train, X_test, y_train, y_test = sklearn.model_selection.train_test_split(X, y)
-            model = sklearn.ensemble.RandomForestClassifier()
-            model.fit(X_train, y_train)
-            model.predict(pandas.concat([X_train, X_test]))
-            """)
-        ast = self.walk_script(source)
-
-        self._assert_reported_at(ast, evaluation="model.predict(pandas.concat")
-
-    def test_reports_prediction_on_unsplit_data_after_fitting_on_a_split(self) -> None:
-        source = dedent("""
-            import pandas
-            import sklearn.ensemble
-            import sklearn.model_selection
-
-            X = pandas.read_csv("dataset.csv")
-            y = pandas.read_csv("labels.csv")
-            X_train, X_test, y_train, y_test = sklearn.model_selection.train_test_split(X, y)
-            model = sklearn.ensemble.RandomForestClassifier()
-            model.fit(X_train, y_train)
-            model.predict(X)
-            """)
-        ast = self.walk_script(source)
-
-        self._assert_reported_at(ast, evaluation="model.predict(X)")
-
-    def test_reports_prediction_on_data_that_training_rows_are_selected_from(self) -> None:
+    def test_reports_evaluation_on_data_that_the_training_rows_are_selected_from(self) -> None:
         training_data_expressions = [
+            "X_train",
             "X[:800]",
+            "X.iloc[:800]",
+            'X.loc[X["a"] > 0]',
+            "X.values[:800]",
             "X.head(800)",
             "X.tail(200)",
-            'X.loc[X["a"] > 0]',
+            "X.sample(frac=0.9, random_state=0)",
             'X.query("a > 0")',
             "X.dropna()",
             "X.drop_duplicates()",
             "X.drop(index=[0, 1])",
             "X.to_numpy(dtype=float)",
-            "X.values[:800]",
         ]
         for training_data in training_data_expressions:
-            ast = self.walk_script(_containment_source(training_data=training_data, evaluated_data="X"))
+            source = _source(setup="", training_data=training_data, evaluated_data="X", evaluation=_PREDICTION)
 
-            self._assert_reported_at(ast, evaluation="model.predict(X)")
+            _assert_reports(self, source, evaluation=_PREDICTION)
 
-    def test_reports_prediction_on_concatenations_of_the_training_data(self) -> None:
-        evaluated_data_expressions = [
-            "pandas.concat([X_train, X_test], ignore_index=True)",
-            "numpy.concatenate([X_train, X_test], axis=0)",
-            "numpy.vstack([X_train, X_test])",
+    def test_reports_evaluation_on_concatenations_that_contain_the_training_data(self) -> None:
+        concatenations = [
+            "pandas.concat(frames)",
+            "pandas.concat(frames, ignore_index=True)",
+            "numpy.concatenate(frames, axis=0)",
+            "numpy.vstack(frames)",
         ]
-        for evaluated_data in evaluated_data_expressions:
-            ast = self.walk_script(_containment_source(training_data="X_train", evaluated_data=evaluated_data))
+        # The training data is concatenated itself, or its rows are selected from a dataset that is concatenated.
+        cases = [("frames = [X_train, X_test]", "X_train"), ("frames = [X, X_validation]", "X.iloc[:800]")]
+        for concatenation in concatenations:
+            for setup, training_data in cases:
+                source = _source(setup=setup, training_data=training_data, evaluated_data=concatenation, evaluation=_PREDICTION)
 
-            self._assert_reported_at(ast, evaluation=f"model.predict({evaluated_data})")
+                _assert_reports(self, source, evaluation=_PREDICTION)
 
-    def test_reports_prediction_on_concatenated_data_after_preprocessing(self, tmp_path: Path) -> None:
-        # The analysis preprocessing moves the list of concatenated frames into a variable of its own.
-        source = _containment_source(training_data="X_train", evaluated_data="pandas.concat([X_train, X_test])")
-        preprocessed_source, _ = preprocess_pycode(source, tmp_path)
-        self.walk_script(preprocessed_source)
-
-        expected = RegexMessageTest(_USE_VALIDATION_DATA_ID_PATTERN)
-        assert_adds_messages(self, expected, ignore_position=True)
-
-    def test_allows_prediction_on_held_out_fold_selected_with_iloc(self) -> None:
-        source = dedent("""
-            import pandas
-            import sklearn.ensemble
-            import sklearn.model_selection
-
-            X = pandas.read_csv("dataset.csv")
-            y = pandas.read_csv("labels.csv")
-            columns = ["a", "b"]
-            model = sklearn.ensemble.RandomForestClassifier()
-            splitter = sklearn.model_selection.KFold(n_splits=5)
-            for train_indices, test_indices in splitter.split(X):
-                model.fit(X.iloc[train_indices][columns], y.iloc[train_indices])
-                model.predict(X.iloc[test_indices][columns])
-            """)
-        self.walk_script(source)
-
-        assert_not_adds_messages_with_pattern(self, _USE_VALIDATION_DATA_ID_PATTERN)
-
-    def test_allows_prediction_on_disjoint_selections_of_the_same_data(self) -> None:
+    def test_allows_evaluation_on_data_that_is_disjoint_from_the_training_data(self) -> None:
         cases = [
-            ("X.iloc[:800]", "X.iloc[800:]"),
-            ("X[:800]", "X[800:]"),
-            ("X.head(800)", "X.tail(200)"),
-            ('X.query("a > 0")', 'X.query("a <= 0")'),
-            ('X.loc[X["year"] < 2020]', 'X.loc[X["year"] >= 2020]'),
-            ("X_train", "X_test"),
-            ('X_train[["a", "b"]]', 'X_test[["a", "b"]]'),
+            ("", "X.iloc[:800]", "X.iloc[800:]"),
+            ("", "X[:800]", "X[800:]"),
+            ("", "X.head(800)", "X.tail(200)"),
+            ("", 'X.query("a > 0")', 'X.query("a <= 0")'),
+            ("", 'X.loc[X["year"] < 2020]', 'X.loc[X["year"] >= 2020]'),
+            ("", 'X_train[["a", "b"]]', 'X_test[["a", "b"]]'),
+            ("frames = [X, X_validation]\ncombined = pandas.concat(frames)", "combined[:800]", "combined[800:]"),
+            ("frames = [X_train, X_test]", "pandas.concat(frames)", "X_validation"),
+            # The same selection of a name that is reassigned in between.
+            ("indices = [0, 1, 2]\nX_first = X.iloc[indices]\nX = X_validation", "X_first", "X.iloc[indices]"),
         ]
-        for training_data, evaluated_data in cases:
-            self.walk_script(_containment_source(training_data=training_data, evaluated_data=evaluated_data))
+        for setup, training_data, evaluated_data in cases:
+            source = _source(setup=setup, training_data=training_data, evaluated_data=evaluated_data, evaluation=_PREDICTION)
 
-            assert_not_adds_messages_with_pattern(self, _USE_VALIDATION_DATA_ID_PATTERN)
+            _assert_allows(self, source)
 
-    def test_allows_slices_of_concatenated_train_and_test_files(self) -> None:
-        source = dedent("""
-            import pandas
-            import sklearn.ensemble
+    def test_allows_evaluation_on_some_of_the_training_rows(self) -> None:
+        cases = [
+            ("", "X", "X.iloc[:200]"),
+            ("", "X.iloc[:800]", "X.iloc[600:]"),
+            ("frames = [X_train, X_test]", "pandas.concat(frames)", "X_test"),
+        ]
+        for setup, training_data, evaluated_data in cases:
+            source = _source(setup=setup, training_data=training_data, evaluated_data=evaluated_data, evaluation=_PREDICTION)
 
-            train = pandas.read_csv("train.csv")
-            test = pandas.read_csv("test.csv")
-            y = pandas.read_csv("labels.csv")
-            combined = pandas.concat([train, test])
-            n_train = 800
-            model = sklearn.ensemble.RandomForestClassifier()
-            model.fit(combined[:n_train], y)
-            model.predict(combined[n_train:])
-            """)
-        self.walk_script(source)
-
-        assert_not_adds_messages_with_pattern(self, _USE_VALIDATION_DATA_ID_PATTERN)
-
-    def test_allows_refitting_on_all_labelled_data_and_predicting_on_test_file(self) -> None:
-        source = dedent("""
-            import pandas
-            import sklearn.ensemble
-            import sklearn.model_selection
-
-            X = pandas.read_csv("dataset.csv")
-            y = pandas.read_csv("labels.csv")
-            X_submission = pandas.read_csv("test.csv")
-            X_train, X_valid, y_train, y_valid = sklearn.model_selection.train_test_split(X, y)
-            model = sklearn.ensemble.RandomForestClassifier()
-            model.fit(pandas.concat([X_train, X_valid]), pandas.concat([y_train, y_valid]))
-            model.predict(X_submission)
-            """)
-        self.walk_script(source)
-
-        assert_not_adds_messages_with_pattern(self, _USE_VALIDATION_DATA_ID_PATTERN)
-
-    def test_allows_same_indexer_on_a_reassigned_name(self) -> None:
-        source = dedent("""
-            import pandas
-            import sklearn.ensemble
-
-            y = pandas.read_csv("labels.csv")
-            indices = [0, 1, 2]
-            X = pandas.read_csv("train.csv")
-            X_train = X.iloc[indices]
-            X = pandas.read_csv("test.csv")
-            X_test = X.iloc[indices]
-            model = sklearn.ensemble.RandomForestClassifier()
-            model.fit(X_train, y)
-            model.predict(X_test)
-            """)
-        self.walk_script(source)
-
-        assert_not_adds_messages_with_pattern(self, _USE_VALIDATION_DATA_ID_PATTERN)
-
-    def test_allows_prediction_on_a_subset_of_the_training_data(self) -> None:
-        # Evaluated data that holds only some of the training rows overlaps with the training data instead, which is left
-        # to the rule for overlapping training and test data (S2), as concatenating train and test data has this shape.
-        self.walk_script(_containment_source(training_data="X", evaluated_data="X.iloc[:200]"))
-
-        assert_not_adds_messages_with_pattern(self, _USE_VALIDATION_DATA_ID_PATTERN)
-
-    def _assert_reported_at(self, ast: nodes.Module, *, evaluation: str) -> None:
-        statement: nodes.Expr = find_node(ast.body, string_match(evaluation))
-        expected = RegexMessageTest.from_node(_USE_VALIDATION_DATA_ID_PATTERN, statement.value)
-        assert_adds_messages(self, expected)
+            _assert_allows(self, source)
 
 
-def _containment_source(*, training_data: str, evaluated_data: str) -> str:
-    source = dedent(f"""
+class TestUseValidationDataInKFoldCrossValidation(DilleCheckerTestCase):
+    """Evaluation in a manual K-fold loop, on pandas frames and on NumPy arrays (`X = X.to_numpy()`)."""
+
+    RUN_SAFE = False
+    TARGET_RULES = [_USE_VALIDATION_DATA_ID]
+
+    def test_reports_evaluation_on_the_training_fold(self) -> None:
+        cases = [
+            ("", "X.iloc[train_indices]", "X.iloc[train_indices]"),
+            ("X = X.to_numpy()", "X[train_indices]", "X[train_indices]"),
+        ]
+        for setup, training_data, evaluated_data in cases:
+            source = _k_fold_source(setup=setup, training_data=training_data, evaluated_data=evaluated_data)
+
+            _assert_reports(self, source, evaluation=_PREDICTION)
+
+    def test_reports_evaluation_on_all_data(self) -> None:
+        cases = [
+            ("", "X.iloc[train_indices]", "X"),
+            ("X = X.to_numpy()", "X[train_indices]", "X"),
+            (
+                "scaler = sklearn.preprocessing.StandardScaler()",
+                "scaler.fit_transform(X.iloc[train_indices])",
+                "scaler.transform(X)",
+            ),
+        ]
+        for setup, training_data, evaluated_data in cases:
+            source = _k_fold_source(setup=setup, training_data=training_data, evaluated_data=evaluated_data)
+
+            _assert_reports(self, source, evaluation=_PREDICTION)
+
+    def test_allows_evaluation_on_the_held_out_fold(self) -> None:
+        cases = [
+            ("", "X.iloc[train_indices]", "X.iloc[test_indices]"),
+            ("X = X.to_numpy()", "X[train_indices]", "X[test_indices]"),
+            ('columns = ["a", "b"]', "X.iloc[train_indices][columns]", "X.iloc[test_indices][columns]"),
+        ]
+        for setup, training_data, evaluated_data in cases:
+            source = _k_fold_source(setup=setup, training_data=training_data, evaluated_data=evaluated_data)
+
+            _assert_allows(self, source)
+
+    def test_allows_evaluation_on_separate_validation_data(self) -> None:
+        cases = [
+            ("", "X.iloc[train_indices]", "X_validation"),
+            ("X = X.to_numpy()", "X[train_indices]", "X_validation"),
+        ]
+        for setup, training_data, evaluated_data in cases:
+            source = _k_fold_source(setup=setup, training_data=training_data, evaluated_data=evaluated_data)
+
+            _assert_allows(self, source)
+
+
+def _assert_reports(test_case: DilleCheckerTestCase, source: str, *, evaluation: str) -> None:
+    """Walk `source`, and assert that the rule reports only the statement that holds `evaluation`."""
+    ast = test_case.walk_script(source)
+    statement: nodes.Assign = find_node(ast.body, string_match(evaluation))
+    expected = RegexMessageTest.from_node(_USE_VALIDATION_DATA_ID_PATTERN, statement.value)
+    assert_adds_messages_strict(test_case, expected)
+
+
+def _assert_allows(test_case: DilleCheckerTestCase, source: str) -> None:
+    test_case.walk_script(source)
+    assert_not_adds_messages_with_pattern(test_case, _USE_VALIDATION_DATA_ID_PATTERN)
+
+
+def _preprocessed_source(
+    *, training_rows: str, evaluated_rows: str, training_preprocessing: str, evaluated_preprocessing: str
+) -> str:
+    """A script that preprocesses `training_rows` and `evaluated_rows`, and fits and predicts on the results."""
+    setup = dedent(f"""
+        training_rows = {training_rows}
+        evaluated_rows = {evaluated_rows}
+        scaler = sklearn.preprocessing.StandardScaler()
+        _ = scaler.fit(training_rows)
+        """)
+    source = _source(
+        setup=setup,
+        training_data=training_preprocessing.format(data="training_rows"),
+        evaluated_data=evaluated_preprocessing.format(data="evaluated_rows"),
+        evaluation=_PREDICTION,
+    )
+    return source
+
+
+def _source(*, setup: str, training_data: str, evaluated_data: str, evaluation: str) -> str:
+    """
+    A script that fits a model on `training_data` and evaluates it on `evaluated_data` with `evaluation`, after `setup`.
+    The rule compares only the data passed as `X`, so the model is fit and scored on the labels `y` throughout.
+    """
+    source = dedent("""
         import numpy
+        import pandas
+        import sklearn.ensemble
+        import sklearn.model_selection
+        import sklearn.preprocessing
+
+        X = pandas.read_csv("dataset.csv")
+        y = pandas.read_csv("labels.csv")
+        X_validation = pandas.read_csv("validation_dataset.csv")
+        X_train, X_test, y_train, y_test = sklearn.model_selection.train_test_split(X, y)
+        __SETUP__
+        training_data = __TRAINING_DATA__
+        evaluated_data = __EVALUATED_DATA__
+        model = sklearn.ensemble.RandomForestClassifier()
+        _ = model.fit(training_data, y)
+        result = __EVALUATION__
+        """)
+    # Replacing the placeholders after `dedent` keeps multi-line setups from breaking its common indentation.
+    source = source.replace("__SETUP__", setup)
+    source = source.replace("__TRAINING_DATA__", training_data)
+    source = source.replace("__EVALUATED_DATA__", evaluated_data)
+    source = source.replace("__EVALUATION__", evaluation)
+    return source
+
+
+def _refit_source(*, evaluated_data: str) -> str:
+    """A script that refits a model on `X_train` after fitting it on `X_test`, and then fits another model on `X_test`."""
+    source = dedent(f"""
         import pandas
         import sklearn.ensemble
         import sklearn.model_selection
@@ -632,7 +340,38 @@ def _containment_source(*, training_data: str, evaluated_data: str) -> str:
         y = pandas.read_csv("labels.csv")
         X_train, X_test, y_train, y_test = sklearn.model_selection.train_test_split(X, y)
         model = sklearn.ensemble.RandomForestClassifier()
-        model.fit({training_data}, y)
-        model.predict({evaluated_data})
+        other_model = sklearn.ensemble.RandomForestClassifier()
+        _ = model.fit(X_test, y_test)
+        _ = model.fit(X_train, y_train)
+        _ = other_model.fit(X_test, y_test)
+        predictions = model.predict({evaluated_data})
         """)
+    return source
+
+
+def _k_fold_source(*, setup: str, training_data: str, evaluated_data: str) -> str:
+    """A script that fits a model on `training_data` and predicts on `evaluated_data` in each fold, after `setup`."""
+    source = dedent("""
+        import pandas
+        import sklearn.ensemble
+        import sklearn.model_selection
+        import sklearn.preprocessing
+
+        X = pandas.read_csv("dataset.csv")
+        y = pandas.read_csv("labels.csv")
+        X_validation = pandas.read_csv("validation_dataset.csv")
+        __SETUP__
+        model = sklearn.ensemble.RandomForestClassifier()
+        splitter = sklearn.model_selection.KFold(n_splits=5)
+        for train_indices, test_indices in splitter.split(X):
+            training_data = __TRAINING_DATA__
+            training_labels = y.iloc[train_indices]
+            evaluated_data = __EVALUATED_DATA__
+            _ = model.fit(training_data, training_labels)
+            predictions = model.predict(evaluated_data)
+        """)
+    # Replacing the placeholders after `dedent` keeps multi-line setups from breaking its common indentation.
+    source = source.replace("__SETUP__", setup)
+    source = source.replace("__TRAINING_DATA__", training_data)
+    source = source.replace("__EVALUATED_DATA__", evaluated_data)
     return source
