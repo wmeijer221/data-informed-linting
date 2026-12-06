@@ -6,7 +6,7 @@ from tests.util.checker_test_case_with_args import DilleCheckerTestCase
 from tests.util.no_rules import NO_RULES
 
 _TESTS_DIRECTORY = Path(__file__).parents[1]
-_NO_RULES_MODULE = _TESTS_DIRECTORY / "util" / "no_rules.py"
+_NO_RULES_MODULE = _TESTS_DIRECTORY.joinpath("util", "no_rules.py")
 
 
 class TestNoRules(DilleCheckerTestCase):
