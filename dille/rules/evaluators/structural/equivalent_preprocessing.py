@@ -62,7 +62,8 @@ class PipelineConsistencyEvaluator(CommandHelper[PipelineCallNode, bool]):
 
     def _extract_pipeline_node_for_data(self, data_node: AstroidName) -> PipelineNode:
         # NOTE: The extracted pipeline's leaf is the data's pipeline node. Don't look it up by the data's canonical
-        # name: the extracter and canonical name resolution treat name to name assignments differently (#115).
+        # name: the extracter and canonical name resolution still differ on names unpacked from a value (e.g.,
+        # `a, b = pair`) and on names with column assignments (#115).
         return self._pipeline_extracter.extract_for(data_node)
 
     def _get_pipeline_steps_cached(self, node: PipelineNode) -> Pipeline:
