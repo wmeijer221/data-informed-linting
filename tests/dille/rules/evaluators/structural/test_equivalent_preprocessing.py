@@ -53,11 +53,13 @@ _PREPROCESSING = [
 # alias of the test data, the data that the model is fitted on, and the data that it predicts for.
 _ALIASES = [
     ("self-assigned-test-data", "", "Xtest = Xtest", "Xtrain", "Xtest"),
+    ("tuple-self-assigned-test-data", "", "Xtest, ytest = Xtest, ytest", "Xtrain", "Xtest"),
     ("aliased-test-data", "", "Xeval = Xtest", "Xtrain", "Xeval"),
     ("alias-chain-test-data", "", "Xeval = Xtest\nXfinal = Xeval", "Xtrain", "Xfinal"),
     ("tuple-aliased-test-data", "", "Xfit, Xeval = Xtrain, Xtest", "Xtrain", "Xeval"),
     ("aliased-tuple-alias-test-data", "", "Xfit, Xeval = Xtrain, Xtest\nXfinal = Xeval", "Xtrain", "Xfinal"),
     ("self-assigned-train-data", "Xtrain = Xtrain", "", "Xtrain", "Xtest"),
+    ("tuple-self-assigned-train-data", "Xtrain, ytrain = Xtrain, ytrain", "", "Xtrain", "Xtest"),
     ("aliased-train-data", "Xfit = Xtrain", "", "Xfit", "Xtest"),
     ("tuple-aliased-train-data", "Xfit, yfit = Xtrain, ytrain", "", "Xfit", "Xtest"),
 ]

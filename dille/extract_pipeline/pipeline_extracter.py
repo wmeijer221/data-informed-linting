@@ -175,7 +175,8 @@ class PipelineExtracter(AstroidCommandHelper[PipelineNode]):
             last_prop_node = check_type(last_prop_node, (nodes.AssignName, nodes.Subscript))
             if alias_timestamp is not None and get_root_timestamp(last_prop_node) < alias_timestamp:
                 # This sub-object assignment precedes a name to name assignment of the name itself (e.g.,
-                # `x[["a"]] = ...` before `x = x`), so it is part of the source name's pipeline already (#115).
+                # `x[["a"]] = ...` before `x = x` or `y, x = z, x`), so it is part of the source name's pipeline
+                # already (#115).
                 continue
             source_node = self._state.data_tracer.resolve_to_assigned_value_node(last_prop_node, follow_names=False)
             source_node = check_type(source_node, nodes.NodeNG)
@@ -198,8 +199,10 @@ class PipelineExtracter(AstroidCommandHelper[PipelineNode]):
             if isinstance(parents, PipelineNode):
                 if isinstance(parents.ast_node, AstroidName):
                     # This is a name to name assignment in a tuple (e.g., `x, y = a, b`); these are not relevant to
-                    # visualize or extract either.
+                    # visualize or extract either. Like above, the source name's pipeline includes its sub-object
+                    # assignments.
                     pipeline_nodes.append(parents)
+                    alias_timestamp = get_root_timestamp(last_prop_node)
                     continue
                 parents = [parents]
             new_node = PipelineNode(ast_node=last_prop_node, is_root_node=False, parents=parents, children=None)

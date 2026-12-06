@@ -58,6 +58,7 @@ class TestPipelineExtracterAliases(DilleCheckerTestCase):
             # (name, alias, used name)
             ("aliased-column-assigned-name", "Xeval = Xtest", "Xeval"),
             ("self-assigned-column-assigned-name", "Xtest = Xtest", "Xtest"),
+            ("tuple-self-assigned-column-assigned-name", "Xtest, ytest = Xtest, ytest", "Xtest"),
         ]
         for name, alias, used_name in cases:
             steps = dedent(f"""
