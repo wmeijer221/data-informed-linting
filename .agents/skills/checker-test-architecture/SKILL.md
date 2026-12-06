@@ -1,6 +1,6 @@
 ---
 name: checker-test-architecture
-description: "Use when writing or changing repository tests for Dille checkers, understanding the custom Checker test harness, managing test resources, or adding generated test datasets."
+description: "Use when writing or changing repository tests for Dille checkers, structuring test modules into test classes, understanding the custom Checker test harness, managing test resources, or adding generated test datasets."
 ---
 
 # Checker Test Architecture
@@ -44,6 +44,50 @@ tests are the preferred structure when using
 `DilleCheckerTestCase`. For a class-level test that covers multiple parameter
 sets, define the parameter values inside the test method and iterate over them
 there instead of using the parametrization decorator.
+
+## Separating Test Classes by Theme
+
+Keep all tests of one rule in one test module, but split them across several
+test classes, one per theme, instead of collecting them in a single class. A
+theme is an overarching aspect of the behavior under test, such as the impact
+of preprocessing, selections of rows of one dataset, or a K-fold
+cross-validation setup. Every test in a class should belong to its theme, so
+that each class is coherent on its own. For example, do not mix K-fold tests
+with tests that do not use K-fold.
+
+[`test_use_validation_data.py`](../../../tests/dille/rules/evaluators/structural/test_use_validation_data.py)
+is a good example, both of the separation and of the size of each class:
+
+- `TestUseValidationData`: the basic cases, which evaluate on the training data
+  and on distinct data.
+- `TestUseValidationDataWithPreprocessing`: the same comparisons after the data
+  is preprocessed.
+- `TestUseValidationDataWithRowSelections`: selections of rows of one dataset,
+  and concatenations of datasets.
+- `TestUseValidationDataInKFoldCrossValidation`: evaluation in a manual K-fold
+  loop.
+
+When structuring the classes:
+
+- Name each class after the rule, followed by its theme, and give the class
+  with the basic cases the plain rule name. Add a short class docstring that
+  states the theme and any design decision that its tests pin.
+- Keep classes small: a few tests each, where every test iterates over a list
+  of related cases. When a class starts to mix themes, split it.
+- Order tests from simple to complex. For example, test the same data with
+  preprocessing before distinct data with preprocessing.
+- Do not let tests overlap. When tests differ only in their data, their
+  preprocessing, or the method they call, merge them into one test that
+  iterates over those cases instead of writing a test per variant (such as one
+  for distinct files and one for the same file). Share the script template
+  between tests and classes through module-level helpers, such as a `_source`
+  function with placeholders.
+- After grouping the tests, review each theme for missing cases. A grouped list
+  of cases shows gaps that scattered tests hide: for example, preprocessing
+  that is applied to the training data only suggests the case where it is
+  applied to the evaluated data only. When a missing case exposes a defect
+  outside the scope of the change, do not pin the wrong behavior in a test;
+  report it instead.
 
 ## Custom Checker Test Cases
 
