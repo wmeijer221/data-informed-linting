@@ -2,7 +2,12 @@ from textwrap import dedent
 
 from tests.util.ast_node_finder import find_node, string_match
 from tests.util.checker_test_case_with_args import DilleCheckerTestCase
-from tests.util.regex_message_test import RegexMessageTest, assert_adds_messages, assert_not_adds_messages_with_pattern
+from tests.util.regex_message_test import (
+    RegexMessageTest,
+    assert_adds_messages,
+    assert_adds_messages_strict,
+    assert_not_adds_messages_with_pattern,
+)
 
 _EQUIVALENT_PREPROCESSING_ID = "RFC-0202"
 _EQUIVALENT_PREPROCESSING_ID_PATTERN = f"{_EQUIVALENT_PREPROCESSING_ID}-.*"
@@ -377,6 +382,7 @@ class TestEquivalentPreprocessing(DilleCheckerTestCase):
             """)
         cases = [
             ("self-assigned-test-data", "", "Xtest = Xtest", "Xtrain", "Xtest"),
+            # Also the canonical form of a loop over the test data, which unrolls to `_dil_wdl_data_0 = Xtest`.
             ("aliased-test-data", "", "Xeval = Xtest", "Xtrain", "Xeval"),
             ("alias-chain-test-data", "", "Xeval = Xtest\nXfinal = Xeval", "Xtrain", "Xfinal"),
             ("aliased-test-data-before-transform", "", "Xeval = Xtest\nXtest = scaler.transform(Xtest)", "Xtrain", "Xeval"),
@@ -395,7 +401,7 @@ class TestEquivalentPreprocessing(DilleCheckerTestCase):
             )
             expected_message = _expected_prediction_message(self, source)
 
-            assert_adds_messages(self, expected_message)
+            assert_adds_messages_strict(self, expected_message)
 
     def test_allows_equal_transforms_with_aliased_data(self) -> None:
         train_steps = dedent("""
@@ -462,7 +468,44 @@ class TestEquivalentPreprocessing(DilleCheckerTestCase):
             source = _pipeline_source(train_steps=train_steps, test_steps=test_steps, predict_data="Xeval", name=name)
             expected_message = _expected_prediction_message(self, source)
 
-            assert_adds_messages(self, expected_message)
+            assert_adds_messages_strict(self, expected_message)
+
+    def test_allows_equal_transforms_in_inlined_function(self) -> None:
+        # The canonical form of `def scale(data): return scaler.transform(data)`, called on the train and the test data:
+        # inlining binds the argument and the return value of each call to a new name.
+        source = _pipeline_source(
+            train_steps=dedent("""
+                scaler = sklearn.preprocessing.StandardScaler()
+                _fit_result = scaler.fit(Xtrain)
+                data_0 = Xtrain
+                return_0 = scaler.transform(data_0)
+                Xtrain = return_0
+                """),
+            test_steps=dedent("""
+                data_1 = Xtest
+                return_1 = scaler.transform(data_1)
+                Xtest = return_1
+                """),
+        )
+        self.walk_script(source)
+
+        assert_not_adds_messages_with_pattern(self, _EQUIVALENT_PREPROCESSING_ID_PATTERN)
+
+    def test_reports_missing_test_transform_in_inlined_function(self) -> None:
+        # The canonical form of `def scale(data): return scaler.transform(data)`, only called on the train data.
+        source = _pipeline_source(
+            train_steps=dedent("""
+                scaler = sklearn.preprocessing.StandardScaler()
+                _fit_result = scaler.fit(Xtrain)
+                data_0 = Xtrain
+                return_0 = scaler.transform(data_0)
+                Xtrain = return_0
+                """),
+            test_steps="",
+        )
+        expected_message = _expected_prediction_message(self, source)
+
+        assert_adds_messages_strict(self, expected_message)
 
 
 def _pipeline_source(

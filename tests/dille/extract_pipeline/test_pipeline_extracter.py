@@ -63,7 +63,7 @@ class TestPipelineExtracterAliases(DilleCheckerTestCase):
             """)
         ast = _walk_pipeline_source(self, steps=steps, used_name="Xeval", name="aliased-column-assigned-name")
         used = _find_used_name(ast)
-        column_assignment = find_node(ast.body, string_match("Xtest[['x1']] = "))
+        column_assignment = find_node(ast.body, string_match(search_string="Xtest[['x1']] = "))
         assert isinstance(column_assignment, nodes.Assign), f"test code error: expected Assign, not {type(column_assignment)}"
         column_target = column_assignment.targets[0]
 
@@ -76,7 +76,8 @@ class TestPipelineExtracterAliases(DilleCheckerTestCase):
 def _walk_pipeline_source(test_case: DilleCheckerTestCase, *, steps: str, used_name: str, name: str) -> nodes.Module:
     """
     Walks the script through the checker and returns the walked AST, so the
-    returned nodes are the ones that the data tracer refers to.
+    returned nodes are the ones that the data tracer refers to. The script is
+    written in the canonical form that preprocessing produces.
     """
     source = dedent("""
         # Test case: __NAME__
@@ -85,12 +86,16 @@ def _walk_pipeline_source(test_case: DilleCheckerTestCase, *, steps: str, used_n
         import sklearn.model_selection
         import sklearn.preprocessing
 
-        data = pandas.read_csv("data.csv")
-        labels = pandas.read_csv("labels.csv")
+        data_path = "data.csv"
+        data = pandas.read_csv(data_path)
+        labels_path = "labels.csv"
+        labels = pandas.read_csv(labels_path)
         X = data[["x1", "x2"]]
         y = labels["y"]
+        train_size = 0.8
+        random_state = 42
         Xtrain, Xtest, ytrain, ytest = sklearn.model_selection.train_test_split(
-            X, y, train_size=0.8, random_state=42
+            X, y, train_size=train_size, random_state=random_state
         )
         scaler = sklearn.preprocessing.StandardScaler()
         Xtrain = scaler.fit_transform(Xtrain)
