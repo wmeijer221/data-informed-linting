@@ -74,6 +74,22 @@ def uses_distinct_validation_data(
     kwargs = context.state.node_kwarg_resolver.get(context.call_node)
     validation_data = kwargs.get_node(keyword=validation_data_parameter)
 
+    contains_training = contains_training_data(context, training_data, validation_data, row_lineage=row_lineage)
+    uses_distinct_data = not contains_training
+    return uses_distinct_data
+
+
+def contains_training_data(
+    context: RuleEvaluationContext,
+    training_data: nodes.NodeNG,
+    evaluated_data: nodes.NodeNG,
+    *,
+    row_lineage: RowLineageConfig = DEFAULT_ROW_LINEAGE_CONFIG,
+) -> bool:
+    """
+    Check whether `evaluated_data` equals `training_data` or contains it; that is, whether it holds a dataset that the
+    training rows were selected from (see `uses_distinct_validation_data`).
+    """
     # Shared between all signatures so that common ancestors yield the very same sub-signature objects; tuple comparison
     # skips identical elements, which keeps the comparisons below linear. Signatures are compared rather than hashed
     # (e.g., in a set), as hashing a tuple hashes its shared sub-signatures again every time it reaches them.
@@ -81,11 +97,10 @@ def uses_distinct_validation_data(
     expand_training_data = partial(_get_row_sources, row_lineage=row_lineage)
     training_sources = _collect_signatures(training_data, context, signature_cache, expand=expand_training_data)
     expand_evaluated_data = partial(_get_concatenated_parts, concatenation_endpoints=row_lineage.concatenation_endpoints)
-    evaluated_parts = _collect_signatures(validation_data, context, signature_cache, expand=expand_evaluated_data)
+    evaluated_parts = _collect_signatures(evaluated_data, context, signature_cache, expand=expand_evaluated_data)
     # Both lists start with the signature of the data itself, so this includes evaluating on the training data itself.
-    contains_training_data = any(part == source for part in evaluated_parts for source in training_sources)
-    uses_distinct_data = not contains_training_data
-    return uses_distinct_data
+    contains_training = any(part == source for part in evaluated_parts for source in training_sources)
+    return contains_training
 
 
 _NodeExpander: TypeAlias = Callable[[nodes.NodeNG, RuleEvaluationContext], list[nodes.NodeNG]]

@@ -121,6 +121,29 @@ class TestMissingCrossValidation(DilleCheckerTestCase):
 
         assert_not_adds_messages_with_pattern(self, _MISSING_CV_ID)
 
+    def test_allows_fit_in_a_loop_over_numbered_folds(self) -> None:
+        source = dedent("""
+            import pandas
+            import sklearn.ensemble
+            import sklearn.model_selection
+
+            _feature_path = "features.csv"
+            X = pandas.read_csv(_feature_path)
+            _labels_path = "labels.csv"
+            labels = pandas.read_csv(_labels_path)
+            y = labels["y"]
+            model = sklearn.ensemble.RandomForestClassifier()
+            _n_splits = 5
+            splitter = sklearn.model_selection.KFold(n_splits=_n_splits)
+            for fold, (train_indices, test_indices) in enumerate(splitter.split(X)):
+                Xtrain = X.iloc[train_indices]
+                ytrain = y.iloc[train_indices]
+                _result = model.fit(Xtrain, ytrain)
+            """)
+        self.walk_script(source)
+
+        assert_not_adds_messages_with_pattern(self, _MISSING_CV_ID)
+
     def test_unconsumed_manual_kfold_splits_do_not_count_as_cross_validation(self) -> None:
         source = dedent("""
             import pandas
@@ -221,6 +244,39 @@ class TestMissingCrossValidation(DilleCheckerTestCase):
             """)
         ast = self.walk_script(source)
         fit_call: nodes.Expr = find_node(ast.body, string_match("model.fit"))
+
+        expected = RegexMessageTest.from_node(_MISSING_CV_ID, fit_call.value)
+        assert_adds_messages(self, expected)
+
+
+class TestMissingCrossValidationWithUnresolvableCalls(DilleCheckerTestCase):
+    # `CallNameResolver.resolve` only returns `None` for unresolvable calls in safe mode; otherwise, it raises when the
+    # checker visits that call (#119).
+    RUN_SAFE = True
+    TARGET_RULES = [_MISSING_CV_ID]
+
+    def test_reports_fit_without_cross_validation_in_module_with_grid_search_and_unresolvable_call(self) -> None:
+        source = dedent("""
+            import pandas
+            import sklearn.ensemble
+            import sklearn.model_selection
+            import sklearn.tree
+
+            _feature_path = "features.csv"
+            X = pandas.read_csv(_feature_path)
+            _labels_path = "labels.csv"
+            y = pandas.read_csv(_labels_path)
+            Xtrain, Xtest = X[100:], X[:100]
+            summary = Xtrain.describe()
+            _search_estimator = sklearn.tree.DecisionTreeClassifier()
+            _param_grid = {"max_depth": [2]}
+            search = sklearn.model_selection.GridSearchCV(_search_estimator, _param_grid)
+            _search_result = search.fit(X, y)
+            model = sklearn.ensemble.RandomForestClassifier()
+            _result = model.fit(Xtrain, y)
+            """)
+        ast = self.walk_script(source)
+        fit_call = find_node(ast.body, string_match("model.fit"))
 
         expected = RegexMessageTest.from_node(_MISSING_CV_ID, fit_call.value)
         assert_adds_messages(self, expected)

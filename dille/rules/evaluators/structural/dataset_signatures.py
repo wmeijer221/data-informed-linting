@@ -148,15 +148,20 @@ def get_data_receiver(call: nodes.Call, context: RuleEvaluationContext) -> nodes
     if not isinstance(receiver_root, AstroidName) or not context.state.data_tracer.trace_exists(receiver_root):
         # Modules (e.g., `pandas` in `pandas.read_csv(...)`) are imported rather than assigned, so they aren't traced.
         return None
-    if _is_estimator_method(call, context):
+    endpoint = context.state.call_name_resolver.resolve(call)
+    if is_estimator_method(endpoint):
         # The result of an estimator's method (e.g., `scaler.fit_transform(X)`) must keep the signature of its argument,
         # so that fitting on transformed training data and evaluating on the untransformed data is still reported.
         return None
     return receiver
 
 
-def _is_estimator_method(call: nodes.Call, context: RuleEvaluationContext) -> bool:
-    endpoint = context.state.call_name_resolver.resolve(call)
+def is_estimator_method(endpoint: str | None) -> bool:
+    """
+    Check whether `endpoint`, a call as the call name resolver names it (e.g.,
+    `sklearn.preprocessing.StandardScaler.transform`), is a method of an estimator. Following scikit-learn's duck typing,
+    an estimator is a class that implements `fit`.
+    """
     if endpoint is None:
         # The name resolver fails on some data receivers (e.g., ones unpacked from `train_test_split`), whereas estimators
         # are typically constructed directly, so an unresolved receiver is assumed to be data.
