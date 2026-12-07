@@ -11,7 +11,6 @@ Dille has many settings, but most projects need at most the first two groups:
 | [Loading data](#loading-data) | `data_backend`, `sample_size` | When your datasets take long to load. |
 | [Precomputed properties](#precomputed-properties) | `create_precomputed_files_on_close`, `global_precomputed_output_file_path`, `global_precomputed_input_file_path`, `local_precomputed_properties_file_name_format`, `precompute_loader_type`, `precompute_writer_type` | To analyze scripts without access to their datasets. |
 | [Adding rules](#adding-rules-and-guarantees) | `rule_definition_packages`, `guarantee_definition_packages` | To check rules of your own. |
-| [Unused](#unused-settings) | `p_value` | Never. |
 
 Dille stops with an error when the configuration contains a setting that it doesn't know, such as a misspelled one.
 
@@ -118,9 +117,3 @@ rule_definition_packages = ["dille.rules.definitions", "my_rules"]
 ```
 
 `PYTHONPATH=. dille analyze loan_model.py` also reports `MY-0001` for a forest of 200 trees. The rules in [`dille/rules/definitions/`](../dille/rules/definitions/) show more of what rules can check.
-
-## Unused settings
-
-| Setting | Default | Description |
-|---|---|---|
-| `p_value` | `0.05` | Must be between 0 and 1, but isn't used: the rules that test for significance set their own threshold. It will be removed ([#143](https://github.com/wmeijer221/data-informed-linting/issues/143)). |
