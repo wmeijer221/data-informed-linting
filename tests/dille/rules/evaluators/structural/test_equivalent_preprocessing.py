@@ -52,12 +52,12 @@ _PREPROCESSING = [
 # Aliases of the train data and of the test data, which follow their preprocessing, as the alias of the train data, the
 # alias of the test data, the data that the model is fitted on, and the data that it predicts for.
 _ALIASES = [
-    ("self-assigned-test-data", "", "Xtest = Xtest", "Xtrain", "Xtest"),
-    ("tuple-self-assigned-test-data", "", "Xtest, ytest = Xtest, ytest", "Xtrain", "Xtest"),
-    ("aliased-test-data", "", "Xeval = Xtest", "Xtrain", "Xeval"),
-    ("alias-chain-test-data", "", "Xeval = Xtest\nXfinal = Xeval", "Xtrain", "Xfinal"),
-    ("tuple-aliased-test-data", "", "Xfit, Xeval = Xtrain, Xtest", "Xtrain", "Xeval"),
-    ("aliased-tuple-alias-test-data", "", "Xfit, Xeval = Xtrain, Xtest\nXfinal = Xeval", "Xtrain", "Xfinal"),
+    ("self-assigned-inference-data", "", "Xtest = Xtest", "Xtrain", "Xtest"),
+    ("tuple-self-assigned-inference-data", "", "Xtest, ytest = Xtest, ytest", "Xtrain", "Xtest"),
+    ("aliased-inference-data", "", "Xeval = Xtest", "Xtrain", "Xeval"),
+    ("alias-chain-inference-data", "", "Xeval = Xtest\nXfinal = Xeval", "Xtrain", "Xfinal"),
+    ("tuple-aliased-inference-data", "", "Xfit, Xeval = Xtrain, Xtest", "Xtrain", "Xeval"),
+    ("aliased-tuple-alias-inference-data", "", "Xfit, Xeval = Xtrain, Xtest\nXfinal = Xeval", "Xtrain", "Xfinal"),
     ("self-assigned-train-data", "Xtrain = Xtrain", "", "Xtrain", "Xtest"),
     ("tuple-self-assigned-train-data", "Xtrain, ytrain = Xtrain, ytrain", "", "Xtrain", "Xtest"),
     ("aliased-train-data", "Xfit = Xtrain", "", "Xfit", "Xtest"),
@@ -105,7 +105,7 @@ class TestEquivalentPreprocessing(DilleCheckerTestCase):
     def test_reports_unequal_transformations(self) -> None:
         cases = [
             (
-                "missing-test-transform",
+                "missing-inference-transform",
                 dedent("""
                     scaler = sklearn.preprocessing.StandardScaler()
                     Xtrain = scaler.fit_transform(Xtrain)
@@ -118,14 +118,14 @@ class TestEquivalentPreprocessing(DilleCheckerTestCase):
                 "Xtest = scaler.transform(Xtest)",
             ),
             (
-                "fit-test-data",
+                "fit-inference-data",
                 dedent("""
                     scaler = sklearn.preprocessing.StandardScaler()
                     Xtrain = scaler.fit_transform(Xtrain)
                     """),
                 "Xtest = scaler.fit_transform(Xtest)",
             ),
-            ("missing-test-function", "Xtrain = numpy.log(Xtrain)", ""),
+            ("missing-inference-function", "Xtrain = numpy.log(Xtrain)", ""),
             ("missing-train-function", "", "Xtest = numpy.log(Xtest)"),
             ("different-function-arguments", "Xtrain = numpy.power(Xtrain, 2)", "Xtest = numpy.power(Xtest, 10)"),
             ("different-functions", "Xtrain = numpy.log(Xtrain)", "Xtest = numpy.sqrt(Xtest)"),
@@ -198,7 +198,7 @@ class TestEquivalentPreprocessingWithColumnSelections(DilleCheckerTestCase):
             ("no-overlap", "Xtrain = Xtrain[['x1']]", "Xtest = Xtest[['x2']]"),
             ("partial-overlap", "Xtrain = Xtrain[['x1', 'x2']]", "Xtest = Xtest[['x2', 'x3']]"),
             ("train-subset", "Xtrain = Xtrain[['x1']]", "Xtest = Xtest[['x1', 'x2']]"),
-            ("test-subset", "Xtrain = Xtrain[['x1', 'x2']]", "Xtest = Xtest[['x1']]"),
+            ("train-superset", "Xtrain = Xtrain[['x1', 'x2']]", "Xtest = Xtest[['x1']]"),
             (
                 "missing-train-transform",
                 "scaler = sklearn.preprocessing.StandardScaler()",
@@ -208,7 +208,7 @@ class TestEquivalentPreprocessingWithColumnSelections(DilleCheckerTestCase):
                     """),
             ),
             (
-                "missing-test-transform",
+                "missing-inference-transform",
                 dedent("""
                     scaler = sklearn.preprocessing.StandardScaler()
                     tmp_Xtrain_x1 = Xtrain[['x1']]
@@ -217,7 +217,7 @@ class TestEquivalentPreprocessingWithColumnSelections(DilleCheckerTestCase):
                 "",
             ),
             (
-                "fit-test-data",
+                "fit-inference-data",
                 dedent("""
                     scaler = sklearn.preprocessing.StandardScaler()
                     tmp_Xtrain_x1 = Xtrain[['x1']]
@@ -530,7 +530,7 @@ class TestEquivalentPreprocessingWithAliasedData(DilleCheckerTestCase):
         # doesn't transform the alias.
         cases = [
             (
-                "aliased-test-data-before-transform",
+                "aliased-inference-data-before-transform",
                 dedent("""
                     scaler = sklearn.preprocessing.StandardScaler()
                     Xtrain = scaler.fit_transform(Xtrain)
@@ -587,7 +587,7 @@ class TestEquivalentPreprocessingInInlinedFunctions(DilleCheckerTestCase):
                 return_1 = scaler.transform(data_1)
                 Xtest = return_1
                 """),
-            name="called-on-train-and-test-data",
+            name="called-on-train-and-inference-data",
         )
 
         _assert_allows(self, source)
@@ -606,7 +606,7 @@ class TestEquivalentPreprocessingInInlinedFunctions(DilleCheckerTestCase):
                 "",
             ),
             (
-                "called-on-test-data",
+                "called-on-inference-data",
                 dedent("""
                     scaler = sklearn.preprocessing.StandardScaler()
                     _fit_result = scaler.fit(Xtrain)
@@ -618,7 +618,7 @@ class TestEquivalentPreprocessingInInlinedFunctions(DilleCheckerTestCase):
                     """),
             ),
             (
-                "fitting-function-called-on-train-and-test-data",
+                "fitting-function-called-on-train-and-inference-data",
                 dedent("""
                     scaler = sklearn.preprocessing.StandardScaler()
                     data_0 = Xtrain
@@ -703,21 +703,21 @@ class TestEquivalentPreprocessingWithEstimatorsFittedThroughAliases(DilleChecker
         cases = [
             # (name, train steps, fit steps, test steps, prediction)
             (
-                "model-fitted-through-alias-without-test-transform",
+                "model-fitted-through-alias-without-inference-transform",
                 self._SCALED_TRAIN_DATA,
                 self._MODEL_FITTED_THROUGH_ALIAS,
                 "",
                 "model.predict(Xtest)",
             ),
             (
-                "model-fitted-in-inlined-function-without-test-transform",
+                "model-fitted-in-inlined-function-without-inference-transform",
                 self._SCALED_TRAIN_DATA,
                 self._MODEL_FITTED_IN_INLINED_FUNCTION,
                 "",
                 "trained.predict(Xtest)",
             ),
             (
-                "scaler-fitted-through-alias-refitted-on-test-data",
+                "scaler-fitted-through-alias-refitted-on-inference-data",
                 self._SCALER_FITTED_THROUGH_ALIAS,
                 "model.fit(Xtrain, ytrain)",
                 "_ = s.fit(Xtest)\nXtest = scaler.transform(Xtest)",
