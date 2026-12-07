@@ -78,7 +78,7 @@ class TestExternalScript:
     def test_analyze_with_timeout(self):
         if external_file_exists():
             with self._run_with_timeout(self.TIMEOUT_TIME):
-                detected_faults = analyze([str(SCRIPT_PATH)], verbose=True, dille_only=True)
+                detected_faults = analyze([str(SCRIPT_PATH)], verbose=True)
                 print(detected_faults)
 
     def test_profile_analyze_with_timeout(self):
