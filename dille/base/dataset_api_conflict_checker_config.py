@@ -24,7 +24,6 @@ class DatasetApiConflictCheckerConfig:
 
     # Sampling-based backend configs.
     sample_size: int = 400
-    p_value: float = 0.05
 
     # Data storage
     create_precomputed_files_on_close: bool | str = False
@@ -75,8 +74,6 @@ class DatasetApiConflictCheckerConfig:
             raise DilleException("precomputed_properties_file_format must be set when data_backend is 'precomputed'")
         if self.sample_size is not None and self.sample_size <= 0:
             raise DilleException("If sample size is set, it must be > 0")
-        if self.p_value < 0 or self.p_value > 1:
-            raise DilleException("P-value must be in [0, 1]")
         valid_precompute_types = {"json", "pickle"}
         if self.precompute_loader_type not in valid_precompute_types:
             raise DilleException(f"{self.precompute_loader_type=} is not supported. Pick from {valid_precompute_types}")

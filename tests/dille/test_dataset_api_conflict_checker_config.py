@@ -15,7 +15,6 @@ def test_to_dict():
     config = DatasetApiConflictCheckerConfig(
         data_backend="sampled_dataset",
         sample_size=100,
-        p_value=0.1,
         create_precomputed_files_on_close=True,
     )
 
@@ -27,7 +26,6 @@ def test_to_dict():
     # Assert
     assert config_dict["data_backend"] == "sampled_dataset"
     assert config_dict["sample_size"] == 100
-    assert config_dict["p_value"] == 0.1
     assert config_dict["create_precomputed_files_on_close"] is True
 
     paths = ["global_precomputed_output_file_path", "global_precomputed_input_file_path"]
