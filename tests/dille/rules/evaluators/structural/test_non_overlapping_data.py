@@ -639,6 +639,86 @@ class TestNonOverlappingDataInSamples(_NonOverlappingDataTestCase):
         self._assert_reports_predict(source)
 
 
+class TestNonOverlappingDataThroughFittedEstimators(_NonOverlappingDataTestCase):
+    """
+    Data that an estimator's method returns (e.g., `scaler.transform(Xtest)`) holds the rows of its arguments. The
+    estimator that the method is called on passes no rows between the two sides, whatever it was fitted on.
+    """
+
+    def test_allows_split_data_transformed_by_a_fitted_estimator(self) -> None:
+        bodies = dict(
+            fitted_while_transforming_the_training_data="""
+                import sklearn.preprocessing
+
+                _seed = 42
+                Xtrain, Xtest, ytrain, ytest = sklearn.model_selection.train_test_split(X, y, random_state=_seed)
+                scaler = sklearn.preprocessing.StandardScaler()
+                Xtrain = scaler.fit_transform(Xtrain)
+                Xtest = scaler.transform(Xtest)
+                _result = model.fit(Xtrain, ytrain)
+                predictions = model.predict(Xtest)
+                """,
+            fitted_separately="""
+                import sklearn.preprocessing
+
+                _seed = 42
+                Xtrain, Xtest, ytrain, ytest = sklearn.model_selection.train_test_split(X, y, random_state=_seed)
+                scaler = sklearn.preprocessing.StandardScaler()
+                _fitted = scaler.fit(Xtrain)
+                Xtrain = scaler.transform(Xtrain)
+                Xtest = scaler.transform(Xtest)
+                _result = model.fit(Xtrain, ytrain)
+                predictions = model.predict(Xtest)
+                """,
+            transforming_columns="""
+                import sklearn.preprocessing
+
+                _seed = 42
+                Xtrain, Xtest, ytrain, ytest = sklearn.model_selection.train_test_split(X, y, random_state=_seed)
+                scaler = sklearn.preprocessing.StandardScaler()
+                _train_columns = Xtrain[['x1']]
+                Xtrain[['x1']] = scaler.fit_transform(_train_columns)
+                _test_columns = Xtest[['x1']]
+                Xtest[['x1']] = scaler.transform(_test_columns)
+                _result = model.fit(Xtrain, ytrain)
+                predictions = model.predict(Xtest)
+                """,
+            # Fitting on the data before the split leaks what the scaler learns into the training data, but no rows.
+            fitted_on_the_data_before_the_split="""
+                import sklearn.preprocessing
+
+                scaler = sklearn.preprocessing.StandardScaler()
+                _fitted = scaler.fit(X)
+                _seed = 42
+                Xtrain, Xtest, ytrain, ytest = sklearn.model_selection.train_test_split(X, y, random_state=_seed)
+                Xtrain = scaler.transform(Xtrain)
+                Xtest = scaler.transform(Xtest)
+                _result = model.fit(Xtrain, ytrain)
+                predictions = model.predict(Xtest)
+                """,
+        )
+        for body in bodies.values():
+            source = _source(body=body)
+
+            self._assert_allows(source)
+
+    def test_reports_training_rows_transformed_into_the_test_data(self) -> None:
+        source = _source(body="""
+            import sklearn.preprocessing
+
+            _seed = 0
+            Xtrain, Xval, ytrain, yval = sklearn.model_selection.train_test_split(X, y, random_state=_seed)
+            Xtest = Xtrain[:50]
+            scaler = sklearn.preprocessing.StandardScaler()
+            Xtrain = scaler.fit_transform(Xtrain)
+            Xtest = scaler.transform(Xtest)
+            _result = model.fit(Xtrain, ytrain)
+            predictions = model.predict(Xtest)
+            """)
+
+        self._assert_reports_predict(source)
+
+
 class TestNonOverlappingDataAlongsideModelSelection(_NonOverlappingDataTestCase):
     """Model selection elsewhere in the module doesn't change the data of the evaluated call."""
 

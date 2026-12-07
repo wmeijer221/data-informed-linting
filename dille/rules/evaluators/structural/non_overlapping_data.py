@@ -26,6 +26,10 @@ call, S2 can't be violated. Unless the test data contains the training data, the
    training data that combines the outputs of a split again (e.g., `fit(pandas.concat([X_train, X_test]))` before
    `predict(X_test)`).
 
+Only rows are compared. An estimator's method (e.g., `scaler.transform(X_test)`) returns rows of its arguments, so the
+estimator that it is called on passes no rows between the two sides, whatever it was fitted on. Which data an estimator
+was fitted on is a question of leakage, which S2 doesn't check.
+
 Cross-validation elsewhere in the module (e.g., `cross_val_score(model, X, y)`) doesn't change this, as it doesn't
 change the data of the evaluated call. Wrappers that cross-validate internally (e.g., `GridSearchCV`) are evaluated in
 the same way at their own predict-like calls. When an origin can't be traced and could hide an overlap, the rule can't
@@ -44,7 +48,11 @@ from dille.exceptions.dille_exception import DilleException
 from dille.extract_pipeline.pipeline_extracter import BrokenPipelineNode, PipelineCallNode, PipelineExtracter, PipelineNode
 from dille.rules.evaluator import RuleEvaluationContext
 from dille.rules.evaluators.structural.cross_validation import get_fold_target
-from dille.rules.evaluators.structural.dataset_signatures import DatasetSignatureCache, dataset_signature
+from dille.rules.evaluators.structural.dataset_signatures import (
+    DatasetSignatureCache,
+    dataset_signature,
+    is_estimator_method,
+)
 from dille.rules.evaluators.structural.use_validation_data import (
     DEFAULT_ROW_LINEAGE_CONFIG,
     RowLineageConfig,
@@ -69,6 +77,7 @@ DATA_LOADER_ENDPOINT_PREFIXES = (
 _SHUFFLE_PARAMETER = "shuffle"
 _SPLIT_ARRAYS_PARAMETER = "arrays"
 _SUBSCRIPT_VALUE_PARAMETER = "self"
+_METHOD_RECEIVER_PARAMETER = "self"
 
 # A part of a split that data passes through: the identity of the split, and the index of the part (e.g., 0 for the
 # training output and 1 for the test output).
@@ -292,6 +301,11 @@ class _DataFlowTracer:
             # Each output of a split holds the rows of one of its input arrays only.
             arrays = self._split_inputs(check_type(node, PipelineCallNode))
             parents = arrays if output_index is None else [arrays[output_index // 2]]
+        elif isinstance(node, PipelineCallNode) and is_estimator_method(node.imported_name):
+            # The rows that an estimator's method returns (e.g., `scaler.transform(X)`) come from its arguments; the
+            # estimator itself holds no data of either side (see the module docstring).
+            receiver = node.get_parent_from_keyword(_METHOD_RECEIVER_PARAMETER)
+            parents = [parent for parent in node.parents if parent is not receiver]
         else:
             parents = node.parents
         data_parents = [parent for parent in parents if not _is_constant(parent)]
