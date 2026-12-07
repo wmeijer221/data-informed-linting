@@ -1,0 +1,162 @@
+"""
+Tests how `PipelineExtracter` extracts the pipeline of a name that was last assigned from another name (an alias),
+such as `Xeval = Xtest` or `Xtest = Xtest`. An alias holds the same data as the aliased name, so its pipeline is the
+aliased name's pipeline at the position of the alias.
+"""
+
+# TODO: These are the only direct tests of `PipelineExtracter`, and they cover aliases only. Its other behavior is only
+# tested indirectly, through S5, S2 and the metric rules: names with sub-object (e.g., column) assignments, calls and the
+# parents of their arguments, subscripts, tuples and lists (`node_idx`), dicts, constants, the cache, and the
+# `BrokenPipelineNode` that it returns for unsupported nodes and errors.
+
+from textwrap import dedent
+
+import astroid
+import astroid.nodes as nodes
+
+from dille.astroid_tools.node_to_string import node_to_string
+from dille.extract_pipeline.pipeline_extracter import PipelineExtracter, PipelineNode
+from tests.util.ast_node_finder import find_node, string_match
+from tests.util.checker_test_case_with_args import DilleCheckerTestCase
+from tests.util.no_rules import NO_RULES
+
+
+class TestPipelineExtracterAliases(DilleCheckerTestCase):
+    RUN_SAFE = False
+    TARGET_RULES = NO_RULES
+
+    def test_extracts_pipeline_of_aliased_name_for_alias(self) -> None:
+        cases = [
+            # (name, steps, used name, statement that assigns the expected leaf, name of the expected leaf)
+            ("aliased-name", "Xtest = scaler.transform(Xtest)\nXeval = Xtest", "Xeval", "scaler.transform", "Xtest"),
+            ("self-assigned-name", "Xtest = scaler.transform(Xtest)\nXtest = Xtest", "Xtest", "scaler.transform", "Xtest"),
+            (
+                "alias-chain",
+                "Xtest = scaler.transform(Xtest)\nXeval = Xtest\nXfinal = Xeval",
+                "Xfinal",
+                "scaler.transform",
+                "Xtest",
+            ),
+            (
+                "aliased-name-before-reassignment",
+                "Xeval = Xtest\nXtest = scaler.transform(Xtest)",
+                "Xeval",
+                "train_test_split",
+                "Xtest",
+            ),
+            ("tuple-alias", "Xfit, Xeval = Xtrain, Xtest", "Xeval", "train_test_split", "Xtest"),
+            ("aliased-tuple-alias", "Xfit, Xeval = Xtrain, Xtest\nXfinal = Xeval", "Xfinal", "train_test_split", "Xtest"),
+        ]
+        for name, steps, used_name, leaf_statement, leaf_name in cases:
+            ast = _walk_pipeline_source(self, steps=steps, used_name=used_name, name=name)
+            used = _find_used_name(ast)
+            expected_leaf = _find_assigned_name(ast, statement=leaf_statement, name=leaf_name)
+
+            pipeline = PipelineExtracter(self.checker.state).extract_for(used)
+
+            assert (
+                pipeline.ast_node is expected_leaf
+            ), f"{name}: expected leaf {node_to_string(expected_leaf)}, received {pipeline}"
+
+    def test_extracts_column_assignments_of_aliased_name_once_for_alias(self) -> None:
+        cases = [
+            # (name, alias, used name)
+            ("aliased-column-assigned-name", "Xeval = Xtest", "Xeval"),
+            ("self-assigned-column-assigned-name", "Xtest = Xtest", "Xtest"),
+            ("tuple-self-assigned-column-assigned-name", "Xtest, ytest = Xtest, ytest", "Xtest"),
+        ]
+        for name, alias, used_name in cases:
+            steps = dedent(f"""
+                tmp_Xtest_x1 = Xtest[['x1']]
+                Xtest[['x1']] = scaler.transform(tmp_Xtest_x1)
+                {alias}
+                """)
+            ast = _walk_pipeline_source(self, steps=steps, used_name=used_name, name=name)
+            used = _find_used_name(ast)
+            column_assignment = find_node(ast.body, string_match(search_string="Xtest[['x1']] = "))
+            assert isinstance(
+                column_assignment, nodes.Assign
+            ), f"test code error: expected Assign, not {type(column_assignment)}"
+            column_target = column_assignment.targets[0]
+
+            pipeline = PipelineExtracter(self.checker.state).extract_for(used)
+
+            column_nodes = _find_pipeline_nodes_of(pipeline, ast_node=column_target)
+            assert len(column_nodes) == 1, f"{name}: expected the column assignment once, found {len(column_nodes)} times"
+
+
+def _walk_pipeline_source(test_case: DilleCheckerTestCase, *, steps: str, used_name: str, name: str) -> nodes.Module:
+    """
+    Walks the script through the checker and returns the walked AST, so the
+    returned nodes are the ones that the data tracer refers to. The script is
+    written in the canonical form that preprocessing produces.
+    """
+    source = dedent("""
+        # Test case: __NAME__
+
+        import pandas
+        import sklearn.model_selection
+        import sklearn.preprocessing
+
+        data_path = "data.csv"
+        data = pandas.read_csv(data_path)
+        labels_path = "labels.csv"
+        labels = pandas.read_csv(labels_path)
+        X = data[["x1", "x2"]]
+        y = labels["y"]
+        train_size = 0.8
+        random_state = 42
+        Xtrain, Xtest, ytrain, ytest = sklearn.model_selection.train_test_split(
+            X, y, train_size=train_size, random_state=random_state
+        )
+        scaler = sklearn.preprocessing.StandardScaler()
+        Xtrain = scaler.fit_transform(Xtrain)
+        __STEPS__
+        used = __USED_NAME__
+        """)
+    # NOTE: Don't replace these placeholders with f-strings. This will mess up the dedent operation.
+    source = source.replace("__NAME__", name)
+    source = source.replace("__STEPS__", steps)
+    source = source.replace("__USED_NAME__", used_name)
+    ast = astroid.parse(source, apply_transforms=True)
+    test_case.walk(ast)
+    return ast
+
+
+def _find_used_name(ast: nodes.Module) -> nodes.Name:
+    """Returns the name on the right-hand side of the script's last statement."""
+    last_statement = ast.body[-1]
+    assert isinstance(last_statement, nodes.Assign), f"test code error: expected Assign, not {type(last_statement)}"
+    used = last_statement.value
+    assert isinstance(used, nodes.Name), f"test code error: expected Name, not {type(used)}"
+    return used
+
+
+def _find_pipeline_nodes_of(pipeline: PipelineNode, *, ast_node: nodes.NodeNG) -> list[PipelineNode]:
+    """Returns the distinct nodes of `pipeline` that represent `ast_node`."""
+    found_nodes = list()
+    visited = set()
+    to_visit = [pipeline]
+    while len(to_visit) > 0:
+        current = to_visit.pop()
+        if id(current) in visited:
+            continue
+        visited.add(id(current))
+        if current.ast_node is ast_node:
+            found_nodes.append(current)
+        to_visit.extend(current.parents)
+    return found_nodes
+
+
+def _find_assigned_name(ast: nodes.Module, *, statement: str, name: str) -> nodes.AssignName:
+    """Returns the target with the given name of the first assignment that contains `statement`."""
+    assignment = find_node(ast.body, string_match(statement))
+    assert isinstance(assignment, nodes.Assign), f"test code error: expected Assign, not {type(assignment)}"
+    target = assignment.targets[0]
+    candidates = target.elts if isinstance(target, nodes.Tuple) else [target]
+    assigned_names = [
+        candidate for candidate in candidates if isinstance(candidate, nodes.AssignName) and candidate.name == name
+    ]
+    assert len(assigned_names) == 1, f"test code error: expected one target named {name}, found {len(assigned_names)}"
+    assigned_name = assigned_names[0]
+    return assigned_name
