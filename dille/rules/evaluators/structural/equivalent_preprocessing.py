@@ -40,7 +40,10 @@ class PipelineConsistencyEvaluator(CommandHelper[PipelineCallNode, bool]):
         xtrain, xtest = self._get_train_test_data()
         pipelines: list[Pipeline] = list()
         for data_node in [xtrain, xtest]:
-            data_leaf = self._extract_pipeline_node_for_data(data_node)
+            # NOTE: The extracted pipeline's leaf is the data's pipeline node. Don't look it up by the data's canonical
+            # name: the extracter and canonical name resolution still differ on names unpacked from a value (e.g.,
+            # `a, b = pair`) and on names with column assignments (#115).
+            data_leaf = self._pipeline_extracter.extract_for(data_node)
             data_steps = self._get_pipeline_steps_cached(data_leaf)
             pipelines.append(data_steps)
         train_steps, test_steps = pipelines
@@ -59,12 +62,6 @@ class PipelineConsistencyEvaluator(CommandHelper[PipelineCallNode, bool]):
         if not isinstance(xtrain, AstroidName) or not isinstance(xtest, AstroidName):
             raise TypeError("Train and test data must be names.")
         return xtrain, xtest
-
-    def _extract_pipeline_node_for_data(self, data_node: AstroidName) -> PipelineNode:
-        # NOTE: The extracted pipeline's leaf is the data's pipeline node. Don't look it up by the data's canonical
-        # name: the extracter and canonical name resolution still differ on names unpacked from a value (e.g.,
-        # `a, b = pair`) and on names with column assignments (#115).
-        return self._pipeline_extracter.extract_for(data_node)
 
     def _get_pipeline_steps_cached(self, node: PipelineNode) -> Pipeline:
         """
