@@ -30,7 +30,7 @@ def analyze(
     config: Optional[Dict] = None,
 ) -> List[Message]:
     """
-    Run the dille linter on the specified files or directories.
+    Run the dille linter on the specified Python files.
     """
     _assert_paths_exist(paths)
     _configure_logger(verbose)
