@@ -667,7 +667,7 @@ _CALIBRATED_CLASSIFIER_ENDPOINT = "sklearn.calibration.CalibratedClassifierCV"
 _RFE_ENDPOINT = "sklearn.feature_selection.RFE"
 _RFECV_ENDPOINT = "sklearn.feature_selection.RFECV"
 _SELECT_FROM_MODEL_ENDPOINT = "sklearn.feature_selection.SelectFromModel"
-_METHOD_WRAPPER_ENDPOINTS = (
+_CLASS_WRAPPER_ENDPOINTS = (
     _GRID_SEARCH_ENDPOINT,
     _RANDOMIZED_SEARCH_ENDPOINT,
     _TUNED_THRESHOLD_ENDPOINT,
@@ -695,9 +695,10 @@ def _wrapper_trains_random_forest(context: RuleEvaluationContext) -> bool:
     wrapper's `fit` call). Forests inside pipelines are not accepted, as these are trained on
     transformed data. Raises when tracing fails.
     """
-    wrapper_endpoint = context.rule.api_endpoint.rsplit(sep=".", maxsplit=1)[0]
-    if wrapper_endpoint in _METHOD_WRAPPER_ENDPOINTS:
-        # Method wrapper: the estimator is passed to the constructor of the object whose method is called.
+    wrapper_class = context.rule.api_endpoint.rsplit(sep=".", maxsplit=1)[0]
+    if wrapper_class in _CLASS_WRAPPER_ENDPOINTS:
+        # Object wrapper: the estimator is passed to the constructor of the object whose method is called.
+        # e.g., GridSearchCV.fit; where the estimator is passed in the constructor, not in the call.
         constructor = context.state.call_tracer.get_constructor_of(context.call_node)
         constructor = check_type(constructor, nodes.Call)
         kwargs = context.state.node_kwarg_resolver.get(constructor)
@@ -706,6 +707,7 @@ def _wrapper_trains_random_forest(context: RuleEvaluationContext) -> bool:
                 return False  # With `prefit=True`, `SelectFromModel.fit` does not train the forest.
     else:
         # Function wrapper: the estimator is an argument of the call itself.
+        # e.g., sklearn.model_selection.cross_val_score, where the estimator is passed to the call.
         kwargs = context.state.node_kwarg_resolver.get(context.call_node)
 
     estimator = kwargs.get_node(keyword=_ESTIMATOR_PARAMETER)
