@@ -113,7 +113,7 @@ def test_analyze_reports_violations_in_original_file_coordinates(tmp_path: Path)
     script_path = tmp_path.joinpath("script.py")
     script_path.write_text(UNROLLED_SOURCE, encoding="utf-8")
 
-    messages = analyze([str(script_path)], dille_only=True, config=dict(rule_include_prefixes=[HUGE_FOREST_RULE_ID]))
+    messages = analyze([str(script_path)], config=dict(rule_include_prefixes=[HUGE_FOREST_RULE_ID]))
 
     span = _original_call_span(UNROLLED_SOURCE, UNROLLED_CALL)
     expected_location = (
@@ -141,9 +141,7 @@ def test_analyze_reports_violations_of_same_named_files_in_their_own_file(tmp_pa
         path.parent.mkdir()
         path.write_text(source, encoding="utf-8")
 
-    messages = analyze(
-        [str(first_path), str(second_path)], dille_only=True, config=dict(rule_include_prefixes=[HUGE_FOREST_RULE_ID])
-    )
+    messages = analyze([str(first_path), str(second_path)], config=dict(rule_include_prefixes=[HUGE_FOREST_RULE_ID]))
 
     locations = sorted((message.path, message.line) for message in messages)
     assert locations == [(str(first_path), 2), (str(second_path), 4)]
