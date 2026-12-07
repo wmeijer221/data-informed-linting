@@ -9,7 +9,7 @@ Dille has many settings, but most projects need at most the first two groups:
 | [Selecting rules and guarantees](#selecting-rules-and-guarantees) | `rule_include_prefixes`, `rule_include_tags`, `rule_exclude_tags`, and the same for guarantees | To check only some of Dille's rules. |
 | [Debugging](#debugging) | `write_safe_error_logs`, `write_invocation_counts_on_close`, `invocation_counts_output_file_path` | When a finding is missing or unexpected. |
 | [Loading data](#loading-data) | `data_backend`, `sample_size` | When your datasets take long to load. |
-| [Precomputed properties](#precomputed-properties) | `create_precomputed_files_on_close`, `global_precomputed_output_file_path`, `global_precomputed_input_file_path`, `local_precomputed_properties_file_name_format`, `precompute_loader_type`, `precompute_writer_type` | To replay an analysis without its datasets. |
+| [Precomputed properties](#precomputed-properties) | `create_precomputed_files_on_close`, `global_precomputed_output_file_path`, `global_precomputed_input_file_path`, `local_precomputed_properties_file_name_format`, `precompute_loader_type`, `precompute_writer_type` | To analyze scripts without access to their datasets. |
 | [Adding rules](#adding-rules-and-guarantees) | `rule_definition_packages`, `guarantee_definition_packages` | To check rules of your own. |
 | [Unused](#unused-settings) | `p_value` | Never. |
 
@@ -53,30 +53,30 @@ Dille calculates the properties of the datasets that a script reads with `pandas
 
 | Setting | Default | Description |
 |---|---|---|
-| `data_backend` | `"complete_dataset"` | How Dille loads datasets: `"complete_dataset"` loads each dataset in full; `"sampled_dataset"` loads a random sample of `sample_size` rows, which is faster for large datasets; `"precomputed"` loads the properties that an earlier analysis stored, to replay it without the datasets (see [below](#precomputed-properties)). |
+| `data_backend` | `"complete_dataset"` | How Dille loads datasets: `"complete_dataset"` loads each dataset in full; `"sampled_dataset"` loads a random sample of `sample_size` rows, which is faster for large datasets; `"precomputed"` loads properties that an earlier analysis stored, to analyze a script without access to its datasets (see [below](#precomputed-properties)). |
 | `sample_size` | `400` | The number of rows that `"sampled_dataset"` samples from each dataset, without replacement. It must not exceed the number of rows of a dataset: otherwise, Dille can't load that dataset, and the rules that check its data report nothing. |
 
 With `"sampled_dataset"`, the properties of the data are estimated from a random sample, so findings on data that is close to a rule's threshold can differ between runs.
 
 ## Precomputed properties
 
-Dille can replay an analysis without its datasets. The first analysis stores the properties that it calculates from the datasets, and later analyses load them instead of the datasets:
+With precomputed properties, Dille can analyze scripts without access to their datasets. An analysis with access to the datasets stores the properties that it calculates from them, and later analyses load these properties instead of the datasets (with `data_backend = "precomputed"`). For example, to analyze a script again without its datasets:
 
 ```toml
-# The first analysis, with the datasets:
+# An analysis with access to the datasets:
 [tool.dille]
 create_precomputed_files_on_close = true
 global_precomputed_output_file_path = "properties.pickle"
 ```
 
 ```toml
-# Later analyses, without the datasets:
+# Later analyses, without access to the datasets:
 [tool.dille]
 data_backend = "precomputed"
 global_precomputed_input_file_path = "properties.pickle"
 ```
 
-A replay must analyze the same, unchanged script with the same rules: the properties are stored per `read_csv` call, by its location in the script, and only the properties that the first analysis calculated are stored. Only `pandas.read_csv` loads stored properties; the properties of data derived from it, such as the outputs of `train_test_split`, are derived from them as usual.
+Only `pandas.read_csv` loads stored properties; the properties of data derived from it, such as the outputs of `train_test_split`, are derived from them as usual. Stored properties currently only serve analyses of the same, unchanged script, as they're stored per `read_csv` call, by its location in the script. And as only the properties that the storing analysis calculated are stored, a later analysis can only check the rules whose properties were stored.
 
 With a global properties file, the script must currently read its datasets by absolute path: the file stores each dataset by its absolute path, but the `"precomputed"` backend looks it up by the path as the script passes it to `read_csv` ([#145](https://github.com/wmeijer221/data-informed-linting/issues/145)). Local properties files don't have this problem. When a lookup fails, the rules that check that data report nothing, and the [error log](../README.md#debugging) shows a `KeyError`.
 
