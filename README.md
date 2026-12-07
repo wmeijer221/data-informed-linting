@@ -74,7 +74,7 @@ print(f"Accuracy: {accuracy_score(y_test, y_pred):.1%}")
 ```
 
 ```console
-$ dille analyze loan_model.py --dille-only
+$ dille analyze loan_model.py
 loan_model.py:13:0: W5240 (RFC-0102) No Class Imbalance On Fit
 loan_model.py:13:0: W5249 (RFC-0201) Use Cross Validation
 Found 2 issue(s).
@@ -88,19 +88,17 @@ Each finding has the format `<file>:<line>:<column>: <message ID> (<rule ID>) <r
 
 | Argument or option | Description |
 |---|---|
-| `PATHS...` | The Python scripts to lint. Directories aren't supported, so list the files instead. However, the analysis state currently leaks from one file into the next ([#87](https://github.com/wmeijer221/data-informed-linting/issues/87)), so for reliable results, lint one script per run. |
-| `--dille-only` | Disables all Pylint messages other than Dille's. Dille only runs its own checker, not Pylint's standard checkers (e.g., for missing docstrings or unused imports; run `pylint` for those), so this only disables the messages of Pylint's core, such as those about `# pylint:` comments. Fatal errors are always reported, such as `F0001` for a script that Dille can't parse ([#89](https://github.com/wmeijer221/data-informed-linting/issues/89)). |
+| `PATHS...` | The Python files to lint (not directories). The analysis state currently leaks from one file into the next ([#87](https://github.com/wmeijer221/data-informed-linting/issues/87)), so for reliable results, lint one file per run. |
+| `--dille-only` | Has no visible effect: it disables all Pylint messages other than Dille's, but Dille doesn't run Pylint's standard checkers anyway (e.g., for missing docstrings or unused imports; run `pylint` for those). It's a remnant of when Dille ran as a Pylint plugin, and will be removed ([#142](https://github.com/wmeijer221/data-informed-linting/issues/142)). |
 | `--verbose` | Shows Dille's debug logs, such as the data properties that it calculates and the errors that it recovers from. These help to find out why a finding is missing or unexpected (see [Debugging](#debugging)). |
 
-`dille extract` exports the data pipeline that Dille extracts from a script: the calls that load, transform, and model the data, their arguments (including defaults), and how the data flows between them. It writes the pipeline to `dille_v<version>_export_<script name>.<format>` next to the script.
+`dille extract` exports the data pipeline that Dille extracts from a script: the calls that load, transform, and model the data, their arguments (including defaults), and how the data flows between them. It writes the pipeline to `dille_v<version>_export_<script name>.<format>` next to the script. `dille extract` is experimental: parts of the export are unfinished ([#107](https://github.com/wmeijer221/data-informed-linting/issues/107)), and the exported pipeline refers to lines of the script as Dille transformed it, rather than to the original script ([#88](https://github.com/wmeijer221/data-informed-linting/issues/88)).
 
 | Argument or option | Description |
 |---|---|
 | `PATH` | The Python script to extract the pipeline from. |
 | `--format` | The export format: `puml` (PlantUML, the default), `json`, or `html`. |
 | `--verbose` | Shows Dille's debug logs. |
-
-The exported pipeline refers to lines of the script as Dille transformed it, rather than to the original script ([#88](https://github.com/wmeijer221/data-informed-linting/issues/88)).
 
 ### Python
 
@@ -109,7 +107,7 @@ The exported pipeline refers to lines of the script as Dille transformed it, rat
 ```python
 from dille.api import analyze
 
-messages = analyze(["loan_model.py"], dille_only=True, config=dict(rule_include_tags=["tosem"]))
+messages = analyze(["loan_model.py"], config=dict(rule_include_tags=["tosem"]))
 for message in messages:
     print(message.line, message.symbol, message.msg)
 ```
@@ -175,7 +173,16 @@ For example, when `loan_model.py` reads a dataset that doesn't exist, Dille only
 }
 ```
 
-The error log then shows where each failure happened. Dille analyzes a normalized copy of the script, in which, for example, the arguments of calls are extracted into variables such as `_dil_cae_1`, so the code in the error log can differ from yours. To see how Dille traced the data through the script, export its data pipeline with `dille extract`.
+The error log then shows where each failure happened. Dille analyzes a normalized copy of the script, in which, for example, the arguments of calls are extracted into variables such as `_dil_cae_1`, so the code in the error log can differ from yours. To see how Dille traced the data through the script, export its data pipeline with `dille extract` (experimental).
+
+#### `F0001` and `E0001` errors
+
+Dille transforms each script before it analyzes it. In some cases, the transformation fails or produces code with a syntax error, even when the script itself is syntactically correct. Dille then doesn't analyze the script, and reports one of these errors about its transformed copy, `dille_v<version>_transformed_<script>`, instead:
+
+- `F0001` (`fatal`): the transformation failed, so there is no transformed copy, which Pylint reports as a missing module ([#89](https://github.com/wmeijer221/data-informed-linting/issues/89)). A syntax error in the script itself also leads to this error. The error log shows why the transformation failed.
+- `E0001` (`syntax-error`): the transformed copy has a syntax error. The reported line refers to the transformed copy, which Dille deletes after the analysis, rather than to your script.
+
+If your script is syntactically correct, please [report the error](https://github.com/wmeijer221/data-informed-linting/issues) with the script.
 
 ## Contributing
 
@@ -185,7 +192,7 @@ Contributions are welcome, from bug reports to new rules.
 - **Target branch**: If a release branch is open (named `release-x-y-z`, e.g., `release-0-14-3`), it is likely the most reasonable branch to target with your pull request, as it collects the changes for the next release. Otherwise, target `develop`. Don't target `main`, which only receives releases.
 - **Setup**: Dille uses [uv](https://docs.astral.sh/uv/) for dependency management. Clone the repository and install the dependencies with `uv sync --dev`.
 - **Tests**: Add tests for your change, and run them with `make test` (or `uv run pytest`). When you mark a test as `xfail` or `skip`, or leave a `TODO`, reference its issue (e.g., `(#87)`).
-- **Formatting**: Dille is formatted with Black, with a line length of 128 (`uv run black dille tests`). `make lint` checks the Python files that changed on your branch with Black and Flake8, as CI does.
+- **Formatting**: Dille is formatted with Black, with a line length of 128, and its imports are sorted with isort. `make clean` sorts and formats the Python files that changed on your branch, and `make lint` checks them with Black and Flake8, as CI does.
 - **Conventions**: The skills in [`.agents/skills/`](.agents/skills/) describe the project's code style, test structure, and architecture. They are written for coding agents, but are just as useful to read yourself.
 
 ## License

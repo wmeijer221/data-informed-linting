@@ -60,7 +60,13 @@ With `"sampled_dataset"`, the properties of the data are estimated from a random
 
 ## Precomputed properties (experimental)
 
-Dille can store the properties of the datasets that it loaded, and load them in a later analysis instead of the datasets (with `data_backend = "precomputed"`). Reading the properties back currently fails for data that is split with `train_test_split`.
+Dille can store the properties that it calculated from the datasets, and use them in a later analysis instead of the datasets (with `data_backend = "precomputed"`). Only `pandas.read_csv` uses the stored properties; the properties of data derived from it, such as the outputs of `train_test_split`, are derived from them as usual. The stored properties only serve a later analysis that matches the one that stored them:
+
+- **The same script.** Properties are stored per `read_csv` call, by its location in the script, so they don't serve other scripts, or the same script after its `read_csv` call moved.
+- **The same rules.** Only the properties that the analysis calculated are stored. When a later analysis checks more rules, the rules that need other properties fail.
+- **Absolute dataset paths.** The global file stores each dataset by its absolute path, but the `"precomputed"` backend looks it up by the path as the script passes it to `read_csv`. So for a relative path, such as `"datasets/loans.csv"`, the lookup fails.
+
+When a lookup fails, the rules that check that data report nothing, and the [error log](../README.md#debugging) shows a `KeyError`.
 
 | Setting | Default | Description |
 |---|---|---|
@@ -105,4 +111,4 @@ rule_definition_packages = ["dille.rules.definitions", "my_rules"]
 
 | Setting | Default | Description |
 |---|---|---|
-| `p_value` | `0.05` | Must be between 0 and 1, but isn't used: the rules that test for significance set their own threshold. |
+| `p_value` | `0.05` | Must be between 0 and 1, but isn't used: the rules that test for significance set their own threshold. It will be removed ([#143](https://github.com/wmeijer221/data-informed-linting/issues/143)). |
