@@ -157,7 +157,6 @@ class PipelineExtracter(AstroidCommandHelper[PipelineNode]):
         return pl
 
     def _extract_trace_for_name(self, node: AstroidName, **kwargs) -> PipelineNode:
-        # canonical_name = self._state.data_tracer.resolve_to_canonical_name_node(node)
         trace_keys = self._state.data_tracer.get_key(node, include_sub_keys=True)
         trace_keys = check_type(trace_keys, list[DataTraceKey])
         pipeline_nodes = list()
