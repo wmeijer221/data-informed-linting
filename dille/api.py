@@ -25,16 +25,16 @@ _ANALYSIS_DIRECTORY_NAME = "analysis"
 @raise_as_dille_exception
 def analyze(
     paths: List[str],
-    dille_only: bool = False,
+    *,
     verbose: bool = False,
     config: Optional[Dict] = None,
 ) -> List[Message]:
     """
-    Run the dille linter on the specified files or directories.
+    Run the dille linter on the specified Python files.
     """
     _assert_paths_exist(paths)
     _configure_logger(verbose)
-    linter, reporter = _register_linter(config, dille_only)
+    linter, reporter = _register_linter(config)
     trans_to_input_py_path_mapping = _do_analysis(linter, paths)
     messages = reporter.messages
     dille_msg_ids = set(_get_dille_checker(linter).msgs.keys())
@@ -50,9 +50,7 @@ def extract(path: str, export_format: Literal["json", "puml", "html"], verbose: 
     paths = [path]
     _assert_paths_exist(paths)
     _configure_logger(verbose)
-    # We can use default settings without emphasis on dille rules,
-    # as we disable all rules anyway.
-    linter, _ = _register_linter(config=None, dille_only=False)
+    linter, _ = _register_linter(config=None)
     linter.disable("all")
     # HACK: W5201 is a stub rule; this must be enabled, as otherwise
     # the checker is disabled altogether, meaning the data (etc.)
@@ -81,7 +79,7 @@ def _configure_logger(verbose: bool):
         logging.basicConfig(level=logging.FATAL, force=True, format=LOG_FORMAT)
 
 
-def _register_linter(config: Optional[dict], dille_only: bool) -> Tuple[PyLinter, JSONReporter]:
+def _register_linter(config: dict | None) -> Tuple[PyLinter, JSONReporter]:
     linter = PyLinter()
 
     # Capture pylint output as a Python list of dictionaries instead of stdout
@@ -91,12 +89,6 @@ def _register_linter(config: Optional[dict], dille_only: bool) -> Tuple[PyLinter
     checker_config = load_config(preloaded_config=config)
     checker = DatasetApiConflictChecker(linter=linter, config=checker_config)
     linter.register_checker(checker)
-
-    if dille_only:
-        # The checker's message IDs are generated dynamically from the loaded config.
-        linter.disable("all")
-        for msg_name in checker.msgs.keys():
-            linter.enable(msg_name)
 
     return linter, reporter
 

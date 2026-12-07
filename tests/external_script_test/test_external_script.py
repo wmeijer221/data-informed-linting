@@ -33,7 +33,7 @@ class TestExternalScript:
 
     def test_api_analyze(self):
         if external_file_exists():
-            detected_faults = analyze([str(SCRIPT_PATH)], dille_only=True, verbose=True)
+            detected_faults = analyze([str(SCRIPT_PATH)], verbose=True)
             print(detected_faults)
             pass
 

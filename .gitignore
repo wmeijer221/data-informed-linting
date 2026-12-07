@@ -172,7 +172,8 @@ uv.lock
 # Container ignores
 devcontainer-lock.json
 
-# redundant LLM folders
-.claude
+# redundant LLM folders (keep the link that exposes .agents/skills to Claude Code)
+.claude/*
+!.claude/skills
 worktrees
 .code-workspace

@@ -5,7 +5,7 @@ Helpers that keep the demo notebooks focused on dille's findings.
 of code it is about, together with the rationale of the rule that was violated. By default, it only enables the
 rules of the TOSEM study (see README.md), which is equivalent to running
 
-    dille analyze <script> --dille-only
+    dille analyze <script>
 
 with the following configuration in your `pyproject.toml`:
 
@@ -54,7 +54,7 @@ def setup() -> None:
 
 def lint(script: str, config: dict[str, Any] = TOSEM_RULES) -> None:
     """Runs dille on the script and shows its findings."""
-    messages = analyze([script], dille_only=True, config=config)
+    messages = analyze([script], config=config)
     display(Markdown(_render_findings(script, messages)))
 
 

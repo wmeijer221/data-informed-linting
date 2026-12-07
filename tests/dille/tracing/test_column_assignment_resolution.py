@@ -10,7 +10,7 @@ and `x3` never had any. A test-only rule records the arguments of the `fit` call
 - `resolved`: the `X` argument as rules and guarantees receive it (`EnrichedKwargs.get`), which substitutes the
   `AssignName` of the latest assignment to the complete frame for the argument.
 
-Two gaps cause stale properties for the imputed column:
+Two gaps cause stale properties for the imputed column (#78):
 
 - Gap 1: the property resolver does not resolve a column through the value assigned to it. This has two parts:
   - Gap 1a: `PropertyResolver._resolve_property_for_name` only considers the trace of the complete frame, so a
@@ -50,15 +50,15 @@ _COLUMN_ASSIGNMENT = 'X[["x1"]] = imputer.fit_transform(selected)'
 
 _GAP_1A_REASON = (
     "Gap 1a: a column-specific request on a frame's name resolves through the frame's latest complete assignment, "
-    "and never considers the column's trace."
+    "and never considers the column's trace (#78)."
 )
 _GAP_1B_REASON = (
     "Gap 1b: a subscript read finds the column assignment, but resolves its target as another read of the frame "
-    "instead of through the assigned value."
+    "instead of through the assigned value (#78)."
 )
 _GAP_2_REASON = (
     "Gap 2: `EnrichedKwargs.get` substitutes the frame's latest complete assignment for the argument, which precedes "
-    "the column assignment (and gap 1 applies as well)."
+    "the column assignment (and gap 1 applies as well) (#78)."
 )
 
 _FIT_ARGUMENTS: dict[str, nodes.NodeNG] = dict()

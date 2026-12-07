@@ -553,15 +553,20 @@ def no_unequal_data_preprocessing(context: RuleEvaluationContext) -> bool:
 )
 def random_train_and_validation_data(context: RuleEvaluationContext) -> bool:
     """
-    Training your model without a separate validation set might cause your model to
-    overfit. Consequently, having a separate validation set is highly recommended.
-    Additionally, using non-random samples to train and validate your model might make your
-    model susceptible to, for example, concept drift within your dataset due to, e.g.,
-    grouping effects. Randomly splitting your data without overlap can mitigate this risk.
-    (see efron_prediction_2020).
+    Validating your model on data that overlaps with its training data overestimates how well it
+    generalizes. Additionally, using non-random samples to train and validate your model might make
+    your model susceptible to, for example, concept drift within your dataset due to, e.g., grouping
+    effects. Randomly splitting your data without overlap can mitigate this risk: the validation data
+    should come from a different output of the same random split as the training data (e.g., of the
+    same `train_test_split` call, without `shuffle=False`, or the folds of a cross-validation splitter),
+    or be loaded from a separate file.
+    Validating on exactly the training data is reported by RFC-0207 instead (see efron_prediction_2020).
     """
     is_random = use_random_train_and_test_data(
-        context, train_data_parameter=_PREDICTOR_PARAMETER, test_data_parameter=_PREDICTOR_PARAMETER
+        context,
+        fit_endpoints=(_FIT_ENDPOINT,),
+        train_data_parameter=_PREDICTOR_PARAMETER,
+        test_data_parameter=_PREDICTOR_PARAMETER,
     )
     return is_random
 
@@ -654,14 +659,31 @@ _LEARNING_CURVE_ENDPOINT = "sklearn.model_selection.learning_curve"
 _VALIDATION_CURVE_ENDPOINT = "sklearn.model_selection.validation_curve"
 _PERMUTATION_TEST_SCORE_ENDPOINT = "sklearn.model_selection.permutation_test_score"
 
-# Method wrappers: the estimator is the `estimator` argument of the constructor of the object whose `fit` is called.
-_GRID_SEARCH_FIT_ENDPOINT = "sklearn.model_selection.GridSearchCV.fit"
-_RANDOMIZED_SEARCH_FIT_ENDPOINT = "sklearn.model_selection.RandomizedSearchCV.fit"
-_TUNED_THRESHOLD_FIT_ENDPOINT = "sklearn.model_selection.TunedThresholdClassifierCV.fit"
-_CALIBRATED_CLASSIFIER_FIT_ENDPOINT = "sklearn.calibration.CalibratedClassifierCV.fit"
-_RFE_FIT_ENDPOINT = "sklearn.feature_selection.RFE.fit"
-_RFECV_FIT_ENDPOINT = "sklearn.feature_selection.RFECV.fit"
-_SELECT_FROM_MODEL_FIT_ENDPOINT = "sklearn.feature_selection.SelectFromModel.fit"
+# Method wrappers: the estimator is the `estimator` argument of the constructor of the object whose method is called.
+_GRID_SEARCH_ENDPOINT = "sklearn.model_selection.GridSearchCV"
+_RANDOMIZED_SEARCH_ENDPOINT = "sklearn.model_selection.RandomizedSearchCV"
+_TUNED_THRESHOLD_ENDPOINT = "sklearn.model_selection.TunedThresholdClassifierCV"
+_CALIBRATED_CLASSIFIER_ENDPOINT = "sklearn.calibration.CalibratedClassifierCV"
+_RFE_ENDPOINT = "sklearn.feature_selection.RFE"
+_RFECV_ENDPOINT = "sklearn.feature_selection.RFECV"
+_SELECT_FROM_MODEL_ENDPOINT = "sklearn.feature_selection.SelectFromModel"
+_CLASS_WRAPPER_ENDPOINTS = (
+    _GRID_SEARCH_ENDPOINT,
+    _RANDOMIZED_SEARCH_ENDPOINT,
+    _TUNED_THRESHOLD_ENDPOINT,
+    _CALIBRATED_CLASSIFIER_ENDPOINT,
+    _RFE_ENDPOINT,
+    _RFECV_ENDPOINT,
+    _SELECT_FROM_MODEL_ENDPOINT,
+)
+
+_GRID_SEARCH_FIT_ENDPOINT = f"{_GRID_SEARCH_ENDPOINT}.fit"
+_RANDOMIZED_SEARCH_FIT_ENDPOINT = f"{_RANDOMIZED_SEARCH_ENDPOINT}.fit"
+_TUNED_THRESHOLD_FIT_ENDPOINT = f"{_TUNED_THRESHOLD_ENDPOINT}.fit"
+_CALIBRATED_CLASSIFIER_FIT_ENDPOINT = f"{_CALIBRATED_CLASSIFIER_ENDPOINT}.fit"
+_RFE_FIT_ENDPOINT = f"{_RFE_ENDPOINT}.fit"
+_RFECV_FIT_ENDPOINT = f"{_RFECV_ENDPOINT}.fit"
+_SELECT_FROM_MODEL_FIT_ENDPOINT = f"{_SELECT_FROM_MODEL_ENDPOINT}.fit"
 
 _ESTIMATOR_PARAMETER = "estimator"
 
@@ -669,11 +691,14 @@ _ESTIMATOR_PARAMETER = "estimator"
 def _wrapper_trains_random_forest(context: RuleEvaluationContext) -> bool:
     """
     Returns whether the wrapper API called at `context.call_node` trains a RandomForestClassifier
-    directly on the `X` and `y` passed to that call. Forests inside pipelines are not accepted,
-    as these are trained on transformed data. Raises when tracing fails.
+    directly on the `X` and `y` passed to that call (or, for a method other than `fit`, to the
+    wrapper's `fit` call). Forests inside pipelines are not accepted, as these are trained on
+    transformed data. Raises when tracing fails.
     """
-    if context.rule.api_endpoint.endswith(".fit"):
-        # Method wrapper: the estimator is passed to the constructor of the object whose `fit` is called.
+    wrapper_class = context.rule.api_endpoint.rsplit(sep=".", maxsplit=1)[0]
+    if wrapper_class in _CLASS_WRAPPER_ENDPOINTS:
+        # Object wrapper: the estimator is passed to the constructor of the object whose method is called.
+        # e.g., GridSearchCV.fit; where the estimator is passed in the constructor, not in the call.
         constructor = context.state.call_tracer.get_constructor_of(context.call_node)
         constructor = check_type(constructor, nodes.Call)
         kwargs = context.state.node_kwarg_resolver.get(constructor)
@@ -682,6 +707,7 @@ def _wrapper_trains_random_forest(context: RuleEvaluationContext) -> bool:
                 return False  # With `prefit=True`, `SelectFromModel.fit` does not train the forest.
     else:
         # Function wrapper: the estimator is an argument of the call itself.
+        # e.g., sklearn.model_selection.cross_val_score, where the estimator is passed to the call.
         kwargs = context.state.node_kwarg_resolver.get(context.call_node)
 
     estimator = kwargs.get_node(keyword=_ESTIMATOR_PARAMETER)
@@ -1135,3 +1161,96 @@ def no_high_feature_correlation_in_select_from_model(context: RuleEvaluationCont
 )
 def no_unequal_feature_cardinalities_in_select_from_model(context: RuleEvaluationContext) -> bool:
     return _evaluate_if_on_random_forest(no_unequal_feature_cardinalities, context)
+
+
+# ── Wrapper evaluation rules ─────────────────────────────────────────────────
+#
+# The method wrappers above that train a RandomForestClassifier also evaluate it: their predict-like methods call those
+# of the fitted forest. As for a forest that is used directly, the data passed to these methods must not overlap with
+# the data passed to the wrapper's `fit` call (RFC-0203). Wrappers that cross-validate internally (e.g., `GridSearchCV`)
+# only do so to select or calibrate the model, and then train it on all of the data passed to `fit`; hence, their
+# cross-validation doesn't separate that data from the data that they are evaluated on.
+#
+# Only the predict-like methods that the wrappers delegate to the forest are covered (scikit-learn 1.7). Their
+# `decision_function` and `score_samples` raise for a forest, which has neither, and `SelectFromModel` has no
+# predict-like methods.
+
+_WRAPPER_EVALUATION_ENDPOINTS = ("predict", "predict_log_proba", "predict_proba", "score")
+_CALIBRATED_CLASSIFIER_EVALUATION_ENDPOINTS = ("predict", "predict_proba", "score")
+
+
+def _random_train_and_validation_data_in_wrapper(context: RuleEvaluationContext) -> bool:
+    wrapper_endpoint = context.rule.api_endpoint.rsplit(sep=".", maxsplit=1)[0]
+    is_random = use_random_train_and_test_data(
+        context,
+        fit_endpoints=(f"{wrapper_endpoint}.fit",),
+        train_data_parameter=_PREDICTOR_PARAMETER,
+        test_data_parameter=_PREDICTOR_PARAMETER,
+    )
+    return is_random
+
+
+@multi_rule(
+    rule_id="GCV-0203",
+    api=_GRID_SEARCH_ENDPOINT,
+    endpoints=_WRAPPER_EVALUATION_ENDPOINTS,
+    tags=["structural", "tosem-s2", "tosem"],
+    inherit_description_from=random_train_and_validation_data,
+)
+def random_train_and_validation_data_in_grid_search(context: RuleEvaluationContext) -> bool:
+    return _evaluate_if_on_random_forest(_random_train_and_validation_data_in_wrapper, context)
+
+
+@multi_rule(
+    rule_id="RSC-0203",
+    api=_RANDOMIZED_SEARCH_ENDPOINT,
+    endpoints=_WRAPPER_EVALUATION_ENDPOINTS,
+    tags=["structural", "tosem-s2", "tosem"],
+    inherit_description_from=random_train_and_validation_data,
+)
+def random_train_and_validation_data_in_randomized_search(context: RuleEvaluationContext) -> bool:
+    return _evaluate_if_on_random_forest(_random_train_and_validation_data_in_wrapper, context)
+
+
+@multi_rule(
+    rule_id="TTC-0203",
+    api=_TUNED_THRESHOLD_ENDPOINT,
+    endpoints=_WRAPPER_EVALUATION_ENDPOINTS,
+    tags=["structural", "tosem-s2", "tosem"],
+    inherit_description_from=random_train_and_validation_data,
+)
+def random_train_and_validation_data_in_tuned_threshold_classifier(context: RuleEvaluationContext) -> bool:
+    return _evaluate_if_on_random_forest(_random_train_and_validation_data_in_wrapper, context)
+
+
+@multi_rule(
+    rule_id="CCV-0203",
+    api=_CALIBRATED_CLASSIFIER_ENDPOINT,
+    endpoints=_CALIBRATED_CLASSIFIER_EVALUATION_ENDPOINTS,
+    tags=["structural", "tosem-s2", "tosem"],
+    inherit_description_from=random_train_and_validation_data,
+)
+def random_train_and_validation_data_in_calibrated_classifier(context: RuleEvaluationContext) -> bool:
+    return _evaluate_if_on_random_forest(_random_train_and_validation_data_in_wrapper, context)
+
+
+@multi_rule(
+    rule_id="RFE-0203",
+    api=_RFE_ENDPOINT,
+    endpoints=_WRAPPER_EVALUATION_ENDPOINTS,
+    tags=["structural", "tosem-s2", "tosem"],
+    inherit_description_from=random_train_and_validation_data,
+)
+def random_train_and_validation_data_in_rfe(context: RuleEvaluationContext) -> bool:
+    return _evaluate_if_on_random_forest(_random_train_and_validation_data_in_wrapper, context)
+
+
+@multi_rule(
+    rule_id="RFECV-0203",
+    api=_RFECV_ENDPOINT,
+    endpoints=_WRAPPER_EVALUATION_ENDPOINTS,
+    tags=["structural", "tosem-s2", "tosem"],
+    inherit_description_from=random_train_and_validation_data,
+)
+def random_train_and_validation_data_in_rfecv(context: RuleEvaluationContext) -> bool:
+    return _evaluate_if_on_random_forest(_random_train_and_validation_data_in_wrapper, context)

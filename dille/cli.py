@@ -17,16 +17,15 @@ def callback():
 
 @app.command()
 def analyze(
-    paths: List[str] = typer.Argument(..., help="Files or directories to lint"),
-    dille_only: bool = typer.Option(False, "--dille-only", help="Disable all non-dille pylint messages"),
+    paths: List[str] = typer.Argument(..., help="Python files to lint (not directories)"),
     verbose: bool = typer.Option(False, "--verbose", help="Show verbose logs"),
 ):
     """
-    Run the dille linter on the specified files or directories.
+    Run the dille linter on the specified Python files.
     The code is preprocessed by dille and then analyzed with dille's Pylint-based checker.
     """
 
-    messages = api_analyze(paths, dille_only, verbose)
+    messages = api_analyze(paths, verbose=verbose)
     for message in messages:
         typer.echo(f"{message.path}:{message.line}:{message.column}: {message.msg_id} ({message.symbol}) {message.msg}")
     typer.echo(f"Found {len(messages)} issue(s).")

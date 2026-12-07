@@ -24,7 +24,6 @@ class DatasetApiConflictCheckerConfig:
 
     # Sampling-based backend configs.
     sample_size: int = 400
-    p_value: float = 0.05
 
     # Data storage
     create_precomputed_files_on_close: bool | str = False
@@ -64,16 +63,17 @@ class DatasetApiConflictCheckerConfig:
 
     def __post_init__(self):
         # Paths loaded from a config file are strings; the dataclass is frozen, so we bypass `__setattr__`.
-        # TODO: Do something similar for any other path that's specified. Odds are that it currently doesn't work.
         object.__setattr__(self, "invocation_counts_output_file_path", Path(self.invocation_counts_output_file_path))
+        for path_field in ("global_precomputed_output_file_path", "global_precomputed_input_file_path"):
+            path = getattr(self, path_field)
+            if path is not None:
+                object.__setattr__(self, path_field, Path(path))
         if self.data_backend not in {"precomputed", "complete_dataset", "sampled_dataset"}:
             raise DilleException(f"Invalid data_backend: {self.data_backend}")
         if self.data_backend == "precomputed" and self.local_precomputed_properties_file_name_format is None:
             raise DilleException("precomputed_properties_file_format must be set when data_backend is 'precomputed'")
         if self.sample_size is not None and self.sample_size <= 0:
             raise DilleException("If sample size is set, it must be > 0")
-        if self.p_value < 0 or self.p_value > 1:
-            raise DilleException("P-value must be in [0, 1]")
         valid_precompute_types = {"json", "pickle"}
         if self.precompute_loader_type not in valid_precompute_types:
             raise DilleException(f"{self.precompute_loader_type=} is not supported. Pick from {valid_precompute_types}")

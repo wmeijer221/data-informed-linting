@@ -13,6 +13,9 @@ from dille.rules.evaluators.sklearn_endpoint_sets import (
     GRID_SEARCH_ENDPOINTS,
 )
 
+# The built-in that numbers the items of an iterable, as the call name resolver names it.
+_ENUMERATE = "enumerate"
+
 
 def use_cross_validation(
     context: RuleEvaluationContext,
@@ -27,6 +30,27 @@ def use_cross_validation(
     )
     uses_cv = evaluator.evaluate()
     return uses_cv
+
+
+def get_fold_target(
+    context: RuleEvaluationContext,
+    loop: nodes.For,
+    *,
+    cross_validation_splitter_endpoints: Collection[str] = CROSS_VALIDATION_SPLITTER_ENDPOINTS,
+) -> nodes.NodeNG | None:
+    """
+    Returns the target that `loop` assigns the training and test indices of each fold to, if it iterates over the folds
+    of an sklearn cross-validation splitter (e.g., `train_indices, test_indices` in
+    `for train_indices, test_indices in splitter.split(X):`), or `None` otherwise.
+    """
+    finder = CrossValidationFinder(
+        context,
+        cross_validation_endpoints=CROSS_VALIDATION_ENDPOINTS,
+        cross_validation_splitter_endpoints=cross_validation_splitter_endpoints,
+        grid_search_endpoints=GRID_SEARCH_ENDPOINTS,
+    )
+    fold_target = finder.get_fold_target(loop)
+    return fold_target
 
 
 class CrossValidationFinder:
@@ -116,11 +140,14 @@ class CrossValidationFinder:
     ) -> bool:
         search_target = _assigned_search_target(search_call)
         for call in module.nodes_of_class(nodes.Call):
-            endpoint = self._context.state.call_name_resolver.resolve(call)
-            if not endpoint.endswith(".fit"):
-                continue
             fit_function = call.func
+            # Checked before resolving the call, as resolving every call in the module is expensive, and some
+            # unrelated calls can't be resolved (#119).
             if not isinstance(fit_function, nodes.Attribute) or fit_function.attrname != "fit":
+                continue
+            endpoint = self._context.state.call_name_resolver.resolve(call)
+            if not isinstance(endpoint, str) or not endpoint.endswith(".fit"):
+                # In safe mode, the resolver returns `None` for calls it can't resolve.
                 continue
             receiver = fit_function.expr
             if receiver is search_call:
@@ -137,18 +164,38 @@ class CrossValidationFinder:
     def _uses_manual_cross_validation(self) -> bool:
         current: nodes.NodeNG | None = self._context.call_node
         while current is not None:
-            if isinstance(current, nodes.For) and self._is_splitter_iteration(current):
+            if isinstance(current, nodes.For) and self.get_fold_target(current) is not None:
                 return True
             current = current.parent
         return False
 
-    def _is_splitter_iteration(self, loop: nodes.For) -> bool:
-        split_call = loop.iter
-        if isinstance(split_call, AstroidName):
-            split_call_key = self._context.state.data_tracer.get_singular_key(split_call)
-            if not self._context.state.data_tracer.trace_exists(split_call_key):
-                return False
-            split_call = self._context.state.data_tracer.resolve_to_assigned_value_node(split_call)
+    def get_fold_target(self, loop: nodes.For) -> nodes.NodeNG | None:
+        """
+        Returns the target that `loop` assigns the indices of each fold to, if it iterates over the folds of a
+        cross-validation splitter (e.g., `splitter.split(X)`), or `None` otherwise.
+        """
+        iterable = self._resolve_iterable(loop.iter)
+        target = loop.target
+        if isinstance(iterable, nodes.Call) and self._context.state.call_name_resolver.resolve(iterable) == _ENUMERATE:
+            # `enumerate` numbers the folds, e.g., `for fold, (train_indices, test_indices) in enumerate(splitter.split(X)):`.
+            if len(iterable.args) != 1 or not isinstance(target, nodes.Tuple) or len(target.elts) != 2:
+                return None  # The folds aren't unpacked from the numbered pairs that `enumerate` yields.
+            iterable = self._resolve_iterable(iterable.args[0])
+            target = target.elts[1]
+        if not self._is_splitter_split(iterable):
+            return None  # The loop doesn't iterate over the folds of a splitter.
+        return target
+
+    def _resolve_iterable(self, iterable: nodes.NodeNG) -> nodes.NodeNG:
+        """Returns the value that `iterable` is assigned, if it is a traced name (e.g., `folds = splitter.split(X)`)."""
+        if not isinstance(iterable, AstroidName) or not self._context.state.data_tracer.trace_exists(iterable):
+            return iterable
+        value = self._context.state.data_tracer.resolve_to_assigned_value_node(iterable)
+        resolved = iterable if value is None else value
+        return resolved
+
+    def _is_splitter_split(self, split_call: nodes.NodeNG) -> bool:
+        """Check whether `split_call` yields the folds of a cross-validation splitter (e.g., `splitter.split(X)`)."""
         if not isinstance(split_call, nodes.Call) or not isinstance(split_call.func, nodes.Attribute):
             # All known splitters are calls, and all known splitters are calls to
             # attributes of an object (e.g., `splitter.split(X)`).
