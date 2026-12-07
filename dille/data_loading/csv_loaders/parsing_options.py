@@ -16,8 +16,8 @@ logger = logging.getLogger(__name__)
 # The file path is resolved by the loaders themselves, as they need it to locate the dataset.
 _FILE_PATH_ARGUMENT = "filepath_or_buffer"
 # The parsing options that loaders respect. They are limited to basic options that determine the separator, the header,
-# the columns, the index, and the encoding of the file.
-SUPPORTED_PARSING_OPTIONS = ("sep", "delimiter", "header", "names", "index_col", "usecols", "encoding")
+# the columns, the index, the encoding, and the column types of the file.
+SUPPORTED_PARSING_OPTIONS = ("sep", "delimiter", "header", "names", "index_col", "usecols", "encoding", "dtype")
 
 
 def get_parsing_options(

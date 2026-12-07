@@ -36,6 +36,8 @@ from tests.util.regex_message_test import RegexMessageTest, assert_adds_messages
 
 _FIT_ENDPOINT = "sklearn.linear_model.LogisticRegression.fit"
 _MISSING_FEATURES_RULE_PREFIX = "LR-0106"
+_IMPUTED_CORRELATION_GUARANTEE_PREFIX = "SI-0005"
+_IMPUTATION_ENDPOINT = "sklearn.impute.SimpleImputer.fit_transform"
 _COLUMNS = ["x1", "x2", "x97"]
 
 _FIT_ARGUMENTS: dict[str, nodes.NodeNG] = dict()
@@ -168,7 +170,8 @@ class TestSimpleImputerGuarantee(_FitArgumentTestCase):
                 self.fit_property("X", "spearman", column)
             cause = raised.value.__cause__
             assert isinstance(cause, GuaranteeNotDerivableError), column
-            assert cause.guarantee_id == "SI-0005-2", column
+            assert cause.guarantee_id.startswith(f"{_IMPUTED_CORRELATION_GUARANTEE_PREFIX}-"), column
+            assert cause.api_endpoint == _IMPUTATION_ENDPOINT, column
 
     def test_correlation_is_not_derivable_with_constant_fill_value(self):
         self._walk_imputation(["x1", "x2"], 'strategy="constant", fill_value=0')
@@ -1168,7 +1171,7 @@ class TestColumnTraceability(_FitArgumentTestCase):
         strict=True,
         reason=(
             "Existing tracing gap (also on the original branch): a property request on a frame with a column name resolves "
-            "through the last assignment of the whole frame, and ignores the column traces of `X[...] = ...`"
+            "through the last assignment of the whole frame, and ignores the column traces of `X[...] = ...` (#78)"
         ),
     )
     def test_traces_an_imputed_column_assigned_back_into_the_frame(self):

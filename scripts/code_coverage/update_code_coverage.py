@@ -1,6 +1,5 @@
 """Run the test suite with coverage and update the README coverage badge."""
 
-import argparse
 from pathlib import Path
 import re
 import subprocess
@@ -11,10 +10,9 @@ COVERAGE_BADGE_PATTERN = re.compile(
     r"(?P<coverage>\d+(?:\.\d+)?)%25-[^)]+(?P<suffix>\)\]\([^)]*\))"
 )
 TOTAL_COVERAGE_PATTERN = re.compile(r"^TOTAL\s+\d+\s+\d+\s+(?P<coverage>\d+(?:\.\d+)?)%", re.MULTILINE)
-BULK_TEST_PATH = "tests/dille/rules/test_bulk.py"
 
 
-def run_tests(project_root: Path, exclude_bulk: bool) -> str:
+def run_tests(project_root: Path) -> str:
     """Run pytest with coverage enabled and return its combined output."""
     command = [
         sys.executable,
@@ -22,10 +20,8 @@ def run_tests(project_root: Path, exclude_bulk: bool) -> str:
         "pytest",
         "--cov=dille",
         "--cov-report=term-missing",
+        ".",
     ]
-    if exclude_bulk:
-        command.append(f"--ignore={BULK_TEST_PATH}")
-    command.append(".")
     result = subprocess.run(command, cwd=project_root, capture_output=True, text=True, check=False)
     output = result.stdout + result.stderr
     print(output, end="")
@@ -74,15 +70,8 @@ def update_readme(readme_path: Path, coverage: str) -> None:
 
 def main() -> None:
     """Run coverage and update the repository README."""
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--exclude-bulk",
-        action="store_true",
-        help=f"Skip the slow bulk tests in {BULK_TEST_PATH}; they barely affect coverage.",
-    )
-    args = parser.parse_args()
     project_root = Path(__file__).resolve().parents[2]
-    test_output = run_tests(project_root, args.exclude_bulk)
+    test_output = run_tests(project_root)
     coverage = get_coverage_percentage(test_output)
     update_readme(project_root / "README.md", coverage)
 

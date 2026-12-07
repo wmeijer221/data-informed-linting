@@ -73,7 +73,7 @@ class BasePandasReadCSVPropertyCalculator(ABC):
         `sep`, `index_col`, or `usecols`), as the shadow property calculators assume.
         """
         # NOTE: The complete and sampled loaders respect the options in `csv_loaders/parsing_options.py`. As a best effort,
-        # they ignore other arguments of the call (e.g., `chunksize` or `dtype`) with a warning, so the loaded dataset
+        # they ignore other arguments of the call (e.g., `chunksize` or `nrows`) with a warning, so the loaded dataset
         # may then differ from the one that the call reads.
 
     def _calculate(self, calculator: PropertyCalculator, context: GuaranteeCalculationContext) -> Any:

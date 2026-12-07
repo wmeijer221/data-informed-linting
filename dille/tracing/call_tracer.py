@@ -13,12 +13,15 @@ from dille.astroid_tools.node_to_string import node_to_string
 from dille.base.checker_state import CheckerState
 from dille.exceptions.decorator import raise_as
 from dille.exceptions.dille_exception import DilleException
-from dille.tracing.data_tracer import DataTrace, format_as_subscript
+from dille.tracing.data_tracer import DataTrace, DataTraceException, format_as_subscript
+from dille.util.check_type import check_type
 from dille.util.dicts.safe_dict import SafeDict
 
 logger = logging.getLogger(__name__)
 
 NameType: TypeAlias = nodes.Subscript | nodes.Name | nodes.AssignName | nodes.AssignAttr | nodes.Attribute
+# The name of an object, whose root is its canonical name or, when the root's object can't be identified, its name.
+CallTraceKey: TypeAlias = Tuple[nodes.AssignName | str, ...]
 
 
 class CallTracerException(DilleAstroidNodeException):
@@ -36,7 +39,7 @@ class NoSuchCallException(DilleException):
 class CallTracer(AstroidCommandHelper[None]):
     def __init__(self, state: CheckerState):
         self._state = state
-        self._call_trace = SafeDict[tuple, list](default_value=list)
+        self._call_trace = SafeDict[CallTraceKey, list](default_value=list)
         super().__init__(command_prefix="_add_trace_for_")
 
     @raise_as(CallTracerException)
@@ -45,8 +48,7 @@ class CallTracer(AstroidCommandHelper[None]):
         return trace
 
     def _add_trace_for_call(self, call_node: nodes.Call):
-        obj_name = _get_name_from_call(call_node)
-        key = (*obj_name[:-1],)
+        key = self._get_key_of_call(call_node)
         self._call_trace[key].append(call_node)
 
     def _add_trace_for_assign(self, assign_node: nodes.Assign):
@@ -62,7 +64,7 @@ class CallTracer(AstroidCommandHelper[None]):
             for targ in real_targets:
                 if not isinstance(targ, NameType):
                     raise TypeError(f"Expected NameType for targ, received {type(targ)}")
-                key = _resolve_named_object(targ)
+                key = self._get_key_of_named_object(targ)
                 self._call_trace[key].append(call_node)
 
     def _add_trace_for_annassign(self, ann_assign_node: nodes.AnnAssign):
@@ -77,15 +79,65 @@ class CallTracer(AstroidCommandHelper[None]):
         for targ in real_targets:
             if not isinstance(targ, NameType):
                 raise TypeError(f"Expected NameType for targ, received {type(targ)}")
-            key = _resolve_named_object(targ)
+            key = self._get_key_of_named_object(targ)
             self._call_trace[key].append(call_node)
 
     @raise_as(CallTracerException)
     def get_trace(self, call_node: nodes.Call) -> Sequence[nodes.NodeNG]:
-        obj_name = _get_name_from_call(call_node)
-        key = (*obj_name[:-1],)
+        """
+        Returns the calls made on the object that the call is made on, in the order of the script. These include the calls
+        made through each alias of the object (e.g., `model.fit(X, y)` after `model = rf` for `rf.predict(X)`), but not
+        the calls made on another object that one of its names refers to at another time.
+        """
+        key = self._get_key_of_call(call_node)
         trace = self._call_trace[key]
         return trace
+
+    def _get_key_of_call(self, call_node: nodes.Call) -> CallTraceKey:
+        """Returns the key of the object that the call is made on (e.g., `model` in `model.fit(X, y)`)."""
+        name = _get_name_from_call(call_node)
+        if len(name) == 1:
+            # A function that is called by its name (e.g., `print(x)`) isn't called on an object; these calls share a trace.
+            return tuple()
+        # The object is the called attribute's owner (e.g., `model` in `model.fit`).
+        called_attribute = check_type(call_node.func, nodes.Attribute)
+        root = _get_root_name(called_attribute)
+        key = self._get_key(root, name[:-1])
+        return key
+
+    def _get_key_of_named_object(self, node: NameType) -> CallTraceKey:
+        """Returns the key of a named object, such as an assignment target (e.g., `model.named_steps`)."""
+        name = _resolve_named_object(node)
+        root = _get_root_name(node)
+        key = self._get_key(root, name)
+        return key
+
+    def _get_key(self, root: nodes.Name | nodes.AssignName, name: Sequence[str]) -> CallTraceKey:
+        """
+        Returns the key of a named object: its name (e.g., `("model", "named_steps")` for `model.named_steps`), where the
+        name of its root is replaced by the root's canonical name. This way, the calls made through each alias of an object
+        (e.g., `model.fit(X, y)` after `model = rf`) are traced together, and a name that is rebound (e.g., the variable of
+        an unrolled loop) is traced with the object that it refers to at the time. A name that is assigned the result of a
+        call refers to a new object, even when the call returns its receiver (e.g., `model = model.fit(X, y)`), as the
+        methods that do so aren't known.
+        """
+        canonical_root = self._resolve_canonical_root(root)
+        key = (canonical_root, *name[1:])
+        return key
+
+    def _resolve_canonical_root(self, root: nodes.Name | nodes.AssignName) -> nodes.AssignName | str:
+        """Returns the canonical name of the root of a named object, or its name when its object can't be identified."""
+        root_name = root.name
+        if not self._state.data_tracer.trace_exists(root):
+            # The script doesn't assign the name (e.g., a module, or the variable of a loop that isn't unrolled).
+            return root_name
+        try:
+            canonical_root = self._state.data_tracer.resolve_to_canonical_name_node(root)
+        except DataTraceException:
+            # The name's object can't be identified (e.g., the name is an alias of a name that the script doesn't assign).
+            logger.debug(f"Tracing the calls on {root_name} by its name, as its canonical name can't be resolved.")
+            return root_name
+        return canonical_root
 
     @raise_as(CallTracerException)
     def get_constructor_of(self, node: nodes.Call, constructor_name: Optional[str] = None) -> Optional[nodes.NodeNG]:
@@ -105,7 +157,9 @@ class CallTracer(AstroidCommandHelper[None]):
         trace = self._state.data_tracer.get_trace(current)
         if not isinstance(trace, DataTrace):
             raise TypeError(f"Expected DataTrace for trace, received {type(trace)}")
-        constr_call = self._state.data_tracer.resolve_to_assigned_value_node(current)
+        # The canonical name follows each alias of the object, including tuple aliases (e.g., `a` in `a, b = x, y`).
+        canonical_name = self._state.data_tracer.resolve_to_canonical_name_node(current)
+        constr_call = self._state.data_tracer.resolve_to_assigned_value_node(canonical_name)
         if constr_call is None:
             raise TypeError("constr_call cannot be None.")
         if not isinstance(constr_call, nodes.Call):
@@ -156,7 +210,6 @@ class CallTracer(AstroidCommandHelper[None]):
         wildcards, for example `*.fit`, which will capture anything ending
         with fit.
         """
-        # TODO: Calls made through an alias (e.g., `b = a; b.fit(...)`) aren't found when searching from `a` (#94).
         if isinstance(method_name, str):
             all_method_names = set((method_name,))
         else:
@@ -273,3 +326,12 @@ def _resolve_named_object(node: NameType) -> Tuple[str, ...]:
     name = _get_named_object(node)
     name = tuple(name)
     return name
+
+
+def _get_root_name(node: NameType) -> nodes.Name | nodes.AssignName:
+    """Returns the name at the root of a named object (e.g., `model` in `model.named_steps`)."""
+    current = node
+    while isinstance(current, nodes.Subscript | nodes.Attribute | nodes.AssignAttr):
+        current = current.value if isinstance(current, nodes.Subscript) else current.expr
+    root = check_type(current, (nodes.Name, nodes.AssignName))
+    return root

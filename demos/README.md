@@ -29,7 +29,7 @@ Each notebook writes a short ML script to `scripts/` (with `%%writefile`) and li
 
 [`demo_helpers.py`](demo_helpers.py) provides two functions:
 
-- `lint(script)` runs dille through its Python API (`dille.api.analyze`) with only the TOSEM rules enabled, and shows each finding next to its line of code, with the rationale of the rule. This is equivalent to `dille analyze <script> --dille-only` with the following configuration in `pyproject.toml`:
+- `lint(script)` runs dille through its Python API (`dille.api.analyze`) with only the TOSEM rules enabled, and shows each finding next to its line of code, with the rationale of the rule. This is equivalent to `dille analyze <script>` with the following configuration in `pyproject.toml`:
 
   ```toml
   [tool.dille]
