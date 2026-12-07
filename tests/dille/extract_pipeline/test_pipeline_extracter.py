@@ -4,6 +4,11 @@ such as `Xeval = Xtest` or `Xtest = Xtest`. An alias holds the same data as the 
 aliased name's pipeline at the position of the alias.
 """
 
+# TODO: These are the only direct tests of `PipelineExtracter`, and they cover aliases only. Its other behavior is only
+# tested indirectly, through S5, S2 and the metric rules: names with sub-object (e.g., column) assignments, calls and the
+# parents of their arguments, subscripts, tuples and lists (`node_idx`), dicts, constants, the cache, and the
+# `BrokenPipelineNode` that it returns for unsupported nodes and errors.
+
 from textwrap import dedent
 
 import astroid
