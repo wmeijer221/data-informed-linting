@@ -7,11 +7,7 @@ from textwrap import dedent
 
 from tests.util.ast_node_finder import find_node, string_match
 from tests.util.checker_test_case_with_args import DilleCheckerTestCase
-from tests.util.regex_message_test import (
-    RegexMessageTest,
-    assert_adds_messages_strict,
-    assert_not_adds_messages_with_pattern,
-)
+from tests.util.regex_message_test import RegexMessageTest, assert_adds_messages_strict, assert_not_adds_messages_with_pattern
 
 _EQUIVALENT_PREPROCESSING_ID = "RFC-0202"
 _EQUIVALENT_PREPROCESSING_ID_PATTERN = f"{_EQUIVALENT_PREPROCESSING_ID}-.*"

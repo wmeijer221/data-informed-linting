@@ -6,11 +6,7 @@ from dille.exceptions.dille_exception import DilleException
 from dille.rules.evaluators.sklearn_endpoint_sets import CROSS_VALIDATION_SPLITTER_ENDPOINTS
 from tests.util.ast_node_finder import find_node, string_match
 from tests.util.checker_test_case_with_args import DilleCheckerTestCase
-from tests.util.regex_message_test import (
-    RegexMessageTest,
-    assert_adds_messages_strict,
-    assert_not_adds_messages_with_pattern,
-)
+from tests.util.regex_message_test import RegexMessageTest, assert_adds_messages_strict, assert_not_adds_messages_with_pattern
 
 _NON_OVERLAPPING_DATA_ID = "RFC-0203"
 _NON_OVERLAPPING_DATA_ID_PATTERN = f"{_NON_OVERLAPPING_DATA_ID}-.*"

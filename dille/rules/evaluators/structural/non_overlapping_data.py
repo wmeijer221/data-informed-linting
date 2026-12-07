@@ -48,11 +48,7 @@ from dille.exceptions.dille_exception import DilleException
 from dille.extract_pipeline.pipeline_extracter import BrokenPipelineNode, PipelineCallNode, PipelineExtracter, PipelineNode
 from dille.rules.evaluator import RuleEvaluationContext
 from dille.rules.evaluators.structural.cross_validation import get_fold_target
-from dille.rules.evaluators.structural.dataset_signatures import (
-    DatasetSignatureCache,
-    dataset_signature,
-    is_estimator_method,
-)
+from dille.rules.evaluators.structural.dataset_signatures import DatasetSignatureCache, dataset_signature, is_estimator_method
 from dille.rules.evaluators.structural.use_validation_data import (
     DEFAULT_ROW_LINEAGE_CONFIG,
     RowLineageConfig,

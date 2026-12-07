@@ -12,11 +12,7 @@ from astroid import nodes
 
 from tests.util.ast_node_finder import find_node, string_match
 from tests.util.checker_test_case_with_args import DilleCheckerTestCase
-from tests.util.regex_message_test import (
-    RegexMessageTest,
-    assert_adds_messages_strict,
-    assert_not_adds_messages_with_pattern,
-)
+from tests.util.regex_message_test import RegexMessageTest, assert_adds_messages_strict, assert_not_adds_messages_with_pattern
 
 _USE_VALIDATION_DATA_ID = "RFC-0207"
 _USE_VALIDATION_DATA_ID_PATTERN = f"{_USE_VALIDATION_DATA_ID}-.*"
