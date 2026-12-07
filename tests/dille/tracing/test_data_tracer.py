@@ -266,7 +266,11 @@ class TestDataTracer:
         assert value_node == resolved_value_node, resolved_value_node
 
     def test_resolves_name_to_directly_assigned_name_without_following_names(self) -> None:
-        code = "a = foo(asdf)\nb = a\nc = b"
+        code = dedent("""
+            a = foo(asdf)
+            b = a
+            c = b
+            """)
         ast = astroid.parse(code, apply_transforms=False)
 
         for assign in ast.body:
