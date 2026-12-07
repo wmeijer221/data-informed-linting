@@ -169,6 +169,13 @@ class PipelineConsistencyEvaluator(CommandHelper[PipelineCallNode, bool]):
         if type(train_slice) is not type(test_slice):
             return False
 
+        if isinstance(train_slice, nodes.Const):
+            # A single label (e.g., `X["a"]`), which selects a series.
+            train_slice_str = train_slice.as_string()
+            test_slice_str = test_slice.as_string()
+            are_equal = test_slice_str == train_slice_str
+            return are_equal
+
         if isinstance(train_slice, nodes.List):
             # TODO: This is a VERY rough approximation of equivalence, which only holds for lists of constants (#97).
             train_slice_str = train_slice.as_string()
