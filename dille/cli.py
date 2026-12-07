@@ -17,12 +17,12 @@ def callback():
 
 @app.command()
 def analyze(
-    paths: List[str] = typer.Argument(..., help="Files or directories to lint"),
+    paths: List[str] = typer.Argument(..., help="Python files to lint (not directories)"),
     dille_only: bool = typer.Option(False, "--dille-only", help="Disable all non-dille pylint messages"),
     verbose: bool = typer.Option(False, "--verbose", help="Show verbose logs"),
 ):
     """
-    Run the dille linter on the specified files or directories.
+    Run the dille linter on the specified Python files.
     The code is preprocessed by dille and then analyzed with dille's Pylint-based checker.
     """
 

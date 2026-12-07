@@ -64,8 +64,11 @@ class DatasetApiConflictCheckerConfig:
 
     def __post_init__(self):
         # Paths loaded from a config file are strings; the dataclass is frozen, so we bypass `__setattr__`.
-        # TODO: Do something similar for any other path that's specified. Odds are that it currently doesn't work.
         object.__setattr__(self, "invocation_counts_output_file_path", Path(self.invocation_counts_output_file_path))
+        for path_field in ("global_precomputed_output_file_path", "global_precomputed_input_file_path"):
+            path = getattr(self, path_field)
+            if path is not None:
+                object.__setattr__(self, path_field, Path(path))
         if self.data_backend not in {"precomputed", "complete_dataset", "sampled_dataset"}:
             raise DilleException(f"Invalid data_backend: {self.data_backend}")
         if self.data_backend == "precomputed" and self.local_precomputed_properties_file_name_format is None:

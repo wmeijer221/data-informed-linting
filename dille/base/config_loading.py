@@ -48,16 +48,22 @@ def _load_config_from_file_with_default(config_path: str | None) -> Mapping[str,
 
 
 def _load_config_from_file(path: Path) -> Mapping[str, Any]:
-    """Loads default config from file."""
+    """
+    Loads the config from the file's `[tool.dille]` table, as used in a `pyproject.toml`, or otherwise from its
+    top-level `[dille]` table, as used in a file of its own.
+    """
     if not path.exists():
+        # Without a config file, the default settings are used.
         return dict()
 
     config = toml.load(path)
-    if "dille" in config:
-        loaded_config = config["dille"]
     if "tool" in config and "dille" in config["tool"]:
         loaded_config = config["tool"]["dille"]
+    elif "dille" in config:
+        loaded_config = config["dille"]
     else:
+        # A file without a table for dille, such as the `pyproject.toml` of a project that doesn't configure dille,
+        # leaves the default settings in place.
         return dict()
 
     _logger.info(f"Loading properties from file: '{path}'.")
