@@ -4,7 +4,6 @@ import pytest
 
 from dille.exceptions.dille_exception import DilleException
 from dille.rules.evaluators.sklearn_endpoint_sets import CROSS_VALIDATION_SPLITTER_ENDPOINTS
-from tests.resources.resource_management import get_dataset_path
 from tests.util.ast_node_finder import find_node, string_match
 from tests.util.checker_test_case_with_args import DilleCheckerTestCase
 from tests.util.regex_message_test import (
@@ -32,6 +31,13 @@ _KFOLD_SPLITTER = """
 _n_splits = 5
 splitter = sklearn.model_selection.KFold(n_splits=_n_splits)
 """
+# Per data that is split off first (validation, training, or test data): the outputs of the first split of `X` and `y`,
+# the outputs of the first split that the second split splits, and the outputs of the second split.
+_NESTED_SPLIT_OUTPUTS = dict(
+    validation=("Xtraintest, Xval, ytraintest, yval", "Xtraintest, ytraintest", "Xtrain, Xtest, ytrain, ytest"),
+    training=("Xtrain, Xtestval, ytrain, ytestval", "Xtestval, ytestval", "Xtest, Xval, ytest, yval"),
+    test=("Xtrainval, Xtest, ytrainval, ytest", "Xtrainval, ytrainval", "Xtrain, Xval, ytrain, yval"),
+)
 
 
 class _NonOverlappingDataTestCase(DilleCheckerTestCase):
@@ -81,125 +87,26 @@ class TestNonOverlappingData(_NonOverlappingDataTestCase):
         self._assert_reports_predict(source)
 
 
-class TestNonOverlappingDataOnDataContainingTheTrainingData(_NonOverlappingDataTestCase):
+class TestNonOverlappingDataFromSeparateOrigins(_NonOverlappingDataTestCase):
     """
-    Test data that equals or contains the training data is missing validation, which S6 (RFC-0207) reports. S2 allows
-    it, so that the two rules don't overlap.
+    Data from origins that only one side uses, such as separately loaded files, which are assumed to be disjoint. A file
+    that is loaded twice is one origin. The rule identifies files by their path and doesn't read them, so the paths in
+    these tests don't exist.
     """
 
-    def test_allows_test_data_that_equals_the_training_data(self) -> None:
-        bodies = dict(
-            unsplit_data="""
-                _result = model.fit(X, y)
-                predictions = model.predict(X)
-                """,
-            training_output_of_a_split="""
-                _seed = 42
-                Xtrain, Xtest, ytrain, ytest = sklearn.model_selection.train_test_split(X, y, random_state=_seed)
-                _result = model.fit(Xtrain, ytrain)
-                predictions = model.predict(Xtrain)
-                """,
-            alias_of_the_training_data="""
-                _seed = 42
-                Xtrain, Xval, ytrain, yval = sklearn.model_selection.train_test_split(X, y, random_state=_seed)
-                _parts = [Xtrain, Xval]
-                Xtrain = pandas.concat(_parts)
-                Xtest = Xtrain
-                _result = model.fit(Xtrain, ytrain)
-                predictions = model.predict(Xtest)
-                """,
-        )
-        for body in bodies.values():
-            source = _source(body=body)
-
-            self._assert_allows(source)
-
-    def test_allows_test_data_that_contains_the_training_data(self) -> None:
-        bodies = dict(
-            input_of_a_split="""
-                _seed = 0
-                Xtrain, Xtest, ytrain, ytest = sklearn.model_selection.train_test_split(X, y, random_state=_seed)
-                _result = model.fit(Xtrain, ytrain)
-                predictions = model.predict(X)
-                """,
-            data_that_training_rows_are_selected_from="""
-                Xtrain = X[100:]
-                _result = model.fit(Xtrain, y)
-                predictions = model.predict(X)
-                """,
-            concatenation_of_the_split_outputs="""
-                _seed = 0
-                Xtrain, Xtest, ytrain, ytest = sklearn.model_selection.train_test_split(X, y, random_state=_seed)
-                _parts = [Xtrain, Xtest]
-                Xall = pandas.concat(_parts)
-                _result = model.fit(Xtrain, ytrain)
-                predictions = model.predict(Xall)
-                """,
-        )
-        for body in bodies.values():
-            source = _source(body=body)
-
-            self._assert_allows(source)
-
-
-class TestNonOverlappingDataInSeparateSplits(_NonOverlappingDataTestCase):
-    """Training and test data that come from separate `train_test_split` calls."""
-
-    def test_reports_data_from_separate_splits_with_the_same_seed(self) -> None:
-        source = _source(body="""
-            _train_size = 0.8
-            _seed = 42
-            Xtrain, _ = sklearn.model_selection.train_test_split(X, train_size=_train_size, random_state=_seed)
-            _, Xtest = sklearn.model_selection.train_test_split(X, train_size=_train_size, random_state=_seed)
-            _result = model.fit(Xtrain, y)
-            predictions = model.predict(Xtest)
-            """)
-
-        self._assert_reports_predict(source)
-
-    def test_reports_data_from_separate_splits_with_different_seeds(self) -> None:
-        source = _source(body="""
-            _train_size = 0.8
-            _seed = 42
-            _other_seed = 7
-            Xtrain, _ = sklearn.model_selection.train_test_split(X, train_size=_train_size, random_state=_seed)
-            _, Xtest = sklearn.model_selection.train_test_split(X, train_size=_train_size, random_state=_other_seed)
-            _result = model.fit(Xtrain, y)
-            predictions = model.predict(Xtest)
-            """)
-
-        self._assert_reports_predict(source)
-
-    def test_reports_separate_splits_without_random_states(self) -> None:
-        source = _source(body="""
-            _train_size = 0.8
-            Xtrain, _ = sklearn.model_selection.train_test_split(X, train_size=_train_size)
-            _, Xtest = sklearn.model_selection.train_test_split(X, train_size=_train_size)
-            _result = model.fit(Xtrain, y)
-            predictions = model.predict(Xtest)
-            """)
-
-        self._assert_reports_predict(source)
-
-    def test_allows_separate_splits_without_seeds_for_different_sources(self) -> None:
-        feature_path = get_dataset_path("numeric_uniform_dataset")
-        other_feature_path = get_dataset_path("numeric_unequally_scaled_dataset")
-        labels_path = get_dataset_path("binary_labels")
-        source = dedent(f"""
+    def test_allows_training_and_test_data_from_different_files(self) -> None:
+        source = dedent("""
             import pandas
             import sklearn.ensemble
-            import sklearn.model_selection
 
-            _feature_path = r"{feature_path}"
-            X = pandas.read_csv(_feature_path)
-            _other_feature_path = r"{other_feature_path}"
-            Xother = pandas.read_csv(_other_feature_path)
-            _labels_path = r"{labels_path}"
-            labels = pandas.read_csv(_labels_path)
-            y = labels["y"]
-            _train_size = 0.8
-            Xtrain, _, ytrain, _ = sklearn.model_selection.train_test_split(X, y, train_size=_train_size)
-            _, Xtest, _, ytest = sklearn.model_selection.train_test_split(Xother, y, train_size=_train_size)
+            _train_path = "train.csv"
+            train = pandas.read_csv(_train_path)
+            _test_path = "test.csv"
+            test = pandas.read_csv(_test_path)
+            _label_column = "y"
+            Xtrain = train.drop(columns=_label_column)
+            ytrain = train["y"]
+            Xtest = test.drop(columns=_label_column)
             model = sklearn.ensemble.RandomForestClassifier()
             _result = model.fit(Xtrain, ytrain)
             predictions = model.predict(Xtest)
@@ -207,118 +114,105 @@ class TestNonOverlappingDataInSeparateSplits(_NonOverlappingDataTestCase):
 
         self._assert_allows(source)
 
-
-class TestNonOverlappingDataInUnshuffledSplits(_NonOverlappingDataTestCase):
-    """`train_test_split(..., shuffle=False)` isn't random, so it doesn't separate the data."""
-
-    def test_allows_data_from_a_split_that_shuffles_explicitly(self) -> None:
-        source = _source(body="""
-            _shuffle = True
-            Xtrain, Xtest, ytrain, ytest = sklearn.model_selection.train_test_split(X, y, shuffle=_shuffle)
-            _result = model.fit(Xtrain, ytrain)
-            predictions = model.predict(Xtest)
-            """)
-
-        self._assert_allows(source)
-
-    def test_reports_data_from_a_split_without_shuffling(self) -> None:
-        source = _source(body="""
-            _shuffle = False
-            Xtrain, Xtest, ytrain, ytest = sklearn.model_selection.train_test_split(X, y, shuffle=_shuffle)
-            _result = model.fit(Xtrain, ytrain)
-            predictions = model.predict(Xtest)
-            """)
+    def test_reports_rows_of_the_same_file_loaded_twice(self) -> None:
+        source = _source_loading_the_same_file_twice(second_load="same_features = pandas.read_csv(_path)")
 
         self._assert_reports_predict(source)
 
-    def test_reports_a_validation_split_without_shuffling(self) -> None:
-        source = _source(body="""
-            _seed = 0
-            _shuffle = False
-            Xtrainval, Xtest, ytrainval, ytest = sklearn.model_selection.train_test_split(X, y, random_state=_seed)
-            Xtrain, Xval, ytrain, yval = sklearn.model_selection.train_test_split(Xtrainval, ytrainval, shuffle=_shuffle)
-            _result = model.fit(Xtrain, ytrain)
-            predictions = model.predict(Xval)
-            """)
-
-        self._assert_reports_predict(source)
-
-    def test_raises_for_a_split_that_may_not_shuffle(self) -> None:
-        source = _source(body="""
-            import config
-
-            _shuffle = config.shuffle
-            Xtrain, Xtest, ytrain, ytest = sklearn.model_selection.train_test_split(X, y, shuffle=_shuffle)
-            _result = model.fit(Xtrain, ytrain)
-            predictions = model.predict(Xtest)
-            """)
-
-        with pytest.raises(DilleException):
-            self.walk_script(source)
-
-
-class TestNonOverlappingDataInNestedSplits(_NonOverlappingDataTestCase):
-    """
-    Data that is split twice: the first split separates one of the training, test, and validation data from the other
-    two, and the second split separates those two. Each test covers all three choices of the first split.
-    """
-
-    def test_allows_evaluation_on_validation_data_after_test_data(self) -> None:
-        evaluation = """
-            _result = model.fit(Xtrain, ytrain)
-            test_predictions = model.predict(Xtest)
-            validation_predictions = model.predict(Xval)
-            """
-        for splits in _nested_splits().values():
-            source = _source(body=dedent(splits) + dedent(evaluation))
-
-            self._assert_allows(source)
-
-    def test_allows_evaluation_on_data_that_the_training_data_is_split_from(self) -> None:
-        # Per data that is split off first: training on an output of the second split, and evaluating on its input, which
-        # contains the training data (see `TestNonOverlappingDataOnDataContainingTheTrainingData`). When the training
-        # data is split off first, the second split only separates the test and validation data.
-        evaluations = dict(
-            validation="""
-                _result = model.fit(Xtrain, ytrain)
-                predictions = model.predict(Xtraintest)
+    def test_reports_rows_of_the_same_file_loaded_twice_in_other_ways(self) -> None:
+        # Per case: how the file is loaded the second time. The same path in another name, or other options of the loader
+        # (e.g., another separator), still read the same rows.
+        second_loads = dict(
+            path_in_another_name="""
+                _same_path = "features.csv"
+                same_features = pandas.read_csv(_same_path)
                 """,
-            training="""
-                _result = model.fit(Xtest, ytest)
-                predictions = model.predict(Xtestval)
-                """,
-            test="""
-                _result = model.fit(Xtrain, ytrain)
-                predictions = model.predict(Xtrainval)
+            other_options="""
+                _separator = ","
+                same_features = pandas.read_csv(_path, sep=_separator)
                 """,
         )
-        nested_splits = _nested_splits()
-        for split_off_first, evaluation in evaluations.items():
-            source = _source(body=dedent(nested_splits[split_off_first]) + dedent(evaluation))
-
-            self._assert_allows(source)
-
-    def test_reports_evaluation_on_data_that_is_split_from_the_training_data(self) -> None:
-        # Per data that is split off first: training on the input of the second split, and evaluating on an output of it.
-        evaluations = dict(
-            validation="""
-                _result = model.fit(Xtraintest, ytraintest)
-                predictions = model.predict(Xtest)
-                """,
-            training="""
-                _result = model.fit(Xtestval, ytestval)
-                predictions = model.predict(Xval)
-                """,
-            test="""
-                _result = model.fit(Xtrainval, ytrainval)
-                predictions = model.predict(Xval)
-                """,
-        )
-        nested_splits = _nested_splits()
-        for split_off_first, evaluation in evaluations.items():
-            source = _source(body=dedent(nested_splits[split_off_first]) + dedent(evaluation))
+        for second_load in second_loads.values():
+            source = _source_loading_the_same_file_twice(second_load=dedent(second_load))
 
             self._assert_reports_predict(source)
+
+
+class TestNonOverlappingDataInSubscripts(_NonOverlappingDataTestCase):
+    """
+    Rows that subscripts select from the same data (e.g., `X[100:]` and `X[:100]`). They aren't random samples of the
+    data, so they're reported whether or not the selected rows overlap.
+    """
+
+    def test_reports_rows_selected_by_subscripts(self) -> None:
+        # Per case: the rows of the training data, and the rows of the test data.
+        cases = dict(
+            clearly_overlapping=(":150", "50:"),
+            barely_overlapping=(":101", "100:"),
+            non_overlapping=("100:", ":100"),
+        )
+        for training_rows, test_rows in cases.values():
+            source = _source(body=f"""
+                Xtrain = X[{training_rows}]
+                ytrain = y[{training_rows}]
+                Xtest = X[{test_rows}]
+                _result = model.fit(Xtrain, ytrain)
+                predictions = model.predict(Xtest)
+                """)
+
+            self._assert_reports_predict(source)
+
+
+class TestNonOverlappingDataInSampledData(_NonOverlappingDataTestCase):
+    """
+    Rows that are sampled from the same data by other means than a random split, such as `DataFrame.sample` or
+    resampling. Overlapping or not, the samples aren't separated by a random split, so they're reported.
+    """
+
+    def test_reports_samples_of_the_same_data(self) -> None:
+        # Per case: how the test data is sampled after the training data.
+        test_samples = dict(
+            # With the same seed, the smaller sample holds the first rows of the larger one, so they overlap entirely.
+            overlapping_sample="""
+                _test_fraction = 0.2
+                Xtest = X.sample(frac=_test_fraction, random_state=_seed)
+                """,
+            rows_left_out_of_the_training_sample="""
+                _train_index = Xtrain.index
+                Xtest = X.drop(index=_train_index)
+                """,
+        )
+        training_sample = dedent("""
+            _train_fraction = 0.8
+            _seed = 42
+            Xtrain = X.sample(frac=_train_fraction, random_state=_seed)
+            ytrain = y.sample(frac=_train_fraction, random_state=_seed)
+            """)
+        evaluation = dedent("""
+            _result = model.fit(Xtrain, ytrain)
+            predictions = model.predict(Xtest)
+            """)
+        for test_sample in test_samples.values():
+            source = _source(body=training_sample + dedent(test_sample) + evaluation)
+
+            self._assert_reports_predict(source)
+
+    def test_reports_resampling_with_replacement(self) -> None:
+        # Resampled data has the same origin, and isn't separated by a random split. Whether a bootstrap may be evaluated
+        # on its out-of-bag rows is still open (#138).
+        source = _source(body="""
+            import sklearn.utils
+
+            _replace = True
+            _seed = 42
+            _other_seed = 7
+            Xtrain, ytrain = sklearn.utils.resample(X, y, replace=_replace, random_state=_seed)
+            Xtest, ytest = sklearn.utils.resample(X, y, replace=_replace, random_state=_other_seed)
+            _result = model.fit(Xtrain, ytrain)
+            predictions = model.predict(Xtest)
+            """)
+
+        self._assert_reports_predict(source)
 
 
 class TestNonOverlappingDataInConcatenatedData(_NonOverlappingDataTestCase):
@@ -349,68 +243,67 @@ class TestNonOverlappingDataInConcatenatedData(_NonOverlappingDataTestCase):
 
         self._assert_allows(source)
 
-    def test_allows_training_data_concatenated_from_split_outputs_other_than_the_test_data(self) -> None:
+    def test_allows_training_data_concatenated_from_split_outputs_other_than_the_evaluated_data(self) -> None:
         source = _source(body="""
             _seed = 0
             Xtrain, Xtestval, ytrain, ytestval = sklearn.model_selection.train_test_split(X, y, random_state=_seed)
             Xtest, Xval, ytest, yval = sklearn.model_selection.train_test_split(Xtestval, ytestval, random_state=_seed)
-            _features = [Xtrain, Xval]
+            _features = [Xtrain, Xtest]
             Xtrain = pandas.concat(_features)
-            _labels = [ytrain, yval]
+            _labels = [ytrain, ytest]
+            ytrain = pandas.concat(_labels)
+            _result = model.fit(Xtrain, ytrain)
+            predictions = model.predict(Xval)
+            """)
+
+        self._assert_allows(source)
+
+    def test_reports_test_rows_concatenated_into_training_data(self) -> None:
+        source = _source(body="""
+            _seed = 0
+            Xtrain, Xtest, ytrain, ytest = sklearn.model_selection.train_test_split(X, y, random_state=_seed)
+            _features = [Xtrain, Xtest]
+            Xtrain = pandas.concat(_features)
+            _labels = [ytrain, ytest]
             ytrain = pandas.concat(_labels)
             _result = model.fit(Xtrain, ytrain)
             predictions = model.predict(Xtest)
             """)
 
-        self._assert_allows(source)
-
-    def test_reports_validation_rows_concatenated_into_training_data(self) -> None:
-        source = _source(body="""
-            _seed = 0
-            Xtrain, Xval, ytrain, yval = sklearn.model_selection.train_test_split(X, y, random_state=_seed)
-            _features = [Xtrain, Xval]
-            Xtrain = pandas.concat(_features)
-            _labels = [ytrain, yval]
-            ytrain = pandas.concat(_labels)
-            _result = model.fit(Xtrain, ytrain)
-            predictions = model.predict(Xval)
-            """)
-
         self._assert_reports_predict(source)
 
-    def test_reports_a_subset_of_the_validation_rows_concatenated_into_training_data(self) -> None:
+    def test_reports_a_subset_of_the_test_rows_concatenated_into_training_data(self) -> None:
         source = _source(body="""
             _seed = 0
-            Xtrain, Xval, ytrain, yval = sklearn.model_selection.train_test_split(X, y, random_state=_seed)
-            _feature_head = Xval[:10]
+            Xtrain, Xtest, ytrain, ytest = sklearn.model_selection.train_test_split(X, y, random_state=_seed)
+            _feature_head = Xtest[:10]
             _features = [Xtrain, _feature_head]
             Xtrain = pandas.concat(_features)
-            _label_head = yval[:10]
+            _label_head = ytest[:10]
             _labels = [ytrain, _label_head]
             ytrain = pandas.concat(_labels)
             _result = model.fit(Xtrain, ytrain)
-            predictions = model.predict(Xval)
+            predictions = model.predict(Xtest)
             """)
 
         self._assert_reports_predict(source)
 
     def test_reports_training_rows_concatenated_into_a_separately_loaded_test_set(self) -> None:
-        train_path = get_dataset_path("numeric_uniform_dataset")
-        test_path = get_dataset_path("numeric_unequally_scaled_dataset")
-        source = dedent(f"""
+        source = dedent("""
             import pandas
             import sklearn.ensemble
 
-            _train_path = r"{train_path}"
+            _train_path = "train.csv"
             train = pandas.read_csv(_train_path)
-            _test_path = r"{test_path}"
-            new = pandas.read_csv(_test_path)
+            _new_path = "new.csv"
+            new = pandas.read_csv(_new_path)
             _label_column = "y"
             X = train.drop(columns=_label_column)
             y = train["y"]
+            Xnew = new.drop(columns=_label_column)
             _head_size = 100
             _head = X.head(_head_size)
-            _parts = [new, _head]
+            _parts = [Xnew, _head]
             Xtest = pandas.concat(_parts)
             model = sklearn.ensemble.RandomForestClassifier()
             _result = model.fit(X, y)
@@ -418,6 +311,266 @@ class TestNonOverlappingDataInConcatenatedData(_NonOverlappingDataTestCase):
             """)
 
         self._assert_reports_predict(source)
+
+
+class TestNonOverlappingDataOnDataContainingTheTrainingData(_NonOverlappingDataTestCase):
+    """
+    Test data that equals or contains the training data is missing validation, which S6 (RFC-0207) reports. S2 allows
+    it, so that the two rules don't overlap.
+    """
+
+    def test_allows_test_data_that_equals_the_training_data(self) -> None:
+        bodies = dict(
+            unsplit_data="""
+                _result = model.fit(X, y)
+                predictions = model.predict(X)
+                """,
+            training_output_of_a_split="""
+                _seed = 42
+                Xtrain, Xtest, ytrain, ytest = sklearn.model_selection.train_test_split(X, y, random_state=_seed)
+                _result = model.fit(Xtrain, ytrain)
+                predictions = model.predict(Xtrain)
+                """,
+            # Preprocessing binds names to other names itself, e.g., when it unrolls a loop over data or inlines a
+            # function, so the same data is recognized under another name.
+            another_name_of_the_training_data="""
+                _seed = 42
+                Xtrain, Xval, ytrain, yval = sklearn.model_selection.train_test_split(X, y, random_state=_seed)
+                Xtest = Xtrain
+                _result = model.fit(Xtrain, ytrain)
+                predictions = model.predict(Xtest)
+                """,
+        )
+        for body in bodies.values():
+            source = _source(body=body)
+
+            self._assert_allows(source)
+
+    def test_allows_test_data_that_contains_the_training_data(self) -> None:
+        bodies = dict(
+            input_of_a_split="""
+                _seed = 0
+                Xtrain, Xtest, ytrain, ytest = sklearn.model_selection.train_test_split(X, y, random_state=_seed)
+                _result = model.fit(Xtrain, ytrain)
+                predictions = model.predict(X)
+                """,
+            data_that_training_rows_are_selected_from="""
+                Xtrain = X[100:]
+                ytrain = y[100:]
+                _result = model.fit(Xtrain, ytrain)
+                predictions = model.predict(X)
+                """,
+            concatenation_of_the_split_outputs="""
+                _seed = 0
+                Xtrain, Xtest, ytrain, ytest = sklearn.model_selection.train_test_split(X, y, random_state=_seed)
+                _parts = [Xtrain, Xtest]
+                Xall = pandas.concat(_parts)
+                _result = model.fit(Xtrain, ytrain)
+                predictions = model.predict(Xall)
+                """,
+        )
+        for body in bodies.values():
+            source = _source(body=body)
+
+            self._assert_allows(source)
+
+
+class TestNonOverlappingDataInSeparateSplits(_NonOverlappingDataTestCase):
+    """Training and test data that come from separate `train_test_split` calls."""
+
+    def test_reports_data_from_separate_splits_with_the_same_seed(self) -> None:
+        # The two calls split the data in the same way, so these outputs happen to be disjoint. Each call is still a split
+        # of its own: that the outputs are disjoint depends on the calls being kept identical.
+        source = _source(body="""
+            _train_size = 0.8
+            _seed = 42
+            Xtrain, _, ytrain, _ = sklearn.model_selection.train_test_split(X, y, train_size=_train_size, random_state=_seed)
+            _, Xtest, _, ytest = sklearn.model_selection.train_test_split(X, y, train_size=_train_size, random_state=_seed)
+            _result = model.fit(Xtrain, ytrain)
+            predictions = model.predict(Xtest)
+            """)
+
+        self._assert_reports_predict(source)
+
+    def test_reports_data_from_separate_splits_with_different_or_no_seeds(self) -> None:
+        # Per case: the arguments of the first split, and the arguments of the second split.
+        cases = dict(
+            different_seeds=("train_size=_train_size, random_state=_seed", "train_size=_train_size, random_state=_other_seed"),
+            no_seeds=("train_size=_train_size", "train_size=_train_size"),
+        )
+        for first_arguments, second_arguments in cases.values():
+            source = _source(body=f"""
+                _train_size = 0.8
+                _seed = 42
+                _other_seed = 7
+                Xtrain, _, ytrain, _ = sklearn.model_selection.train_test_split(X, y, {first_arguments})
+                _, Xtest, _, ytest = sklearn.model_selection.train_test_split(X, y, {second_arguments})
+                _result = model.fit(Xtrain, ytrain)
+                predictions = model.predict(Xtest)
+                """)
+
+            self._assert_reports_predict(source)
+
+    def test_allows_separate_splits_without_seeds_of_different_files(self) -> None:
+        # The splits split different files, which are separate origins. Had both files been loaded from the same path,
+        # they would be the same origin, and the separate splits would be reported like the ones above.
+        source = dedent("""
+            import pandas
+            import sklearn.ensemble
+            import sklearn.model_selection
+
+            _first_path = "first.csv"
+            first = pandas.read_csv(_first_path)
+            _second_path = "second.csv"
+            second = pandas.read_csv(_second_path)
+            _label_column = "y"
+            X = first.drop(columns=_label_column)
+            y = first["y"]
+            Xother = second.drop(columns=_label_column)
+            yother = second["y"]
+            _train_size = 0.8
+            Xtrain, _, ytrain, _ = sklearn.model_selection.train_test_split(X, y, train_size=_train_size)
+            _, Xtest, _, ytest = sklearn.model_selection.train_test_split(Xother, yother, train_size=_train_size)
+            model = sklearn.ensemble.RandomForestClassifier()
+            _result = model.fit(Xtrain, ytrain)
+            predictions = model.predict(Xtest)
+            """)
+
+        self._assert_allows(source)
+
+
+class TestNonOverlappingDataInNestedSplits(_NonOverlappingDataTestCase):
+    """
+    Data that is split twice: the first split separates one of the training, test, and validation data from the other
+    two, and the second split separates those two. Each test covers all three choices of the first split.
+    """
+
+    def test_allows_evaluation_on_validation_data_after_test_data(self) -> None:
+        evaluation = """
+            _result = model.fit(Xtrain, ytrain)
+            test_predictions = model.predict(Xtest)
+            validation_predictions = model.predict(Xval)
+            """
+        for splits in _nested_splits(unshuffled_split=None).values():
+            source = _source(body=splits + dedent(evaluation))
+
+            self._assert_allows(source)
+
+    def test_allows_evaluation_on_data_that_the_training_data_is_split_from(self) -> None:
+        # S2 allows this because the evaluated data contains the training data: that's missing validation, which S6
+        # (RFC-0207) reports. S2 uses S6's check for it, so that the two rules never report the same call (see
+        # `TestNonOverlappingDataOnDataContainingTheTrainingData`).
+        # Per data that is split off first: training on an output of the second split, and evaluating on its input. When
+        # the training data is split off first, the second split only separates the test and validation data.
+        evaluations = dict(
+            validation="""
+                _result = model.fit(Xtrain, ytrain)
+                predictions = model.predict(Xtraintest)
+                """,
+            training="""
+                _result = model.fit(Xtest, ytest)
+                predictions = model.predict(Xtestval)
+                """,
+            test="""
+                _result = model.fit(Xtrain, ytrain)
+                predictions = model.predict(Xtrainval)
+                """,
+        )
+        nested_splits = _nested_splits(unshuffled_split=None)
+        for split_off_first, evaluation in evaluations.items():
+            source = _source(body=nested_splits[split_off_first] + dedent(evaluation))
+
+            self._assert_allows(source)
+
+    def test_reports_evaluation_on_data_that_is_split_from_the_training_data(self) -> None:
+        # Per data that is split off first: training on the input of the second split, and evaluating on an output of it.
+        evaluations = dict(
+            validation="""
+                _result = model.fit(Xtraintest, ytraintest)
+                predictions = model.predict(Xtest)
+                """,
+            training="""
+                _result = model.fit(Xtestval, ytestval)
+                predictions = model.predict(Xval)
+                """,
+            test="""
+                _result = model.fit(Xtrainval, ytrainval)
+                predictions = model.predict(Xval)
+                """,
+        )
+        nested_splits = _nested_splits(unshuffled_split=None)
+        for split_off_first, evaluation in evaluations.items():
+            source = _source(body=nested_splits[split_off_first] + dedent(evaluation))
+
+            self._assert_reports_predict(source)
+
+
+class TestNonOverlappingDataInUnshuffledSplits(_NonOverlappingDataTestCase):
+    """
+    `train_test_split(..., shuffle=False)` isn't random, so it doesn't separate the data. In nested splits, only the
+    split that separates the training data from the evaluated data has to shuffle.
+    """
+
+    def test_allows_data_from_a_split_that_shuffles_explicitly(self) -> None:
+        source = _source(body="""
+            _shuffle = True
+            Xtrain, Xtest, ytrain, ytest = sklearn.model_selection.train_test_split(X, y, shuffle=_shuffle)
+            _result = model.fit(Xtrain, ytrain)
+            predictions = model.predict(Xtest)
+            """)
+
+        self._assert_allows(source)
+
+    def test_reports_data_from_a_split_without_shuffling(self) -> None:
+        source = _source(body="""
+            _shuffle = False
+            Xtrain, Xtest, ytrain, ytest = sklearn.model_selection.train_test_split(X, y, shuffle=_shuffle)
+            _result = model.fit(Xtrain, ytrain)
+            predictions = model.predict(Xtest)
+            """)
+
+        self._assert_reports_predict(source)
+
+    def test_raises_for_a_split_that_may_not_shuffle(self) -> None:
+        source = _source(body="""
+            import config
+
+            _shuffle = config.shuffle
+            Xtrain, Xtest, ytrain, ytest = sklearn.model_selection.train_test_split(X, y, shuffle=_shuffle)
+            _result = model.fit(Xtrain, ytrain)
+            predictions = model.predict(Xtest)
+            """)
+
+        with pytest.raises(DilleException):
+            self.walk_script(source)
+
+    def test_reports_nested_splits_without_shuffling_between_the_training_and_the_evaluated_data(self) -> None:
+        # Per data that is split off first: the split that separates the training data from the evaluated data, which
+        # doesn't shuffle, and the evaluated data.
+        cases = dict(
+            validation=("second", "Xtest"),
+            training=("first", "Xtest"),
+            test=("second", "Xval"),
+        )
+        for split_off_first, (unshuffled_split, evaluated_data) in cases.items():
+            splits = _nested_splits(unshuffled_split=unshuffled_split)[split_off_first]
+            source = _source(body=splits + _fit_and_predict(evaluated_data=evaluated_data))
+
+            self._assert_reports_predict(source)
+
+    def test_allows_nested_splits_without_shuffling_between_other_data(self) -> None:
+        # Per data that is split off first: the split that doesn't shuffle, which doesn't separate the training data from
+        # the evaluated data, and the evaluated data.
+        cases = dict(
+            validation=("first", "Xtest"),
+            training=("second", "Xtest"),
+            test=("first", "Xval"),
+        )
+        for split_off_first, (unshuffled_split, evaluated_data) in cases.items():
+            splits = _nested_splits(unshuffled_split=unshuffled_split)[split_off_first]
+            source = _source(body=splits + _fit_and_predict(evaluated_data=evaluated_data))
+
+            self._assert_allows(source)
 
 
 class TestNonOverlappingDataInManualCrossValidation(_NonOverlappingDataTestCase):
@@ -429,53 +582,64 @@ class TestNonOverlappingDataInManualCrossValidation(_NonOverlappingDataTestCase)
     def test_allows_folds_of_every_cross_validation_splitter(self) -> None:
         constructions = _splitter_constructions()
         loops = [constructions[name] + dedent(f"""
-                for train_indices, test_indices in splitter_{name}.split(X):
-                    Xtrain = X[train_indices]
-                    ytrain = y[train_indices]
+                for train_indices, test_indices in splitter_{name}.split(X, y, groups):
+                    Xtrain = X.iloc[train_indices]
+                    ytrain = y.iloc[train_indices]
                     _result = model.fit(Xtrain, ytrain)
-                    Xtest = X[test_indices]
+                    Xtest = X.iloc[test_indices]
                     predictions = model.predict(Xtest)
                 """) for name in constructions]
-        source = _source(body="\n".join(loops))
+        # Splitters that split by groups (e.g., `GroupKFold`) or by label (e.g., `StratifiedKFold`) need these
+        # arguments; the others ignore them.
+        groups = 'groups = X["group"]\n'
+        source = _source(body=groups + "\n".join(loops))
 
         self._assert_allows(source)
 
     def test_allows_folds_in_other_loop_shapes(self) -> None:
+        """
+        Loop variables aren't traced, so S2 recognizes folds with logic of its own: it walks up from a subscript (e.g.,
+        `X.iloc[train_indices]`) to an enclosing loop over the folds of a splitter, and matches the subscript's index by
+        name to the indices that the loop yields. Each case is another shape in which preprocessing leaves such a loop
+        and its folds, and that this logic has to handle.
+        """
         loops = dict(
+            # The loop iterates over a name, which S2 resolves to the `split` call that it is assigned.
             named_split_iterator="""
                 splits = splitter.split(X)
                 for train_indices, test_indices in splits:
-                    Xtrain = X[train_indices]
-                    _result = model.fit(Xtrain, y)
-                    Xtest = X[test_indices]
-                    predictions = model.predict(Xtest)
-                """,
-            numbered_folds="""
-                for fold, (train_indices, test_indices) in enumerate(splitter.split(X)):
-                    Xtrain = X[train_indices]
-                    _result = model.fit(Xtrain, y)
-                    Xtest = X[test_indices]
-                    predictions = model.predict(Xtest)
-                """,
-            folds_selected_through_iloc="""
-                for train_indices, test_indices in splitter.split(X):
                     Xtrain = X.iloc[train_indices]
-                    _result = model.fit(Xtrain, y)
+                    ytrain = y.iloc[train_indices]
+                    _result = model.fit(Xtrain, ytrain)
                     Xtest = X.iloc[test_indices]
                     predictions = model.predict(Xtest)
                 """,
+            # `enumerate` yields pairs of a number and the indices, so the indices are nested in the loop's target.
+            numbered_folds="""
+                for fold, (train_indices, test_indices) in enumerate(splitter.split(X)):
+                    Xtrain = X.iloc[train_indices]
+                    ytrain = y.iloc[train_indices]
+                    _result = model.fit(Xtrain, ytrain)
+                    Xtest = X.iloc[test_indices]
+                    predictions = model.predict(Xtest)
+                """,
+            # Preprocessing leaves tuple assignments as written, so each fold is an element of a tuple.
             folds_assigned_together="""
                 for train_indices, test_indices in splitter.split(X):
                     Xtrain, Xtest = X.iloc[train_indices], X.iloc[test_indices]
-                    _result = model.fit(Xtrain, y)
+                    ytrain = y.iloc[train_indices]
+                    _result = model.fit(Xtrain, ytrain)
                     predictions = model.predict(Xtest)
                 """,
-            # Fold indices are positions, so they separate the rows of any data that both folds are selected from.
-            folds_selected_from_other_data_than_the_split_data="""
+            # Fold indices are positions, so they separate the rows of any data that both folds are selected from, such
+            # as a NumPy copy of the data that the splitter splits.
+            folds_selected_from_a_copy_of_the_split_data="""
                 Xvalues = X.to_numpy()
+                yvalues = y.to_numpy()
                 for train_indices, test_indices in splitter.split(X):
                     Xtrain = Xvalues[train_indices]
-                    _result = model.fit(Xtrain, y)
+                    ytrain = yvalues[train_indices]
+                    _result = model.fit(Xtrain, ytrain)
                     Xtest = Xvalues[test_indices]
                     predictions = model.predict(Xtest)
                 """,
@@ -486,7 +650,7 @@ class TestNonOverlappingDataInManualCrossValidation(_NonOverlappingDataTestCase)
             self._assert_allows(source)
 
     def test_allows_evaluation_on_data_that_contains_the_training_fold(self) -> None:
-        # See `TestNonOverlappingDataOnDataContainingTheTrainingData`.
+        # Like in `TestNonOverlappingDataOnDataContainingTheTrainingData`, this is missing validation, which S6 reports.
         evaluations = dict(
             full_data="predictions = model.predict(X)",
             training_fold="predictions = model.predict(Xtrain)",
@@ -494,8 +658,9 @@ class TestNonOverlappingDataInManualCrossValidation(_NonOverlappingDataTestCase)
         for evaluation in evaluations.values():
             loop = f"""
                 for train_indices, test_indices in splitter.split(X):
-                    Xtrain = X[train_indices]
-                    _result = model.fit(Xtrain, y)
+                    Xtrain = X.iloc[train_indices]
+                    ytrain = y.iloc[train_indices]
+                    _result = model.fit(Xtrain, ytrain)
                     {evaluation}
                 """
             source = _source(body=_KFOLD_SPLITTER + dedent(loop))
@@ -509,7 +674,8 @@ class TestNonOverlappingDataInManualCrossValidation(_NonOverlappingDataTestCase)
             Xshuffled = X.sample(frac=_fraction)
             for train_indices, test_indices in splitter.split(X):
                 Xtrain = Xshuffled.iloc[train_indices]
-                _result = model.fit(Xtrain, y)
+                ytrain = y.iloc[train_indices]
+                _result = model.fit(Xtrain, ytrain)
                 Xtest = X.iloc[test_indices]
                 predictions = model.predict(Xtest)
             """))
@@ -521,119 +687,11 @@ class TestNonOverlappingDataInManualCrossValidation(_NonOverlappingDataTestCase)
         source = _source(body="""
             index_pairs = zip(train_index_sets, test_index_sets)
             for train_indices, test_indices in index_pairs:
-                Xtrain = X[train_indices]
-                _result = model.fit(Xtrain, y)
-                Xtest = X[test_indices]
+                Xtrain = X.iloc[train_indices]
+                ytrain = y.iloc[train_indices]
+                _result = model.fit(Xtrain, ytrain)
+                Xtest = X.iloc[test_indices]
                 predictions = model.predict(Xtest)
-            """)
-
-        self._assert_reports_predict(source)
-
-
-class TestNonOverlappingDataFromSeparateOrigins(_NonOverlappingDataTestCase):
-    """Data from origins that only one side uses (e.g., separately loaded files), which are assumed to be disjoint."""
-
-    def test_allows_train_and_test_data_from_different_csv_files(self) -> None:
-        train_path = get_dataset_path("numeric_uniform_dataset")
-        test_path = get_dataset_path("numeric_unequally_scaled_dataset")
-        labels_path = get_dataset_path("binary_labels")
-        source = dedent(f"""
-            import pandas
-            import sklearn.ensemble
-
-            _train_path = r"{train_path}"
-            Xtrain = pandas.read_csv(_train_path)
-            _test_path = r"{test_path}"
-            Xtest = pandas.read_csv(_test_path)
-            _labels_path = r"{labels_path}"
-            labels = pandas.read_csv(_labels_path)
-            ytrain = labels["y"]
-            model = sklearn.ensemble.RandomForestClassifier()
-            _result = model.fit(Xtrain, ytrain)
-            predictions = model.predict(Xtest)
-            """)
-
-        self._assert_allows(source)
-
-    def test_reports_overlapping_samples_from_the_same_file_loaded_twice(self) -> None:
-        feature_path = get_dataset_path("numeric_uniform_dataset")
-        source = dedent(f"""
-            import pandas
-            import sklearn.ensemble
-
-            _path = r"{feature_path}"
-            features = pandas.read_csv(_path)
-            _same_path = r"{feature_path}"
-            _separator = ","
-            same_features = pandas.read_csv(_same_path, sep=_separator)
-            y = features["y"]
-            Xtrain = features[100:]
-            Xtest = same_features[:100]
-            model = sklearn.ensemble.RandomForestClassifier()
-            _result = model.fit(Xtrain, y)
-            predictions = model.predict(Xtest)
-            """)
-
-        self._assert_reports_predict(source)
-
-    def test_reports_overlapping_samples_from_a_parquet_file(self) -> None:
-        # NOTE: No registered dataset is a Parquet file; the rule only needs the path, not the data.
-        source = dedent("""
-            import pandas
-            import sklearn.ensemble
-
-            _path = "features.parquet"
-            X = pandas.read_parquet(_path)
-            y = X["y"]
-            Xtrain = X[100:]
-            Xtest = X[:100]
-            model = sklearn.ensemble.RandomForestClassifier()
-            _result = model.fit(Xtrain, y)
-            predictions = model.predict(Xtest)
-            """)
-
-        self._assert_reports_predict(source)
-
-
-class TestNonOverlappingDataInSamples(_NonOverlappingDataTestCase):
-    """Data with a shared origin that is separated by other means than a random split, e.g., slicing or sampling."""
-
-    def test_reports_overlapping_random_samples(self) -> None:
-        source = _source(body="""
-            _train_fraction = 0.8
-            _test_fraction = 0.2
-            _seed = 42
-            Xtrain = X.sample(frac=_train_fraction, random_state=_seed)
-            Xtest = X.sample(frac=_test_fraction, random_state=_seed)
-            _result = model.fit(Xtrain, y)
-            predictions = model.predict(Xtest)
-            """)
-
-        self._assert_reports_predict(source)
-
-    def test_reports_overlapping_indexed_samples(self) -> None:
-        source = _source(body="""
-            Xtrain = X[100:]
-            Xtest = X[:100]
-            _result = model.fit(Xtrain, y)
-            predictions = model.predict(Xtest)
-            """)
-
-        self._assert_reports_predict(source)
-
-    def test_reports_resampling_with_replacement(self) -> None:
-        # Resampled data has the same origin, and isn't separated by a random split. Whether a bootstrap may be evaluated
-        # on its out-of-bag rows is still open (#138).
-        source = _source(body="""
-            import sklearn.utils
-
-            _replace = True
-            _seed = 42
-            _other_seed = 7
-            Xtrain = sklearn.utils.resample(X, replace=_replace, random_state=_seed)
-            Xtest = sklearn.utils.resample(X, replace=_replace, random_state=_other_seed)
-            _result = model.fit(Xtrain, y)
-            predictions = model.predict(Xtest)
             """)
 
         self._assert_reports_predict(source)
@@ -720,65 +778,70 @@ class TestNonOverlappingDataThroughFittedEstimators(_NonOverlappingDataTestCase)
 
 
 class TestNonOverlappingDataAlongsideModelSelection(_NonOverlappingDataTestCase):
-    """Model selection elsewhere in the module doesn't change the data of the evaluated call."""
+    """
+    Model selection elsewhere in the module, before or after the evaluated call, doesn't change the data of that call.
+    S2 used to look for cross-validation of the estimator anywhere in the module. It then failed on model selection
+    after the evaluated call, whose names weren't traced yet, and reported nothing (#118).
+    """
 
-    def test_reports_non_random_split_despite_cross_validation_of_the_same_estimator(self) -> None:
-        source = _source(body="""
-            scores = sklearn.model_selection.cross_val_score(model, X, y)
+    def test_reports_non_random_split_alongside_model_selection(self) -> None:
+        model_selections = dict(
+            cross_validation_of_the_same_estimator="""
+                scores = sklearn.model_selection.cross_val_score(model, X, y)
+                """,
+            grid_search_over_another_estimator="""
+                _search_estimator = sklearn.ensemble.RandomForestClassifier()
+                _param_grid = {"n_estimators": [10]}
+                search = sklearn.model_selection.GridSearchCV(_search_estimator, _param_grid)
+                _search_result = search.fit(X, y)
+                """,
+        )
+        evaluation = dedent("""
             Xtrain = X[100:]
+            ytrain = y[100:]
             Xtest = X[:100]
-            _result = model.fit(Xtrain, y)
+            _result = model.fit(Xtrain, ytrain)
             predictions = model.predict(Xtest)
             """)
+        for model_selection in model_selections.values():
+            # The model selection comes before the evaluation, and after it. Either way, the subscripts are reported at
+            # the prediction.
+            for body in (dedent(model_selection) + evaluation, evaluation + dedent(model_selection)):
+                source = _source(body=body)
 
-        self._assert_reports_predict(source)
-
-    def test_reports_non_random_split_when_model_selection_follows_the_prediction(self) -> None:
-        source = _source(body="""
-            Xtrain = X[100:]
-            Xtest = X[:100]
-            _result = model.fit(Xtrain, y)
-            predictions = model.predict(Xtest)
-            _search_estimator = sklearn.ensemble.RandomForestClassifier()
-            _param_grid = {"n_estimators": [10]}
-            search = sklearn.model_selection.GridSearchCV(_search_estimator, _param_grid)
-            _search_result = search.fit(X, y)
-            """)
-
-        self._assert_reports_predict(source)
+                self._assert_reports_predict(source)
 
 
 class TestNonOverlappingDataTracing(_NonOverlappingDataTestCase):
     """Which calls are compared, and what happens when their data can't be traced."""
 
     def test_allows_single_file_training_without_prediction_data(self) -> None:
-        source = _source(body="_result = model.fit(X, y)")
-
-        self._assert_allows(source)
-
-    def test_associates_prediction_with_its_estimator_fit(self) -> None:
         source = _source(body="""
-            _train_size = 0.8
-            _seed = 42
-            Xtrain, Xtest, ytrain, ytest = sklearn.model_selection.train_test_split(
-                X, y, train_size=_train_size, random_state=_seed
-            )
-            first_model = sklearn.ensemble.RandomForestClassifier()
-            second_model = sklearn.ensemble.RandomForestClassifier()
-            _first_result = first_model.fit(Xtrain, ytrain)
-            _second_result = second_model.fit(X, y)
-            predictions = first_model.predict(Xtest)
+            _result = model.fit(X, y)
             """)
 
         self._assert_allows(source)
+
+    def test_allows_prediction_of_an_estimator_fitted_on_the_training_output(self) -> None:
+        # The other estimator is fitted on all data, which contains the test data, but it doesn't make the prediction.
+        source = _source(body=_two_estimators(predicting_model="first_model"))
+
+        self._assert_allows(source)
+
+    def test_reports_prediction_of_an_estimator_fitted_on_all_data(self) -> None:
+        # The estimator that makes the prediction is fitted on all data, which contains the test data.
+        source = _source(body=_two_estimators(predicting_model="second_model"))
+
+        self._assert_reports_predict(source)
 
     def test_raises_for_test_data_of_unknown_origin(self) -> None:
         # The comprehension can't be traced, and it could be built from the training data.
         source = _source(body="""
             Xtrain = X[100:]
+            ytrain = y[100:]
             _columns = {name: X[name] for name in names}
             Xtest = pandas.DataFrame(_columns)
-            _result = model.fit(Xtrain, y)
+            _result = model.fit(Xtrain, ytrain)
             predictions = model.predict(Xtest)
             """)
 
@@ -793,7 +856,7 @@ class TestNonOverlappingDataInWrappers(DilleCheckerTestCase):
     TARGET_RULES = [f"{prefix}-0203" for prefix in _WRAPPER_CONSTRUCTORS]
 
     def test_reports_overlapping_data_at_all_wrappers(self) -> None:
-        source = _wrapper_source(estimator="model", train_data="Xtrain", test_data="Xtest")
+        source = _wrapper_source(estimator="model", train_data="Xtrain", train_labels="ytrain", test_data="Xtest")
         ast = self.walk_script(source)
 
         expected = [
@@ -805,14 +868,16 @@ class TestNonOverlappingDataInWrappers(DilleCheckerTestCase):
         assert_adds_messages_strict(self, *expected)
 
     def test_allows_split_data_at_all_wrappers(self) -> None:
-        source = _wrapper_source(estimator="model", train_data="Xsplit_train", test_data="Xsplit_test")
+        source = _wrapper_source(
+            estimator="model", train_data="Xsplit_train", train_labels="ysplit_train", test_data="Xsplit_test"
+        )
 
         self.walk_script(source)
 
         assert_not_adds_messages_with_pattern(self, _WRAPPER_RULE_PATTERN)
 
     def test_allows_overlapping_data_for_non_forest_estimator_at_all_wrappers(self) -> None:
-        source = _wrapper_source(estimator="tree", train_data="Xtrain", test_data="Xtest")
+        source = _wrapper_source(estimator="tree", train_data="Xtrain", train_labels="ytrain", test_data="Xtest")
 
         self.walk_script(source)
 
@@ -823,12 +888,14 @@ class TestNonOverlappingDataInWrappers(DilleCheckerTestCase):
             param_grid = {"max_depth": [2, 4]}
             search = sklearn.model_selection.GridSearchCV(model, param_grid)
             Xtrain = X[100:]
+            ytrain = y[100:]
             Xtest = X[:100]
-            _result = search.fit(Xtrain, y)
+            ytest = y[:100]
+            _result = search.fit(Xtrain, ytrain)
             predictions = search.predict(Xtest)
             probabilities = search.predict_proba(Xtest)
             log_probabilities = search.predict_log_proba(Xtest)
-            score = search.score(Xtest, y)
+            score = search.score(Xtest, ytest)
             decisions = search.decision_function(Xtest)
             """)
         ast = self.walk_script(source)
@@ -841,29 +908,30 @@ class TestNonOverlappingDataInWrappers(DilleCheckerTestCase):
         assert_adds_messages_strict(self, *expected)
 
 
-def _nested_splits() -> dict[str, str]:
+def _nested_splits(*, unshuffled_split: str | None) -> dict[str, str]:
     """
     Per data that is split off first (validation, training, or test data), the two `train_test_split` calls that split
-    `X` and `y` into training, test, and validation data.
+    `X` and `y` into training, test, and validation data. The split that `unshuffled_split` names ("first" or
+    "second") doesn't shuffle; the others are random.
     """
-    nested_splits = dict(
-        validation="""
+    first_options = "shuffle=_shuffle" if unshuffled_split == "first" else "random_state=_seed"
+    second_options = "shuffle=_shuffle" if unshuffled_split == "second" else "random_state=_seed"
+    nested_splits = {split_off_first: dedent(f"""
             _seed = 0
-            Xtraintest, Xval, ytraintest, yval = sklearn.model_selection.train_test_split(X, y, random_state=_seed)
-            Xtrain, Xtest, ytrain, ytest = sklearn.model_selection.train_test_split(Xtraintest, ytraintest, random_state=_seed)
-            """,
-        training="""
-            _seed = 0
-            Xtrain, Xtestval, ytrain, ytestval = sklearn.model_selection.train_test_split(X, y, random_state=_seed)
-            Xtest, Xval, ytest, yval = sklearn.model_selection.train_test_split(Xtestval, ytestval, random_state=_seed)
-            """,
-        test="""
-            _seed = 0
-            Xtrainval, Xtest, ytrainval, ytest = sklearn.model_selection.train_test_split(X, y, random_state=_seed)
-            Xtrain, Xval, ytrain, yval = sklearn.model_selection.train_test_split(Xtrainval, ytrainval, random_state=_seed)
-            """,
-    )
+            _shuffle = False
+            {first_outputs} = sklearn.model_selection.train_test_split(X, y, {first_options})
+            {second_outputs} = sklearn.model_selection.train_test_split({second_inputs}, {second_options})
+            """) for split_off_first, (first_outputs, second_inputs, second_outputs) in _NESTED_SPLIT_OUTPUTS.items()}
     return nested_splits
+
+
+def _fit_and_predict(*, evaluated_data: str) -> str:
+    """Fits `model` on `Xtrain` and `ytrain`, and then evaluates it on `evaluated_data`."""
+    statements = dedent(f"""
+        _result = model.fit(Xtrain, ytrain)
+        predictions = model.predict({evaluated_data})
+        """)
+    return statements
 
 
 def _splitter_constructions() -> dict[str, str]:
@@ -892,11 +960,58 @@ def _splitter_constructions() -> dict[str, str]:
     return constructions
 
 
-def _wrapper_source(*, estimator: str, train_data: str, test_data: str) -> str:
-    """Fits every wrapper of `estimator` on `train_data`, and then evaluates it on `test_data`."""
+def _two_estimators(*, predicting_model: str) -> str:
+    """
+    Fits `first_model` on the training output of a split and `second_model` on all data, and then predicts the test
+    output with `predicting_model`.
+    """
+    statements = dedent(f"""
+        _train_size = 0.8
+        _seed = 42
+        Xtrain, Xtest, ytrain, ytest = sklearn.model_selection.train_test_split(
+            X, y, train_size=_train_size, random_state=_seed
+        )
+        first_model = sklearn.ensemble.RandomForestClassifier()
+        second_model = sklearn.ensemble.RandomForestClassifier()
+        _first_result = first_model.fit(Xtrain, ytrain)
+        _second_result = second_model.fit(X, y)
+        predictions = {predicting_model}.predict(Xtest)
+        """)
+    return statements
+
+
+def _source_loading_the_same_file_twice(*, second_load: str) -> str:
+    """
+    Returns a script that loads `features.csv` as `features`, loads it again as `same_features` with `second_load`, and
+    then trains on rows of the first load and evaluates on other rows of the second.
+    """
+    source = dedent("""
+        import pandas
+        import sklearn.ensemble
+
+        _path = "features.csv"
+        features = pandas.read_csv(_path)
+        __SECOND_LOAD__
+        _labels_path = "labels.csv"
+        labels = pandas.read_csv(_labels_path)
+        y = labels["y"]
+        Xtrain = features[100:]
+        ytrain = y[100:]
+        Xtest = same_features[:100]
+        model = sklearn.ensemble.RandomForestClassifier()
+        _result = model.fit(Xtrain, ytrain)
+        predictions = model.predict(Xtest)
+        """)
+    # Replacing the placeholder after `dedent` keeps multi-line loads from breaking its common indentation.
+    source = source.replace("__SECOND_LOAD__", second_load)
+    return source
+
+
+def _wrapper_source(*, estimator: str, train_data: str, train_labels: str, test_data: str) -> str:
+    """Fits every wrapper of `estimator` on `train_data` and `train_labels`, and then evaluates it on `test_data`."""
     wrapper_calls = "\n".join(f"""
             wrapper_{prefix} = {constructor.replace(_ESTIMATOR, estimator)}
-            _result_{prefix} = wrapper_{prefix}.fit({train_data}, y)
+            _result_{prefix} = wrapper_{prefix}.fit({train_data}, {train_labels})
             predictions_{prefix} = wrapper_{prefix}.predict({test_data})
             """ for prefix, constructor in _WRAPPER_CONSTRUCTORS.items())
     source = _source(body="""
@@ -906,6 +1021,7 @@ def _wrapper_source(*, estimator: str, train_data: str, test_data: str) -> str:
         param_grid = {"max_depth": [2, 4]}
         tree = sklearn.tree.DecisionTreeClassifier()
         Xtrain = X[100:]
+        ytrain = y[100:]
         Xtest = X[:100]
         _seed = 0
         Xsplit_train, Xsplit_test, ysplit_train, ysplit_test = sklearn.model_selection.train_test_split(
@@ -919,19 +1035,18 @@ def _wrapper_source(*, estimator: str, train_data: str, test_data: str) -> str:
 def _source(*, body: str) -> str:
     """
     Returns a script that loads `X` and `y` and constructs `model`, followed by `body`. Like the checker, the tests get
-    scripts in the canonical form of preprocessing: each call is assigned to a name, and its arguments are names.
+    scripts in the canonical form of preprocessing: each call is assigned to a name, and its arguments are names. The
+    rule doesn't read the files, so their paths don't exist.
     """
-    feature_path = get_dataset_path("numeric_uniform_dataset")
-    labels_path = get_dataset_path("binary_labels")
-    source = dedent(f"""
+    source = dedent("""
         import pandas
         import sklearn.ensemble
         import sklearn.model_selection
         import sklearn.tree
 
-        _feature_path = r"{feature_path}"
+        _feature_path = "features.csv"
         X = pandas.read_csv(_feature_path)
-        _labels_path = r"{labels_path}"
+        _labels_path = "labels.csv"
         labels = pandas.read_csv(_labels_path)
         y = labels["y"]
         model = sklearn.ensemble.RandomForestClassifier()
