@@ -1,3 +1,5 @@
+import gc
+import weakref
 from textwrap import dedent
 
 import astroid
@@ -386,6 +388,52 @@ class TestCanonicalNamesOfChainedTargets:
             canonical_name = data_tracer.resolve_to_canonical_name_node(_get_used_name(ast))
 
             assert canonical_name is ast.body[0].targets[0], used_name
+
+
+class TestNameResolutionAsTheTraceGrows:
+    """
+    A rule can resolve a name below the call that the checker visits, before the name's later assignments are traced.
+    That resolution reads the incomplete trace, but it doesn't outlive it: once the later assignments are traced, the
+    name resolves to the latest of them (#155).
+    """
+
+    def test_resolves_names_to_assignments_traced_after_an_earlier_resolution(self) -> None:
+        # A read of the name, and a read of a column that has no trace of its own, and is resolved through the name.
+        for read in ["data", 'data["a"]']:
+            code = dedent(f"""
+                data = foo()
+                data = bar()
+                result = use({read})
+                """)
+            ast = astroid.parse(code, apply_transforms=False)
+            first_assignment, second_assignment, use_assignment = ast.body
+            used_value = use_assignment.value.args[0]
+            data_tracer = DataTracer()
+            _ = data_tracer.add_trace(first_assignment.targets[0])
+            early_value = data_tracer.resolve_to_assigned_value_node(used_value)
+            # The precondition of this test: the read is resolved while only the first assignment is traced.
+            assert early_value is first_assignment.value, read
+            _ = data_tracer.add_trace(second_assignment.targets[0])
+
+            value = data_tracer.resolve_to_assigned_value_node(used_value)
+
+            assert value is second_assignment.value, read
+
+    def test_releases_the_tracer_after_it_resolved_names(self) -> None:
+        """Resolving names doesn't keep the tracer, or the nodes that it traced, alive."""
+        code = dedent("""
+            data = foo()
+            result = use(data)
+            """)
+        data_tracer = DataTracer()
+        ast = _add_traces_of_targets(data_tracer, code)
+        _ = data_tracer.resolve_to_assigned_value_node(_get_used_name(ast))
+        tracer_reference = weakref.ref(data_tracer)
+
+        del data_tracer
+        _ = gc.collect()
+
+        assert tracer_reference() is None
 
 
 def _add_traces_of_targets(data_tracer: DataTracer, code: str) -> nodes.Module:

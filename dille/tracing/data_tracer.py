@@ -1,6 +1,5 @@
 import logging
 from dataclasses import dataclass
-from functools import cache
 from typing import Tuple, TypeAlias, overload
 
 import astroid.nodes as nodes
@@ -267,9 +266,12 @@ class DataTracer:
         exists = key in self._data
         return exists
 
-    @cache
     def _resolve_name(self, name_node: NameLike) -> nodes.Assign | nodes.AnnAssign:
-        """Helper method that resolves a name to its last assignment."""
+        """
+        Helper method that resolves a name to its last assignment in the trace built so far. It isn't cached: a rule can
+        resolve a name below the call that the checker visits, before the name's later assignments are traced, and a
+        cache would keep that resolution after they are (#155).
+        """
         if isinstance(name_node, nodes.AssignName):
             # Assign names don't need resolving.
             source_node = name_node
