@@ -13,6 +13,19 @@ from tests.util.regex_message_test import (
 MULTIPLE_COMPARISONS_ID = "SKM-0201"
 MULTIPLE_COMPARISONS_ID_PATTERN = f"{MULTIPLE_COMPARISONS_ID}-.*"
 
+# Splits the data that the models in `TestMultipleComparisonsWithReusedPredictionNames` are fitted and evaluated on.
+_REUSED_PREDICTION_NAME_SETUP = dedent("""
+    import pandas
+    import sklearn.ensemble
+    import sklearn.metrics
+    import sklearn.model_selection
+    import sklearn.neighbors
+
+    X = pandas.read_csv("features.csv")
+    y = pandas.read_csv("labels.csv")
+    X_train, X_test, y_train, y_test = sklearn.model_selection.train_test_split(X, y)
+    """)
+
 
 class TestMultipleComparisons(DilleCheckerTestCase):
     RUN_SAFE = False
@@ -458,3 +471,58 @@ class TestMultipleComparisonsInSafeMode(DilleCheckerTestCase):
             for name in ("a", "b")
         ]
         assert_adds_messages_strict(self, *expected)
+
+
+class TestMultipleComparisonsWithReusedPredictionNames(DilleCheckerTestCase):
+    """
+    Each model is scored right after its predictions are made, and every model stores its predictions in the same name,
+    which is the most common way that notebooks compare models (#114). Only the later evaluation of a comparison is
+    expected: the earlier one is evaluated before the later model is traced, so whether it is reported is left open
+    (#153).
+    """
+
+    RUN_SAFE = False
+    TARGET_RULES = [MULTIPLE_COMPARISONS_ID]
+
+    def test_reports_later_evaluation_of_models_compared_through_one_prediction_name(self) -> None:
+        # The names of the two models, which are reused in the last case, and the metrics that score them.
+        cases = [
+            ("knn", "forest", "accuracy_score", "accuracy_score"),
+            ("knn", "forest", "accuracy_score", "f1_score"),
+            ("model", "model", "accuracy_score", "accuracy_score"),
+        ]
+        for first_model, second_model, first_metric, second_metric in cases:
+            evaluations = dedent(f"""
+                {first_model} = sklearn.neighbors.KNeighborsClassifier()
+                _ = {first_model}.fit(X_train, y_train)
+                predictions = {first_model}.predict(X_test)
+                first_score = sklearn.metrics.{first_metric}(y_test, predictions)
+                {second_model} = sklearn.ensemble.RandomForestClassifier()
+                _ = {second_model}.fit(X_train, y_train)
+                predictions = {second_model}.predict(X_test)
+                second_score = sklearn.metrics.{second_metric}(y_test, predictions)
+                """)
+            ast = self.walk_script(_REUSED_PREDICTION_NAME_SETUP + evaluations)
+            second_evaluation = find_node(ast.body, string_match("second_score = "))
+            expected = RegexMessageTest.from_node(msg_id_pattern=MULTIPLE_COMPARISONS_ID_PATTERN, node=second_evaluation.value)
+
+            assert_adds_messages(self, expected)
+
+    def test_allows_evaluations_of_one_model_through_one_prediction_name(self) -> None:
+        # The methods that make the predictions, and the metrics that score them.
+        cases = [
+            ("predict", "accuracy_score", "predict_proba", "roc_auc_score"),
+            ("predict", "accuracy_score", "predict", "f1_score"),
+        ]
+        for first_method, first_metric, second_method, second_metric in cases:
+            evaluations = dedent(f"""
+                model = sklearn.ensemble.RandomForestClassifier()
+                _ = model.fit(X_train, y_train)
+                predictions = model.{first_method}(X_test)
+                first_score = sklearn.metrics.{first_metric}(y_test, predictions)
+                predictions = model.{second_method}(X_test)
+                second_score = sklearn.metrics.{second_metric}(y_test, predictions)
+                """)
+            self.walk_script(_REUSED_PREDICTION_NAME_SETUP + evaluations)
+
+            assert_not_adds_messages_with_pattern(self, MULTIPLE_COMPARISONS_ID_PATTERN)
