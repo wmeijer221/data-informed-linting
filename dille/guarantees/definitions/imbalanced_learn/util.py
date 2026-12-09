@@ -78,7 +78,7 @@ def get_sampler_input(context: GuaranteeCalculationContext) -> nodes.NodeNG:
     if context.output_idx is None or context.output_idx not in range(len(_SAMPLER_INPUT_PARAMETERS)):
         raise ValueError("The results of an imbalanced-learn sampler must be unpacked into X and y")
     kwargs = get_sampler_kwargs(context)
-    data = kwargs.get(keyword=_SAMPLER_INPUT_PARAMETERS[context.output_idx], obj_type=nodes.NodeNG)
+    data = kwargs.get_node(keyword=_SAMPLER_INPUT_PARAMETERS[context.output_idx], node_type=nodes.NodeNG)
     return data
 
 
@@ -121,7 +121,7 @@ def get_resampled_class_counts(context: GuaranteeCalculationContext, *, sampling
     sampler's `sampling_strategy`. The counts are ordered by descending count, like `value_counts`.
     """
     kwargs = get_sampler_kwargs(context)
-    labels = kwargs.get(keyword=_LABELS_PARAMETER, obj_type=nodes.NodeNG)
+    labels = kwargs.get_node(keyword=_LABELS_PARAMETER, node_type=nodes.NodeNG)
     label_counts = context.state.property_resolver.get_property(node=labels, property="value_counts", with_any_column=True)
     class_counts = dict(label_counts)
     constructor_kwargs = get_constructor_kwargs(context)

@@ -7,7 +7,7 @@ from dille.guarantees.calculator import GuaranteeCalculationContext
 
 def inherit_property(context: GuaranteeCalculationContext, *, data_parameter: str) -> Any:
     kwargs = context.state.node_kwarg_resolver.get(context.node)
-    inherited_from = kwargs.get(keyword=data_parameter)
+    inherited_from = kwargs.get_node(keyword=data_parameter)
     if not isinstance(inherited_from, nodes.NodeNG):
         raise TypeError("inherited_form should be a NodeNG object")
     prop = context.state.property_resolver.get_property(

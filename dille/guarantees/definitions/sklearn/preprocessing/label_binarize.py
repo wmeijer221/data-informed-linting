@@ -32,7 +32,7 @@ _ENDPOINT = "sklearn.preprocessing.label_binarize"
 def label_binarize_properties(context: GuaranteeCalculationContext) -> Any:
     """The columns follow from the required `classes` argument; their statistics from how often each class occurs."""
     kwargs = context.state.node_kwarg_resolver.get(context.node)
-    labels = kwargs.get(keyword="y", obj_type=nodes.NodeNG)
+    labels = kwargs.get_node(keyword="y", node_type=nodes.NodeNG)
     classes_node = kwargs.get_node(keyword="classes")
     classes = resolve_static_value(context.state.data_tracer, node=classes_node)
     if not isinstance(classes, list | tuple):

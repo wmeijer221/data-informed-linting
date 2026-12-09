@@ -33,7 +33,7 @@ def logistic_regression_probability_structure(context: GuaranteeCalculationConte
     if context.property_name == "column_count":
         return class_count
     kwargs = context.state.node_kwarg_resolver.get(context.node)
-    data = kwargs.get(keyword="X", obj_type=nodes.NodeNG)
+    data = kwargs.get_node(keyword="X", node_type=nodes.NodeNG)
     row_count = context.state.property_resolver.get_property(node=data, property="row_count")
     if context.property_name == "row_count":
         return row_count

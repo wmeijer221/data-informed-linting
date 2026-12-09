@@ -55,7 +55,7 @@ def calculate_constructor_index_property(context: GuaranteeCalculationContext, *
         return lineage
     if isinstance(data_value, nodes.Const | nodes.Dict | nodes.Set):
         raise GuaranteeNotImplementedError("The index of a scalar, a set, or a dict of data is not resolved")
-    data = kwargs.get(keyword="data", obj_type=nodes.NodeNG)
+    data = kwargs.get_node(keyword="data", node_type=nodes.NodeNG)
     data_lineage = resolve_index_lineage(context, node=data)
     has_index = not isinstance(data_lineage, NoIndex)
     if has_index and context.property_name == INDEX_NAME:

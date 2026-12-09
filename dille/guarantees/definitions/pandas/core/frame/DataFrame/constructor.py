@@ -56,7 +56,7 @@ def dataframe_constructor_property(context: GuaranteeCalculationContext) -> Any:
     sets_dtype = is_given(kwargs, keyword="dtype")
     if sets_dtype:
         raise GuaranteeNotImplementedError("Casting with `dtype` can change the values")
-    data = kwargs.get(keyword="data", obj_type=nodes.NodeNG)
+    data = kwargs.get_node(keyword="data", node_type=nodes.NodeNG)
     traced_data_columns = context.state.property_resolver.get_property(node=data, property="columns")
     data_columns = list(traced_data_columns)
     columns = _get_columns(context)
@@ -128,7 +128,7 @@ def _get_columns(context: GuaranteeCalculationContext) -> list[Any]:
     data_is_literal = is_literal(data_value)
     if data_is_literal:
         raise GuaranteeNotImplementedError("The columns of literal data are not resolved")
-    data = kwargs.get(keyword="data", obj_type=nodes.NodeNG)
+    data = kwargs.get_node(keyword="data", node_type=nodes.NodeNG)
     data_columns = context.state.property_resolver.get_property(node=data, property="columns")
     columns = list(data_columns)
     return columns

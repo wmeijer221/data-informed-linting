@@ -14,7 +14,6 @@ from textwrap import dedent
 import astroid
 import astroid.nodes as nodes
 import pandas
-import pytest
 
 from dille.rules.decorators import rule
 from dille.rules.evaluator import RuleEvaluationContext
@@ -30,11 +29,6 @@ _FRAME_ASSIGNMENT = 'X = data[["x1", "x2", "x3"]]'
 _COLUMN_ASSIGNMENT = 'X[["x1"]] = imputer.fit_transform(selected)'
 # Lies outside the range of the data, so that filling missing values with it changes the statistics of a column.
 _FILL_VALUE = 100
-
-_GAP_2_REASON = (
-    "Guarantees resolve their inputs with `EnrichedKwargs.get` (e.g., in `inherit_property`), which substitutes the "
-    "frame's latest complete assignment for the argument, and that precedes the column assignment (#157)."
-)
 
 _FIT_ARGUMENTS: dict[str, nodes.NodeNG] = dict()
 
@@ -54,6 +48,7 @@ def _script(body: str, *, fitted_name: str) -> str:
         import pandas
         import sklearn.impute
         import sklearn.linear_model
+        import sklearn.model_selection
         import sklearn.preprocessing
         data = pandas.read_csv(r"{get_dataset_path(_DATASET_KEY)}")
         labels = pandas.read_csv(r"{get_dataset_path(_LABELS_KEY)}")
@@ -217,6 +212,41 @@ class TestColumnAssignmentResolutionThroughSubscripts(_ColumnAssignmentTestCase)
         self._assert_hasna(dict(x1=True), case="selected before the column assignment")
 
 
+class TestColumnAssignmentResolutionThroughOperations(_ColumnAssignmentTestCase):
+    """
+    An operation on the complete frame (e.g., `X.drop(...)`) keeps the columns as they are assigned before it, as its
+    guarantees resolve the properties of their inputs where the operation uses them.
+    """
+
+    def test_resolves_a_column_through_an_operation_after_its_assignment(self):
+        cases = [
+            ("drop", 'dropped = ["x3"]\nfeatures = X.drop(columns=dropped)\n', "features"),
+            (
+                "train_test_split",
+                "split_size = 0.2\nseed = 0\n"
+                "X_train, X_test, y_train, y_test = sklearn.model_selection.train_test_split("
+                "X, y, test_size=split_size, random_state=seed)\n",
+                "X_train",
+            ),
+            (
+                "StandardScaler",
+                "scaler = sklearn.preprocessing.StandardScaler()\nfeatures = scaler.fit_transform(X)\n",
+                "features",
+            ),
+        ]
+        for case, operation, fitted_name in cases:
+            self.walk_script(_script(_fill_body(frame="X") + operation, fitted_name=fitted_name))
+            self._assert_hasna(dict(x1=False, x2=True), case=case)
+
+    def test_resolves_other_properties_through_an_operation_after_the_assignment(self):
+        filled = _load_data()["x1"].fillna(_FILL_VALUE)
+        body = _fill_body(frame="X") + 'dropped = ["x3"]\nfeatures = X.drop(columns=dropped)\n'
+        self.walk_script(_script(body, fitted_name="features"))
+
+        assert self._get_property("nunique", "x1") == filled.nunique()
+        assert self._get_property("max", "x1") == filled.max()
+
+
 class TestColumnAssignmentResolutionOfArguments(_ColumnAssignmentTestCase):
     """The properties of a call's argument are those of the argument at the call."""
 
@@ -236,17 +266,6 @@ class TestColumnAssignmentResolutionOfArguments(_ColumnAssignmentTestCase):
         assert isinstance(resolved, nodes.AssignName)
         assert resolved.lineno == frame_assignment.lineno
         assert resolved.lineno < column_assignment.lineno
-
-    @pytest.mark.xfail(strict=True, raises=AssertionError, reason=_GAP_2_REASON)
-    def test_resolves_imputed_column_through_a_guarantee_that_inherits_from_the_frame(self):
-        """
-        Even when the property of the `fit` argument is requested at the `fit` call, the `StandardScaler` guarantee
-        resolves its own input through `EnrichedKwargs.get` (in `inherit_property`), which loses the column assignment.
-        """
-        body = _imputation_body() + "scaler = sklearn.preprocessing.StandardScaler()\nscaled = scaler.fit_transform(X)\n"
-        self.walk_script(_script(body, fitted_name="scaled"))
-
-        self._assert_hasna(dict(x1=False), case="scaled after the column assignment")
 
     def _find_statement(self, node: nodes.NodeNG, source: str) -> nodes.Assign:
         # Normalizes the source the way astroid renders it (e.g., quotes).

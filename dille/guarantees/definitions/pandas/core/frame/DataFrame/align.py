@@ -226,7 +226,7 @@ def _get_output_frames(context: GuaranteeCalculationContext) -> tuple[nodes.Node
 
 def _get_other(context: GuaranteeCalculationContext) -> nodes.NodeNG:
     kwargs = context.state.node_kwarg_resolver.get(context.node)
-    other = kwargs.get(keyword="other", obj_type=nodes.NodeNG)
+    other = kwargs.get_node(keyword="other", node_type=nodes.NodeNG)
     return other
 
 

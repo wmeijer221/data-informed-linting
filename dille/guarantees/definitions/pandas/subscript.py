@@ -107,7 +107,7 @@ def subscript_index(context: GuaranteeCalculationContext) -> Any:
     subset. The name of the index is kept, unless a single row is selected.
     """
     kwargs = context.state.node_kwarg_resolver.get(context.node)
-    frame = kwargs.get(keyword="self", obj_type=nodes.NodeNG)
+    frame = kwargs.get_node(keyword="self", node_type=nodes.NodeNG)
     key = kwargs.get_node(keyword="slice")
     is_indexer = isinstance(frame, nodes.Attribute) and frame.attrname in (_LOC_INDEXER, _ILOC_INDEXER)
     if is_indexer:
@@ -181,7 +181,7 @@ def subscript_filtered_statistics() -> None:
 def _get_subscripted_frame(context: GuaranteeCalculationContext) -> nodes.NodeNG:
     """Returns the frame that a subscript selects from: `df` for `df[key]`, `df.loc[key]`, and `df.iloc[key]`."""
     kwargs = context.state.node_kwarg_resolver.get(context.node)
-    frame = kwargs.get(keyword="self", obj_type=nodes.NodeNG)
+    frame = kwargs.get_node(keyword="self", node_type=nodes.NodeNG)
     is_indexer = isinstance(frame, nodes.Attribute) and frame.attrname in (_LOC_INDEXER, _ILOC_INDEXER)
     if is_indexer:
         return frame.expr

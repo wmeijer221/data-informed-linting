@@ -9,7 +9,7 @@ from dille.guarantees.calculator import GuaranteeCalculationContext
 # TODO: The subscript calculators below are specific to subscripts; move them to their guarantee definitions (#98).
 def columns_after_subscript(context: GuaranteeCalculationContext) -> list[str]:
     kwargs = context.state.node_kwarg_resolver.get(context.node)
-    slice_node = kwargs.get(keyword="slice")
+    slice_node = kwargs.get_node(keyword="slice")
     columns = __columns_after_subscript(slice_node, context)
     columns = list(columns)
     return columns
@@ -46,7 +46,7 @@ def column_count_after_subscript(context: GuaranteeCalculationContext) -> int:
 def shape_after_subscript(context: GuaranteeCalculationContext) -> Tuple[int, int]:
     n_cols = column_count_after_subscript(context)
     kwargs = context.state.node_kwarg_resolver.get(context.node)
-    df = kwargs.get(keyword="self")
+    df = kwargs.get_node(keyword="self")
     shape = context.state.property_resolver.get_property(node=df, property="shape")
     new_shape = (shape[0], n_cols)
     return new_shape
