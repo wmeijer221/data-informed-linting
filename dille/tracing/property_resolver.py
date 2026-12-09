@@ -5,6 +5,7 @@ from functools import cache
 from typing import Any, Optional, Tuple, Type, overload
 
 import astroid.nodes as nodes
+from astroid.const import Context
 
 from dille.astroid_tools.astroid_command_helper import AstroidCommandHelper
 from dille.astroid_tools.astroid_exception import DilleAstroidNodeException
@@ -13,7 +14,7 @@ from dille.astroid_tools.types import AstroidName
 from dille.base.checker_state import CheckerState
 from dille.exceptions.decorator import raise_as
 from dille.guarantees.calculator import GuaranteeRequest
-from dille.tracing.data_tracer import DataTrace, format_as_subscript
+from dille.tracing.data_tracer import DataTraceKey, format_as_subscript
 from dille.util.check_type import check_type
 
 logger = logging.getLogger(__name__)
@@ -261,47 +262,139 @@ class PropertyResolver(AstroidCommandHelper[_Property]):
         return prop
 
     def _resolve_property_for_assignname(self, node: nodes.AssignName, context: _CalculatePropertyContext) -> _Property:
-        res = self._resolve_property_for_name(node, context)
-        return res
+        """Resolves a property of a name as it is assigned (e.g., `df` in `df = pandas.read_csv(path)`)."""
+        assignment = self._find_latest_assignment(node)
+        prop = self._resolve_from_assignment(assignment, context)
+        return prop
 
-    def _resolve_property_for_name(self, node: AstroidName, context: _CalculatePropertyContext) -> _Property:
+    def _resolve_property_for_name(self, node: nodes.Name, context: _CalculatePropertyContext) -> _Property:
+        """
+        Resolves a property of a name where it is used (e.g., `df` in `X = df.drop(columns=c)`), which is the value of its
+        latest assignment, unless the requested column is assigned more recently (e.g., `df["a"] = ...`).
+        """
+        assignment = self._find_latest_assignment(node)
+        if context.column_name is not None:
+            frame_key = self._state.data_tracer.get_singular_key(node)
+            column_assignment = self._find_more_recent_column_assignment(
+                frame_key, context.column_name, assignment=assignment, at=node, timestamp=get_root_timestamp(node)
+            )
+            if column_assignment is not None:
+                prop = self._resolve_from_column_assignment(column_assignment, context)
+                return prop
+        prop = self._resolve_from_assignment(assignment, context)
+        return prop
+
+    def _find_latest_assignment(self, node: AstroidName) -> nodes.AssignName:
+        """Finds the most recent assignment to the complete value of a name (e.g., `df` in `df = ...`)."""
         trace = self._state.data_tracer.get_singular_trace(node)
-
-        # Finds the value of the most recent assignment to the requested node.
         timestamp = get_root_timestamp(node)
-        last_prop_node = trace.get_properties_at(node, timestamp)
-        if last_prop_node is None:
-            raise TypeError("last_prop_node cannot be None.")
-        if not isinstance(last_prop_node, nodes.AssignName):
-            raise TypeError(f"Expected nodes.AssignName for last_prop_node, received {type(last_prop_node)}")
-        assigned_value = self._state.data_tracer.resolve_to_assigned_value_node(last_prop_node)
+        assignment = trace.get_properties_at(node, timestamp)
+        if assignment is None:
+            raise TypeError("assignment cannot be None.")
+        if not isinstance(assignment, nodes.AssignName):
+            raise TypeError(f"Expected nodes.AssignName for assignment, received {type(assignment)}")
+        return assignment
+
+    def _find_more_recent_column_assignment(
+        self,
+        frame_key: DataTraceKey,
+        column_name: str,
+        *,
+        assignment: nodes.NodeNG,
+        at: nodes.NodeNG,
+        timestamp: int | None,
+    ) -> nodes.Subscript | None:
+        """
+        Finds the target of the latest assignment to a column of a frame before `at` (e.g., `df["a"]` in
+        `df["a"] = ...`), if it is more recent than `assignment`, the latest assignment to the complete frame.
+        """
+        column_key = (*frame_key, format_as_subscript(column_name))
+        column_trace_exists = self._state.data_tracer.trace_exists(column_key)
+        if not column_trace_exists:
+            # The column is never assigned on its own.
+            return None
+        column_trace = self._state.data_tracer.get_trace_with_key(column_key)
+        latest = column_trace.get_properties_at(at, timestamp, warn_if_missing=False)
+        is_column_assignment = isinstance(latest, nodes.Subscript) and latest.ctx == Context.Store
+        if not is_column_assignment:
+            # Either the column is not assigned before `at`, or its trace only holds the assignment of the complete
+            # frame, which reading the column adds (see `_resolve_from_subscript`).
+            return None
+        is_more_recent = get_root_timestamp(latest) > get_root_timestamp(assignment)
+        if not is_more_recent:
+            # Assigning the complete frame replaces the column as well.
+            return None
+        return latest
+
+    def _resolve_from_assignment(self, assignment: nodes.AssignName, context: _CalculatePropertyContext) -> _Property:
+        """
+        Resolves a property through the value assigned to a name. An alias (e.g., `b = a`) is resolved as a use of the name
+        it aliases at the alias, so that the column assignments to that name before the alias are taken into account.
+        """
+        assigned_value = self._state.data_tracer.resolve_to_assigned_value_node(assignment, follow_names=False)
         if assigned_value is None:
             raise TypeError("assigned_value cannot be None.")
         if not isinstance(assigned_value, nodes.NodeNG):
             raise TypeError(f"Expected nodes.NodeNG for assigned_value, received {type(assigned_value)}")
+        node_idx = _get_target_position(assignment)
+        prop = self._resolve_from_value(
+            assigned_value, property_name=context.property_name, node_idx=node_idx, column_name=context.column_name
+        )
+        return prop
 
-        # We need to know what result we're requesting if
-        # the method assigns to a tuple.
-        node_idx = None
-        if isinstance(last_prop_node.parent, nodes.Tuple | nodes.List):
-            node_idx = last_prop_node.parent.elts.index(last_prop_node)
+    def _resolve_from_column_assignment(self, target: nodes.Subscript, context: _CalculatePropertyContext) -> _Property:
+        """
+        Resolves a property of a column through the value assigned to it (e.g., `df["a"] = df_a.fillna(0)`). pandas assigns
+        columns by position (`df[["a", "b"]] = other` assigns the first column of `other` to `a`), so the property is
+        resolved for the column at the same position in the assigned value.
+        """
+        if context.column_name is None:
+            raise TypeError("context.column_name cannot be None.")
+        assigned_value = self._state.data_tracer.resolve_to_assigned_value_node(target, follow_names=False)
+        if not isinstance(assigned_value, nodes.NodeNG):
+            raise TypeError(f"Expected nodes.NodeNG for assigned_value, received {type(assigned_value)}")
+        node_idx = _get_target_position(target)
 
-        if isinstance(assigned_value, nodes.Call):
+        frame_key = self._state.data_tracer.get_singular_key(target.value)
+        column_key = (*frame_key, format_as_subscript(context.column_name))
+        target_keys = self._state.data_tracer.get_key(target)
+        target_keys = check_type(target_keys, list)
+        position = target_keys.index(column_key)
+        value_columns = self._resolve_from_value(
+            assigned_value, property_name=COLUMNS_NAME, node_idx=node_idx, column_name=None
+        ).value
+        value_columns = list(check_type(value_columns, Sequence))
+        if len(value_columns) != len(target_keys):
+            raise ValueError(
+                f"Expected the value assigned to {len(target_keys)} column(s) to have as many columns, "
+                f"received {len(value_columns)}."
+            )
+
+        source_column = value_columns[position]
+        prop = self._resolve_from_value(
+            assigned_value, property_name=context.property_name, node_idx=node_idx, column_name=source_column
+        )
+        return prop
+
+    def _resolve_from_value(
+        self, value: nodes.NodeNG, *, property_name: str, node_idx: int | None, column_name: str | None
+    ) -> _Property:
+        """Resolves a property of an assigned value (e.g., `pandas.read_csv(path)` in `df = pandas.read_csv(path)`)."""
+        if isinstance(value, nodes.Call):
             # Calculates the guarantee.
             request = GuaranteeRequest(
                 state=self._state,
-                node=assigned_value,
-                property_name=context.property_name,
+                node=value,
+                property_name=property_name,
                 output_idx=node_idx,
-                target_column=context.column_name,
+                target_column=column_name,
             )
             prop = self._calculate_request(request)
             return prop
 
-        # If we can't calculate it, we continue resolving it.
-        # Realistically, this only happens for subscripts.
+        # If we can't calculate it, we continue resolving it (e.g., for a subscript, or for the name of an alias).
         new_context = _CalculatePropertyContext(
-            node=assigned_value, property_name=context.property_name, node_idx=node_idx, column_name=context.column_name
+            node=value, property_name=property_name, node_idx=node_idx, column_name=column_name
         )
         prop = self._resolve_property(new_context)
         return prop
@@ -360,43 +453,26 @@ class PropertyResolver(AstroidCommandHelper[_Property]):
             if not isinstance(node.value, nodes.Name):
                 raise TypeError(f"Expected nodes.Name for node.value, received {type(node.value)}")
             df_name = self._state.data_tracer.resolve_to_canonical_name_node(node.value)
-            subscript_keys = self._state.data_tracer.add_trace_with_other_canonical_name(key_node=node, other_node=df_name)
-            if not isinstance(subscript_keys, list):
-                raise TypeError(f"Expected list for subscript_keys, received {type(subscript_keys)}")
-            subscript_traces = [self._state.data_tracer.get_trace_with_key(key) for key in subscript_keys]
-            traces = [df_trace, *subscript_traces]
-        else:
-            subscript_traces = self._state.data_tracer.get_trace_with_key(subscript_key)
-            if not isinstance(subscript_traces, DataTrace):
-                raise TypeError(f"Expected DataTrace for subscript_traces, received {type(subscript_traces)}")
-            traces = [df_trace, subscript_traces]
+            self._state.data_tracer.add_trace_with_other_canonical_name(key_node=node, other_node=df_name)
 
-        # We select the entire dataset's trace and the subscript's,
-        # and collect their properties.
-        traces = {trace.get_key(): trace for trace in traces}
-        df_trace = traces[base_key]
-        df_slice_trace = traces[subscript_key]
         df_props = df_trace.get_properties_at(node)
         if df_props is None:
             raise TypeError("df_props cannot be None.")
         if not isinstance(df_props, nodes.NodeNG):
             raise TypeError(f"Expected nodes.NodeNG for df_props, received {type(df_props)}")
-        df_slice_props = df_slice_trace.get_properties_at(node)
-        # We select the latest properties based on whether they exist.
-        if df_slice_props is None:
-            latest_props = df_props
-        else:
-            # If we have both, we grab the most recent one, as an assignment
-            # to the complete dataset will also overwrite the slice.
-            t_slice = get_root_timestamp(df_slice_props)
-            t_df = get_root_timestamp(df_props)
-            latest_props = df_slice_props if t_slice >= t_df else df_props
+        # If the column is assigned more recently than the entire dataset, its property follows from the assigned value;
+        # an assignment to the entire dataset overwrites the column as well.
+        column_assignment = self._find_more_recent_column_assignment(
+            base_key, context.column_name, assignment=df_props, at=node, timestamp=None
+        )
+        if column_assignment is not None:
+            prop = self._resolve_from_column_assignment(column_assignment, context)
+            return prop
 
-        # If the properties for this node don't exist (i.e., the specific
-        # slice wasn't assigned earlier), we continue resolving the property
-        # on the parent object.
+        # Otherwise (i.e., the specific column wasn't assigned more recently), we continue resolving the property on the
+        # parent object.
         new_context = _CalculatePropertyContext(
-            node=latest_props, property_name=context.property_name, node_idx=None, column_name=context.column_name
+            node=df_props, property_name=context.property_name, node_idx=None, column_name=context.column_name
         )
         prop = self._resolve_property(new_context)
 
@@ -417,3 +493,12 @@ class PropertyResolver(AstroidCommandHelper[_Property]):
         prop = self._state.guarantee_calculator.calculate(request)
         prop = _Property(name=request.property_name, value=prop)
         return prop
+
+
+def _get_target_position(target: nodes.NodeNG) -> int | None:
+    """Returns the position of an assignment target in a tuple target (e.g., `b` in `a, b = ...`), if it is part of one."""
+    if not isinstance(target.parent, nodes.Tuple | nodes.List):
+        # The target is assigned the complete value.
+        return None
+    position = target.parent.elts.index(target)
+    return position

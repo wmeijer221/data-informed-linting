@@ -1,31 +1,12 @@
 """
-Demonstrates how column assignments (e.g., `X[["x1"]] = ...`) are, and are not, taken into account when resolving
-the properties of the frame they assign to.
+Tests how column assignments (e.g., `X[["x1"]] = ...`) are taken into account when resolving the properties of the frame
+they assign to (#78, #157).
 
-Every script loads a frame whose column `x1` has missing values, imputes only `x1`, and assigns it back into the frame
-before calling `LogisticRegression.fit`. After imputation, `x1` has no missing values; `x2` keeps its missing values,
-and `x3` never had any. A test-only rule records the arguments of the `fit` call in two ways:
-
-- `used`: the `X` argument as it appears at the `fit` call (`EnrichedKwargs.get_node`), and
-- `resolved`: the `X` argument as rules and guarantees receive it (`EnrichedKwargs.get`), which substitutes the
-  `AssignName` of the latest assignment to the complete frame for the argument.
-
-Two gaps cause stale properties for the imputed column (#78):
-
-- Gap 1: the property resolver does not resolve a column through the value assigned to it. This has two parts:
-  - Gap 1a: `PropertyResolver._resolve_property_for_name` only considers the trace of the complete frame, so a
-    column-specific request on the frame's name never considers the column's trace.
-  - Gap 1b: a subscript read (e.g., `X[["x1", "x2"]]`) does find the column assignment in the column's trace, but
-    then resolves the assignment target (`X[["x1"]]` in a store context) as if it were another read of the frame.
-    That read precedes the column assignment, so it resolves through the frame's latest complete assignment.
-- Gap 2: `EnrichedKwargs.get` replaces the argument with the frame's latest complete assignment, which precedes
-  the column assignment. Hence, even a resolver that considers column traces cannot know that the column was
-  assigned before the argument was used. This affects rules and guarantees alike, because guarantees resolve
-  their inputs with the same method (e.g., `inherit_property`).
-
-The test of gap 1a requests properties of the `used` argument, so it only depends on gap 1a. The test of gap 1b
-requests a property of a name assigned from a subscript read; its own assignment is the latest, so it only depends
-on gap 1b. The tests of gap 2 request properties the way rules and guarantees do, so they depend on gap 1a as well.
+Every script loads a frame whose columns `x1` and `x2` have missing values and `x3` has none, assigns one or more of
+its columns, and calls `LogisticRegression.fit`. A test-only rule records the `X` argument of that call, as it appears at
+the call (`EnrichedKwargs.get_node`), and the tests request its properties. A column that is assigned after the latest
+assignment of the complete frame is resolved through the value assigned to it; the other columns are resolved through
+the frame.
 """
 
 from textwrap import dedent
@@ -47,18 +28,12 @@ _LABELS_KEY = "binary_labels"
 
 _FRAME_ASSIGNMENT = 'X = data[["x1", "x2", "x3"]]'
 _COLUMN_ASSIGNMENT = 'X[["x1"]] = imputer.fit_transform(selected)'
+# Lies outside the range of the data, so that filling missing values with it changes the statistics of a column.
+_FILL_VALUE = 100
 
-_GAP_1A_REASON = (
-    "Gap 1a: a column-specific request on a frame's name resolves through the frame's latest complete assignment, "
-    "and never considers the column's trace (#78)."
-)
-_GAP_1B_REASON = (
-    "Gap 1b: a subscript read finds the column assignment, but resolves its target as another read of the frame "
-    "instead of through the assigned value (#78)."
-)
 _GAP_2_REASON = (
-    "Gap 2: `EnrichedKwargs.get` substitutes the frame's latest complete assignment for the argument, which precedes "
-    "the column assignment (and gap 1 applies as well) (#78)."
+    "Guarantees resolve their inputs with `EnrichedKwargs.get` (e.g., in `inherit_property`), which substitutes the "
+    "frame's latest complete assignment for the argument, and that precedes the column assignment (#157)."
 )
 
 _FIT_ARGUMENTS: dict[str, nodes.NodeNG] = dict()
@@ -74,7 +49,7 @@ def observe_fit_argument(context: RuleEvaluationContext) -> bool:
 
 
 def _script(body: str, *, fitted_name: str) -> str:
-    """Builds a script that loads the frame, runs `body`, and fits a model on `fitted_name`."""
+    """Builds a script that loads the frame as `X`, runs `body`, and fits a model on `fitted_name`."""
     header = dedent(f"""
         import pandas
         import sklearn.impute
@@ -84,46 +59,171 @@ def _script(body: str, *, fitted_name: str) -> str:
         labels = pandas.read_csv(r"{get_dataset_path(_LABELS_KEY)}")
         y = labels["y"]
         imputer = sklearn.impute.SimpleImputer(strategy="mean")
+        fill_value = {_FILL_VALUE}
         """)
     footer = dedent(f"""
         model = sklearn.linear_model.LogisticRegression()
         _ = model.fit({fitted_name}, y)
         """)
-    source = header + dedent(body) + footer
+    source = header + _FRAME_ASSIGNMENT + "\n" + dedent(body) + footer
     return source
 
 
 def _imputation_body() -> str:
-    body = "\n".join([_FRAME_ASSIGNMENT, 'selected = X[["x1"]]', _COLUMN_ASSIGNMENT]) + "\n"
+    """Imputes `x1` with an estimator, which returns an array."""
+    body = "\n".join(['selected = X[["x1"]]', _COLUMN_ASSIGNMENT]) + "\n"
     return body
+
+
+def _fill_body(*, frame: str) -> str:
+    """Fills the missing values of `x1` (as the preprocessing splits `X["x1"] = X["x1"].fillna(v)`)."""
+    body = f'selected = {frame}["x1"]\n{frame}["x1"] = selected.fillna(fill_value)\n'
+    return body
+
+
+def _load_data() -> pandas.DataFrame:
+    data = pandas.read_csv(get_dataset_path(_DATASET_KEY))[["x1", "x2", "x3"]]
+    return data
 
 
 def test_dataset_has_missing_values_in_the_imputed_column():
     """Sanity check of the precondition all other tests rely on: before imputation, `x1` has missing values."""
-    data = pandas.read_csv(get_dataset_path(_DATASET_KEY))
+    data = _load_data()
 
     assert data["x1"].isna().any()
     assert data["x2"].isna().any()
     assert not data["x3"].isna().any()
 
 
-class TestColumnAssignmentResolution(DilleCheckerTestCase):
+class _ColumnAssignmentTestCase(DilleCheckerTestCase):
     RUN_SAFE = False
     TARGET_RULES = [_OBSERVER_RULE_ID]
     TEST_RULES = [observe_fit_argument]
 
-    # --- Behavior that works, for contrast. ---
+    def _get_property(self, property_name: str, column_name: str, *, argument_key: str = "used") -> object:
+        prop = self.checker.state.property_resolver.get_property(
+            node=_FIT_ARGUMENTS[argument_key], property=property_name, column_name=column_name
+        )
+        return prop
 
-    def test_resolves_columns_that_were_not_assigned_through_the_frame_name(self):
-        self.walk_script(_script(_imputation_body(), fitted_name="X"))
+    def _assert_hasna(self, expected: dict[str, bool], *, case: str) -> None:
+        for column, expected_hasna in expected.items():
+            hasna = self._get_property("hasna", column)
+            assert hasna is expected_hasna, f"{case}: {column}"
 
-        assert self._get_property("used", "hasna", "x2") is True
-        assert self._get_property("used", "hasna", "x3") is False
+
+class TestColumnAssignmentResolution(_ColumnAssignmentTestCase):
+    """A column that is assigned on its own is resolved through its value; the other columns through the frame."""
+
+    def test_resolves_assigned_columns_through_their_values(self):
+        cases = [
+            ("imputation", _imputation_body(), dict(x1=False, x2=True, x3=False)),
+            ("fill", _fill_body(frame="X"), dict(x1=False, x2=True, x3=False)),
+            (
+                "imputation of two columns",
+                'selected = X[["x1", "x2"]]\nX[["x1", "x2"]] = imputer.fit_transform(selected)\n',
+                dict(x1=False, x2=False, x3=False),
+            ),
+            (
+                "imputations of one column each",
+                'selected = X["x1"]\nX["x1"] = selected.fillna(fill_value)\n'
+                'other = X["x2"]\nX["x2"] = other.fillna(fill_value)\n',
+                dict(x1=False, x2=False, x3=False),
+            ),
+        ]
+        for case, body, expected in cases:
+            self.walk_script(_script(body, fitted_name="X"))
+            self._assert_hasna(expected, case=case)
+
+    def test_resolves_other_properties_of_an_assigned_column(self):
+        filled = _load_data()["x1"].fillna(_FILL_VALUE)
+        self.walk_script(_script(_fill_body(frame="X"), fitted_name="X"))
+
+        assert self._get_property("nunique", "x1") == filled.nunique()
+        assert self._get_property("max", "x1") == filled.max()
+        assert self._get_property("dtype", "x1") == str(filled.dtype)
+
+
+class TestColumnAssignmentResolutionOrder(_ColumnAssignmentTestCase):
+    """Only the assignments before the use count, and assigning the complete frame replaces earlier column assignments."""
+
+    def test_resolves_a_column_through_a_complete_assignment_after_it(self):
+        body = _fill_body(frame="X") + _FRAME_ASSIGNMENT + "\n"
+        self.walk_script(_script(body, fitted_name="X"))
+
+        self._assert_hasna(dict(x1=True, x2=True), case="frame assigned after the column")
+
+    def test_resolves_a_column_used_before_its_assignment_through_the_frame(self):
+        body = "X_before = X.copy()\n" + _fill_body(frame="X")
+        self.walk_script(_script(body, fitted_name="X_before"))
+
+        self._assert_hasna(dict(x1=True, x2=True), case="copied before the column assignment")
+
+
+class TestColumnAssignmentResolutionByPosition(_ColumnAssignmentTestCase):
+    """
+    pandas assigns columns by position (`X[["a", "b"]] = other` assigns the first column of `other` to `a`), so an assigned
+    column is resolved as the column at the same position in the assigned value, whatever its label.
+    """
+
+    def test_resolves_a_column_as_the_column_at_its_position_in_the_assigned_value(self):
+        data = _load_data()
+        cases = [
+            ('X["x1"] = X["x3"]\n', dict(x1="x3", x2="x2")),
+            ('X[["x1", "x2"]] = X[["x3", "x1"]]\n', dict(x1="x3", x2="x1")),
+        ]
+        for body, sources in cases:
+            self.walk_script(_script(body, fitted_name="X"))
+            for column, source in sources.items():
+                assert self._get_property("hasna", column) is bool(data[source].isna().any()), (body, column)
+                assert self._get_property("nunique", column) == data[source].nunique(), (body, column)
+
+
+class TestColumnAssignmentResolutionThroughAliases(_ColumnAssignmentTestCase):
+    """
+    An alias (e.g., `Z = X`) holds the columns that are assigned before it, as well as those assigned through the alias
+    itself. Assigning a column through one name and using it through another is not supported (#130).
+    """
+
+    def test_resolves_a_column_assigned_before_an_alias(self):
+        cases = [
+            ("alias", "Z = X\n"),
+            ("tuple alias", "Z, labels_alias = X, y\n"),
+            ("alias of an alias", "W = X\nZ = W\n"),
+        ]
+        for case, alias in cases:
+            self.walk_script(_script(_fill_body(frame="X") + alias, fitted_name="Z"))
+            self._assert_hasna(dict(x1=False, x2=True), case=case)
+
+    def test_resolves_a_column_assigned_through_an_alias(self):
+        body = "Z = X\n" + _fill_body(frame="Z")
+        self.walk_script(_script(body, fitted_name="Z"))
+
+        self._assert_hasna(dict(x1=False, x2=True), case="assigned through the alias")
+
+
+class TestColumnAssignmentResolutionThroughSubscripts(_ColumnAssignmentTestCase):
+    """A selection of columns (e.g., `X[["x1", "x2"]]`) holds the columns as they are assigned before the selection."""
+
+    def test_resolves_a_column_selected_after_its_assignment(self):
+        body = _imputation_body() + 'features = X[["x1", "x2", "x3"]]\n'
+        self.walk_script(_script(body, fitted_name="features"))
+
+        self._assert_hasna(dict(x1=False, x2=True, x3=False), case="selected after the column assignment")
+
+    def test_resolves_a_column_selected_before_its_assignment(self):
+        self.walk_script(_script(_imputation_body(), fitted_name="selected"))
+
+        self._assert_hasna(dict(x1=True), case="selected before the column assignment")
+
+
+class TestColumnAssignmentResolutionOfArguments(_ColumnAssignmentTestCase):
+    """The properties of a call's argument are those of the argument at the call."""
 
     def test_argument_resolution_substitutes_the_frame_assignment_for_the_used_argument(self):
         """
-        Pins the mechanism behind gap 2: `get_node` returns the argument at the `fit` call, whereas `get` returns the
-        `AssignName` of the frame's latest complete assignment, which precedes the column assignment.
+        `get_node` returns the argument at the `fit` call, whereas `get` returns the `AssignName` of the frame's latest
+        complete assignment, which identifies the frame but precedes the column assignment.
         """
         self.walk_script(_script(_imputation_body(), fitted_name="X"))
 
@@ -137,35 +237,6 @@ class TestColumnAssignmentResolution(DilleCheckerTestCase):
         assert resolved.lineno == frame_assignment.lineno
         assert resolved.lineno < column_assignment.lineno
 
-    # --- Gap 1 ---
-
-    @pytest.mark.xfail(strict=True, raises=AssertionError, reason=_GAP_1A_REASON)
-    def test_resolves_imputed_column_through_the_frame_name_used_after_the_assignment(self):
-        self.walk_script(_script(_imputation_body(), fitted_name="X"))
-
-        hasna = self._get_property("used", "hasna", "x1")
-
-        assert hasna is False
-
-    @pytest.mark.xfail(strict=True, raises=AssertionError, reason=_GAP_1B_REASON)
-    def test_resolves_imputed_column_through_a_subscript_read_after_the_assignment(self):
-        body = _imputation_body() + 'features = X[["x1", "x2", "x3"]]\n'
-        self.walk_script(_script(body, fitted_name="features"))
-
-        hasna = self._get_property("resolved", "hasna", "x1")
-
-        assert hasna is False
-
-    # --- Gap 2 ---
-
-    @pytest.mark.xfail(strict=True, raises=AssertionError, reason=_GAP_2_REASON)
-    def test_resolves_imputed_column_through_the_argument_as_rules_receive_it(self):
-        self.walk_script(_script(_imputation_body(), fitted_name="X"))
-
-        hasna = self._get_property("resolved", "hasna", "x1")
-
-        assert hasna is False
-
     @pytest.mark.xfail(strict=True, raises=AssertionError, reason=_GAP_2_REASON)
     def test_resolves_imputed_column_through_a_guarantee_that_inherits_from_the_frame(self):
         """
@@ -175,15 +246,7 @@ class TestColumnAssignmentResolution(DilleCheckerTestCase):
         body = _imputation_body() + "scaler = sklearn.preprocessing.StandardScaler()\nscaled = scaler.fit_transform(X)\n"
         self.walk_script(_script(body, fitted_name="scaled"))
 
-        hasna = self._get_property("used", "hasna", "x1")
-
-        assert hasna is False
-
-    def _get_property(self, argument_key: str, property_name: str, column_name: str) -> object:
-        prop = self.checker.state.property_resolver.get_property(
-            node=_FIT_ARGUMENTS[argument_key], property=property_name, column_name=column_name
-        )
-        return prop
+        self._assert_hasna(dict(x1=False), case="scaled after the column assignment")
 
     def _find_statement(self, node: nodes.NodeNG, source: str) -> nodes.Assign:
         # Normalizes the source the way astroid renders it (e.g., quotes).
