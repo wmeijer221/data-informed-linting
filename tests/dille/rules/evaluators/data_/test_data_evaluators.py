@@ -1,12 +1,15 @@
 import math
+from pathlib import Path
+from textwrap import dedent
 from typing import Any
 from unittest.mock import patch
 
 import astroid.nodes as nodes
 import pytest
 
+from dille.ast_transformation.transform import preprocess_pycode
 from dille.tracing.property_resolver import PropertyResolver
-from tests.resources.resource_management import load_data_based_script
+from tests.resources.resource_management import get_dataset_path, load_data_based_script
 from tests.util.ast_node_finder import find_node, string_match
 from tests.util.checker_test_case_with_args import DilleCheckerTestCase
 from tests.util.regex_message_test import RegexMessageTest, assert_adds_messages, assert_not_adds_messages_with_pattern
@@ -106,6 +109,87 @@ class TestNoMissingData(DilleCheckerTestCase):
         self.walk_script(script)
 
         assert_not_adds_messages_with_pattern(self, MISSING_FEATURE_DATA)
+
+
+class TestNoMissingDataAfterColumnAssignments(DilleCheckerTestCase):
+    """
+    Missing values that are handled column by column (#157), in the loaded data before the features are selected and
+    split, or in the features that are fitted on. The scripts are preprocessed, as only the preprocessing rewrites an
+    in-place call on a column (e.g., `df["x1"].fillna(0, inplace=True)`) into a column assignment. The values are filled
+    with constants: whether a computed value (e.g., `df["x1"].mean()`) is missing is not resolved, which silences the rule.
+    """
+
+    RUN_SAFE = False
+    TARGET_RULES = [MISSING_FEATURE_DATA]
+
+    def test_allows_missing_values_that_are_handled_column_by_column(self, tmp_path: Path) -> None:
+        cases = [
+            ('df["x1"] = df["x1"].fillna(0)\ndf["x2"] = df["x2"].fillna(0)\n', "", _SPLIT_FEATURES),
+            ('df["x1"].fillna(0, inplace=True)\ndf["x2"].fillna(0, inplace=True)\n', "", _SPLIT_FEATURES),
+            ('df["x1"].replace(np.nan, 0, inplace=True)\ndf["x2"].replace(np.nan, 0, inplace=True)\n', "", _SPLIT_FEATURES),
+            ('df[["x1", "x2"]] = df[["x1", "x2"]].fillna(0)\n', "", _SPLIT_FEATURES),
+            ("", 'X["x1"] = X["x1"].fillna(0)\nX["x2"] = X["x2"].fillna(0)\n', _ALL_FEATURES),
+        ]
+        for data_handling, feature_handling, fitted in cases:
+            self._walk_preprocessed(_column_handling_source(data_handling, feature_handling, fitted=fitted), tmp_path)
+
+            assert_not_adds_messages_with_pattern(self, MISSING_FEATURE_DATA)
+
+    def test_reports_missing_values_that_remain_after_column_assignments(self, tmp_path: Path) -> None:
+        cases = [
+            ('df["x1"] = df["x1"].fillna(0)\n', "", _SPLIT_FEATURES),
+            (
+                'df_raw = df.copy()\ndf["x1"] = df["x1"].fillna(0)\ndf["x2"] = df["x2"].fillna(0)\ndf = df_raw.copy()\n',
+                "",
+                _SPLIT_FEATURES,
+            ),
+            ("", 'X["x1"] = X["x1"].fillna(0)\n', _ALL_FEATURES),
+        ]
+        for data_handling, feature_handling, fitted in cases:
+            source = _column_handling_source(data_handling, feature_handling, fitted=fitted)
+            ast = self._walk_preprocessed(source, tmp_path)
+            fit = find_node(ast.body, string_match("rf.fit"))
+
+            assert_adds_messages(self, RegexMessageTest.from_node(MISSING_FEATURE_DATA, fit.value))
+
+    def _walk_preprocessed(self, source: str, directory: Path) -> nodes.Module:
+        preprocessed_source, _ = preprocess_pycode(source, directory)
+        ast = self.walk_script(preprocessed_source)
+        return ast
+
+
+_SPLIT_FEATURES = "X_train, y_train"
+_ALL_FEATURES = "X, y"
+
+
+def _column_handling_source(data_handling: str, feature_handling: str, *, fitted: str) -> str:
+    """
+    Builds a script like that of #157, which handles the missing values of `x1` and `x2` in the loaded data
+    (`data_handling`) or in the selected features (`feature_handling`), and fits on the `fitted` arguments. The
+    categorical columns are not selected, as `color` has missing values as well.
+    """
+    data_path = get_dataset_path("mixed_dataset_with_missing_values")
+    labels_path = get_dataset_path("binary_labels")
+    header = dedent(f"""
+        import numpy as np
+        import pandas as pd
+        from sklearn.ensemble import RandomForestClassifier
+        from sklearn.model_selection import train_test_split
+
+        df = pd.read_csv(r"{data_path}")
+        labels = pd.read_csv(r"{labels_path}")
+        """)
+    selection = dedent("""
+        X = df.drop(columns=["color", "size"])
+        y = labels["y"]
+        """)
+    fit = dedent(f"""
+        X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=0)
+        rf = RandomForestClassifier()
+        rf.fit({fitted})
+        """)
+    source = header + data_handling + selection + feature_handling + fit
+    return source
 
 
 class TestNoHighPairwiseSpearmanCorrelation(DilleCheckerTestCase):

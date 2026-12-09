@@ -13,7 +13,7 @@ def preserve_column_order(
     context: RuleEvaluationContext, target: str, other_methods: str | Sequence[str], other_target: str
 ) -> bool:
     kwargs = context.state.node_kwarg_resolver.get(context.call_node)
-    current = kwargs.get(keyword=target)
+    current = kwargs.get_node(keyword=target)
     if not isinstance(current, nodes.NodeNG):
         raise TypeError(f"{target} must be an astroid node")
     current_columns = context.state.property_resolver.get_property(node=current, property="columns", prop_type=list[str])
@@ -22,7 +22,7 @@ def preserve_column_order(
     if fit_call is None:
         raise DilleException(f"Could not find any previous call matching {other_methods}")
     fit_kwargs = context.state.node_kwarg_resolver.get(fit_call)
-    fitted_data = fit_kwargs.get(keyword=other_target)
+    fitted_data = fit_kwargs.get_node(keyword=other_target)
     if not isinstance(fitted_data, nodes.NodeNG):
         raise TypeError(f"{other_target} in the fitted call must be an astroid node")
     fitted_columns = context.state.property_resolver.get_property(node=fitted_data, property="columns", prop_type=list[str])

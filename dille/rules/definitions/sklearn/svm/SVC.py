@@ -71,7 +71,7 @@ def precomputed_kernel_requires_square_matrix(context: RuleEvaluationContext) ->
     if not has_expected_parameters(constructor, context, {"kernel": ["precomputed"]}):
         return True
     kwargs = context.state.node_kwarg_resolver.get(context.call_node)
-    source = kwargs.get(keyword="X")
+    source = kwargs.get_node(keyword="X")
     if not isinstance(source, nodes.NodeNG):
         raise TypeError("X must be an astroid node")
     shape = context.state.property_resolver.get_property(node=source, property="shape")
@@ -105,7 +105,7 @@ def cache_fits_kernel_memory_estimate(context: RuleEvaluationContext) -> bool:
     if not has_expected_parameters(constructor, context, {"kernel": ["rbf", "poly", "sigmoid"]}):
         return True
     kwargs = context.state.node_kwarg_resolver.get(context.call_node)
-    source = kwargs.get(keyword="X")
+    source = kwargs.get_node(keyword="X")
     if not isinstance(source, nodes.NodeNG):
         raise TypeError("X must be an astroid node")
     columns = context.state.property_resolver.get_property(node=source, property="columns", prop_type=list[str])

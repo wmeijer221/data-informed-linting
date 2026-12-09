@@ -46,8 +46,9 @@ _FIT_ARGUMENTS: dict[str, nodes.NodeNG] = dict()
 @rule(rule_id="TEST-GUARANTEE-OBSERVE", api_endpoint=_FIT_ENDPOINT, tags=["test"])
 def observe_fit_arguments(context: RuleEvaluationContext) -> bool:
     kwargs = context.state.node_kwarg_resolver.get(context.call_node)
-    _FIT_ARGUMENTS["X"] = kwargs.get(keyword="X")
-    _FIT_ARGUMENTS["y"] = kwargs.get(keyword="y")
+    # Records the arguments as they appear at the call, of which rules request properties.
+    _FIT_ARGUMENTS["X"] = kwargs.get_node(keyword="X")
+    _FIT_ARGUMENTS["y"] = kwargs.get_node(keyword="y")
     # This rule only records the arguments; the tests make the assertions.
     return True
 
@@ -109,7 +110,7 @@ class _FitArgumentTestCase(DilleCheckerTestCase):
     def input_property(self, property_name: str, column_name: Optional[str] = None) -> Any:
         """Resolves a property of the `self` argument of the call that assigned the fitted `X`."""
         call = self.checker.state.data_tracer.resolve_to_assigned_value_node(_FIT_ARGUMENTS["X"])
-        input_node = self.checker.state.node_kwarg_resolver.get(call).get(keyword="self")
+        input_node = self.checker.state.node_kwarg_resolver.get(call).get_node(keyword="self")
         prop = self.checker.state.property_resolver.get_property(
             node=input_node, property=property_name, column_name=column_name
         )
@@ -303,7 +304,7 @@ class TestScalerGuarantees(_FitArgumentTestCase):
     def _eval_input(self) -> nodes.NodeNG:
         call = self.checker.state.data_tracer.resolve_to_assigned_value_node(_FIT_ARGUMENTS["X"])
         kwargs = self.checker.state.node_kwarg_resolver.get(call)
-        eval_input = kwargs.get(keyword="X")
+        eval_input = kwargs.get_node(keyword="X")
         return eval_input
 
     @staticmethod
@@ -1167,13 +1168,6 @@ class TestColumnTraceability(_FitArgumentTestCase):
                 # SimpleImputer has no guarantee for the mean, so it is only checked for the other columns.
                 assert self.fit_property("X", "mean", column) == pytest.approx(expected[column].mean()), column
 
-    @pytest.mark.xfail(
-        strict=True,
-        reason=(
-            "Existing tracing gap (also on the original branch): a property request on a frame with a column name resolves "
-            "through the last assignment of the whole frame, and ignores the column traces of `X[...] = ...` (#78)"
-        ),
-    )
     def test_traces_an_imputed_column_assigned_back_into_the_frame(self):
         self._walk_imputation('X[["x1"]] = imputer.fit_transform(X[["x1"]])')
         self._assert_traces(self._imputed_x1(), imputed_column="x1")
