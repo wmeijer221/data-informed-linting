@@ -295,19 +295,19 @@ def no_large_max_features(context: RuleEvaluationContext) -> bool:
     if not isinstance(input_data, nodes.NodeNG):
         raise TypeError("input_data must be astroid.nodes.NodeNG")
     column_count = context.state.property_resolver.get_property(node=input_data, property="column_count")
+    if column_count >= wide_data_threshold:
+        # If the data is wide, you risk losing information when you limit the number of random features,
+        # meaning we don't have to test it. RFC-0107 tests that it isn't too small instead.
+        return True
     max_features = __map_max_features_to_number(max_features, column_count)
     if max_features <= minimum_number_of_features:
         # This range captures where sqrt(max_features) >= 0.5 * max_features.
         # I don't have real evidence why we should do this, but it solves a lot of false flags
         # with narrow data frames and default hyperparameters.
         return True
+    # As the data is not wide, it should be reasonably small to avoid correlation.
     reasonably_small = max_features < max_fraction_of_features * column_count
-    # If the data is wide, you risk losing information when you limit the number of random features,
-    # meaning we don't have to test it. If the data is not wide, it should be reasonably small to
-    # avoid correlation.
-    no_wide_data = column_count < wide_data_threshold
-    # TODO: This contradicts the comment above: wide data always fails, whatever `max_features` is (#91).
-    return reasonably_small and no_wide_data
+    return reasonably_small
 
 
 def __map_max_features_to_number(max_features: str | int | float | None, column_count: int) -> int:
