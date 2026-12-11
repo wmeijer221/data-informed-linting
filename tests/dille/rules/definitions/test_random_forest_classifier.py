@@ -345,6 +345,13 @@ class TestNoClassImbalanceOnFitWithSampleWeights(DilleCheckerTestCase):
 
             assert_not_adds_messages_with_pattern(self, IMBALANCE_RULE_ID)
 
+    def test_allows_balanced_classes_with_sample_weights(self) -> None:
+        # Sample weights have other uses than balancing classes (e.g., weighing recent samples more).
+        script = _script_with_sample_weights("binary_labels", fit_call="res = rf.fit(X, y, sample_weight=weights)")
+        self.walk_script(script)
+
+        assert_not_adds_messages_with_pattern(self, IMBALANCE_RULE_ID)
+
 
 # ── Wrapper training rules ───────────────────────────────────────────────────
 
