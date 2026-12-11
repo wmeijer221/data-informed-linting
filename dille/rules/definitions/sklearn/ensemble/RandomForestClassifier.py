@@ -449,11 +449,12 @@ def no_unconstrained_trees(context: RuleEvaluationContext) -> bool:
         raise RuntimeError("Could not find constructor.")
     target_params = ["max_leaf_nodes", "max_depth", "min_samples_leaf"]
     all_expected: list[dict] = [{param: SetToAnything} for param in target_params]
-    # TODO: `SetToAnything` counts explicitly passed unconstrained values (e.g., `max_depth=None`) as constraints (#91).
-    trees_are_constrained = any(
+    # Passing a size hyperparameter explicitly counts as a deliberate choice, so even passing a value that leaves the
+    # trees unconstrained (e.g., `max_depth=None`) manages their size.
+    tree_size_is_managed = any(
         has_expected_parameters(constructor, context, expected_parameters=expected) for expected in all_expected
     )
-    if trees_are_constrained:
+    if tree_size_is_managed:
         return True
 
     kwargs = context.state.node_kwarg_resolver.get(context.call_node)
@@ -464,10 +465,8 @@ def no_unconstrained_trees(context: RuleEvaluationContext) -> bool:
     minimum_row_count = 100_000
     if row_count < minimum_row_count:
         return True
-    hyperparams = context.state.call_tracer.get_constructor_kwargs_of_unsafe(context.call_node)
-    # TODO: This repeats the `trees_are_constrained` check above, so `is_managed` is always False here (#91).
-    is_managed = any(not hyperparams.is_default_kwarg(keyword=p) for p in target_params)
-    return is_managed
+    # The data is large, and the size of the trees is left to the defaults, which don't constrain it.
+    return False
 
 
 @rule(rule_id="RFC-0107", api_endpoint=_FIT_ENDPOINT, tags=["data", "hyperparameter", "tosem-d4", "tosem"])

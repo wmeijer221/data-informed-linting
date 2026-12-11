@@ -439,6 +439,43 @@ class TestNoLargeMaxFeaturesOnWideData(DilleCheckerTestCase):
         assert_adds_messages(self, RegexMessageTest.from_node(MAX_FEATURES_RULE_ID, fit.value))
 
 
+class TestNoUnconstrainedTreesWithExplicitHyperparameters(DilleCheckerTestCase):
+    """
+    Explicitly passed hyperparameters on large data (100,000 rows). Passing a size hyperparameter counts as a
+    deliberate choice, even when its value leaves the trees unconstrained (e.g., `max_depth=None`).
+    """
+
+    RUN_SAFE = False
+    TARGET_RULES = [UNCONSTRAINED_TREES_RULE_ID]
+
+    def test_allows_explicitly_passed_unconstrained_values(self) -> None:
+        cases = [["max_depth=None"], ["max_leaf_nodes=None"], ["min_samples_leaf=1"]]
+        for hyperparameters in cases:
+            script = _simple_rf_script(hyperparameters)
+            with _patched_property("row_count", 100_000):
+                self.walk_script(script)
+
+            assert_not_adds_messages_with_pattern(self, UNCONSTRAINED_TREES_RULE_ID)
+
+    def test_allows_values_that_constrain_trees(self) -> None:
+        cases = [["max_depth=10"], ["max_leaf_nodes=100"], ["min_samples_leaf=5"], ["min_samples_leaf=0.01"]]
+        for hyperparameters in cases:
+            script = _simple_rf_script(hyperparameters)
+            with _patched_property("row_count", 100_000):
+                self.walk_script(script)
+
+            assert_not_adds_messages_with_pattern(self, UNCONSTRAINED_TREES_RULE_ID)
+
+    def test_reports_hyperparameters_that_dont_size_trees(self) -> None:
+        for hyperparameters in [["n_estimators=10"], ['criterion="entropy"']]:
+            script = _simple_rf_script(hyperparameters)
+            with _patched_property("row_count", 100_000):
+                ast = self.walk_script(script)
+            fit = find_node(ast.body, string_match("rf.fit"))
+
+            assert_adds_messages(self, RegexMessageTest.from_node(UNCONSTRAINED_TREES_RULE_ID, fit.value))
+
+
 # ── Wrapper training rules ───────────────────────────────────────────────────
 
 _RuleNumber: TypeAlias = Literal["0101", "0108", "0109"]
