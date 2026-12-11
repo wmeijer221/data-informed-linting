@@ -315,6 +315,37 @@ class TestRandomForestClassifier(DilleCheckerTestCase):
         assert_not_adds_messages_with_pattern(self, HUGE_FOREST)
 
 
+def _script_with_sample_weights(labels: str, *, fit_call: str) -> str:
+    """Returns the `simple_rf` script trained on `labels` by `fit_call`, after computing balancing `weights`."""
+    script = load_data_based_script("simple_rf", ["numeric_uniform_dataset", labels])
+    script = script.replace("import sklearn.ensemble", "import sklearn.ensemble\nimport sklearn.utils.class_weight")
+    weights = '_balanced = "balanced"\nweights = sklearn.utils.class_weight.compute_sample_weight(_balanced, y)\n'
+    script = script.replace(_RFC_FIT_CALL, weights + fit_call)
+    return script
+
+
+class TestNoClassImbalanceOnFitWithSampleWeights(DilleCheckerTestCase):
+    """
+    Sample weights passed to `fit`. These are almost never a constant, so their value isn't resolved: passing them
+    explicitly counts as a deliberate choice, even when they are `None`.
+    """
+
+    RUN_SAFE = False
+    TARGET_RULES = [IMBALANCE_RULE_ID]
+
+    def test_allows_imbalanced_classes_with_sample_weights(self) -> None:
+        fit_calls = [
+            "res = rf.fit(X, y, sample_weight=weights)",
+            "res = rf.fit(X, y, weights)",
+            "_none = None\nres = rf.fit(X, y, sample_weight=_none)",
+        ]
+        for fit_call in fit_calls:
+            script = _script_with_sample_weights("imbalanced_binary_labels", fit_call=fit_call)
+            self.walk_script(script)
+
+            assert_not_adds_messages_with_pattern(self, IMBALANCE_RULE_ID)
+
+
 # ── Wrapper training rules ───────────────────────────────────────────────────
 
 _RuleNumber: TypeAlias = Literal["0101", "0108", "0109"]
