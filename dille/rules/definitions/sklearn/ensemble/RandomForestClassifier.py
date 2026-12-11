@@ -227,15 +227,19 @@ def no_unequal_feature_cardinalities(context: RuleEvaluationContext) -> bool:
     (see P. Probst. 2019. Hyperparameters and turning strategies for random forest.)
     """
 
-    # You can define many heuristics to determine cardinality inequality,
-    # as there is no one rule for this. Our solution relies on Shannon
-    # entropy, as that's easy to compute and easier to tune compared to
-    # other heuristics.
-
+    # A feature with more candidate split points (distinct values - 1) is more likely to be selected by chance, as in a
+    # multiple testing situation. (see C. Strobl et al. 2007. Bias in random forest variable importance measures:
+    # Illustrations, sources and a solution.) No single measure of unequal cardinalities exists. We measure how evenly
+    # the split points are spread across the features with Pielou's evenness index: the Shannon entropy of the features'
+    # shares of all split points, divided by its maximum. It is 1 when all features have as many split points, and
+    # approaches 0 when one feature has nearly all of them. (see E. C. Pielou. 1966. The measurement of diversity in
+    # different types of biological collections. Journal of Theoretical Biology 13. doi:10.1016/0022-5193(66)90013-0)
     low_enough = no_unequal_cardinalities_by_entropy(
         context=context,
         data_parameter=_PREDICTOR_PARAMETER,
-        # At most 70% of the information is stored in a small subset of features.
+        # No established threshold for the evenness exists, so 0.7 is our own choice. For example, when one feature has a
+        # share s of all split points and the other features share the rest evenly, a fault is reported once s exceeds
+        # about 0.81 (2 features), 0.58 (10 features), or 0.45 (100 features).
         equality_threshold=0.7,
     )
 

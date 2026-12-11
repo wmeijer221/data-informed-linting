@@ -26,9 +26,10 @@ def no_unequal_cardinalities_by_entropy(
     Passes when the features have similar numbers of split points. A feature with `n` distinct values has `n - 1`
     split points, and each feature's share of all split points is the chance that a split chosen uniformly at random
     belongs to it. The Shannon entropy of these shares, normalised by its maximum (the logarithm of the number of
-    features), is 1 when all features have the same number of split points and approaches 0 when one feature has
-    nearly all of them. The features are deemed equal enough when this normalised entropy exceeds
-    `equality_threshold`. Features with fewer than two distinct values have no split points and are left out.
+    features), is Pielou's evenness index (Pielou 1966). It is 1 when all features have the same number of split points
+    and approaches 0 when one feature has nearly all of them. The features are deemed equal enough when this normalised
+    entropy exceeds `equality_threshold`. Features with fewer than two distinct values have no split points and are
+    left out.
     """
     kwargs = context.state.node_kwarg_resolver.get(context.call_node)
     data_argument = kwargs.get(keyword=data_parameter)
