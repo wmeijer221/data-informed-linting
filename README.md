@@ -26,7 +26,7 @@ See [demos/README.md](demos/README.md) for how to run them.
 
 Dille detects semantic faults that standard linters miss: code that runs without errors, but trains or evaluates a model in a way that doesn't suit its data. It detects three kinds of faults, shown here for scikit-learn's `RandomForestClassifier`:
 
-- **Hyperparameter faults**: configurations that are unsuitable on their own or for the data. For example, a forest of 1,000 or more trees (`n_estimators`), a bootstrap sample (`max_samples`) of 80% or more of the training data, or trees without a size limit on 100,000 or more rows.
+- **Hyperparameter faults**: configurations that are unsuitable on their own or for the data. For example, a forest of 1,000 or more trees (`n_estimators`), a bootstrap sample (`max_samples`) of 90% or more of the training data, or trees without a size limit on 100,000 or more rows.
 - **Data faults**: data that breaks the assumptions of a random forest. For example, imbalanced classes in `y` that are fitted without `sample_weight`, missing values in `X` while the forest splits on the Gini index (`criterion="gini"`, the default), or features with a Spearman correlation of 0.8 or more, or of -0.8 or less.
 - **Structural faults**: mistakes in the pipeline around the forest. For example, fitting a `SimpleImputer` or `SelectKBest` before `train_test_split` (data leakage), preprocessing the train and test data differently, evaluating the forest on its training data, or scoring it with a regression metric.
 

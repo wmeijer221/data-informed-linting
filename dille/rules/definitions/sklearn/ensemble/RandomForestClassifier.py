@@ -385,7 +385,9 @@ def _no_large_max_samples(context: RuleEvaluationContext, *, compare_to_defaults
         return True
 
     # Rule parameters
-    max_fraction_of_rows = 0.8
+    # The upper bound of the sample sizes that Probst et al. (2019, Section 3.5) tune with their tuneRanger package:
+    # [0.2n, 0.9n], with n the number of rows (`makeNumericParam("sample.fraction", lower = 0.2, upper = 0.9)`).
+    max_fraction_of_rows = 0.9
 
     # Evaluate the rule
     hyperparams = context.state.call_tracer.get_constructor_kwargs_of_unsafe(context.call_node)
