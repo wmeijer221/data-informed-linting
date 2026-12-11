@@ -515,8 +515,16 @@ def no_high_feature_correlation(context: RuleEvaluationContext) -> bool:
     """
     # TODO: Add this rule to RandomForestClassifier.feature_importances_ and sklearn.inspection.permutation_importance
     # (#96).
+    # Spearman's rank correlation suits trees, which split on the order of a feature's values: features with a monotonic
+    # relationship are interchangeable for a tree. It also makes no assumptions about how the data is distributed.
     low_enough = no_high_pairwise_spearman_correlation(
-        data_parameter=_PREDICTOR_PARAMETER, context=context, max_correlation_threshold=0.8
+        data_parameter=_PREDICTOR_PARAMETER,
+        context=context,
+        # Akoglu (2018, Table 1) compares three interpretation scales for Pearson's and Spearman's coefficients. ±0.8 is
+        # the smallest coefficient that all three call at least strong, and two of them call it very strong. The scales
+        # rate the magnitude of a coefficient, regardless of its sign. (see H. Akoglu. 2018. User's guide to correlation
+        # coefficients. Turkish Journal of Emergency Medicine 18(3).)
+        max_correlation_threshold=0.8,
     )
     return low_enough
 
