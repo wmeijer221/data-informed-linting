@@ -466,6 +466,12 @@ def no_unconstrained_trees(context: RuleEvaluationContext) -> bool:
     if not isinstance(features, nodes.NodeNG):
         raise TypeError("features must be astroid.nodes.NodeNG, not", type(features))
     row_count = context.state.property_resolver.get_property(node=features, property="row_count", with_any_column=True)
+    # A pragmatic threshold. With the default hyperparameters, trees grow until every leaf is pure, so their size grows
+    # with the data (scikit-learn #8594, #8721). It grows about linearly with the number of rows, without a jump at any
+    # row count: a default forest of 100 trees takes roughly 0.1-0.2 GB on 100,000 rows (pickled, with scikit-learn
+    # 1.7.0, 10 features, and binary labels with 1-30% label noise). The threshold matches where scikit-learn's guide
+    # to choosing an estimator separates large datasets ("<100K samples", see
+    # https://scikit-learn.org/1.7/machine_learning_map.html).
     minimum_row_count = 100_000
     if row_count < minimum_row_count:
         return True
