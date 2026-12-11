@@ -71,7 +71,10 @@ class TestNoHighPairwiseSpearmanCorrelation(DilleCheckerTestCase):
     TARGET_RULES = [HIGH_FEATURE_CORRELATION]
 
     def test_reports_high_feature_correlation(self) -> None:
+        # `simple_rf` fits the forest on `x1`, `x2`, and `x97`, which aren't strongly correlated with each other, so the
+        # forest is fitted on `x0` and `x1` instead, which are.
         script = load_data_based_script("simple_rf", ["spearman_correlated_data", "binary_labels"])
+        script = script.replace('X = df[["x1", "x2", "x97"]]', 'X = df[["x0", "x1"]]')
         ast = self.walk_script(script)
         fit = find_node(ast.body, string_match("rf.fit"))
 
