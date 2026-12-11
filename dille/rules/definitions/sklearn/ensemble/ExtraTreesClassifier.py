@@ -5,6 +5,7 @@ from astroid import nodes
 from dille.rules.decorators import rule
 from dille.rules.evaluator import RuleEvaluationContext
 from dille.rules.evaluators.data_.data import (
+    IMBALANCE_RATIO_THRESHOLD,
     column_property_greater_than,
     more_than_one_label,
     no_class_imbalance,
@@ -88,7 +89,7 @@ def balanced_target(context: RuleEvaluationContext) -> bool:
     """Target classes should be balanced unless balanced_subsample is configured."""
     if _constructor_value(context, "class_weight") == "balanced_subsample":
         return True
-    return no_class_imbalance(context, data_parameter="y", max_p_value=0.05, max_imbalance=1.65)
+    return no_class_imbalance(context, data_parameter="y", max_p_value=0.05, max_imbalance=IMBALANCE_RATIO_THRESHOLD)
 
 
 @rule(rule_id="ETC-0105", api_endpoint=_FIT, tags=["deprecated", "data"])

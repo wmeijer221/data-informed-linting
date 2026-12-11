@@ -4,6 +4,7 @@ from dille.rules.decorators import multi_rule, rule
 from dille.rules.evaluator import RuleEvaluationContext
 from dille.rules.evaluators.data_.column_order import preserve_column_order
 from dille.rules.evaluators.data_.data import (
+    IMBALANCE_RATIO_THRESHOLD,
     column_property_greater_than,
     more_than_one_label,
     no_class_imbalance,
@@ -60,7 +61,7 @@ def valid_criterion(context: RuleEvaluationContext) -> bool:
 @rule(rule_id="DTC-0101", api_endpoint=_FIT, tags=["deprecated", "data"])
 def balanced_target(context: RuleEvaluationContext) -> bool:
     """Target classes should be balanced or accounted for with sample weights."""
-    return no_class_imbalance(context, data_parameter="y", max_p_value=0.05, max_imbalance=1.65)
+    return no_class_imbalance(context, data_parameter="y", max_p_value=0.05, max_imbalance=IMBALANCE_RATIO_THRESHOLD)
 
 
 @rule(rule_id="DTC-0102", api_endpoint=_FIT, tags=["deprecated", "data"])

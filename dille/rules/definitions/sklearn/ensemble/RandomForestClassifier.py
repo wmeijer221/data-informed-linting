@@ -14,6 +14,7 @@ from astroid import nodes
 from dille.rules.decorators import multi_rule, rule
 from dille.rules.evaluator import RuleEvaluationContext
 from dille.rules.evaluators.data_.data import (
+    IMBALANCE_RATIO_THRESHOLD,
     no_class_imbalance,
     no_high_pairwise_spearman_correlation,
     no_high_uniqueness,
@@ -261,7 +262,9 @@ def no_class_imbalance_on_fit(context: RuleEvaluationContext) -> bool:
     Trees for Unbalanced Data, and Chen et al. 2004. Using random
     forest to learn imbalanced data.)'
     """
-    balanced_enough = no_class_imbalance(context, data_parameter=_LABEL_PARAMETER, max_p_value=0.05, max_imbalance=1.65)
+    balanced_enough = no_class_imbalance(
+        context, data_parameter=_LABEL_PARAMETER, max_p_value=0.05, max_imbalance=IMBALANCE_RATIO_THRESHOLD
+    )
     return balanced_enough
 
 

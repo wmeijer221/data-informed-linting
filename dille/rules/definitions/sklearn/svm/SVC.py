@@ -7,6 +7,7 @@ from astroid import nodes
 from dille.rules.decorators import multi_rule, rule
 from dille.rules.evaluator import RuleEvaluationContext
 from dille.rules.evaluators.data_.data import (
+    IMBALANCE_RATIO_THRESHOLD,
     no_class_imbalance,
     no_high_cardinality,
     no_multiclass_support,
@@ -50,7 +51,7 @@ def valid_decision_function_shape(context: RuleEvaluationContext) -> bool:
 @rule(rule_id="SVC-0101", api_endpoint=_FIT, tags=["deprecated", "data"])
 def balanced_target(context: RuleEvaluationContext) -> bool:
     """Target classes should be balanced or accounted for with sample weights."""
-    return no_class_imbalance(context, data_parameter="y", max_p_value=0.05, max_imbalance=1.65)
+    return no_class_imbalance(context, data_parameter="y", max_p_value=0.05, max_imbalance=IMBALANCE_RATIO_THRESHOLD)
 
 
 @rule(rule_id="SVC-0102", api_endpoint=_FIT, tags=["deprecated", "data"])

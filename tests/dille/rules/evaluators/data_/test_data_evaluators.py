@@ -1,6 +1,8 @@
 import math
+from typing import Any
 from unittest.mock import patch
 
+import astroid.nodes as nodes
 import pytest
 
 from dille.tracing.property_resolver import PropertyResolver
@@ -10,6 +12,7 @@ from tests.util.checker_test_case_with_args import DilleCheckerTestCase
 from tests.util.regex_message_test import RegexMessageTest, assert_adds_messages, assert_not_adds_messages_with_pattern
 
 HIGH_UNIQUENESS = "RFC-0101"
+CLASS_IMBALANCE = "RFC-0102"
 MISSING_FEATURE_DATA = "RFC-0105"
 HIGH_FEATURE_CORRELATION = "RFC-0108"
 NON_NORMAL_SCALER_INPUT_PREFIX = "SS-0104"
@@ -45,6 +48,45 @@ class TestNoHighUniqueness(DilleCheckerTestCase):
             self.walk_script(script)
 
         assert_not_adds_messages_with_pattern(self, HIGH_UNIQUENESS)
+
+
+class TestNoClassImbalance(DilleCheckerTestCase):
+    """
+    Class counts around the imbalance ratio threshold of 1.5. The counts are large enough that the χ² test finds their
+    deviation from a uniform distribution significant, so the ratio alone decides whether the classes are imbalanced.
+    """
+
+    RUN_SAFE = False
+    TARGET_RULES = [CLASS_IMBALANCE]
+
+    def test_reports_class_imbalance_from_threshold(self) -> None:
+        # Imbalance ratios of 1.5 (at the threshold) and 1.6.
+        for value_counts in [{0: 4800, 1: 3200}, {0: 4800, 1: 3000}]:
+            ast = self._walk_with_class_counts(value_counts)
+            fit = find_node(ast.body, string_match("rf.fit"))
+
+            assert_adds_messages(self, RegexMessageTest.from_node(CLASS_IMBALANCE, fit.value))
+
+    def test_allows_class_imbalance_below_threshold(self) -> None:
+        # An imbalance ratio of 1.4.
+        self._walk_with_class_counts({0: 4200, 1: 3000})
+
+        assert_not_adds_messages_with_pattern(self, CLASS_IMBALANCE)
+
+    def _walk_with_class_counts(self, value_counts: dict[int, int]) -> nodes.Module:
+        """Walks the `simple_rf` script, of which the labels that the forest is fitted on have `value_counts`."""
+        script = load_data_based_script("simple_rf", ["numeric_uniform_dataset", "binary_labels"])
+        original_get_property = PropertyResolver.get_property
+
+        def get_property(*args: Any, **kwargs: Any) -> Any:
+            if kwargs.get("property") == "value_counts":
+                return value_counts
+            resolved = original_get_property(*args, **kwargs)
+            return resolved
+
+        with patch.object(PropertyResolver, "get_property", get_property):
+            ast = self.walk_script(script)
+        return ast
 
 
 class TestNoMissingData(DilleCheckerTestCase):
