@@ -14,7 +14,6 @@ from astroid import nodes
 from dille.rules.decorators import multi_rule, rule
 from dille.rules.evaluator import RuleEvaluationContext
 from dille.rules.evaluators.data_.data import (
-    IMBALANCE_RATIO_THRESHOLD,
     no_class_imbalance,
     no_high_pairwise_spearman_correlation,
     no_high_uniqueness,
@@ -267,7 +266,14 @@ def no_class_imbalance_on_fit(context: RuleEvaluationContext) -> bool:
     forest to learn imbalanced data.)'
     """
     balanced_enough = no_class_imbalance(
-        context, data_parameter=_LABEL_PARAMETER, max_p_value=0.05, max_imbalance=IMBALANCE_RATIO_THRESHOLD
+        context,
+        data_parameter=_LABEL_PARAMETER,
+        max_p_value=0.05,
+        # Fernández et al. (2008, Section 5) call an imbalance ratio (the size of the largest class divided by that of the
+        # smallest class) between 1.5 and 3 a low imbalance, and the KEEL imbalanced data repository follows them. (see
+        # A. Fernández et al. 2008. A study of the behaviour of linguistic fuzzy rule based classification systems in the
+        # framework of imbalanced data-sets. Fuzzy Sets and Systems 159(18).)
+        max_imbalance=1.5,
     )
     return balanced_enough
 

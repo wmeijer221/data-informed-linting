@@ -5,7 +5,6 @@ from astroid import nodes
 from dille.rules.decorators import rule
 from dille.rules.evaluator import RuleEvaluationContext
 from dille.rules.evaluators.data_.data import (
-    IMBALANCE_RATIO_THRESHOLD,
     column_property_greater_than,
     more_than_one_label,
     no_class_imbalance,
@@ -89,7 +88,17 @@ def balanced_target(context: RuleEvaluationContext) -> bool:
     """Target classes should be balanced unless balanced_subsample is configured."""
     if _constructor_value(context, "class_weight") == "balanced_subsample":
         return True
-    return no_class_imbalance(context, data_parameter="y", max_p_value=0.05, max_imbalance=IMBALANCE_RATIO_THRESHOLD)
+    balanced_enough = no_class_imbalance(
+        context,
+        data_parameter="y",
+        max_p_value=0.05,
+        # Fernández et al. (2008, Section 5) call an imbalance ratio (the size of the largest class divided by that of the
+        # smallest class) between 1.5 and 3 a low imbalance, and the KEEL imbalanced data repository follows them. (see
+        # A. Fernández et al. 2008. A study of the behaviour of linguistic fuzzy rule based classification systems in the
+        # framework of imbalanced data-sets. Fuzzy Sets and Systems 159(18).)
+        max_imbalance=1.5,
+    )
+    return balanced_enough
 
 
 @rule(rule_id="ETC-0105", api_endpoint=_FIT, tags=["deprecated", "data"])

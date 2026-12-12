@@ -12,12 +12,6 @@ from dille.exceptions.dille_exception import DilleException
 from dille.rules.dataframe_rule import dataframe_rule
 from dille.rules.evaluator import RuleEvaluationContext
 
-# The imbalance ratio (the size of the largest class divided by that of the smallest class) from which classes are
-# imbalanced. Fernández et al. (2008, Section 5) call a ratio between 1.5 and 3 a low imbalance, and the KEEL imbalanced
-# data repository follows them. (see A. Fernández et al. 2008. A study of the behaviour of linguistic fuzzy rule based
-# classification systems in the framework of imbalanced data-sets. Fuzzy Sets and Systems 159(18).)
-IMBALANCE_RATIO_THRESHOLD = 1.5
-
 
 def no_unequal_cardinalities_by_entropy(
     context: RuleEvaluationContext, *, data_parameter: str, equality_threshold: float
