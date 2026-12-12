@@ -35,6 +35,7 @@ class EnrichedKwargs(Kwargs):
         `DataTracer.resolve_to_canonical_name_node`), which identifies that object: use it to compare arguments. Don't
         request the properties of such a name, as they are resolved where it is assigned, which ignores the columns that
         are assigned between there and the call (e.g., `df["a"] = ...`); use `get_node` for that instead.
+        TODO: Use one accessor once the data tracer represents an object and its columns as one object (#168).
         """
         argument = super().get(keyword=keyword)
         if isinstance(argument, AstroidName):

@@ -257,7 +257,11 @@ what an in-place call on a column becomes) and follows aliases.
 `EnrichedKwargs.get` replaces a name with the `AssignName` of the object it
 refers to: use it to tell whether arguments refer to the same data, not to
 request properties, which would then ignore the column assignments after that
-`AssignName` (#157).
+`AssignName` (#157). Both accessors exist because the data tracer keeps a name
+and its columns in separate traces (#168). To look up the value assigned to an
+argument instead, start from `get`: `DataTracer.resolve_to_assigned_value_node`
+(and so `EnrichedKwargs.get_value`) doesn't follow a tuple alias
+(`a, b = x, y`) from the name at the call (#167).
 
 ## Subsystem boundaries and reuse
 
