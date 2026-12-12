@@ -5,7 +5,6 @@ from functools import cache
 from typing import Any, Optional, Tuple, Type, overload
 
 import astroid.nodes as nodes
-from astroid.const import Context
 
 from dille.astroid_tools.astroid_command_helper import AstroidCommandHelper
 from dille.astroid_tools.astroid_exception import DilleAstroidNodeException
@@ -293,11 +292,11 @@ class PropertyResolver(AstroidCommandHelper[_Property]):
             return None
         column_trace = self._state.data_tracer.get_trace_with_key(column_key)
         latest = column_trace.get_properties_at(at, timestamp)
-        is_column_assignment = isinstance(latest, nodes.Subscript) and latest.ctx == Context.Store
-        if not is_column_assignment:
-            # Either the column is not assigned before `at`, or its trace only holds the assignment of the complete
-            # frame, which reading the column adds (see `_resolve_from_subscript`).
+        if latest is None:
+            # The column is only assigned after `at` (e.g., when a later call resolves the input of an earlier one).
             return None
+        # The trace of a column only holds the targets of the assignments to it.
+        latest = check_type(latest, nodes.Subscript)
         is_more_recent = get_root_timestamp(latest) > get_root_timestamp(assignment)
         if not is_more_recent:
             # Assigning the complete frame replaces the column as well.
@@ -423,27 +422,12 @@ class PropertyResolver(AstroidCommandHelper[_Property]):
         """
         if context.column_name is None:
             raise TypeError("context.column_name cannot be None.")
+        # Only a selection of columns by their labels (e.g., `df[["a", "b"]]`) passes the requested column on to the frame.
+        # The data tracer builds no trace keys for other subscripts, such as row filters (e.g., `df[10:20]` or `df[mask]`),
+        # so this raises for them, where the frame would give the statistics of all of its rows (#139).
+        self._state.data_tracer.get_key(node)
         base_key = self._state.data_tracer.get_singular_key(node.value)
         df_trace = self._state.data_tracer.get_trace_with_key(base_key)
-        slice_key = format_as_subscript(context.column_name)
-        subscript_key = (*base_key, slice_key)
-
-        # We get the traces corresponding to the subscript node.
-        subscript_trace_exists = self._state.data_tracer.trace_exists(subscript_key)
-        if not subscript_trace_exists:
-            # Question: Is it truly necessary to add these? Wouldn't we just
-            # fall back on the base node's trace anyways if it doesn't exist?
-            # ---
-            # If the trace does't exist, we add one as we need some
-            # place to store our properties in the future.
-            # Because it does not exist, we know that the specific column
-            # was never explictly assigned in the script; hence, the root
-            # of the value is the last time that the data frame was assigned.
-            if not isinstance(node.value, nodes.Name):
-                raise TypeError(f"Expected nodes.Name for node.value, received {type(node.value)}")
-            df_name = self._state.data_tracer.resolve_to_canonical_name_node(node.value)
-            self._state.data_tracer.add_trace_with_other_canonical_name(key_node=node, other_node=df_name)
-
         df_props = df_trace.get_properties_at(node)
         df_props = check_type(df_props, nodes.NodeNG)
         # If the column is assigned more recently than the entire dataset, its property follows from the assigned value;
