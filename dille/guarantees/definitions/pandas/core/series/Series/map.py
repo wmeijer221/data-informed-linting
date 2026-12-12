@@ -58,6 +58,6 @@ def series_map_value_statistics(context: GuaranteeCalculationContext) -> Any:
 def series_map_index(context: GuaranteeCalculationContext) -> Any:
     """Mapping the values keeps every row with its index entry."""
     kwargs = context.state.node_kwarg_resolver.get(context.node)
-    series = kwargs.get(keyword="self", obj_type=nodes.NodeNG)
+    series = kwargs.get_node(keyword="self", node_type=nodes.NodeNG)
     index_property = inherit_index_property(context, data=series)
     return index_property

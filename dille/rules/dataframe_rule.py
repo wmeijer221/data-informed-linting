@@ -3,6 +3,7 @@ from typing import Any, Callable, Concatenate, ParamSpec, Tuple
 
 import astroid.nodes as nodes
 
+from dille.astroid_tools.kwargs.enriched_kwargs import EnrichedKwargs
 from dille.rules.evaluator import RuleEvaluationContext
 
 P = ParamSpec("P")
@@ -47,13 +48,10 @@ def _evaluate_rule_for_dataframe(
     if isinstance(data_parameter, str):
         data_parameter = [data_parameter]
     data_arguments = list()
-    for df_names in data_parameter:
-        kwargs = context.state.node_kwarg_resolver.get(context.call_node)
-        df_names = kwargs.get(keyword=df_names)
-        # If the parameters is an *args, it's a sequence.
-        if not isinstance(df_names, list):
-            df_names = [df_names]
-        data_arguments.extend(df_names)
+    kwargs = context.state.node_kwarg_resolver.get(context.call_node)
+    for parameter in data_parameter:
+        arguments = _get_data_arguments(kwargs, parameter=parameter)
+        data_arguments.extend(arguments)
 
     # The decorator kwargs are the initial values of the state that is carried between columns (e.g., a
     # running minimum). They are copied so every evaluation starts from these initial values, rather than
@@ -78,3 +76,17 @@ def _evaluate_rule_for_dataframe(
             for key, value in zip(evaluation_state.keys(), new_kwargs, strict=True):
                 evaluation_state[key] = value
     return True
+
+
+def _get_data_arguments(kwargs: EnrichedKwargs, *, parameter: str) -> list[nodes.NodeNG]:
+    """
+    Returns the arguments of a data parameter as they appear at the call (see `EnrichedKwargs.get_node`), so that their
+    properties include the columns that are assigned before the call. A `*args` parameter holds several arguments.
+    """
+    arguments = kwargs.get(keyword=parameter)
+    if isinstance(arguments, list):
+        # `EnrichedKwargs.get` leaves the arguments of an `*args` parameter as they appear at the call.
+        return arguments
+    argument = kwargs.get_node(keyword=parameter)
+    arguments = [argument]
+    return arguments

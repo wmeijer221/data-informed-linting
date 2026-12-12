@@ -16,6 +16,7 @@ import astroid.nodes as nodes
 
 from dille.astroid_tools.node_to_string import node_to_string
 from dille.extract_pipeline.pipeline_extracter import PipelineExtracter, PipelineNode
+from tests.resources.resource_management import get_dataset_path
 from tests.util.ast_node_finder import find_node, string_match
 from tests.util.checker_test_case_with_args import DilleCheckerTestCase
 from tests.util.no_rules import NO_RULES
@@ -191,6 +192,42 @@ class TestPipelineExtracterAtStatements(DilleCheckerTestCase):
         pipeline = PipelineExtracter(self.checker.state).extract_for(later_line_name)
 
         assert pipeline.ast_node is load_target, f"expected leaf {node_to_string(load_target)}, received {pipeline}"
+
+
+class TestPipelineExtracterAfterPropertyRequests(DilleCheckerTestCase):
+    """
+    Requesting a property doesn't change the data traces, so the pipeline of a name doesn't depend on which properties the
+    rules requested before. Resolving a property of a column used to add a trace for that column, which held the frame's
+    assignment at that point; the pipeline of the frame then included that assignment, even after it was overwritten.
+    """
+
+    RUN_SAFE = False
+    TARGET_RULES = NO_RULES
+
+    def test_extracts_the_same_pipeline_after_a_property_of_a_column_is_requested(self) -> None:
+        source = dedent(f"""
+            import pandas
+
+            data_path = r"{get_dataset_path("mixed_dataset_with_missing_values")}"
+            data = pandas.read_csv(data_path)
+            first = ["x1", "x2"]
+            X = data[first]
+            selected = X["x1"]
+            second = ["x1", "x3"]
+            X = data[second]
+            used = X
+            """)
+        ast = astroid.parse(source)
+        self.walk(ast)
+        selection = find_node(ast.body, string_match(search_string="selected = X[")).value
+        overwritten_target = _find_assigned_name(ast, statement="data[first]", name="X")
+        loaded_target = _find_assigned_name(ast, statement="pandas.read_csv", name="data")
+
+        self.checker.state.property_resolver.get_property(node=selection, property="hasna", column_name="x1")
+        pipeline = PipelineExtracter(self.checker.state).extract_for(_find_used_name(ast))
+
+        assert _find_pipeline_nodes_of(pipeline, ast_node=overwritten_target) == list()
+        assert len(_find_pipeline_nodes_of(pipeline, ast_node=loaded_target)) == 1
 
 
 def _walk_pipeline_source(test_case: DilleCheckerTestCase, *, steps: str, used_name: str, name: str) -> nodes.Module:

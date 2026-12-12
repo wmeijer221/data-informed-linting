@@ -141,7 +141,7 @@ def _get_join_frames(context: GuaranteeCalculationContext) -> tuple[nodes.NodeNG
     other_value = kwargs.get_value(keyword="other")
     if isinstance(other_value, nodes.List | nodes.Tuple):
         raise GuaranteeNotImplementedError("Joining a list of frames is not supported")
-    other = kwargs.get(keyword="other", obj_type=nodes.NodeNG)
+    other = kwargs.get_node(keyword="other", node_type=nodes.NodeNG)
     frames = (get_self(context), other)
     return frames
 

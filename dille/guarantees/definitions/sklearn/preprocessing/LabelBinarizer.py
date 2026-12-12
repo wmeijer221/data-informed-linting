@@ -30,7 +30,7 @@ _ENDPOINT = "sklearn.preprocessing.LabelBinarizer.fit_transform"
 def label_binarizer_properties(context: GuaranteeCalculationContext) -> Any:
     """The classes are the sorted distinct labels, so every indicator is set for at least one row."""
     kwargs = context.state.node_kwarg_resolver.get(context.node)
-    labels = kwargs.get(keyword="y", obj_type=nodes.NodeNG)
+    labels = kwargs.get_node(keyword="y", node_type=nodes.NodeNG)
     label_columns = context.state.property_resolver.get_property(node=labels, property="columns")
     if len(label_columns) != 1:
         raise GuaranteeNotImplementedError("Binarizing multilabel targets is not supported")

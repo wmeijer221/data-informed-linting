@@ -69,6 +69,6 @@ def to_numeric_index(context: GuaranteeCalculationContext) -> Any:
     input already describes as having no index.
     """
     kwargs = context.state.node_kwarg_resolver.get(context.node)
-    data = kwargs.get(keyword="arg", obj_type=nodes.NodeNG)
+    data = kwargs.get_node(keyword="arg", node_type=nodes.NodeNG)
     index_property = inherit_index_property(context, data=data)
     return index_property

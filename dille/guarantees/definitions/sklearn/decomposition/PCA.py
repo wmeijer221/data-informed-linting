@@ -8,6 +8,7 @@ from typing import Any
 
 import astroid.nodes as nodes
 
+from dille.astroid_tools.types import AstroidName
 from dille.guarantees.calculator import GuaranteeCalculationContext
 from dille.guarantees.calculators.basics import inherit_property
 from dille.guarantees.calculators.index_lineage import INDEX_PROPERTIES
@@ -130,7 +131,7 @@ def pca_centered_statistics(context: GuaranteeCalculationContext) -> float:
         return 0.0
     fitted_data = get_fitted_input(context, estimator_endpoint=_ENDPOINT)
     data = _get_input(context)
-    if fitted_data is not data:
+    if not _refer_to_the_same_data(context, fitted_data, data):
         raise GuaranteeNotDerivableError(
             context, reason="The mean of components of data other than the fitted data depends on the eigenvectors"
         )
@@ -196,5 +197,20 @@ def _get_component_count(context: GuaranteeCalculationContext) -> int:
 
 def _get_input(context: GuaranteeCalculationContext) -> nodes.NodeNG:
     kwargs = context.state.node_kwarg_resolver.get(context.node)
-    data = kwargs.get(keyword="X", obj_type=nodes.NodeNG)
+    data = kwargs.get_node(keyword="X", node_type=nodes.NodeNG)
     return data
+
+
+def _refer_to_the_same_data(context: GuaranteeCalculationContext, data: nodes.NodeNG, other: nodes.NodeNG) -> bool:
+    """
+    Tests whether two arguments refer to the same data. A name is a different node at every call that uses it, so names
+    are compared by the assignment that they refer to (see `DataTracer.resolve_to_canonical_name_node`).
+    """
+    identities = list()
+    for argument in (data, other):
+        identity = argument
+        if isinstance(argument, AstroidName):
+            identity = context.state.data_tracer.resolve_to_canonical_name_node(argument)
+        identities.append(identity)
+    refer_to_the_same_data = identities[0] is identities[1]
+    return refer_to_the_same_data

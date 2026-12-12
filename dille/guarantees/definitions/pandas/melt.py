@@ -88,7 +88,7 @@ def melt_index(context: GuaranteeCalculationContext) -> Any:
         index_property = fresh_index_property(context)
         return index_property
     if context.property_name == INDEX_NAME:
-        frame = kwargs.get(keyword="frame", obj_type=nodes.NodeNG)
+        frame = kwargs.get_node(keyword="frame", node_type=nodes.NodeNG)
         name = resolve_index_name(context, node=frame)
         return name
     lineage = Unknown()
@@ -97,7 +97,7 @@ def melt_index(context: GuaranteeCalculationContext) -> Any:
 
 def _get_frame(context: GuaranteeCalculationContext) -> Any:
     kwargs = context.state.node_kwarg_resolver.get(context.node)
-    frame = kwargs.get(keyword="frame")
+    frame = kwargs.get_node(keyword="frame")
     return frame
 
 

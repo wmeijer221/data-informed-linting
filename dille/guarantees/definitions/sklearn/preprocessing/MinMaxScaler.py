@@ -146,7 +146,7 @@ def _point_is_minmax_transform(
         context, target=target, previous_target=previous_target, from_previous=from_previous
     )
     kwargs = context.state.node_kwarg_resolver.get(context.node)
-    transformed = kwargs.get(keyword=target)
+    transformed = kwargs.get_node(keyword=target)
     if not isinstance(fit_data, nodes.NodeNG) or not isinstance(transformed, nodes.NodeNG):
         raise TypeError("MinMaxScaler inputs must resolve to AST nodes")
     fit_min = context.state.property_resolver.get_property(node=fit_data, property="min", column_name=context.target_column)
@@ -175,7 +175,7 @@ def _l2_minmax_transform(
         context, target=target, previous_target=previous_target, from_previous=from_previous
     )
     kwargs = context.state.node_kwarg_resolver.get(context.node)
-    transformed = kwargs.get(keyword=target)
+    transformed = kwargs.get_node(keyword=target)
     if not isinstance(fit_data, nodes.NodeNG) or not isinstance(transformed, nodes.NodeNG):
         raise TypeError("MinMaxScaler inputs must resolve to AST nodes")
     fit_min = context.state.property_resolver.get_property(node=fit_data, property="min", column_name=context.target_column)
@@ -244,7 +244,7 @@ def _clips_values(context: GuaranteeCalculationContext) -> bool:
         return False
     fit_data = get_fitted_input(context, estimator_endpoint=_ENDPOINT, data_parameter="X")
     kwargs = context.state.node_kwarg_resolver.get(context.node)
-    transformed = kwargs.get(keyword="X", obj_type=nodes.NodeNG)
+    transformed = kwargs.get_node(keyword="X", node_type=nodes.NodeNG)
     if context.property_name == "spearman":
         columns = context.state.property_resolver.get_property(node=transformed, property="columns")
     else:

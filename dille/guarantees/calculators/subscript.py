@@ -9,7 +9,7 @@ from dille.guarantees.calculator import GuaranteeCalculationContext
 # TODO: The subscript calculators below are specific to subscripts; move them to their guarantee definitions (#98).
 def columns_after_subscript(context: GuaranteeCalculationContext) -> list[str]:
     kwargs = context.state.node_kwarg_resolver.get(context.node)
-    slice_node = kwargs.get(keyword="slice")
+    slice_node = kwargs.get_node(keyword="slice")
     columns = __columns_after_subscript(slice_node, context)
     columns = list(columns)
     return columns
@@ -26,7 +26,7 @@ def __columns_after_subscript(slice_node: nodes.NodeNG, context: GuaranteeCalcul
             col = __columns_after_subscript(ele, context)
             yield from col
     elif isinstance(slice_node, AstroidName):
-        value = context.state.data_tracer.resolve_to_assigned_value_node(slice_node)
+        value = _resolve_assigned_value(context, name=slice_node)
         if isinstance(value, nodes.Const | nodes.List):
             yield from __columns_after_subscript(value, context)
         else:
@@ -46,7 +46,7 @@ def column_count_after_subscript(context: GuaranteeCalculationContext) -> int:
 def shape_after_subscript(context: GuaranteeCalculationContext) -> Tuple[int, int]:
     n_cols = column_count_after_subscript(context)
     kwargs = context.state.node_kwarg_resolver.get(context.node)
-    df = kwargs.get(keyword="self")
+    df = kwargs.get_node(keyword="self")
     shape = context.state.property_resolver.get_property(node=df, property="shape")
     new_shape = (shape[0], n_cols)
     return new_shape
@@ -61,7 +61,7 @@ def is_series_subscript(context: GuaranteeCalculationContext, *, node: nodes.Nod
     if not isinstance(node, AstroidName):
         # Only names are traced back to their assigned values.
         return False
-    value = context.state.data_tracer.resolve_to_assigned_value_node(node)
+    value = _resolve_assigned_value(context, name=node)
     if not isinstance(value, nodes.Subscript):
         # Only subscripts are recognized as a source of a Series.
         return False
@@ -70,3 +70,16 @@ def is_series_subscript(context: GuaranteeCalculationContext, *, node: nodes.Nod
         slice_node = context.state.data_tracer.resolve_to_assigned_value_node(slice_node)
     is_series = isinstance(slice_node, nodes.Const)
     return is_series
+
+
+def _resolve_assigned_value(context: GuaranteeCalculationContext, *, name: AstroidName) -> nodes.NodeNG | None:
+    """
+    Returns the value of the object that a name refers to, through its canonical name.
+
+    HACK: `DataTracer.resolve_to_assigned_value_node` returns the whole tuple for a tuple alias (e.g., `(x, y)` for `a` in
+    `a, b = x, y`), while `DataTracer.resolve_to_canonical_name_node` resolves `a` through `x`.
+    TODO: Look up the value directly once the data tracer follows tuple aliases there (#167).
+    """
+    canonical_name = context.state.data_tracer.resolve_to_canonical_name_node(name)
+    value = context.state.data_tracer.resolve_to_assigned_value_node(canonical_name)
+    return value

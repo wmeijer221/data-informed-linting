@@ -24,7 +24,7 @@ def calculate_imputer_structure(context: GuaranteeCalculationContext, *, estimat
     if not constructor_value_is(context, parameter="add_indicator", expected=False):
         raise GuaranteeNotImplementedError("Imputer guarantees do not support `add_indicator`")
     kwargs = context.state.node_kwarg_resolver.get(context.node)
-    data = kwargs.get(keyword="X")
+    data = kwargs.get_node(keyword="X")
     input_columns = context.state.property_resolver.get_property(node=data, property="columns")
     columns = list(input_columns)
     keeps_empty_features = constructor_value_is(context, parameter="keep_empty_features", expected=True)
@@ -53,7 +53,7 @@ def inherit_unimputed_property(context: GuaranteeCalculationContext) -> Any:
 
 def target_column_has_missing_values(context: GuaranteeCalculationContext) -> bool:
     kwargs = context.state.node_kwarg_resolver.get(context.node)
-    data = kwargs.get(keyword="X")
+    data = kwargs.get_node(keyword="X")
     hasna = context.state.property_resolver.get_property(node=data, property="hasna", column_name=context.target_column)
     has_missing_values = bool(hasna)
     return has_missing_values

@@ -143,7 +143,7 @@ def property_less_than_constructor_hyperparameter(
     context: RuleEvaluationContext, data_parameter: str, property_name: str, parameter: str
 ) -> bool:
     kwargs = context.state.node_kwarg_resolver.get(context.call_node)
-    source = kwargs.get(keyword=data_parameter)
+    source = kwargs.get_node(keyword=data_parameter)
     if not isinstance(source, nodes.NodeNG):
         raise TypeError(f"{data_parameter} must be an astroid node")
     property_value = context.state.property_resolver.get_property(node=source, property=property_name, with_any_column=True)

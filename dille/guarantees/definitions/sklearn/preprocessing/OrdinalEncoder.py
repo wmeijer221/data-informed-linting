@@ -110,7 +110,7 @@ def ordinal_encoder_index(context: GuaranteeCalculationContext) -> Any:
 
 def _get_input(context: GuaranteeCalculationContext) -> nodes.NodeNG:
     kwargs = context.state.node_kwarg_resolver.get(context.node)
-    data = kwargs.get(keyword="X", obj_type=nodes.NodeNG)
+    data = kwargs.get_node(keyword="X", node_type=nodes.NodeNG)
     return data
 
 

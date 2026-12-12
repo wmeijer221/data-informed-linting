@@ -30,6 +30,13 @@ class EnrichedKwargs(Kwargs):
         return inst
 
     def get[TReturn](self, *, keyword: str, obj_type: Type[TReturn] = object) -> TReturn:
+        """
+        Returns an argument, where a name is replaced by the `AssignName` of the object that it refers to (see
+        `DataTracer.resolve_to_canonical_name_node`), which identifies that object: use it to compare arguments. Don't
+        request the properties of such a name, as they are resolved where it is assigned, which ignores the columns that
+        are assigned between there and the call (e.g., `df["a"] = ...`); use `get_node` for that instead.
+        TODO: Use one accessor once the data tracer represents an object and its columns as one object (#168).
+        """
         argument = super().get(keyword=keyword)
         if isinstance(argument, AstroidName):
             argument = self._data_tracer.resolve_to_canonical_name_node(argument)
@@ -39,7 +46,8 @@ class EnrichedKwargs(Kwargs):
 
     def get_node[TNode: nodes.NodeNG](self, *, keyword: str, node_type: Type[TNode] = nodes.NodeNG) -> TNode:
         """
-        Return an astroid argument without resolving names through the data tracer.
+        Return an astroid argument without resolving names through the data tracer, i.e., as it appears at the call.
+        Request the properties of data arguments with it, so that they are resolved at the call.
         Raises a `TypeError` when the returned object is not a `NodeNG` object.
         """
         argument = super().get(keyword=keyword)

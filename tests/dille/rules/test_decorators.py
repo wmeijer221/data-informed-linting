@@ -23,6 +23,9 @@ class FakeKwargs:
     def get(self, keyword: str) -> nodes.NodeNG:
         return self._values[keyword]
 
+    def get_node(self, keyword: str) -> nodes.NodeNG:
+        return self._values[keyword]
+
 
 class FakePropertyResolver:
     def get_property(self, node: nodes.NodeNG, property: str, prop_type: Type):

@@ -304,7 +304,7 @@ def no_large_max_features(context: RuleEvaluationContext) -> bool:
     hyperparams = context.state.call_tracer.get_constructor_kwargs_of_unsafe(context.call_node)
     max_features = hyperparams.get_const(keyword="max_features")
     kwargs = context.state.node_kwarg_resolver.get(context.call_node)
-    input_data = kwargs.get(keyword=_PREDICTOR_PARAMETER)
+    input_data = kwargs.get_node(keyword=_PREDICTOR_PARAMETER)
     if not isinstance(input_data, nodes.NodeNG):
         raise TypeError("input_data must be astroid.nodes.NodeNG")
     column_count = context.state.property_resolver.get_property(node=input_data, property="column_count")
@@ -417,7 +417,7 @@ def _no_large_max_samples(context: RuleEvaluationContext, *, compare_to_defaults
             # as a "hyperparameter" rule and not as a data rule.
             return True
         kwargs = context.state.node_kwarg_resolver.get(context.call_node)
-        labels = kwargs.get(keyword=_LABEL_PARAMETER)
+        labels = kwargs.get_node(keyword=_LABEL_PARAMETER)
         if not isinstance(labels, nodes.NodeNG):
             raise TypeError("labels must be astroid.nodes.NodeNG")
         row_count = context.state.property_resolver.get_property(node=labels, property="row_count", with_any_column=True)
@@ -473,7 +473,7 @@ def no_unconstrained_trees(context: RuleEvaluationContext) -> bool:
         return True
 
     kwargs = context.state.node_kwarg_resolver.get(context.call_node)
-    features = kwargs.get(keyword=_PREDICTOR_PARAMETER)
+    features = kwargs.get_node(keyword=_PREDICTOR_PARAMETER)
     if not isinstance(features, nodes.NodeNG):
         raise TypeError("features must be astroid.nodes.NodeNG, not", type(features))
     row_count = context.state.property_resolver.get_property(node=features, property="row_count", with_any_column=True)
@@ -507,7 +507,7 @@ def no_disproportionate_feature_count(context: RuleEvaluationContext) -> bool:
     max_prop_ratio = 1.0
 
     kwargs = context.state.node_kwarg_resolver.get(context.call_node)
-    features = kwargs.get(keyword=_PREDICTOR_PARAMETER)
+    features = kwargs.get_node(keyword=_PREDICTOR_PARAMETER)
     if not isinstance(features, nodes.NodeNG):
         raise TypeError("features must be astroid.nodes.NodeNG")
     column_count = context.state.property_resolver.get_property(node=features, property="column_count", with_any_column=True)

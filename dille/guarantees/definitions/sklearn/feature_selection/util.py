@@ -49,7 +49,7 @@ def get_input_column_count(context: GuaranteeCalculationContext) -> int:
 
 def get_selector_input(context: GuaranteeCalculationContext) -> nodes.NodeNG:
     kwargs = context.state.node_kwarg_resolver.get(context.node)
-    data = kwargs.get(keyword="X", obj_type=nodes.NodeNG)
+    data = kwargs.get_node(keyword="X", node_type=nodes.NodeNG)
     return data
 
 
