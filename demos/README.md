@@ -44,7 +44,7 @@ The demos focus on the rules for scikit-learn's `RandomForestClassifier` from th
 
 | Code | Rule | Flags | Demo |
 |---|---|---|---|
-| H1 | `RFC-0104` | A bootstrap sample size (`max_samples`) of 80% or more of the training data, given as a fraction or left at its default (all rows). | 04 |
+| H1 | `RFC-0104` | A bootstrap sample size (`max_samples`) of 90% or more of the training data, given as a fraction or left at its default (all rows). | 04 |
 | H2 | `RFC-0017` | 1,000 or more trees (`n_estimators`). | 04 |
 | D1 | `RFC-0102` | Imbalanced classes in `y`, without `sample_weight`. | 01, 02 |
 | D2 | `RFC-0108` | Features with a Spearman correlation of 0.8 or more, or of -0.8 or less. | 02 |

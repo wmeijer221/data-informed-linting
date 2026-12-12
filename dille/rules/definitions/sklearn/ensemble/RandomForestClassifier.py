@@ -226,15 +226,19 @@ def no_unequal_feature_cardinalities(context: RuleEvaluationContext) -> bool:
     (see P. Probst. 2019. Hyperparameters and turning strategies for random forest.)
     """
 
-    # You can define many heuristics to determine cardinality inequality,
-    # as there is no one rule for this. Our solution relies on Shannon
-    # entropy, as that's easy to compute and easier to tune compared to
-    # other heuristics.
-
+    # A feature with more candidate split points (distinct values - 1) is more likely to be selected by chance, as in a
+    # multiple testing situation. (see C. Strobl et al. 2007. Bias in random forest variable importance measures:
+    # Illustrations, sources and a solution.) No single measure of unequal cardinalities exists. We measure how evenly
+    # the split points are spread across the features with Pielou's evenness index: the Shannon entropy of the features'
+    # shares of all split points, divided by its maximum. It is 1 when all features have as many split points, and
+    # approaches 0 when one feature has nearly all of them. (see E. C. Pielou. 1966. The measurement of diversity in
+    # different types of biological collections. Journal of Theoretical Biology 13. doi:10.1016/0022-5193(66)90013-0)
     low_enough = no_unequal_cardinalities_by_entropy(
         context=context,
         data_parameter=_PREDICTOR_PARAMETER,
-        # At most 70% of the information is stored in a small subset of features.
+        # No established threshold for the evenness exists, so 0.7 is our own choice. For example, when one feature has a
+        # share s of all split points and the other features share the rest evenly, a fault is reported once s exceeds
+        # about 0.81 (2 features), 0.58 (10 features), or 0.45 (100 features).
         equality_threshold=0.7,
     )
 
@@ -261,7 +265,16 @@ def no_class_imbalance_on_fit(context: RuleEvaluationContext) -> bool:
     Trees for Unbalanced Data, and Chen et al. 2004. Using random
     forest to learn imbalanced data.)'
     """
-    balanced_enough = no_class_imbalance(context, data_parameter=_LABEL_PARAMETER, max_p_value=0.05, max_imbalance=1.65)
+    balanced_enough = no_class_imbalance(
+        context,
+        data_parameter=_LABEL_PARAMETER,
+        max_p_value=0.05,
+        # Fernández et al. (2008, Section 5) call an imbalance ratio (the size of the largest class divided by that of the
+        # smallest class) between 1.5 and 3 a low imbalance, and the KEEL imbalanced data repository follows them. (see
+        # A. Fernández et al. 2008. A study of the behaviour of linguistic fuzzy rule based classification systems in the
+        # framework of imbalanced data-sets. Fuzzy Sets and Systems 159(18).)
+        max_imbalance=1.5,
+    )
     return balanced_enough
 
 
@@ -385,7 +398,9 @@ def _no_large_max_samples(context: RuleEvaluationContext, *, compare_to_defaults
         return True
 
     # Rule parameters
-    max_fraction_of_rows = 0.8
+    # The upper bound of the sample sizes that Probst et al. (2019, Section 3.5) tune with their tuneRanger package:
+    # [0.2n, 0.9n], with n the number of rows (`makeNumericParam("sample.fraction", lower = 0.2, upper = 0.9)`).
+    max_fraction_of_rows = 0.9
 
     # Evaluate the rule
     hyperparams = context.state.call_tracer.get_constructor_kwargs_of_unsafe(context.call_node)
@@ -462,6 +477,12 @@ def no_unconstrained_trees(context: RuleEvaluationContext) -> bool:
     if not isinstance(features, nodes.NodeNG):
         raise TypeError("features must be astroid.nodes.NodeNG, not", type(features))
     row_count = context.state.property_resolver.get_property(node=features, property="row_count", with_any_column=True)
+    # A pragmatic threshold. With the default hyperparameters, trees grow until every leaf is pure, so their size grows
+    # with the data (scikit-learn #8594, #8721). It grows about linearly with the number of rows, without a jump at any
+    # row count: a default forest of 100 trees takes roughly 0.1-0.2 GB on 100,000 rows (pickled, with scikit-learn
+    # 1.7.0, 10 features, and binary labels with 1-30% label noise). The threshold matches where scikit-learn's guide
+    # to choosing an estimator separates large datasets ("<100K samples", see
+    # https://scikit-learn.org/1.7/machine_learning_map.html).
     minimum_row_count = 100_000
     if row_count < minimum_row_count:
         return True
@@ -509,8 +530,16 @@ def no_high_feature_correlation(context: RuleEvaluationContext) -> bool:
     """
     # TODO: Add this rule to RandomForestClassifier.feature_importances_ and sklearn.inspection.permutation_importance
     # (#96).
+    # Spearman's rank correlation suits trees, which split on the order of a feature's values: features with a monotonic
+    # relationship are interchangeable for a tree. It also makes no assumptions about how the data is distributed.
     low_enough = no_high_pairwise_spearman_correlation(
-        data_parameter=_PREDICTOR_PARAMETER, context=context, max_correlation_threshold=0.8
+        data_parameter=_PREDICTOR_PARAMETER,
+        context=context,
+        # Akoglu (2018, Table 1) compares three interpretation scales for Pearson's and Spearman's coefficients. ±0.8 is
+        # the smallest coefficient that all three call at least strong, and two of them call it very strong. The scales
+        # rate the magnitude of a coefficient, regardless of its sign. (see H. Akoglu. 2018. User's guide to correlation
+        # coefficients. Turkish Journal of Emergency Medicine 18(3).)
+        max_correlation_threshold=0.8,
     )
     return low_enough
 

@@ -47,7 +47,7 @@ class TestRandomForestClassifier(DilleCheckerTestCase):
 
     def test_reports_max_samples_at_threshold(self) -> None:
         script = load_data_based_script("simple_rf", ["numeric_uniform_dataset", "binary_labels"])
-        script = script.replace("max_samples=0.6", "max_samples=0.8")
+        script = script.replace("max_samples=0.6", "max_samples=0.9")
         ast = self.walk_script(script)
         fit = find_node(ast.body, string_match("rf.fit"))
 
@@ -59,6 +59,14 @@ class TestRandomForestClassifier(DilleCheckerTestCase):
 
         assert_not_adds_messages_with_pattern(self, MAX_SAMPLES_RULE_ID)
 
+    def test_allows_max_samples_just_below_threshold(self) -> None:
+        script = load_data_based_script("simple_rf", ["numeric_uniform_dataset", "binary_labels"])
+        script = script.replace("max_samples=0.6", "max_samples=0.85")
+        self.walk_script(script)
+
+        for rule_id in [MAX_SAMPLES_RULE_ID, EXPLICIT_MAX_SAMPLES_RULE_ID, DATA_MAX_SAMPLES_RULE_ID]:
+            assert_not_adds_messages_with_pattern(self, rule_id)
+
     def test_reports_default_max_samples(self) -> None:
         script = load_data_based_script("simple_rf", ["numeric_uniform_dataset", "binary_labels"])
         script = script.replace(", max_samples=0.6", "")
@@ -69,7 +77,7 @@ class TestRandomForestClassifier(DilleCheckerTestCase):
 
     def test_reports_explicit_max_samples_at_threshold(self) -> None:
         script = load_data_based_script("simple_rf", ["numeric_uniform_dataset", "binary_labels"])
-        script = script.replace("max_samples=0.6", "max_samples=0.8")
+        script = script.replace("max_samples=0.6", "max_samples=0.9")
         ast = self.walk_script(script)
         fit = find_node(ast.body, string_match("rf.fit"))
 
@@ -124,7 +132,7 @@ class TestRandomForestClassifier(DilleCheckerTestCase):
 
     def test_reports_large_fractional_max_samples_compared_to_the_data(self) -> None:
         script = load_data_based_script("simple_rf", ["numeric_uniform_dataset", "binary_labels"])
-        script = script.replace("max_samples=0.6", "max_samples=0.8")
+        script = script.replace("max_samples=0.6", "max_samples=0.9")
         ast = self.walk_script(script)
         fit = find_node(ast.body, string_match("rf.fit"))
 
