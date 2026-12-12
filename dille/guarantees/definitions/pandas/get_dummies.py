@@ -144,7 +144,7 @@ def get_dummies_is_nd_array(context: GuaranteeCalculationContext) -> bool:
 def get_dummies_index(context: GuaranteeCalculationContext) -> Any:
     """Encoding replaces columns by indicator columns, and keeps every row with its index entry."""
     kwargs = context.state.node_kwarg_resolver.get(context.node)
-    data = kwargs.get(keyword="data", obj_type=nodes.NodeNG)
+    data = kwargs.get_node(keyword="data", node_type=nodes.NodeNG)
     index_property = inherit_index_property(context, data=data)
     return index_property
 

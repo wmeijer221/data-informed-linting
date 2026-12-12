@@ -46,8 +46,9 @@ FIT_ARGUMENTS: dict[str, nodes.NodeNG] = dict()
 @rule(rule_id=_OBSERVE_RULE_ID, api_endpoint=_FIT_ENDPOINT, tags=["test"])
 def observe_fit_arguments(context: RuleEvaluationContext) -> bool:
     kwargs = context.state.node_kwarg_resolver.get(context.call_node)
-    FIT_ARGUMENTS["X"] = kwargs.get(keyword="X")
-    FIT_ARGUMENTS["y"] = kwargs.get(keyword="y")
+    # Records the arguments as they appear at the call, of which rules request properties.
+    FIT_ARGUMENTS["X"] = kwargs.get_node(keyword="X")
+    FIT_ARGUMENTS["y"] = kwargs.get_node(keyword="y")
     # This rule only records the arguments; the tests make the assertions.
     return True
 

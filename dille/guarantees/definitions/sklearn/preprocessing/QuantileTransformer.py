@@ -79,7 +79,7 @@ def _is_strictly_increasing(context: GuaranteeCalculationContext) -> bool:
         # Every row is used to calculate the quantiles.
         return True
     kwargs = context.state.node_kwarg_resolver.get(context.node)
-    data = kwargs.get(keyword="X", obj_type=nodes.NodeNG)
+    data = kwargs.get_node(keyword="X", node_type=nodes.NodeNG)
     row_count = context.state.property_resolver.get_property(node=data, property="row_count")
     uses_every_row = row_count <= subsample
     return uses_every_row

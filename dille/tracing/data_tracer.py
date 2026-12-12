@@ -1,6 +1,5 @@
 import logging
 from dataclasses import dataclass
-from functools import cache
 from typing import Tuple, TypeAlias, overload
 
 import astroid.nodes as nodes
@@ -124,29 +123,6 @@ class DataTracer:
         return trace_keys_
 
     @raise_as(DataTraceException)
-    def add_trace_with_other_canonical_name(
-        self, key_node: nodes.NodeNG, other_node: nodes.NodeNG
-    ) -> DataTraceKey | list[DataTraceKey]:
-        # HACK: This method is unintuitive, as we're now storing a value as if it's some other value.
-        # Please don't use this, future me. It's more or less exclusively here to support subscripts of
-        # which the slice is not explicitly assigned in the code.
-
-        # We need to verify whether the assigned name is on the left-hand side of the assignment.
-        if not isinstance(other_node, nodes.AssignName | nodes.AssignAttr | nodes.Subscript):
-            raise TypeError("Expected an assignment target for other_node, received " f"{type(other_node)}.")
-        if isinstance(other_node, nodes.Subscript) and other_node.ctx != Context.Store:
-            raise ValueError(f"Expected assignment context, received {other_node.ctx}.")
-
-        trace_key = self._get_key(key_node)
-        if isinstance(trace_key, list):
-            for ele in trace_key:
-                self._add_trace_with_key(ele, other_node)
-        else:
-            self._add_trace_with_key(trace_key, other_node)
-        trace_key = self._parse_key_to_public_interface(trace_key)
-        return trace_key
-
-    @raise_as(DataTraceException)
     def get_trace(self, node: nodes.NodeNG) -> DataTrace | list[DataTrace]:
         trace_key = self.get_key(node)
         if isinstance(trace_key, list):
@@ -267,9 +243,12 @@ class DataTracer:
         exists = key in self._data
         return exists
 
-    @cache
     def _resolve_name(self, name_node: NameLike) -> nodes.Assign | nodes.AnnAssign:
-        """Helper method that resolves a name to its last assignment."""
+        """
+        Helper method that resolves a name to its last assignment in the trace built so far. It isn't cached: a rule can
+        resolve a name below the call that the checker visits, before the name's later assignments are traced, and a
+        cache would keep that resolution after they are (#155).
+        """
         if isinstance(name_node, nodes.AssignName):
             # Assign names don't need resolving.
             source_node = name_node

@@ -160,7 +160,7 @@ def _get_validated_self(context: GuaranteeCalculationContext) -> nodes.NodeNG:
         how = kwargs.get_const(keyword="how")
         if how != "any":
             raise GuaranteeNotImplementedError("dropna guarantees only support how='any'")
-    df_self = kwargs.get(keyword="self")
+    df_self = kwargs.get_node(keyword="self")
     if not isinstance(df_self, nodes.NodeNG):
         raise TypeError("df_self must be astroid.nodes.NodeNG")
     return df_self

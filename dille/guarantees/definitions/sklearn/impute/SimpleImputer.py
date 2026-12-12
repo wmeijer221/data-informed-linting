@@ -177,7 +177,7 @@ def simple_imputer_value_counts(context: GuaranteeCalculationContext) -> Any:
     if not _argument_is_nan_or_na(kwargs=constructor_kwargs, keyword="missing_values"):
         raise GuaranteeNotImplementedError("SimpleImputer value statistics require NaN as missing_values")
     kwargs = context.state.node_kwarg_resolver.get(context.node)
-    data = kwargs.get(keyword="X")
+    data = kwargs.get_node(keyword="X")
     fill_value = _get_fill_value(context)
     mapped = map_value_counts(
         context,

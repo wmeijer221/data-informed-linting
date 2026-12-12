@@ -88,7 +88,17 @@ def balanced_target(context: RuleEvaluationContext) -> bool:
     """Target classes should be balanced unless balanced_subsample is configured."""
     if _constructor_value(context, "class_weight") == "balanced_subsample":
         return True
-    return no_class_imbalance(context, data_parameter="y", max_p_value=0.05, max_imbalance=1.65)
+    balanced_enough = no_class_imbalance(
+        context,
+        data_parameter="y",
+        max_p_value=0.05,
+        # Fernández et al. (2008, Section 5) call an imbalance ratio (the size of the largest class divided by that of the
+        # smallest class) between 1.5 and 3 a low imbalance, and the KEEL imbalanced data repository follows them. (see
+        # A. Fernández et al. 2008. A study of the behaviour of linguistic fuzzy rule based classification systems in the
+        # framework of imbalanced data-sets. Fuzzy Sets and Systems 159(18).)
+        max_imbalance=1.5,
+    )
+    return balanced_enough
 
 
 @rule(rule_id="ETC-0105", api_endpoint=_FIT, tags=["deprecated", "data"])
@@ -103,7 +113,7 @@ def monotonic_constraints_require_complete_data(context: RuleEvaluationContext) 
 def enough_trees_for_high_dimensional_data(context: RuleEvaluationContext) -> bool:
     """Datasets with more than 100 features should use more than 100 trees."""
     kwargs = context.state.node_kwarg_resolver.get(context.call_node)
-    source = kwargs.get(keyword="X")
+    source = kwargs.get_node(keyword="X")
     if not isinstance(source, nodes.NodeNG):
         raise TypeError("X must be an astroid node")
     columns = context.state.property_resolver.get_property(node=source, property="column_count", with_any_column=True)
@@ -115,7 +125,7 @@ def enough_trees_for_high_dimensional_data(context: RuleEvaluationContext) -> bo
 def constrain_trees_for_large_datasets(context: RuleEvaluationContext) -> bool:
     """Large datasets should use min_samples_split greater than two."""
     kwargs = context.state.node_kwarg_resolver.get(context.call_node)
-    source = kwargs.get(keyword="X")
+    source = kwargs.get_node(keyword="X")
     if not isinstance(source, nodes.NodeNG):
         raise TypeError("X must be an astroid node")
     row_count = context.state.property_resolver.get_property(node=source, property="row_count", with_any_column=True)

@@ -39,6 +39,9 @@ _RFC_INVALID_SCORE_PATTERN = f"{_RFC_INVALID_SCORE}-.*"
 _DTR_INVALID_SCORE = "DTR-0202"
 _DTR_INVALID_SCORE_PATTERN = f"{_DTR_INVALID_SCORE}-.*"
 
+# Compares every metric call with the others in the module, so it resolves the predictions of later calls ahead of time.
+_MULTIPLE_COMPARISONS = "SKM-0201"
+
 
 # TODO: Split this test module into two: one for scoring metrics and one for evaluation metrics.
 class TestEvaluationMetricsAndScoringMetrics(DilleCheckerTestCase):
@@ -302,3 +305,64 @@ class TestEvaluationMetricsAndScoringMetrics(DilleCheckerTestCase):
         source += calls
         self.walk_script(source)
         assert_not_adds_any_messages(self)
+
+
+class TestEvaluationMetricsWithReusedPredictionNames(DilleCheckerTestCase):
+    """
+    Each model is scored right after its predictions are made, and every model stores its predictions in the same name.
+    A metric is checked against the model whose predictions the name holds at the metric's call. SKM-0201 is enabled as
+    well, because it resolves the name at the later call ahead of time, while the name still holds the earlier model's
+    predictions; that resolution must not change what RFC-0206 sees there (#155).
+    """
+
+    RUN_SAFE = False
+    TARGET_RULES = [_RFC_INVALID_METRICS, _MULTIPLE_COMPARISONS]
+
+    def test_reports_regression_metric_on_classifier_predictions_after_regressor_predictions(self) -> None:
+        source = _reused_prediction_name_source(
+            first_model="sklearn.linear_model.LinearRegression",
+            first_metric="mean_squared_error",
+            second_model="sklearn.ensemble.RandomForestClassifier",
+            second_metric="mean_squared_error",
+        )
+        ast = self.walk_script(source)
+        second_evaluation = find_node(ast.body, string_match("second_score = "))
+        expected = RegexMessageTest.from_node(msg_id_pattern=_RFC_INVALID_METRICS_PATTERN, node=second_evaluation.value)
+
+        # SKM-0201 reports the comparison of the two models as well.
+        assert_adds_messages(self, expected)
+
+    def test_allows_regression_metric_on_regressor_predictions_after_classifier_predictions(self) -> None:
+        source = _reused_prediction_name_source(
+            first_model="sklearn.ensemble.RandomForestClassifier",
+            first_metric="accuracy_score",
+            second_model="sklearn.linear_model.LinearRegression",
+            second_metric="mean_squared_error",
+        )
+        self.walk_script(source)
+
+        assert_not_adds_messages_with_pattern(self, _RFC_INVALID_METRICS_PATTERN)
+
+
+def _reused_prediction_name_source(*, first_model: str, first_metric: str, second_model: str, second_metric: str) -> str:
+    """A script that fits two models, and scores the predictions of each, stored in the same name, right after they're made."""
+    source = dedent(f"""
+        import pandas
+        import sklearn.ensemble
+        import sklearn.linear_model
+        import sklearn.metrics
+        import sklearn.model_selection
+
+        X = pandas.read_csv("features.csv")
+        y = pandas.read_csv("labels.csv")
+        X_train, X_test, y_train, y_test = sklearn.model_selection.train_test_split(X, y)
+        first_model = {first_model}()
+        _ = first_model.fit(X_train, y_train)
+        predictions = first_model.predict(X_test)
+        first_score = sklearn.metrics.{first_metric}(y_test, predictions)
+        second_model = {second_model}()
+        _ = second_model.fit(X_train, y_train)
+        predictions = second_model.predict(X_test)
+        second_score = sklearn.metrics.{second_metric}(y_test, predictions)
+        """)
+    return source

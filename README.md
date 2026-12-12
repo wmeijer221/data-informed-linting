@@ -1,9 +1,9 @@
 # Dille 🍃
 
 [![CI](https://github.com/wmeijer221/data-informed-linting/actions/workflows/ci.yml/badge.svg)](https://github.com/wmeijer221/data-informed-linting/actions/workflows/ci.yml)
-[![GitHub release](https://img.shields.io/badge/Release-0.14.3-8A2BE2)](https://github.com/wmeijer221/data-informed-linting/releases/tag/0.14.3)
-[![Project size](https://img.shields.io/badge/Project_size-29899_LOC,_21000_SLOC-146ab5)](./scripts/project_complexity/complexity_over_time.pdf)
-[![Maintainability index](https://img.shields.io/badge/Maintainability-A_(71.6_±_20.1)-44cc11)](./scripts/project_complexity/complexity_over_time.pdf)
+[![GitHub release](https://img.shields.io/badge/Release-0.14.4-8A2BE2)](https://github.com/wmeijer221/data-informed-linting/releases/tag/0.14.4)
+[![Project size](https://img.shields.io/badge/Project_size-30055_LOC,_21090_SLOC-146ab5)](./scripts/project_complexity/complexity_over_time.pdf)
+[![Maintainability index](https://img.shields.io/badge/Maintainability-A_(71.8_±_19.8)-44cc11)](./scripts/project_complexity/complexity_over_time.pdf)
 [![Code coverage](https://img.shields.io/badge/Coverage-85%25-green)](https://github.com/wmeijer221/data-informed-linting/actions/workflows/ci.yml)
 
 
@@ -26,8 +26,8 @@ See [demos/README.md](demos/README.md) for how to run them.
 
 Dille detects semantic faults that standard linters miss: code that runs without errors, but trains or evaluates a model in a way that doesn't suit its data. It detects three kinds of faults, shown here for scikit-learn's `RandomForestClassifier`:
 
-- **Hyperparameter faults**: configurations that are unsuitable on their own or for the data. For example, a forest of 1,000 or more trees (`n_estimators`), a bootstrap sample (`max_samples`) of 80% or more of the training data, or trees without a size limit on 100,000 or more rows.
-- **Data faults**: data that breaks the assumptions of a random forest. For example, imbalanced classes in `y` that are fitted without `sample_weight`, missing values in `X` while the forest splits on the Gini index (`criterion="gini"`, the default), or features with a Spearman correlation of 0.8 or more.
+- **Hyperparameter faults**: configurations that are unsuitable on their own or for the data. For example, a forest of 1,000 or more trees (`n_estimators`), a bootstrap sample (`max_samples`) of 90% or more of the training data, or trees without a size limit on 100,000 or more rows.
+- **Data faults**: data that breaks the assumptions of a random forest. For example, imbalanced classes in `y` that are fitted without `sample_weight`, missing values in `X` while the forest splits on the Gini index (`criterion="gini"`, the default), or features with a Spearman correlation of 0.8 or more, or of -0.8 or less.
 - **Structural faults**: mistakes in the pipeline around the forest. For example, fitting a `SimpleImputer` or `SelectKBest` before `train_test_split` (data leakage), preprocessing the train and test data differently, evaluating the forest on its training data, or scoring it with a regression metric.
 
 The random forest rules are the subject of [our study](https://doi.org/10.48550/arXiv.2606.07709); the [demos README](demos/README.md#the-tosem-rules) lists them. Dille also has rules for other scikit-learn estimators, transformers, and model selection utilities, such as `LogisticRegression`, `StandardScaler`, and `GridSearchCV`.

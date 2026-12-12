@@ -226,8 +226,8 @@ def _get_merge_sides(context: GuaranteeCalculationContext) -> tuple[nodes.NodeNG
     """Returns the left frame (`left`, or the frame that `DataFrame.merge` is called on) and the right frame."""
     kwargs = context.state.node_kwarg_resolver.get(context.node)
     left_keyword = "left" if kwargs.has(keyword="left") else "self"
-    left = kwargs.get(keyword=left_keyword, obj_type=nodes.NodeNG)
-    right = kwargs.get(keyword="right", obj_type=nodes.NodeNG)
+    left = kwargs.get_node(keyword=left_keyword, node_type=nodes.NodeNG)
+    right = kwargs.get_node(keyword="right", node_type=nodes.NodeNG)
     sides = (left, right)
     return sides
 

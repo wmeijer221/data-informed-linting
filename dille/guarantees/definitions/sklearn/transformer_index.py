@@ -41,7 +41,7 @@ def calculate_transformer_index_property(context: GuaranteeCalculationContext) -
     if container != _PANDAS_OUTPUT_CONTAINER:
         raise GuaranteeNotImplementedError(f"The index of the {container or 'globally configured'} output is not resolved")
     kwargs = context.state.node_kwarg_resolver.get(context.node)
-    data = kwargs.get(keyword="X", obj_type=nodes.NodeNG)
+    data = kwargs.get_node(keyword="X", node_type=nodes.NodeNG)
     input_lineage = resolve_index_lineage(context, node=data)
     if isinstance(input_lineage, NoIndex):
         index_property = fresh_index_property(context)
