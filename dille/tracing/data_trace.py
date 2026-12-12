@@ -26,15 +26,9 @@ class DataTrace:
         if timestamp not in self._trace:
             self._trace[timestamp] = node
 
-    def get_properties_at(
-        self, node: nodes.NodeNG, timestamp: Optional[int] = None, *, warn_if_missing: bool = True
-    ) -> nodes.NodeNG | None:
-        """
-        Returns the latest entry before `node` (or `timestamp`). Disable `warn_if_missing` for traces that need not have
-        an entry yet, such as the trace of a column that may not have been assigned on its own.
-        """
+    def get_properties_at(self, node: nodes.NodeNG, timestamp: Optional[int] = None) -> nodes.NodeNG | None:
         properties = self._get_properties_at(node, timestamp)
-        if properties is None and warn_if_missing:
+        if properties is None:
             # Logging this to be able to see how prevalent it is; and whether
             # we should just throw an error instead blaming the AST preprocessing.
             logger.warning(f"Could not find properties for node: {node_to_string(node)}")

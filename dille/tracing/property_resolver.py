@@ -314,7 +314,7 @@ class PropertyResolver(AstroidCommandHelper[_Property]):
             # The column is never assigned on its own.
             return None
         column_trace = self._state.data_tracer.get_trace_with_key(column_key)
-        latest = column_trace.get_properties_at(at, timestamp, warn_if_missing=False)
+        latest = column_trace.get_properties_at(at, timestamp)
         is_column_assignment = isinstance(latest, nodes.Subscript) and latest.ctx == Context.Store
         if not is_column_assignment:
             # Either the column is not assigned before `at`, or its trace only holds the assignment of the complete
