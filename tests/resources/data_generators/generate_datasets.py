@@ -97,6 +97,20 @@ def generate_spearman_correlated_dataframe(output_path: Path, write_to_file: boo
     return df
 
 
+@is_data_generator("spearman_negatively_correlated_data")
+def generate_spearman_negatively_correlated_dataframe(output_path: Path, write_to_file: bool = True) -> pd.DataFrame:
+    """
+    The dataset of `spearman_correlated_data`, in which every other feature (`x1`, `x3`, ...) is negated. Neighbouring
+    features are thus as strongly correlated as in that dataset, but negatively.
+    """
+    df = generate_spearman_correlated_dataframe(output_path, write_to_file=False)
+    negated_columns = [f"x{i}" for i in range(1, defaults.FEATURE_COUNT, 2)]
+    df[negated_columns] = -df[negated_columns]
+    if write_to_file:
+        df.to_csv(output_path, index=False)
+    return df
+
+
 @is_data_generator("numeric_dataset_with_missing_values")
 def generate_dataframe_with_missing_values(output_path: Path, write_to_file: bool = True) -> pd.DataFrame:
     df = generate_dataframe(output_path, write_to_file=False)

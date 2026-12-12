@@ -47,7 +47,7 @@ The demos focus on the rules for scikit-learn's `RandomForestClassifier` from th
 | H1 | `RFC-0104` | A bootstrap sample size (`max_samples`) of 80% or more of the training data, given as a fraction or left at its default (all rows). | 04 |
 | H2 | `RFC-0017` | 1,000 or more trees (`n_estimators`). | 04 |
 | D1 | `RFC-0102` | Imbalanced classes in `y`, without `sample_weight`. | 01, 02 |
-| D2 | `RFC-0108` | Features with a Spearman correlation of 0.8 or more. | 02 |
+| D2 | `RFC-0108` | Features with a Spearman correlation of 0.8 or more, or of -0.8 or less. | 02 |
 | D3 | `RFC-0106` | Trees without a size limit, on 100,000 or more rows. | 04 |
 | D4 | `RFC-0107` | `max_features` outside 50–70% of the features, on data with 500 or more columns. | — |
 | D5 | `RFC-0105` | Missing values in `X`, when the forest splits on the Gini index (`criterion="gini"`, the default). | 02 |

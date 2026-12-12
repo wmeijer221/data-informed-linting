@@ -172,9 +172,10 @@ def no_high_pairwise_spearman_correlation(
 ) -> bool:
     corr = context.state.property_resolver.get_property(node=data_argument, property="spearman", column_name=column)
     # A NaN coefficient is undefined (e.g., for a constant column, or one that a guarantee adds without values), which is
-    # no evidence of a high correlation.
+    # no evidence of a high correlation. The strength of a correlation is the magnitude of its coefficient: a negative
+    # correlation is as strong as the positive one of the same magnitude.
     low_enough_pairwise = all(
-        val < max_correlation_threshold
+        abs(val) < max_correlation_threshold
         for compared_column, val in corr.items()
         if compared_column != column and not math.isnan(val)
     )

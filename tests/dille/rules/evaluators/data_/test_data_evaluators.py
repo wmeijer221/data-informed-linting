@@ -71,11 +71,15 @@ class TestNoHighPairwiseSpearmanCorrelation(DilleCheckerTestCase):
     TARGET_RULES = [HIGH_FEATURE_CORRELATION]
 
     def test_reports_high_feature_correlation(self) -> None:
-        script = load_data_based_script("simple_rf", ["spearman_correlated_data", "binary_labels"])
-        ast = self.walk_script(script)
-        fit = find_node(ast.body, string_match("rf.fit"))
+        # `simple_rf` fits the forest on `x1`, `x2`, and `x97`, which aren't strongly correlated with each other, so the
+        # forest is fitted on `x0` and `x1` instead, which are: positively in the first dataset, and negatively in the second.
+        for dataset in ["spearman_correlated_data", "spearman_negatively_correlated_data"]:
+            script = load_data_based_script("simple_rf", [dataset, "binary_labels"])
+            script = script.replace('X = df[["x1", "x2", "x97"]]', 'X = df[["x0", "x1"]]')
+            ast = self.walk_script(script)
+            fit = find_node(ast.body, string_match("rf.fit"))
 
-        assert_adds_messages(self, RegexMessageTest.from_node(HIGH_FEATURE_CORRELATION, fit.value))
+            assert_adds_messages(self, RegexMessageTest.from_node(HIGH_FEATURE_CORRELATION, fit.value))
 
     def test_allows_low_feature_correlation(self) -> None:
         script = load_data_based_script("simple_rf", ["numeric_uniform_dataset", "binary_labels"])
