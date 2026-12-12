@@ -26,7 +26,7 @@ def __columns_after_subscript(slice_node: nodes.NodeNG, context: GuaranteeCalcul
             col = __columns_after_subscript(ele, context)
             yield from col
     elif isinstance(slice_node, AstroidName):
-        value = context.state.data_tracer.resolve_to_assigned_value_node(slice_node)
+        value = _resolve_assigned_value(context, name=slice_node)
         if isinstance(value, nodes.Const | nodes.List):
             yield from __columns_after_subscript(value, context)
         else:
@@ -61,7 +61,7 @@ def is_series_subscript(context: GuaranteeCalculationContext, *, node: nodes.Nod
     if not isinstance(node, AstroidName):
         # Only names are traced back to their assigned values.
         return False
-    value = context.state.data_tracer.resolve_to_assigned_value_node(node)
+    value = _resolve_assigned_value(context, name=node)
     if not isinstance(value, nodes.Subscript):
         # Only subscripts are recognized as a source of a Series.
         return False
@@ -70,3 +70,16 @@ def is_series_subscript(context: GuaranteeCalculationContext, *, node: nodes.Nod
         slice_node = context.state.data_tracer.resolve_to_assigned_value_node(slice_node)
     is_series = isinstance(slice_node, nodes.Const)
     return is_series
+
+
+def _resolve_assigned_value(context: GuaranteeCalculationContext, *, name: AstroidName) -> nodes.NodeNG | None:
+    """
+    Returns the value of the object that a name refers to, through its canonical name.
+
+    HACK: `DataTracer.resolve_to_assigned_value_node` returns the whole tuple for a tuple alias (e.g., `(x, y)` for `a` in
+    `a, b = x, y`), while `DataTracer.resolve_to_canonical_name_node` resolves `a` through `x`.
+    TODO: Look up the value directly once the data tracer follows tuple aliases there (#167).
+    """
+    canonical_name = context.state.data_tracer.resolve_to_canonical_name_node(name)
+    value = context.state.data_tracer.resolve_to_assigned_value_node(canonical_name)
+    return value
