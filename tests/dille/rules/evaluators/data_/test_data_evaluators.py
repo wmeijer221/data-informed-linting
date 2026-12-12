@@ -1,4 +1,5 @@
 import math
+from itertools import product
 from pathlib import Path
 from textwrap import dedent
 from typing import Any
@@ -247,6 +248,65 @@ class TestNoHighPairwiseSpearmanCorrelation(DilleCheckerTestCase):
         self.walk_script(script)
 
         assert_not_adds_messages_with_pattern(self, HIGH_FEATURE_CORRELATION)
+
+
+class TestNoHighPairwiseSpearmanCorrelationAfterFeatureSelection(DilleCheckerTestCase):
+    """Only columns actually passed as X can form a correlated feature pair."""
+
+    RUN_SAFE = False
+    TARGET_RULES = [HIGH_FEATURE_CORRELATION]
+
+    @pytest.fixture(autouse=True)
+    def correlated_dataset(self, tmp_path: Path) -> None:
+        self.data_path = tmp_path.joinpath("feature_selection.csv")
+        # A balanced Cartesian product makes a, c and d independent. Only a/b and d/y are correlated.
+        rows = [f"{a},{-a},{c},{d},{d}" for a, c, d in product(range(8), range(8), range(2))]
+        self.data_path.write_text("a,b,c,d,y\n" + "\n".join(rows) + "\n", encoding="utf-8")
+
+    def test_ignores_correlated_columns_outside_the_features(self) -> None:
+        cases = [
+            ('df[["a", "c"]]', "", "X"),
+            ('df[["c", "d"]]', "", "X"),
+            ('df[["a", "c"]]', "X = scaler.fit_transform(X)\n", "X"),
+            ('df[["a", "c"]]', "", "X_train"),
+        ]
+        for selection, transform, fitted in cases:
+            self._walk_feature_selection(selection, transform, fitted)
+
+            assert_not_adds_messages_with_pattern(self, HIGH_FEATURE_CORRELATION)
+
+    def test_agrees_with_drop_for_the_same_uncorrelated_features(self) -> None:
+        self._walk_feature_selection('df.drop(columns=["b", "d", "y"])', "", "X")
+
+        assert_not_adds_messages_with_pattern(self, HIGH_FEATURE_CORRELATION)
+
+    def test_reports_correlated_selected_features_after_preprocessing(self) -> None:
+        for transform, fitted in [("", "X"), ("X = scaler.fit_transform(X)\n", "X"), ("", "X_train")]:
+            ast = self._walk_feature_selection('df[["a", "b", "c"]]', transform, fitted)
+            fit = find_node(ast.body, string_match("rf.fit"))
+
+            assert_adds_messages(self, RegexMessageTest.from_node(HIGH_FEATURE_CORRELATION, fit.value))
+
+    def _walk_feature_selection(self, selection: str, transform: str, fitted: str) -> nodes.Module:
+        path = repr(str(self.data_path))
+        split = "X_train, X_test, y_train, y_test = train_test_split(X, y, random_state=0)\n" if fitted == "X_train" else ""
+        label = "y_train" if fitted == "X_train" else "y"
+        source = dedent(f"""
+            import pandas as pd
+            from sklearn.ensemble import RandomForestClassifier
+            from sklearn.model_selection import train_test_split
+            from sklearn.preprocessing import StandardScaler
+
+            df = pd.read_csv({path})
+            X = {selection}
+            y = df["y"]
+            scaler = StandardScaler()
+            rf = RandomForestClassifier()
+            """)
+        source += transform + split + f"rf.fit({fitted}, {label})\n"
+        preprocessed_source, _ = preprocess_pycode(source, self.data_path.parent)
+        ast = self.walk_script(preprocessed_source)
+        return ast
 
 
 class TestIsNormallyDistributed(DilleCheckerTestCase):

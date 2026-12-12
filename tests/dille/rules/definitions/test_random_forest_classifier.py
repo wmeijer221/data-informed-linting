@@ -599,6 +599,9 @@ class TestRandomForestClassifierWrapperRules(DilleCheckerTestCase):
     def _assert_reports_at_all_wrappers(self, rule_number: _RuleNumber, *, estimator: str = "rf") -> None:
         script_name, datasets, _, _ = _RULE_FIXTURES[rule_number]
         script = _build_wrapper_script(script_name, datasets, estimator=estimator, setup="")
+        if rule_number == "0108":
+            # The default selection excludes x0, so it does not include the fixture's correlated pair x0/x1.
+            script = script.replace('X = df[["x1", "x2", "x97"]]', 'X = df[["x0", "x1"]]')
         ast = self.walk_script(script)
 
         expected = [
