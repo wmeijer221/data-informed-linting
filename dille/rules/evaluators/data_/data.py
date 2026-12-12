@@ -119,17 +119,17 @@ def no_high_uniqueness(
 def no_class_imbalance(
     context: RuleEvaluationContext, *, data_parameter: str, max_p_value: float, max_imbalance: float
 ) -> bool:
-    has_significant_difference = no_class_imbalance_without_mitigation(
+    has_imbalance = no_class_imbalance_without_mitigation(
         context, target=data_parameter, max_p_value=max_p_value, max_imbalance_ratio=max_imbalance
     )
+    if not has_imbalance:
+        # Balanced classes need no mitigation, so sample weights that are passed for another reason are fine too.
+        return True
     kwargs = context.state.node_kwarg_resolver.get(context.call_node)
-    # TODO: `get_const` raises when `sample_weight` is not a constant, which it almost never is; checking
-    # `not kwargs.is_default_kwarg(keyword="sample_weight")` would avoid this (#91).
-    uses_sample_weight = kwargs.get_const(keyword="sample_weight")
-    uses_sample_weight = uses_sample_weight is not None
-    # Evaluates whether the imbalance is properly accounted for.
-    correct_balance_consideration = uses_sample_weight == has_significant_difference
-    return correct_balance_consideration
+    # The weights are almost never a constant (e.g., `fit(X, y, sample_weight=weights)`), so their value isn't
+    # resolved. Passing `sample_weight` explicitly counts as a deliberate choice, so even `sample_weight=None` does.
+    uses_sample_weight = not kwargs.is_default_kwarg(keyword="sample_weight")
+    return uses_sample_weight
 
 
 def no_class_imbalance_without_mitigation(

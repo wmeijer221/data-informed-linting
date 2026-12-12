@@ -295,19 +295,19 @@ def no_large_max_features(context: RuleEvaluationContext) -> bool:
     if not isinstance(input_data, nodes.NodeNG):
         raise TypeError("input_data must be astroid.nodes.NodeNG")
     column_count = context.state.property_resolver.get_property(node=input_data, property="column_count")
+    if column_count >= wide_data_threshold:
+        # If the data is wide, you risk losing information when you limit the number of random features,
+        # meaning we don't have to test it. RFC-0107 tests that it isn't too small instead.
+        return True
     max_features = __map_max_features_to_number(max_features, column_count)
     if max_features <= minimum_number_of_features:
         # This range captures where sqrt(max_features) >= 0.5 * max_features.
         # I don't have real evidence why we should do this, but it solves a lot of false flags
         # with narrow data frames and default hyperparameters.
         return True
+    # As the data is not wide, it should be reasonably small to avoid correlation.
     reasonably_small = max_features < max_fraction_of_features * column_count
-    # If the data is wide, you risk losing information when you limit the number of random features,
-    # meaning we don't have to test it. If the data is not wide, it should be reasonably small to
-    # avoid correlation.
-    no_wide_data = column_count < wide_data_threshold
-    # TODO: This contradicts the comment above: wide data always fails, whatever `max_features` is (#91).
-    return reasonably_small and no_wide_data
+    return reasonably_small
 
 
 def __map_max_features_to_number(max_features: str | int | float | None, column_count: int) -> int:
@@ -449,11 +449,12 @@ def no_unconstrained_trees(context: RuleEvaluationContext) -> bool:
         raise RuntimeError("Could not find constructor.")
     target_params = ["max_leaf_nodes", "max_depth", "min_samples_leaf"]
     all_expected: list[dict] = [{param: SetToAnything} for param in target_params]
-    # TODO: `SetToAnything` counts explicitly passed unconstrained values (e.g., `max_depth=None`) as constraints (#91).
-    trees_are_constrained = any(
+    # Passing a size hyperparameter explicitly counts as a deliberate choice, so even passing a value that leaves the
+    # trees unconstrained (e.g., `max_depth=None`) manages their size.
+    tree_size_is_managed = any(
         has_expected_parameters(constructor, context, expected_parameters=expected) for expected in all_expected
     )
-    if trees_are_constrained:
+    if tree_size_is_managed:
         return True
 
     kwargs = context.state.node_kwarg_resolver.get(context.call_node)
@@ -464,10 +465,8 @@ def no_unconstrained_trees(context: RuleEvaluationContext) -> bool:
     minimum_row_count = 100_000
     if row_count < minimum_row_count:
         return True
-    hyperparams = context.state.call_tracer.get_constructor_kwargs_of_unsafe(context.call_node)
-    # TODO: This repeats the `trees_are_constrained` check above, so `is_managed` is always False here (#91).
-    is_managed = any(not hyperparams.is_default_kwarg(keyword=p) for p in target_params)
-    return is_managed
+    # The data is large, and the size of the trees is left to the defaults, which don't constrain it.
+    return False
 
 
 @rule(rule_id="RFC-0107", api_endpoint=_FIT_ENDPOINT, tags=["data", "hyperparameter", "tosem-d4", "tosem"])
