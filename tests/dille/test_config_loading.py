@@ -38,7 +38,7 @@ def test_selects_the_rules_and_guarantees_of_the_pyproject_toml_in_the_working_d
 
     # A rule must have all included tags, and none of the excluded tags.
     rule_ids = sorted(rule.id for rule in checker.state.rule_registry.all())
-    assert rule_ids == ["RFC-0017", "RFC-0104"]
+    assert rule_ids == ["RFC-0017", "RFC-0104", "RFC-0110"]
     guarantee_ids = [guarantee.id for guarantee in checker.state.guarantee_registry.all()]
     assert guarantee_ids == ["PRC-0001"]
 
