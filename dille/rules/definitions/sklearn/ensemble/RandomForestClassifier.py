@@ -342,7 +342,7 @@ def no_large_max_samples(context: RuleEvaluationContext) -> bool:
     return _no_large_max_samples(context, compare_to_defaults=True, compare_to_row_count=False)
 
 
-@rule(rule_id="RFC-0110", api_endpoint=_FIT_ENDPOINT, tags=["hyperparameter", "tosem-h1"])
+@rule(rule_id="RFC-0110", api_endpoint=_FIT_ENDPOINT, tags=["hyperparameter", "tosem-h1", "tosem"])
 def no_large_explicit_max_samples(context: RuleEvaluationContext) -> bool:
     """
     'You should reduce the max_samples hyperparameter you set.
