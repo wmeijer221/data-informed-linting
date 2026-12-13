@@ -16,7 +16,7 @@ import radon
 
 import radon.metrics
 
-dille_version = "0.14.4"
+dille_version = "0.14.5"
 
 
 columns = [

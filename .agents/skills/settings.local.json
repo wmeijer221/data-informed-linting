@@ -1,0 +1,25 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python *)",
+      "Bash(python3 *)",
+      "Bash(uv run *)",
+      "Bash(uv pip *)",
+      "Bash(uv lock *)",
+      "Bash(pytest *)",
+      "Bash(jupyter nbconvert *)",
+      "Bash(git log *)",
+      "Bash(git diff *)",
+      "Bash(git status *)",
+      "Bash(git submodule *)",
+      "Bash(git check-ignore *)",
+      "Bash(gh issue *)",
+      "Read(//tmp/**)",
+      "Bash(for *)",
+      "Bash(pip show *)",
+      "Bash(pip list *)",
+      "Bash(pip freeze *)"
+    ],
+    "defaultMode": "acceptEdits"
+  }
+}
