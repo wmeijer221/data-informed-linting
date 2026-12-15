@@ -1,15 +1,17 @@
 """Class which test ChainIndexingPandasChecker."""
 
+from pathlib import Path
 from textwrap import dedent
 
 import astroid
 import pytest
 from astroid import nodes
 
+from dille.ast_transformation.transform import preprocess_pycode
 from dille.base.dataset_api_conflict_checker import DatasetApiConflictChecker
 from dille.tracing.call_tracer import CallTracer, CallTracerException
 from dille.util.check_type import check_type
-from tests.util.ast_node_finder import find_node, string_match
+from tests.util.ast_node_finder import find_k_nodes, find_node, string_match
 from tests.util.checker_test_case_with_args import DilleCheckerTestCase
 from tests.util.no_rules import NO_RULES
 
@@ -161,6 +163,41 @@ class TestCallTracerThroughAliases(DilleCheckerTestCase):
             last_fit = self.checker.state.call_tracer.get_last_call_of_type(predict_call, "*.fit")
 
             assert last_fit is expected_fit, predictions
+
+    def test_finds_calls_made_in_an_unrolled_loop(self, tmp_path: Path) -> None:
+        # Loop unrolling binds the loop variable to each element in turn, and assigns it back to the element's name after
+        # the element is fitted through it (#180).
+        source = dedent("""
+            import pandas
+            from sklearn.ensemble import RandomForestClassifier
+            from sklearn.linear_model import LogisticRegression
+
+            X = pandas.read_csv("dataset.csv")
+            y = pandas.read_csv("labels.csv")
+            rf = RandomForestClassifier()
+            lr = LogisticRegression()
+            for model in [rf, lr]:
+                model.fit(X, y)
+            rf_predictions = rf.predict(X)
+            lr_predictions = lr.predict(X)
+            """)
+        preprocessed_source, _ = preprocess_pycode(source, tmp_path)
+        ast = astroid.parse(preprocessed_source)
+        self.walk(ast)
+        rf_fit, lr_fit = [statement.value for statement in find_k_nodes(ast.body, 2, string_match(".fit("))]
+        expected_calls = [
+            ("rf_predictions", rf_fit, "rf = "),
+            ("lr_predictions", lr_fit, "lr = "),
+        ]
+        for predictions, expected_fit, assignment in expected_calls:
+            predict_call = _find_call(ast, f"{predictions} = ")
+            expected_constructor = _find_call(ast, assignment)
+
+            last_fit = self.checker.state.call_tracer.get_last_call_of_type(predict_call, "*.fit")
+            constructor = self.checker.state.call_tracer.get_constructor_of(predict_call)
+
+            assert last_fit is expected_fit, predictions
+            assert constructor is expected_constructor, predictions
 
     def test_raises_for_objects_that_are_fitted_through_a_name_of_another_object_only(self) -> None:
         # Each case fits through a name that doesn't refer to the object that `predicted` refers to at the prediction.

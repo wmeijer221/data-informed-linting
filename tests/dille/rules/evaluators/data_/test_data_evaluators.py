@@ -131,7 +131,7 @@ class TestNoMissingDataAfterColumnAssignments(DilleCheckerTestCase):
             ("", 'X["x1"] = X["x1"].fillna(0)\nX["x2"] = X["x2"].fillna(0)\n', _ALL_FEATURES),
         ]
         for data_handling, feature_handling, fitted in cases:
-            self._walk_preprocessed(_column_handling_source(data_handling, feature_handling, fitted=fitted), tmp_path)
+            _walk_preprocessed(self, _column_handling_source(data_handling, feature_handling, fitted=fitted), tmp_path)
 
             assert_not_adds_messages_with_pattern(self, MISSING_FEATURE_DATA)
 
@@ -147,15 +147,57 @@ class TestNoMissingDataAfterColumnAssignments(DilleCheckerTestCase):
         ]
         for data_handling, feature_handling, fitted in cases:
             source = _column_handling_source(data_handling, feature_handling, fitted=fitted)
-            ast = self._walk_preprocessed(source, tmp_path)
+            ast = _walk_preprocessed(self, source, tmp_path)
             fit = find_node(ast.body, string_match("rf.fit"))
 
             assert_adds_messages(self, RegexMessageTest.from_node(MISSING_FEATURE_DATA, fit.value))
 
-    def _walk_preprocessed(self, source: str, directory: Path) -> nodes.Module:
-        preprocessed_source, _ = preprocess_pycode(source, directory)
-        ast = self.walk_script(preprocessed_source)
-        return ast
+
+class TestNoMissingDataAfterLoops(DilleCheckerTestCase):
+    """
+    Missing values that are handled in a loop over the loaded data (#180), which preprocessing unrolls. Each iteration
+    changes the data through the loop variable, which is assigned back to the data's name while it refers to the data.
+    """
+
+    RUN_SAFE = False
+    TARGET_RULES = [MISSING_FEATURE_DATA]
+
+    def test_allows_missing_values_that_are_handled_through_the_loop_variable(self, tmp_path: Path) -> None:
+        loops = [
+            'for d in [df]:\n    d["x1"] = d["x1"].fillna(0)\n    d["x2"] = d["x2"].fillna(0)\n',
+            'for d in [df]:\n    d["x1"].fillna(0, inplace=True)\n    d["x2"].fillna(0, inplace=True)\n',
+            "for d in [df]:\n    d.fillna(0, inplace=True)\n",
+            'df_raw = df.copy()\nfor d in [df_raw, df]:\n    for column in ["x1", "x2"]:\n        d[column] = d[column].fillna(0)\n',
+            # The changes made before the loop variable is rebound are kept.
+            'frames = {"data": df}\nfor name, d in frames.items():\n    d.fillna(0, inplace=True)\n    d = d.copy()\n',
+        ]
+        for loop in loops:
+            _walk_preprocessed(self, _column_handling_source(loop, "", fitted=_SPLIT_FEATURES), tmp_path)
+
+            # The fitted features have no missing values, so RFC-0105 passes.
+            assert_not_adds_messages_with_pattern(self, MISSING_FEATURE_DATA)
+
+    def test_reports_missing_values_that_are_handled_through_another_object(self, tmp_path: Path) -> None:
+        loops = [
+            # The loop variable is rebound, which doesn't change the data.
+            "for d in [df]:\n    d = d.fillna(0)\n",
+            "for d in [df]:\n    d = d.copy()\n    d.fillna(0, inplace=True)\n",
+            # The element is a copy of the data, which no name refers to.
+            "for d in [df.copy()]:\n    d.fillna(0, inplace=True)\n",
+        ]
+        for loop in loops:
+            source = _column_handling_source(loop, "", fitted=_SPLIT_FEATURES)
+            ast = _walk_preprocessed(self, source, tmp_path)
+            fit = find_node(ast.body, string_match("rf.fit"))
+
+            assert_adds_messages(self, RegexMessageTest.from_node(MISSING_FEATURE_DATA, fit.value))
+
+
+def _walk_preprocessed(test_case: DilleCheckerTestCase, source: str, directory: Path) -> nodes.Module:
+    """Walks the source as preprocessing presents it to the checker, as only preprocessing unrolls loops, for example."""
+    preprocessed_source, _ = preprocess_pycode(source, directory)
+    ast = test_case.walk_script(preprocessed_source)
+    return ast
 
 
 _SPLIT_FEATURES = "X_train, y_train"

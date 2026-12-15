@@ -57,10 +57,12 @@ def preprocess_pycode(pycode: str, directory: Path) -> Tuple[str, SourceMap]:
         ExtractSelfDefinedFunctionsAndClasses(output_path=directory.joinpath(dille_file_name(_AUXILIARY_MODULE_FILE_NAME))),
         # Removes all self-defined functions from the code and writes their logic inline.
         SelfDefinedFunctionUnfolder(),
+        # Unrolls well-defined loops (the ones we know the length / content of). This precedes the
+        # in-place step, which would turn an in-place call on the loop variable, which changes the
+        # element, into an assignment of the loop variable, which doesn't (#180).
+        WellDefinedLoopUnroller(),
         # Removes all inplace assignments.
         InplaceToExplicitAssignment(),
-        # Unrolls well-defined loops (the ones we know the length / content of).
-        WellDefinedLoopUnroller(),
         # Extracts all arguments from calls to resolve nesting.
         qae1 := CallArgumentExtractor(),
         # Expands all imports, removing alias usage and import from clauses.
