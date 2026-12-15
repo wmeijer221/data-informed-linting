@@ -65,12 +65,6 @@ class RuleEvaluator:
         # The contexts of the rules that require look-ahead, in the order in which their calls were visited.
         self._deferred_contexts: list[RuleEvaluationContext] = list()
 
-    @property
-    def deferred_contexts(self) -> Sequence[RuleEvaluationContext]:
-        """The contexts of the rules that require look-ahead and aren't evaluated yet, in the order of their calls."""
-        deferred_contexts = tuple(self._deferred_contexts)
-        return deferred_contexts
-
     def evaluate_rules_for_call(self, call_node: nodes.Call) -> Sequence[Rule]:
         """
         Identifies the rules for a call, evaluates them, and returns failures.

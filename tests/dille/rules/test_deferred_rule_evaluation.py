@@ -14,7 +14,12 @@ from dille.rules.evaluator import RuleEvaluationContext
 from dille.util.invocation_counter import RULE_INVOCATION
 from tests.util.ast_node_finder import find_node, string_match
 from tests.util.checker_test_case_with_args import DilleCheckerTestCase
-from tests.util.regex_message_test import RegexMessageTest, assert_adds_messages_strict
+from tests.util.regex_message_test import (
+    RegexMessageTest,
+    assert_adds_messages_strict,
+    assert_adds_messages_strict_from,
+    assert_not_adds_messages_from,
+)
 
 LOOK_AHEAD_RULE_ID = "TEST-LA-0001"
 BACKWARD_RULE_ID = "TEST-LA-0002"
@@ -93,10 +98,12 @@ class TestDeferredRuleEvaluation(DilleCheckerTestCase):
         ast = self.walk_script(source)
 
         fit_call = find_node(ast.body, string_match("model.fit(")).value
-        # The rule with look-ahead returns `True`: it sees the `score` below the `fit`, so it isn't reported. The rule
-        # without look-ahead returns `False`: the `score` isn't traced yet when it is evaluated at the `fit`, so it is
-        # reported, although the model is scored.
-        assert_adds_messages_strict(self, RegexMessageTest.from_node(BACKWARD_RULE_ID, fit_call))
+        messages = self.linter.release_messages()
+        # The rule with look-ahead returns `True`: it sees the `score` below the `fit`, so it isn't reported.
+        assert_not_adds_messages_from(messages, RegexMessageTest.from_node(LOOK_AHEAD_RULE_ID, fit_call))
+        # The rule without look-ahead returns `False`: the `score` isn't traced yet when it is evaluated at the `fit`, so
+        # it is reported, although the model is scored.
+        assert_adds_messages_strict_from(messages, RegexMessageTest.from_node(BACKWARD_RULE_ID, fit_call))
 
     def test_reports_look_ahead_rules_at_their_calls_after_the_other_messages(self) -> None:
         source = dedent("""
@@ -116,12 +123,14 @@ class TestDeferredRuleEvaluation(DilleCheckerTestCase):
         first_fit = find_node(ast.body, string_match("first.fit(")).value
         second_fit = find_node(ast.body, string_match("second.fit(")).value
         third_fit = find_node(ast.body, string_match("third.fit(")).value
+        messages = self.linter.release_messages()
+        # The rule with look-ahead returns `True` at the `fit` of the second model, which is scored below it.
+        assert_not_adds_messages_from(messages, RegexMessageTest.from_node(LOOK_AHEAD_RULE_ID, second_fit))
         # The rule without look-ahead returns `False` at every `fit`. The rule with look-ahead returns `False` at the
-        # `fit` of the first and third model, which are never scored, and `True` at the `fit` of the second model, which
-        # is scored below it. It is evaluated when the module is left, so its messages come last, in the order of their
-        # calls.
-        assert_adds_messages_strict(
-            self,
+        # `fit` of the first and third model, which are never scored. It is evaluated when the module is left, so its
+        # messages come last, in the order of their calls.
+        assert_adds_messages_strict_from(
+            messages,
             RegexMessageTest.from_node(BACKWARD_RULE_ID, first_fit),
             RegexMessageTest.from_node(BACKWARD_RULE_ID, second_fit),
             RegexMessageTest.from_node(BACKWARD_RULE_ID, third_fit),
@@ -143,7 +152,7 @@ class TestDeferredRuleStorage(DilleCheckerTestCase):
     def test_clears_look_ahead_rules_once_evaluated(self) -> None:
         self.walk(astroid.parse(FIT_WITHOUT_SCORE))
 
-        assert self.checker.rule_evaluator.deferred_contexts == tuple()
+        assert self.checker._rule_evaluator._deferred_contexts == list()
 
     def test_clears_look_ahead_rules_of_a_failed_walk_when_entering_the_next_module(self) -> None:
         source = dedent("""
@@ -157,13 +166,13 @@ class TestDeferredRuleStorage(DilleCheckerTestCase):
         with pytest.raises(RuntimeError, match="rule crashed"):
             self.walk(ast)
         fit_call = find_node(ast.body, string_match("model.fit(")).value
-        rule_evaluator = self.checker.rule_evaluator
+        rule_evaluator = self.checker._rule_evaluator
         # The walk failed at the `predict`, so the module is never left, and the rule of its `fit` is still stored.
-        assert [context.call_node for context in rule_evaluator.deferred_contexts] == [fit_call]
+        assert [context.call_node for context in rule_evaluator._deferred_contexts] == [fit_call]
 
         self.checker.visit_module(astroid.parse("import sklearn.ensemble\n"))
 
-        assert rule_evaluator.deferred_contexts == tuple()
+        assert rule_evaluator._deferred_contexts == list()
 
 
 class TestDeferredRuleEvaluationInSafeMode(DilleCheckerTestCase):

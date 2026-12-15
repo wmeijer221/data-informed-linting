@@ -96,6 +96,12 @@ def assert_not_adds_any_messages(self: CheckerTestCase):
 
 def assert_adds_messages_strict(self: CheckerTestCase, *expected_messages: RegexMessageTest, ignore_position: bool = False):
     got_messages = self.linter.release_messages()
+    assert_adds_messages_strict_from(got_messages, *expected_messages, ignore_position=ignore_position)
+
+
+def assert_adds_messages_strict_from(
+    got_messages: list[MessageTest], *expected_messages: RegexMessageTest, ignore_position: bool = False
+):
     no_msg = "No message."
     expected = "\n".join(repr(m) for m in expected_messages) or no_msg
     got_str = "\n".join(repr(m) for m in got_messages) or no_msg
