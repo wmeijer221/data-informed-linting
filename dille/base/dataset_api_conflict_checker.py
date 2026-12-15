@@ -149,6 +149,16 @@ class DatasetApiConflictChecker(BaseChecker):
             writer.write()
         reset_property_calculator()
 
+    def visit_module(self, node: nodes.Module) -> None:
+        # A module whose walk failed halfway never reaches `leave_module`, so its deferred rules would otherwise be
+        # evaluated with this module's.
+        self._rule_evaluator.clear_deferred_rules()
+
+    def leave_module(self, node: nodes.Module) -> None:
+        # Pylint calls `leave_module` after walking the whole module, so every call in it is traced. `close` would be
+        # too late: it runs once, after all modules.
+        self._evaluate_deferred_rules()
+
     def visit_assign(self, node: nodes.Assign) -> None:
         for target in node.targets:
             self._add_data_trace(target)
@@ -173,6 +183,12 @@ class DatasetApiConflictChecker(BaseChecker):
         failed_rules = self._rule_evaluator.evaluate_rules_for_call(node)
         for rule in failed_rules:
             self._report_failed_rule(node, rule)
+
+    @safe
+    def _evaluate_deferred_rules(self) -> None:
+        failures = self._rule_evaluator.evaluate_deferred_rules()
+        for call_node, rule in failures:
+            self._report_failed_rule(call_node, rule)
 
     def _report_failed_rule(self, node: nodes.Call, failed_rule: Rule) -> None:
         # TODO: Loop unrolling and function unfolding duplicate code, so a rule may be evaluated on several copies of the
