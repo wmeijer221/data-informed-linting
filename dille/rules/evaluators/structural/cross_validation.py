@@ -178,7 +178,9 @@ class CrossValidationFinder:
         target = loop.target
         if isinstance(iterable, nodes.Call) and self._context.state.call_name_resolver.resolve(iterable) == _ENUMERATE:
             # `enumerate` numbers the folds, e.g., `for fold, (train_indices, test_indices) in enumerate(splitter.split(X)):`.
-            if len(iterable.args) != 1 or not isinstance(target, nodes.Tuple) or len(target.elts) != 2:
+            # It takes the iterable first; the number that it starts at (e.g., `enumerate(splitter.split(X), 1)`) doesn't
+            # change the folds. The call is read as written, as the kwarg resolver can't import built-ins.
+            if len(iterable.args) == 0 or not isinstance(target, nodes.Tuple) or len(target.elts) != 2:
                 return None  # The folds aren't unpacked from the numbered pairs that `enumerate` yields.
             iterable = self._resolve_iterable(iterable.args[0])
             target = target.elts[1]
