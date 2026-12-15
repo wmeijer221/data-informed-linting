@@ -20,11 +20,15 @@ from pylint.typing import MessageLocationTuple
 from dille.api import _restore_original_paths, analyze
 from dille.ast_transformation.origin import SourceSpan
 from dille.ast_transformation.transform import preprocess_pyfile
+from dille.rules.decorators import rule
+from dille.rules.definitions.sklearn.ensemble.RandomForestClassifier import no_huge_forest
+from dille.rules.evaluator import RuleEvaluationContext
 from tests.util.ast_node_finder import find_node, string_match
 from tests.util.checker_test_case_with_args import DilleCheckerTestCase
 from tests.util.regex_message_test import RegexMessageTest, assert_adds_messages_strict
 
 HUGE_FOREST_RULE_ID = "RFC-0017"
+DEFERRED_HUGE_FOREST_RULE_ID = "TEST-LT-0001"
 
 # Loop unrolling yields three copies of the constructor call, two of which violate the rule.
 UNROLLED_SOURCE = dedent("""\
@@ -35,6 +39,17 @@ UNROLLED_SOURCE = dedent("""\
             n_estimators=n_trees)
     """)
 UNROLLED_CALL = "RF(n_estimators=n_trees)"
+
+
+@rule(
+    rule_id=DEFERRED_HUGE_FOREST_RULE_ID,
+    api_endpoint="sklearn.ensemble.RandomForestClassifier",
+    tags=["test"],
+    requires_look_ahead=True,
+)
+def deferred_no_huge_forest(context: RuleEvaluationContext) -> bool:
+    """RFC-0017, evaluated after the module is traced instead of at its call."""
+    return no_huge_forest(context)
 
 
 @pytest.fixture(autouse=True)
@@ -59,9 +74,9 @@ def _original_call_span(source: str, call_code: str) -> SourceSpan:
     return span
 
 
-def _expected_message_at(span: SourceSpan) -> RegexMessageTest:
+def _expected_message_at(span: SourceSpan, *, msg_id_pattern: str = HUGE_FOREST_RULE_ID) -> RegexMessageTest:
     expected = RegexMessageTest(
-        msg_id_pattern=HUGE_FOREST_RULE_ID,
+        msg_id_pattern=msg_id_pattern,
         line=span.lineno,
         col_offset=span.col_offset,
         end_line=span.end_lineno,
@@ -107,6 +122,23 @@ class TestReportedViolationLocations(DilleCheckerTestCase):
 
         constructor = find_node(ast_.body, string_match("RandomForestClassifier"))
         assert_adds_messages_strict(self, RegexMessageTest.from_node(HUGE_FOREST_RULE_ID, constructor.value))
+
+
+class TestReportedDeferredViolationLocations(DilleCheckerTestCase):
+    """A rule that requires look-ahead is reported at its call, mapped back to the original source like any rule."""
+
+    RUN_SAFE = False
+    TARGET_RULES = [DEFERRED_HUGE_FOREST_RULE_ID]
+    TEST_RULES = [deferred_no_huge_forest]
+
+    def test_reports_each_violating_copy_at_the_original_location(self, tmp_path: Path) -> None:
+        module = _transform_and_parse(UNROLLED_SOURCE, tmp_path)
+
+        self.walk(module)
+
+        span = _original_call_span(UNROLLED_SOURCE, UNROLLED_CALL)
+        expected = _expected_message_at(span, msg_id_pattern=DEFERRED_HUGE_FOREST_RULE_ID)
+        assert_adds_messages_strict(self, expected, expected)
 
 
 def test_analyze_reports_violations_in_original_file_coordinates(tmp_path: Path) -> None:

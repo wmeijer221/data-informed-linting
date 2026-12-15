@@ -163,6 +163,11 @@ The analysis is a staged pipeline:
    latest assignments and trace entries are available. A rule can therefore
    inspect the current call, its arguments, constructor history, data lineage,
    and calculated properties rather than relying only on the call's syntax.
+   The code below the call isn't traced yet, so a rule must not look at it. A
+   rule that depends on it (e.g., on every evaluation of a fitted model)
+   declares `requires_look_ahead=True` on `@rule`/`@multi_rule`: the checker
+   then evaluates it in `leave_module`, once the whole module is traced, and
+   reports it at its call, after the module's other messages (#177).
 5. Rules enforce three broad kinds of constraints:
    - **Hyperparameter rules** apply simple refinement-type-like constraints to
      API arguments and constructor configuration.

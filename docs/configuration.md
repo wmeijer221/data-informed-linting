@@ -117,3 +117,5 @@ rule_definition_packages = ["dille.rules.definitions", "my_rules"]
 ```
 
 `PYTHONPATH=. dille analyze loan_model.py` also reports `MY-0001` for a forest of 200 trees. The rules in [`dille/rules/definitions/`](../dille/rules/definitions/) show more of what rules can check.
+
+Dille evaluates a rule when it reaches the rule's call, before it has traced the code below that call, so a rule may only look at the code above it. A rule that depends on the code below its call, such as whether a fitted model is evaluated later, passes `requires_look_ahead=True` to `@rule`. Dille then evaluates it once it has traced the whole file, and reports it at its call, after the file's other messages.
