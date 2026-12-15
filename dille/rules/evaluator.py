@@ -65,6 +65,12 @@ class RuleEvaluator:
         # The contexts of the rules that require look-ahead, in the order in which their calls were visited.
         self._deferred_contexts: list[RuleEvaluationContext] = list()
 
+    @property
+    def deferred_contexts(self) -> Sequence[RuleEvaluationContext]:
+        """The contexts of the rules that require look-ahead and aren't evaluated yet, in the order of their calls."""
+        deferred_contexts = tuple(self._deferred_contexts)
+        return deferred_contexts
+
     def evaluate_rules_for_call(self, call_node: nodes.Call) -> Sequence[Rule]:
         """
         Identifies the rules for a call, evaluates them, and returns failures.
@@ -82,12 +88,18 @@ class RuleEvaluator:
             return list()
 
         logger.info(f"Evaluating contract for '{func_id}'")
+        # The rules that require look-ahead need the code below this call, which isn't traced yet, so they are only stored.
+        look_ahead_rules = [rule for rule in rules if rule.requires_look_ahead]
+        for rule in look_ahead_rules:
+            deferred_context = RuleEvaluationContext(self._state, call_node, rule)
+            self._deferred_contexts.append(deferred_context)
+
+        rules_to_evaluate = [rule for rule in rules if not rule.requires_look_ahead]
         failed_rules = list()
-        for rule in rules:
+        for rule in rules_to_evaluate:
             context = RuleEvaluationContext(self._state, call_node, rule)
-            if rule.requires_look_ahead:
-                self._deferred_contexts.append(context)
-            elif self._evaluate_context(context) == RuleEvalState.Failed:
+            eval_state = self._evaluate_rule(context)
+            if eval_state == RuleEvalState.Failed:
                 failed_rules.append(rule)
         if len(failed_rules) > 0:
             str_rules = ", ".join(f"{rule.name} ({rule.id})" for rule in failed_rules)
@@ -101,12 +113,14 @@ class RuleEvaluator:
 
         Call this once the whole module is traced, so the rules can see the calls below their own.
         """
+        # The stored contexts are cleared before they are evaluated, so a second call doesn't evaluate and report them
+        # again, and a rule that raises doesn't leave them behind.
         deferred_contexts = self._deferred_contexts
-        # Cleared before the evaluation, so contexts don't carry over to the next module if an evaluation raises.
         self._deferred_contexts = list()
         failures = list()
         for context in deferred_contexts:
-            if self._evaluate_context(context) == RuleEvalState.Failed:
+            eval_state = self._evaluate_rule(context)
+            if eval_state == RuleEvalState.Failed:
                 failures.append((context.call_node, context.rule))
         if len(failures) > 0:
             str_rules = ", ".join(f"{rule.name} ({rule.id})" for _, rule in failures)
@@ -119,7 +133,7 @@ class RuleEvaluator:
             logger.warning(f"Dropping {len(self._deferred_contexts)} deferred rule evaluations without evaluating them.")
         self._deferred_contexts = list()
 
-    def _evaluate_context(self, context: RuleEvaluationContext) -> RuleEvalState:
+    def _evaluate_rule(self, context: RuleEvaluationContext) -> RuleEvalState:
         state = self._run_eval_method(context.rule.evaluator, context)
         if state is None:
             state = RuleEvalState.Error

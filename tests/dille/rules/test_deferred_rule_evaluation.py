@@ -5,6 +5,7 @@ the call that they are registered at, and reported at that call (#177).
 
 from textwrap import dedent
 
+import astroid
 import astroid.nodes as nodes
 import pytest
 
@@ -13,7 +14,7 @@ from dille.rules.evaluator import RuleEvaluationContext
 from dille.util.invocation_counter import RULE_INVOCATION
 from tests.util.ast_node_finder import find_node, string_match
 from tests.util.checker_test_case_with_args import DilleCheckerTestCase
-from tests.util.regex_message_test import RegexMessageTest, assert_adds_messages_strict, assert_not_adds_any_messages
+from tests.util.regex_message_test import RegexMessageTest, assert_adds_messages_strict
 
 LOOK_AHEAD_RULE_ID = "TEST-LA-0001"
 BACKWARD_RULE_ID = "TEST-LA-0002"
@@ -41,11 +42,13 @@ def _is_scored_after_fit(context: RuleEvaluationContext) -> bool:
 
 @rule(rule_id=LOOK_AHEAD_RULE_ID, api_endpoint=FIT_ENDPOINT, tags=["test"], requires_look_ahead=True)
 def is_scored_after_fit_with_look_ahead(context: RuleEvaluationContext) -> bool:
+    """Evaluated after the module is traced, so it sees a `score` below the `fit`."""
     return _is_scored_after_fit(context)
 
 
 @rule(rule_id=BACKWARD_RULE_ID, api_endpoint=FIT_ENDPOINT, tags=["test"])
 def is_scored_after_fit_without_look_ahead(context: RuleEvaluationContext) -> bool:
+    """Evaluated at the `fit`, before the code below it is traced, so it never sees a `score` below the `fit`."""
     return _is_scored_after_fit(context)
 
 
@@ -66,17 +69,12 @@ FIT_WITHOUT_SCORE = dedent("""
     _fit = model.fit(X_train, y_train)
     """)
 
-WITHOUT_FIT = dedent("""
-    import sklearn.ensemble
-
-    model = sklearn.ensemble.RandomForestClassifier()
-    """)
-
 
 class TestDeferredRuleEvaluation(DilleCheckerTestCase):
     """
-    The basic cases. Both rules check whether the model is scored below its `fit`: the rule with look-ahead sees the
-    calls below its call, whereas the rule without look-ahead is evaluated at its call, before those calls are traced.
+    The basic cases. Both rules check whether the model is scored below its `fit`. The rule with look-ahead is evaluated
+    after the module is traced, so it passes when there is such a `score`. The rule without look-ahead is evaluated at
+    the `fit`, before that `score` is traced, so it fails even then.
     """
 
     RUN_SAFE = False
@@ -95,6 +93,9 @@ class TestDeferredRuleEvaluation(DilleCheckerTestCase):
         ast = self.walk_script(source)
 
         fit_call = find_node(ast.body, string_match("model.fit(")).value
+        # The rule with look-ahead returns `True`: it sees the `score` below the `fit`, so it isn't reported. The rule
+        # without look-ahead returns `False`: the `score` isn't traced yet when it is evaluated at the `fit`, so it is
+        # reported, although the model is scored.
         assert_adds_messages_strict(self, RegexMessageTest.from_node(BACKWARD_RULE_ID, fit_call))
 
     def test_reports_look_ahead_rules_at_their_calls_after_the_other_messages(self) -> None:
@@ -105,43 +106,46 @@ class TestDeferredRuleEvaluation(DilleCheckerTestCase):
             _first_fit = first.fit(X_train, y_train)
             second = sklearn.ensemble.RandomForestClassifier()
             _second_fit = second.fit(X_train, y_train)
+            _second_score = second.score(X_test, y_test)
+            third = sklearn.ensemble.RandomForestClassifier()
+            _third_fit = third.fit(X_train, y_train)
             """)
 
         ast = self.walk_script(source)
 
         first_fit = find_node(ast.body, string_match("first.fit(")).value
         second_fit = find_node(ast.body, string_match("second.fit(")).value
-        # The rules with look-ahead are evaluated when the module is left, so their messages come last, in the order of
-        # their calls.
+        third_fit = find_node(ast.body, string_match("third.fit(")).value
+        # The rule without look-ahead returns `False` at every `fit`. The rule with look-ahead returns `False` at the
+        # `fit` of the first and third model, which are never scored, and `True` at the `fit` of the second model, which
+        # is scored below it. It is evaluated when the module is left, so its messages come last, in the order of their
+        # calls.
         assert_adds_messages_strict(
             self,
             RegexMessageTest.from_node(BACKWARD_RULE_ID, first_fit),
             RegexMessageTest.from_node(BACKWARD_RULE_ID, second_fit),
+            RegexMessageTest.from_node(BACKWARD_RULE_ID, third_fit),
             RegexMessageTest.from_node(LOOK_AHEAD_RULE_ID, first_fit),
-            RegexMessageTest.from_node(LOOK_AHEAD_RULE_ID, second_fit),
+            RegexMessageTest.from_node(LOOK_AHEAD_RULE_ID, third_fit),
         )
 
 
-class TestDeferredRuleEvaluationAcrossModules(DilleCheckerTestCase):
+class TestDeferredRuleStorage(DilleCheckerTestCase):
     """
-    Each module's rules with look-ahead are evaluated when that module is left, and never with another module's. The
-    checker isn't refreshed between the modules, as in a run that analyses several files.
+    The evaluator stores the rules with look-ahead until the module is left, and doesn't keep them afterwards: they are
+    cleared once they are evaluated, and when the next module is entered after a walk that failed halfway.
     """
 
     RUN_SAFE = False
     TARGET_RULES = [LOOK_AHEAD_RULE_ID, CRASHING_RULE_ID]
     TEST_RULES = [is_scored_after_fit_with_look_ahead, crashes_at_predict]
 
-    def test_evaluates_look_ahead_rules_only_with_their_own_module(self) -> None:
-        first_ast = self.walk_script(FIT_WITHOUT_SCORE)
-        fit_call = find_node(first_ast.body, string_match("model.fit(")).value
-        assert_adds_messages_strict(self, RegexMessageTest.from_node(LOOK_AHEAD_RULE_ID, fit_call))
+    def test_clears_look_ahead_rules_once_evaluated(self) -> None:
+        self.walk(astroid.parse(FIT_WITHOUT_SCORE))
 
-        self.walk_script(WITHOUT_FIT, refresh_checker=False)
+        assert self.checker.rule_evaluator.deferred_contexts == tuple()
 
-        assert_not_adds_any_messages(self)
-
-    def test_drops_look_ahead_rules_of_a_module_whose_walk_failed(self) -> None:
+    def test_clears_look_ahead_rules_of_a_failed_walk_when_entering_the_next_module(self) -> None:
         source = dedent("""
             import sklearn.ensemble
 
@@ -149,14 +153,17 @@ class TestDeferredRuleEvaluationAcrossModules(DilleCheckerTestCase):
             _fit = model.fit(X_train, y_train)
             _predictions = model.predict(X_test)
             """)
+        ast = astroid.parse(source)
         with pytest.raises(RuntimeError, match="rule crashed"):
-            self.walk_script(source)
-        assert_not_adds_any_messages(self)
+            self.walk(ast)
+        fit_call = find_node(ast.body, string_match("model.fit(")).value
+        rule_evaluator = self.checker.rule_evaluator
+        # The walk failed at the `predict`, so the module is never left, and the rule of its `fit` is still stored.
+        assert [context.call_node for context in rule_evaluator.deferred_contexts] == [fit_call]
 
-        self.walk_script(WITHOUT_FIT, refresh_checker=False)
+        self.checker.visit_module(astroid.parse("import sklearn.ensemble\n"))
 
-        # The `fit` of the failed module is never scored, so its rule would be reported if it were evaluated here.
-        assert_not_adds_any_messages(self)
+        assert rule_evaluator.deferred_contexts == tuple()
 
 
 class TestDeferredRuleEvaluationInSafeMode(DilleCheckerTestCase):

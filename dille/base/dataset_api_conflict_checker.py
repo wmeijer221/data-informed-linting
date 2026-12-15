@@ -82,6 +82,10 @@ class DatasetApiConflictChecker(BaseChecker):
     def state(self) -> CheckerState:
         return self._state
 
+    @property
+    def rule_evaluator(self) -> RuleEvaluator:
+        return self._rule_evaluator
+
     def refresh_registries(self) -> None:
         """Apply configured filters and rebuild checker metadata after injection."""
         self._state.guarantee_registry.prune(
