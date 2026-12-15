@@ -83,9 +83,13 @@ Consequences:
   resolvers handle them, for example through
   `DataTracer.resolve_to_canonical_name_node`; fix an alias problem in the
   tracer or resolver that meets it. Changing data through one name and
-  reading it through another is an unsupported antipattern (#130); changing
-  estimator state through an alias, such as `fit` on an unrolled loop name,
-  must work (#94). `CallTracer` therefore keys its traces by the canonical
+  reading it through another is an unsupported antipattern (#130), which
+  preprocessing must not produce itself: when an unrolled body changes an
+  element through the loop variable, the unroller assigns the loop variable
+  back to the element's name (`X_train = _dil_wdl_data_0`) while both still
+  refer to the element (#180). Function inlining doesn't do so for its
+  parameters yet. Changing estimator state through an alias, such as `fit`
+  on an unrolled loop name, must work (#94). `CallTracer` therefore keys its traces by the canonical
   name of the receiver, so the calls made through every alias of an object,
   including tuple aliases (`a, b = x, y`), end up in one trace.
 - Dille's diagnostics are mapped back to the original source through the
@@ -148,7 +152,9 @@ The analysis is a staged pipeline:
    the transformer list in
    [`preprocess_pycode`](../../../dille/ast_transformation/transform.py),
    whose order matters (for example, `CallArgumentExtractor` runs again after
-   `ChainSplitter`). Source identity metadata is retained so diagnostics can
+   `ChainSplitter`, and loops are unrolled before in-place calls are made
+   explicit, as `d = d.dropna()` rebinds a loop variable that
+   `d.dropna(inplace=True)` changes). Source identity metadata is retained so diagnostics can
    refer back to the original code.
 2. Pylint walks the canonical Astroid tree. The checker observes assignments,
    annotated assignments, and calls. It updates the data and call traces while
