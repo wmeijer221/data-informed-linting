@@ -147,15 +147,30 @@ class TestColumnAssignmentResolutionThroughAttributes(_ColumnAssignmentTestCase)
 
     def test_resolves_columns_assigned_as_attributes_through_their_values(self):
         cases = [
-            ("attribute", 'selected = X["x1"]\nX.x1 = selected.fillna(fill_value)\n', dict(x1=False, x2=True, x3=False)),
+            (
+                "attribute",
+                dedent("""
+                    selected = X["x1"]
+                    X.x1 = selected.fillna(fill_value)
+                    """),
+                dict(x1=False, x2=True, x3=False),
+            ),
             (
                 "attribute after subscript",
-                'selected = X["x1"]\nX["x1"] = selected.fillna(fill_value)\nX.x1 = selected\n',
+                dedent("""
+                    selected = X["x1"]
+                    X["x1"] = selected.fillna(fill_value)
+                    X.x1 = selected
+                    """),
                 dict(x1=True, x2=True),
             ),
             (
                 "subscript after attribute",
-                'selected = X["x1"]\nX.x1 = selected\nX["x1"] = selected.fillna(fill_value)\n',
+                dedent("""
+                    selected = X["x1"]
+                    X.x1 = selected
+                    X["x1"] = selected.fillna(fill_value)
+                    """),
                 dict(x1=False, x2=True),
             ),
         ]

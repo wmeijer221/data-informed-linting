@@ -245,7 +245,7 @@ class TestIllegalTransformations(DilleCheckerTestCase):
 
         assert_adds_messages(self, RegexMessageTest.from_node(_ILLEGAL_TRANNSFORMATION_ID, split.value))
 
-    def test_transformation_on_single_column_assigned_as_attribute_before_split_is_reported(self) -> None:
+    def test_reports_a_transformation_of_a_column_assigned_as_an_attribute_before_the_split(self) -> None:
         # Whether `X.x1` is a column depends on the frame's columns, so the script loads a dataset.
         source = dedent(f"""
             import sklearn.model_selection

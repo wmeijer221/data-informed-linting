@@ -1,5 +1,4 @@
 import logging
-from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any, Tuple, TypeAlias, overload
 
@@ -12,13 +11,13 @@ from dille.astroid_tools.types import AstroidName, NameLike
 from dille.base.checker_state import CheckerState
 from dille.exceptions.decorator import raise_as
 from dille.exceptions.dille_exception import DilleException
+from dille.tracing.column_attributes import is_column_attribute
 from dille.tracing.data_trace import DataTrace
 from dille.util.check_type import check_type
 
 logger = logging.getLogger(__name__)
 
 _SUBSCRIPT_NAME_FORMAT = "[{}]"
-_COLUMNS_PROPERTY_NAME = "columns"
 
 
 DataTraceKey: TypeAlias = Tuple[str, ...]
@@ -112,34 +111,14 @@ class DataTracer:
         return trace_keys
 
     def _get_key(self, node: nodes.NodeNG) -> _DataTraceKey | list[_DataTraceKey]:
-        is_column_attribute = self._is_column_attribute(node)
-        if is_column_attribute:
+        is_column = is_column_attribute(node, self._state)
+        if is_column:
             # A column that is used as an attribute (e.g., `df.a`) shares the trace of its subscript (e.g., `df["a"]`).
             node = check_type(node, (nodes.Attribute, nodes.AssignAttr))
             trace_keys = self._key_resolver.build_column_key_from(node)
             return trace_keys
         trace_keys = self._key_resolver.build_key_from(node)
         return trace_keys
-
-    def _is_column_attribute(self, node: nodes.NodeNG) -> bool:
-        """
-        Returns whether `node` is an attribute of a traced name that is one of the columns of the name's object at `node`
-        (e.g., `df.a`, where `df` has a column `a`).
-        """
-        # TODO: pandas checks the attributes of `DataFrame` before the columns of a frame, so `df.count` is the method
-        # even when `df` has a column `count` (#182).
-        if not isinstance(node, nodes.Attribute | nodes.AssignAttr) or not isinstance(node.expr, nodes.Name):
-            # Only an attribute of a name can be a column of a traced object.
-            return False
-        if not self.trace_exists(node.expr):
-            # The script doesn't assign the name, so it isn't data (e.g., the module in `numpy.nan`).
-            return False
-        # TODO: The columns of a frame don't include the columns that are assigned to it (e.g., `df["new"] = ...`), so an
-        # attribute that reads or writes such a column isn't recognized as one (#169).
-        columns = self._state.property_resolver.get_property(node.expr, _COLUMNS_PROPERTY_NAME)
-        columns = check_type(columns, Sequence)
-        is_column = node.attrname in columns
-        return is_column
 
     def _get_sub_keys(self, trace_keys: list[DataTraceKey]) -> list[DataTraceKey]:
         sub_keys = [

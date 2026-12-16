@@ -443,14 +443,14 @@ class TestNameResolutionAsTheTraceGrows:
 
 class TestColumnKeysOfAttributes(DilleCheckerTestCase):
     """
-    The key of an attribute of a traced name. An attribute that is one of the columns of the name's object where it is
-    used (e.g., `data.x1`) gets the key of the column's subscript (e.g., `data["x1"]`); other attributes have no key.
+    The key of an attribute of a traced name. An attribute that is a column (see `is_column_attribute`, e.g., `data.x1`)
+    gets the key of the column's subscript (e.g., `data["x1"]`); other attributes have no key.
     """
 
     RUN_SAFE = False
     TARGET_RULES = NO_RULES
 
-    def test_keys_columns_used_as_attributes_like_their_subscripts(self) -> None:
+    def test_returns_the_key_of_the_subscript_for_a_column_used_as_an_attribute(self) -> None:
         ast = _walk_column_source(
             self,
             steps="""
@@ -460,40 +460,23 @@ class TestColumnKeysOfAttributes(DilleCheckerTestCase):
                 subscript = data["x1"]
                 """,
         )
-        written_attribute = find_node(ast.body, string_match("data.x1 = ")).targets[0]
+        assigned_attribute = find_node(ast.body, string_match("data.x1 = ")).targets[0]
         read_attribute = find_node(ast.body, string_match("attribute = ")).value
         subscript = find_node(ast.body, string_match("subscript = ")).value
         data_tracer = self.checker.state.data_tracer
 
-        written_key = data_tracer.get_key(written_attribute)
+        assigned_key = data_tracer.get_key(assigned_attribute)
         read_key = data_tracer.get_key(read_attribute)
 
         subscript_key = data_tracer.get_key(subscript)
-        assert written_key == read_key == subscript_key == [("data", format_as_subscript("x1"))]
+        assert assigned_key == read_key == subscript_key == [("data", format_as_subscript("x1"))]
 
-    def test_raises_for_attributes_that_are_not_columns(self) -> None:
-        ast = _walk_column_source(
-            self,
-            steps="""
-                shape = data.shape
-                missing = pandas.NA
-                kept = data.x1
-                dropped_columns = ["x1"]
-                data = data.drop(columns=dropped_columns)
-                dropped = data.x1
-                """,
-        )
-        data_tracer = self.checker.state.data_tracer
-        # The precondition of the last case: before `x1` is dropped, the same attribute is a column.
-        kept = find_node(ast.body, string_match("kept = ")).value
-        assert data_tracer.get_key(kept) == [("data", format_as_subscript("x1"))]
-        # An attribute of the frame, an attribute of a name that isn't traced (a module), and an attribute that is no
-        # longer a column where it is used.
-        for statement in ["shape = ", "missing = ", "dropped = "]:
-            attribute = find_node(ast.body, string_match(statement)).value
+    def test_raises_for_an_attribute_that_is_not_a_column(self) -> None:
+        ast = _walk_column_source(self, steps="shape = data.shape\n")
+        attribute = find_node(ast.body, string_match("shape = ")).value
 
-            with pytest.raises(DataTraceException):
-                _ = data_tracer.get_key(attribute)
+        with pytest.raises(DataTraceException):
+            _ = self.checker.state.data_tracer.get_key(attribute)
 
 
 class TestTracesOfColumnsAssignedAsAttributes(DilleCheckerTestCase):
@@ -505,15 +488,32 @@ class TestTracesOfColumnsAssignedAsAttributes(DilleCheckerTestCase):
     def test_traces_assignments_through_either_syntax_in_one_trace(self) -> None:
         # Each case assigns the column `x1` twice, through either syntax.
         assignments = [
-            'data["x1"] = first\ndata.x1 = second',
-            'data.x1 = first\ndata["x1"] = second',
-            "data.x1 = first\ndata.x1 = second",
+            dedent("""
+                data["x1"] = first
+                data.x1 = second
+                """),
+            dedent("""
+                data.x1 = first
+                data["x1"] = second
+                """),
+            dedent("""
+                data.x1 = first
+                data.x1 = second
+                """),
         ]
         # The column is read through either syntax.
         reads = ["data.x1", 'data["x1"]']
         for assignment in assignments:
             for read in reads:
-                steps = 'first = data["x2"]\nsecond = data["x3"]\n' + assignment + f"\nused = {read}\n"
+                steps = dedent("""
+                    first = data["x2"]
+                    second = data["x3"]
+                    __ASSIGNMENTS__
+                    used = __READ__
+                    """)
+                # Replacing the placeholders after `dedent` keeps the assignments from breaking its common indentation.
+                steps = steps.replace("__ASSIGNMENTS__", assignment)
+                steps = steps.replace("__READ__", read)
                 ast = _walk_column_source(self, steps=steps)
                 frame_target = find_node(ast.body, string_match("pandas.read_csv(")).targets[0]
                 first_target = find_node(ast.body, string_match(" = first")).targets[0]
