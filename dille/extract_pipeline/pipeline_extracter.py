@@ -179,6 +179,25 @@ class PipelineExtracter(AstroidCommandHelper[PipelineNode]):
                 continue
             source_node = self._state.data_tracer.resolve_to_assigned_value_node(last_prop_node, follow_names=False)
             source_node = check_type(source_node, nodes.NodeNG)
+            # Unpacking a name is not an alias of the whole object. Follow scalar aliases to a known
+            # sequence or call, then extract the selected element or keep this target as the call's output.
+            node_idx = None
+            target_sequence = last_prop_node.parent
+            if isinstance(target_sequence, nodes.Tuple | nodes.List):
+                node_idx = target_sequence.elts.index(last_prop_node)
+                if isinstance(source_node, nodes.Name) and not any(
+                    isinstance(element, nodes.Starred) for element in target_sequence.elts
+                ):
+                    resolved_source = self._resolve_unpack_value(source_node)
+                    if isinstance(resolved_source, nodes.Call):
+                        source_node = resolved_source
+                    elif (
+                        isinstance(resolved_source, nodes.Tuple | nodes.List)
+                        and len(resolved_source.elts) == len(target_sequence.elts)
+                        and not any(isinstance(element, nodes.Starred) for element in resolved_source.elts)
+                    ):
+                        source_node = resolved_source
+
             if isinstance(source_node, AstroidName):
                 # This is a name to name assignment (e.g., `x = y` or `x = x`); these are not relevant to visualize
                 # or extract. The assigned name holds the same data as the source name, so we use its pipeline,
@@ -188,11 +207,6 @@ class PipelineExtracter(AstroidCommandHelper[PipelineNode]):
                 # NOTE: This relies on `get_key` listing the name's own key before the keys of its sub-objects.
                 alias_timestamp = get_statement_timestamp(last_prop_node)
                 continue
-
-            # We need to know what result we're requesting if the method assigns to a tuple.
-            node_idx = None
-            if isinstance(last_prop_node.parent, nodes.Tuple | nodes.List):
-                node_idx = last_prop_node.parent.elts.index(last_prop_node)
 
             parents = self.extract_for(source_node, node_idx=node_idx)
             if isinstance(parents, PipelineNode):
@@ -215,6 +229,24 @@ class PipelineExtracter(AstroidCommandHelper[PipelineNode]):
             # where the data can come from.
             pipeline = PipelineNode(ast_node=node, is_root_node=False, parents=pipeline_nodes, children=None)
         return pipeline
+
+    def _resolve_unpack_value(self, node: nodes.Name) -> nodes.NodeNG | None:
+        """Follow scalar assignments at each alias's own position, not at the use of the final target."""
+        tracer = self._state.data_tracer
+        value: nodes.NodeNG | None = node
+        while isinstance(value, nodes.Name):
+            keys = check_type(tracer.get_key(value, include_sub_keys=True), list[DataTraceKey])
+            if len(keys) != 1 or not tracer.trace_exists(keys[0]):
+                return None  # A missing or separately written sub-object can't be selected from the original value.
+            trace = tracer.get_trace_with_key(keys[0])
+            assignment = trace.get_properties_at(value, get_statement_timestamp(value))
+            if not isinstance(assignment, nodes.AssignName) or not isinstance(
+                assignment.parent, nodes.Assign | nodes.AnnAssign
+            ):
+                return None  # Do not follow values already unpacked from a different sequence.
+            value = tracer.resolve_to_assigned_value_node(assignment, follow_names=False)
+
+        return value
 
     def _extract_trace_for_tuple(self, node: nodes.Tuple, node_idx: int | None = None, **kwargs) -> PipelineNode:
         pl = self._extract_trace_for_list(node, node_idx)
