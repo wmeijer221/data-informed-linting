@@ -66,10 +66,10 @@ def deferred_no_huge_forest(context: RuleEvaluationContext) -> bool:
 
 
 @rule(rule_id=RELATING_RULE_ID, api_endpoint="sklearn.ensemble.RandomForestClassifier.fit", tags=["test"])
-def fails_relating_the_constructor(context: RuleEvaluationContext) -> RuleResult:
-    """Fails at every `fit`, relating the constructor of the fitted forest."""
+def fails_relating_the_call_and_the_constructor(context: RuleEvaluationContext) -> RuleResult:
+    """Fails at every `fit`, relating the `fit` and the constructor of the fitted forest."""
     constructor = context.state.call_tracer.get_constructor_of(context.call_node)
-    result = RuleResult(passed=False, related_nodes=(constructor,))
+    result = RuleResult(passed=False, related_nodes=(context.call_node, constructor))
     return result
 
 
@@ -163,13 +163,13 @@ class TestReportedDeferredViolationLocations(DilleCheckerTestCase):
 
 
 class TestReportedRelatedNodeLocations(DilleCheckerTestCase):
-    """The related nodes of a failed rule are mapped back to the original source, like the call that it is reported at."""
+    """Each related node of a failed rule is mapped back to the original source."""
 
     RUN_SAFE = False
     TARGET_RULES = [RELATING_RULE_ID]
-    TEST_RULES = [fails_relating_the_constructor]
+    TEST_RULES = [fails_relating_the_call_and_the_constructor]
 
-    def test_reports_the_call_and_its_related_nodes_at_their_original_locations(self, tmp_path: Path) -> None:
+    def test_reports_the_related_nodes_at_their_original_locations(self, tmp_path: Path) -> None:
         module = _transform_and_parse(FIT_SOURCE, tmp_path)
 
         self.walk(module)

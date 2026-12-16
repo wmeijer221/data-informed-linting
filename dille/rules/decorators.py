@@ -22,10 +22,10 @@ def rule(
 
     The decorated function receives a `RuleEvaluationContext` for the call and returns `True` when
     the call satisfies the rule, or `False` when it violates it, in which case the rule is reported
-    at that call. To report a violation at other nodes as well, such as the cause of a fault besides
-    the call that detects it, the function returns a `RuleResult` instead: the rule is then reported
-    at the call, and after it at each of the result's `related_nodes`. The function is returned
-    unchanged; the rule is attached to it, so the rule registry can discover it.
+    at that call. To report a violation at other nodes, such as the cause of a fault besides the
+    call that detects it, the function returns a `RuleResult` instead: the rule is then reported at
+    each of the result's `related_nodes`, in order, or at the call if the result names none. The
+    function is returned unchanged; the rule is attached to it, so the rule registry can discover it.
 
     A rule is evaluated when the checker visits its call, so it may only look at what precedes the call:
     the code below it isn't traced yet. A rule that depends on the calls below it (e.g., on every evaluation

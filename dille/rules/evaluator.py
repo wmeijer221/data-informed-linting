@@ -31,9 +31,9 @@ class RuleEvaluator:
         # The number of failed rules so far, of every call and module, so the nth failure gets id n.
         self._failure_count = 0
 
-    def evaluate_rules_for_call(self, call_node: nodes.Call) -> Sequence[tuple[Rule, RuleResult]]:
+    def evaluate_rules_for_call(self, call_node: nodes.Call) -> Sequence[RuleResult]:
         """
-        Identifies the rules for a call, evaluates them, and returns each failure as the rule and its result.
+        Identifies the rules for a call, evaluates them, and returns the results of those that failed.
 
         A rule that requires look-ahead isn't evaluated here: its context is stored until `evaluate_deferred_rules`.
         """
@@ -60,16 +60,16 @@ class RuleEvaluator:
             context = RuleEvaluationContext(self._state, call_node, rule)
             result = self._evaluate_rule(context)
             if result is not None and not result.passed:
-                failures.append((rule, result))
+                failures.append(result)
         if len(failures) > 0:
-            str_rules = ", ".join(f"{rule.name} ({rule.id})" for rule, _ in failures)
+            str_rules = ", ".join(f"{failure.rule.name} ({failure.rule.id})" for failure in failures)
             logger.info(f'Call to "{func_id}" violated {len(failures)} rules: {str_rules}')
         return failures
 
-    def evaluate_deferred_rules(self) -> Sequence[tuple[nodes.Call, Rule, RuleResult]]:
+    def evaluate_deferred_rules(self) -> Sequence[RuleResult]:
         """
         Evaluates the rules that require look-ahead, which `evaluate_rules_for_call` stored, and clears them.
-        Returns each failure as the call that the rule was registered at, the rule, and its result.
+        Returns the results of those that failed, whose evaluated node is the call that the rule was registered at.
 
         Call this once the whole module is traced, so the rules can see the calls below their own.
         """
@@ -81,9 +81,9 @@ class RuleEvaluator:
         for context in deferred_contexts:
             result = self._evaluate_rule(context)
             if result is not None and not result.passed:
-                failures.append((context.call_node, context.rule, result))
+                failures.append(result)
         if len(failures) > 0:
-            str_rules = ", ".join(f"{rule.name} ({rule.id})" for _, rule, _ in failures)
+            str_rules = ", ".join(f"{failure.rule.name} ({failure.rule.id})" for failure in failures)
             logger.info(f"Deferred evaluation violated {len(failures)} rules: {str_rules}")
         return failures
 
@@ -111,14 +111,22 @@ class RuleEvaluator:
             invocation_counter.count(RULE_INVOCATION, context.rule.id, failed_with_error=True)
             raise
         invocation_counter.count(RULE_INVOCATION, context.rule.id, failed_with_error=False)
-        result = _to_rule_result(outcome)
+        result = _to_rule_result(outcome, context)
         return result
 
 
-def _to_rule_result(outcome: bool | RuleResult) -> RuleResult:
-    """Returns the rule's own result, or for a `bool`, a result that is reported at the evaluated call only."""
+def _to_rule_result(outcome: bool | RuleResult, context: RuleEvaluationContext) -> RuleResult:
+    """
+    Returns the rule's result with the rule and the call that it was evaluated at. A `bool`, or a result that names no
+    related nodes, is reported at that call.
+    """
     if isinstance(outcome, RuleResult):
-        return outcome
-    # A rule may return a value that only acts as a `bool`, such as a NumPy boolean, so its truth value is used.
-    result = RuleResult(passed=bool(outcome))
-    return result
+        result = outcome
+    else:
+        # A rule may return a value that only acts as a `bool`, such as a NumPy boolean, so its truth value is used.
+        result = RuleResult(passed=bool(outcome))
+    related_nodes = result.related_nodes
+    if len(related_nodes) == 0:
+        related_nodes = (context.call_node,)
+    completed_result = replace(result, rule=context.rule, evaluated_node=context.call_node, related_nodes=related_nodes)
+    return completed_result

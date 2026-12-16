@@ -182,22 +182,21 @@ class DatasetApiConflictChecker(BaseChecker):
     @safe
     def _evaluate_rules(self, node: nodes.Call):
         failures = self._rule_evaluator.evaluate_rules_for_call(node)
-        for rule, result in failures:
-            self._report_failed_rule(node, rule, result)
+        for failure in failures:
+            self._report_failed_rule(failure)
 
     @safe
     def _evaluate_deferred_rules(self) -> None:
         failures = self._rule_evaluator.evaluate_deferred_rules()
-        for call_node, rule, result in failures:
-            self._report_failed_rule(call_node, rule, result)
+        for failure in failures:
+            self._report_failed_rule(failure)
 
-    def _report_failed_rule(self, call_node: nodes.Call, failed_rule: Rule, result: RuleResult) -> None:
-        """Reports the failed rule at the call it was evaluated at, and then at each of the result's related nodes."""
+    def _report_failed_rule(self, failure: RuleResult) -> None:
+        """Reports the failed rule at each of its related nodes, which are its evaluated call unless the rule names others."""
         # TODO: Several failures can relate the same node (e.g., every `predict` of a model relates its constructor),
         # which is then reported once for each failure.
-        self._report_failed_rule_at(call_node, failed_rule)
-        for related_node in result.related_nodes:
-            self._report_failed_rule_at(related_node, failed_rule)
+        for related_node in failure.related_nodes:
+            self._report_failed_rule_at(related_node, failure.rule)
 
     def _report_failed_rule_at(self, node: nodes.NodeNG, failed_rule: Rule) -> None:
         # TODO: Loop unrolling and function unfolding duplicate code, so a rule may be evaluated on several copies of the
