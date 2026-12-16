@@ -13,7 +13,7 @@ from dille.astroid_tools.types import AstroidName
 from dille.base.checker_state import CheckerState
 from dille.exceptions.decorator import raise_as
 from dille.guarantees.calculator import GuaranteeRequest
-from dille.tracing.data_tracer import DataTraceKey, format_as_subscript
+from dille.tracing.data_tracer import DataTraceKey, format_as_subscript, parse_subscript
 from dille.util.check_type import check_type
 
 logger = logging.getLogger(__name__)
@@ -60,6 +60,10 @@ class _CalculatePropertyContext:
 
 
 COLUMNS_NAME = "columns"
+_COLUMN_COUNT_NAME = "column_count"
+_SHAPE_NAME = "shape"
+# The properties of the structure of a frame, which the columns that are added to it change.
+_STRUCTURE_PROPERTY_NAMES = (COLUMNS_NAME, _COLUMN_COUNT_NAME, _SHAPE_NAME)
 
 
 class PropertyResolver(AstroidCommandHelper[_Property]):
@@ -250,7 +254,9 @@ class PropertyResolver(AstroidCommandHelper[_Property]):
     def _resolve_property_for_name(self, node: nodes.Name, context: _CalculatePropertyContext) -> _Property:
         """
         Resolves a property of a name where it is used (e.g., `df` in `X = df.drop(columns=c)`), which is the value of its
-        latest assignment, unless the requested column is assigned more recently (e.g., `df["a"] = ...`).
+        latest assignment, unless the requested column is assigned more recently (e.g., `df["a"] = ...`). Its structure
+        (`columns`, `column_count` and `shape`) includes the columns that are added to it after that assignment (e.g.,
+        `df["new"] = ...`).
         """
         assignment = self._find_latest_assignment(node)
         if context.column_name is not None:
@@ -262,7 +268,74 @@ class PropertyResolver(AstroidCommandHelper[_Property]):
                 prop = self._resolve_from_column_assignment(column_assignment, context)
                 return prop
         prop = self._resolve_from_assignment(assignment, context)
+        if context.column_name is None and context.property_name in _STRUCTURE_PROPERTY_NAMES:
+            prop = self._add_new_columns(node, prop, assignment=assignment)
         return prop
+
+    def _add_new_columns(self, node: nodes.Name, prop: _Property, *, assignment: nodes.AssignName) -> _Property:
+        """
+        Adds the columns that are added to the frame of `node` after `assignment`, its latest complete assignment, and
+        before `node` (e.g., `df["new"] = ...`) to `prop`, a property of its structure. pandas appends a new column at the
+        end of a frame, and keeps an assigned column that the frame has in its place.
+        """
+        assigned_columns = self._find_columns_assigned_since(node, assignment=assignment)
+        if len(assigned_columns) == 0:
+            # No column is assigned to the frame since its latest complete assignment, which gives its structure.
+            return prop
+        columns_context = _CalculatePropertyContext(node=node, property_name=COLUMNS_NAME, node_idx=None, column_name=None)
+        columns = self._resolve_from_assignment(assignment, columns_context).value
+        columns = list(check_type(columns, Sequence))
+        # The labels are compared as their keys format them, as the labels of the assigned columns come from their keys.
+        existing_columns = {format_as_subscript(column) for column in columns}
+        new_columns = [column for column in assigned_columns if format_as_subscript(column) not in existing_columns]
+        if len(new_columns) == 0:
+            # Only columns that the frame has are assigned, which doesn't change its structure.
+            return prop
+        if prop.name == COLUMNS_NAME:
+            value = [*columns, *new_columns]
+        elif prop.name == _COLUMN_COUNT_NAME:
+            column_count = check_type(prop.value, int)
+            value = column_count + len(new_columns)
+        else:
+            shape = check_type(prop.value, Sequence)
+            if len(shape) != 2:
+                # Only a frame has columns; the "columns" of a one-dimensional object are its elements (e.g., `s[0] = ...`).
+                return prop
+            row_count, column_count = shape
+            value = (row_count, column_count + len(new_columns))
+        new_prop = _Property(name=prop.name, value=value)
+        return new_prop
+
+    def _find_columns_assigned_since(self, node: nodes.Name, *, assignment: nodes.AssignName) -> list[str]:
+        """
+        Finds the labels of the columns that are assigned to the frame of `node` after `assignment` and before `node`, in
+        the order in which the data tracer first traced them. The labels come from the keys of the columns' traces (the
+        sub-keys of the frame's key), so they are strings (e.g., `"0"` for `df[0] = ...`).
+        """
+        # TODO: The order of first tracing differs from pandas' order of first assignment when a column is assigned before
+        # the frame's latest complete assignment, and added again after another new column.
+        # TODO: An assignment to an element of a Series or a row of an array (e.g., `s[0] = ...`) counts as a new column, as
+        # the tracer keys it as one (#102).
+        frame_key = self._state.data_tracer.get_singular_key(node)
+        trace_keys = self._state.data_tracer.get_key(node, include_sub_keys=True)
+        trace_keys = check_type(trace_keys, list)
+        timestamp = get_root_timestamp(node)
+        assigned_columns = list()
+        for trace_key in trace_keys:
+            if len(trace_key) != len(frame_key) + 1:
+                # The key of the frame itself, or of a part of one of its columns (e.g., `df["a"]["b"] = ...`).
+                continue
+            # The tracer formats every part of a key after the name as a subscript, the columns assigned as attributes
+            # included.
+            column = check_type(parse_subscript(trace_key[-1]), str)
+            column_assignment = self._find_more_recent_column_assignment(
+                frame_key, column, assignment=assignment, at=node, timestamp=timestamp
+            )
+            if column_assignment is None:
+                # The column is only assigned before the frame's latest complete assignment, or after `node`.
+                continue
+            assigned_columns.append(column)
+        return assigned_columns
 
     def _find_latest_assignment(self, node: AstroidName) -> nodes.AssignName:
         """Finds the most recent assignment to the complete value of a name (e.g., `df` in `df = ...`)."""
