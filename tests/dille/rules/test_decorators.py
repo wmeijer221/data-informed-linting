@@ -256,3 +256,26 @@ def test_rule_keeps_registered_evaluator_when_inheriting_description() -> None:
     (new_rule,) = _rules_of(inheriting_rule)
     assert new_rule.evaluator is inheriting_rule
     assert new_rule.name == "inheriting_rule"
+
+
+def test_rules_require_no_look_ahead_by_default() -> None:
+    rules = [*_rules_of(_source_rule), *_rules_of(_source_multi_rule)]
+
+    assert [new_rule.requires_look_ahead for new_rule in rules] == [False, False, False]
+
+
+def test_rule_declares_look_ahead() -> None:
+    @rule(rule_id="TEST-0001", api_endpoint="test.endpoint", requires_look_ahead=True)
+    def look_ahead_rule(context: RuleEvaluationContext) -> bool:
+        return True  # Test rule; its outcome is irrelevant.
+
+    (new_rule,) = _rules_of(look_ahead_rule)
+    assert new_rule.requires_look_ahead is True
+
+
+def test_multi_rule_declares_look_ahead_for_every_endpoint() -> None:
+    @multi_rule(rule_id="TEST-0001", api="test", endpoints=["first", "second"], requires_look_ahead=True)
+    def look_ahead_rule(context: RuleEvaluationContext) -> bool:
+        return True  # Test rule; its outcome is irrelevant.
+
+    assert [new_rule.requires_look_ahead for new_rule in _rules_of(look_ahead_rule)] == [True, True]

@@ -2,8 +2,9 @@ import logging
 from typing import Callable, Iterable, Optional, Sequence, Tuple, TypeAlias
 
 from dille.rules.rule import Rule
+from dille.rules.rule_result import RuleResult
 
-_RuleMethod: TypeAlias = Callable[..., bool]
+_RuleMethod: TypeAlias = Callable[..., bool | RuleResult]
 
 logger = logging.getLogger(__name__)
 
@@ -14,14 +15,21 @@ def rule(
     api_endpoint: str,
     tags: Optional[Sequence[str]] = None,
     inherit_description_from: Optional[_RuleMethod] = None,
+    requires_look_ahead: bool = False,
 ):
     """
     Registers the decorated function as a rule evaluated at every call to a single API endpoint.
 
     The decorated function receives a `RuleEvaluationContext` for the call and returns `True` when
     the call satisfies the rule, or `False` when it violates it, in which case the rule is reported
-    at that call. The function is returned unchanged; the rule is attached to it, so the rule
-    registry can discover it.
+    at that call. To report a violation at other nodes, such as the cause of a fault besides the
+    call that detects it, the function returns a `RuleResult` instead: the rule is then reported at
+    each of the result's `related_nodes`, in order, or at the call if the result names none. The
+    function is returned unchanged; the rule is attached to it, so the rule registry can discover it.
+
+    A rule is evaluated when the checker visits its call, so it may only look at what precedes the call:
+    the code below it isn't traced yet. A rule that depends on the calls below it (e.g., on every evaluation
+    of a fitted model) must declare `requires_look_ahead`.
 
     :param rule_id: Unique identifier of the rule (e.g., `"RFC-0101"`), also used as the reported message ID.
         It consists of a prefix and any four-digit number from `0000` to `9999`. The number need not encode
@@ -33,6 +41,9 @@ def rule(
     :param inherit_description_from: Another rule function whose description this rule reuses, instead of
         the decorated function's own docstring. Useful for rules that forward to another rule at a different
         endpoint. Raises `ValueError` if that function isn't decorated as a rule.
+    :param requires_look_ahead: Whether the rule needs the calls below its call. If so, the checker evaluates it
+        after it has traced the whole module, instead of at the call, and reports it at the call. Its message then
+        comes after the module's other messages.
     """
 
     def __rule_wrapper(func: _RuleMethod) -> _RuleMethod:
@@ -48,6 +59,7 @@ def rule(
             # than grabbing it from a string parameter.
             # TODO: We might want to remove parameter info etc. using regex.
             description=description,
+            requires_look_ahead=requires_look_ahead,
         )
         _tattoo_evaluator_with_rules(func, new_rule)
         return func
@@ -62,6 +74,7 @@ def multi_rule(
     endpoints: Iterable[str],
     tags: Optional[Sequence[str]] = None,
     inherit_description_from: Optional[_RuleMethod] = None,
+    requires_look_ahead: bool = False,
 ):
     """
     Registers the decorated function as one rule per endpoint of an API, all sharing the same evaluator,
@@ -81,9 +94,11 @@ def multi_rule(
     :param inherit_description_from: Another rule function whose description the generated rules reuse,
         instead of the decorated function's own docstring. If that function defines multiple rules, the
         description of its first rule is used. Raises `ValueError` if that function isn't decorated as a rule.
+    :param requires_look_ahead: Whether the generated rules need the calls below their call, as for `rule`. Each
+        generated rule is still evaluated once for every call to its endpoint.
     """
 
-    def __multi_rule_wrapper(func: Callable[..., bool]):
+    def __multi_rule_wrapper(func: _RuleMethod) -> _RuleMethod:
         rule_tags = set() if tags is None else set(tags)
         new_rules = list()
         description = _get_description(func, inherit_description_from)
@@ -101,6 +116,7 @@ def multi_rule(
                 evaluator=func,
                 tags=rule_tags,
                 description=description,
+                requires_look_ahead=requires_look_ahead,
             )
             new_rules.append(new_rule)
         _tattoo_evaluator_with_rules(func, new_rules)

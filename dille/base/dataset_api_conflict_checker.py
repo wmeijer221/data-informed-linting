@@ -13,7 +13,7 @@ from dille.exceptions.safe import safe, set_write_error_log
 from dille.guarantees.calculator import GuaranteeCalculator
 from dille.guarantees.calculators.shadow import reset_property_calculator
 from dille.guarantees.guarantee_registry import GuaranteeRegistry
-from dille.rules.evaluator import RuleEvaluator
+from dille.rules.evaluator import RuleEvaluator, RuleFailure
 from dille.rules.rule import Rule
 from dille.rules.rule_registry import RuleRegistry
 from dille.tracing.call_tracer import CallTracer
@@ -57,7 +57,7 @@ class DatasetApiConflictChecker(BaseChecker):
         set_write_error_log(write_error_log=state.config.write_safe_error_logs)
         state.invocation_counter = InvocationCounter()
 
-        state.data_tracer = DataTracer()
+        state.data_tracer = DataTracer(state)
         state.call_tracer = CallTracer(state)
 
         state.call_name_resolver = CallNameResolver(state)
@@ -149,6 +149,16 @@ class DatasetApiConflictChecker(BaseChecker):
             writer.write()
         reset_property_calculator()
 
+    def visit_module(self, node: nodes.Module) -> None:
+        # A module whose walk failed halfway never reaches `leave_module`, so its deferred rules would otherwise be
+        # evaluated with this module's.
+        self._rule_evaluator.clear_deferred_rules()
+
+    def leave_module(self, node: nodes.Module) -> None:
+        # Pylint calls `leave_module` after walking the whole module, so every call in it is traced. `close` would be
+        # too late: it runs once, after all modules.
+        self._evaluate_deferred_rules()
+
     def visit_assign(self, node: nodes.Assign) -> None:
         for target in node.targets:
             self._add_data_trace(target)
@@ -170,11 +180,28 @@ class DatasetApiConflictChecker(BaseChecker):
 
     @safe
     def _evaluate_rules(self, node: nodes.Call):
-        failed_rules = self._rule_evaluator.evaluate_rules_for_call(node)
-        for rule in failed_rules:
-            self._report_failed_rule(node, rule)
+        failures = self._rule_evaluator.evaluate_rules_for_call(node)
+        for failure in failures:
+            self._report_failed_rule(failure)
 
-    def _report_failed_rule(self, node: nodes.Call, failed_rule: Rule) -> None:
+    @safe
+    def _evaluate_deferred_rules(self) -> None:
+        failures = self._rule_evaluator.evaluate_deferred_rules()
+        for failure in failures:
+            self._report_failed_rule(failure)
+
+    def _report_failed_rule(self, failure: RuleFailure) -> None:
+        """Reports the failed rule at each of its related nodes, or at the call it was evaluated at if it names none."""
+        # TODO: Several failures can relate the same node (e.g., every `predict` of a model relates its constructor),
+        # which is then reported once for each failure.
+        nodes_to_report = failure.result.related_nodes
+        if len(nodes_to_report) == 0:
+            # E.g., the result of a rule that returns a `bool`, or a `RuleResult` that names no related nodes.
+            nodes_to_report = (failure.evaluated_node,)
+        for node in nodes_to_report:
+            self._report_failed_rule_at(node, failure.rule)
+
+    def _report_failed_rule_at(self, node: nodes.NodeNG, failed_rule: Rule) -> None:
         # TODO: Loop unrolling and function unfolding duplicate code, so a rule may be evaluated on several copies of the
         # same source node, each reported at the same location (#104).
         original_span = find_original_span(node)

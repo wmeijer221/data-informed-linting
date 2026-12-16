@@ -619,6 +619,15 @@ class TestNonOverlappingDataInManualCrossValidation(_NonOverlappingDataTestCase)
                     Xtest = X.iloc[test_indices]
                     predictions = model.predict(Xtest)
                 """,
+            # Preprocessing leaves the loop's iterable as written, so `enumerate` keeps the number it starts at.
+            folds_numbered_from_one="""
+                for fold, (train_indices, test_indices) in enumerate(splitter.split(X), 1):
+                    Xtrain = X.iloc[train_indices]
+                    ytrain = y.iloc[train_indices]
+                    _result = model.fit(Xtrain, ytrain)
+                    Xtest = X.iloc[test_indices]
+                    predictions = model.predict(Xtest)
+                """,
             # Preprocessing leaves tuple assignments as written, so each fold is an element of a tuple.
             folds_assigned_together="""
                 for train_indices, test_indices in splitter.split(X):

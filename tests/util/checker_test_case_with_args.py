@@ -13,6 +13,7 @@ from dille.guarantees.calculator import GuaranteeCalculationContext
 from dille.guarantees.guarantee import Guarantee
 from dille.rules.evaluator import RuleEvaluationContext
 from dille.rules.rule import Rule
+from dille.rules.rule_result import RuleResult
 
 
 class DilleCheckerTestCase(CheckerTestCase):
@@ -35,7 +36,7 @@ class DilleCheckerTestCase(CheckerTestCase):
     # TODO: Most subclasses overwrite this setting, so it should
     # probably be False by default.
     RUN_SAFE = True
-    TEST_RULES: list[Rule | Callable[[RuleEvaluationContext], bool]] = list()
+    TEST_RULES: list[Rule | Callable[[RuleEvaluationContext], bool | RuleResult]] = list()
     TEST_GUARANTEES: list[Guarantee | Callable[[GuaranteeCalculationContext], Any]] = list()
 
     def setup_method(self) -> None:

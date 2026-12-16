@@ -139,6 +139,46 @@ class TestColumnAssignmentResolution(_ColumnAssignmentTestCase):
         assert self._get_property("dtype", "x1") == str(filled.dtype)
 
 
+class TestColumnAssignmentResolutionThroughAttributes(_ColumnAssignmentTestCase):
+    """
+    A column that is assigned as an attribute (e.g., `X.x1 = ...`) is resolved like one that is assigned as a subscript, as
+    both share the column's trace: the latest assignment through either syntax counts (#187).
+    """
+
+    def test_resolves_columns_assigned_as_attributes_through_their_values(self):
+        cases = [
+            (
+                "attribute",
+                dedent("""
+                    selected = X["x1"]
+                    X.x1 = selected.fillna(fill_value)
+                    """),
+                dict(x1=False, x2=True, x3=False),
+            ),
+            (
+                "attribute after subscript",
+                dedent("""
+                    selected = X["x1"]
+                    X["x1"] = selected.fillna(fill_value)
+                    X.x1 = selected
+                    """),
+                dict(x1=True, x2=True),
+            ),
+            (
+                "subscript after attribute",
+                dedent("""
+                    selected = X["x1"]
+                    X.x1 = selected
+                    X["x1"] = selected.fillna(fill_value)
+                    """),
+                dict(x1=False, x2=True),
+            ),
+        ]
+        for case, body, expected in cases:
+            self.walk_script(_script(body, fitted_name="X"))
+            self._assert_hasna(expected, case=case)
+
+
 class TestColumnAssignmentResolutionOrder(_ColumnAssignmentTestCase):
     """Only the assignments before the use count, and assigning the complete frame replaces earlier column assignments."""
 

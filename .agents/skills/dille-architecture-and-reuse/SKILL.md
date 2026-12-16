@@ -163,6 +163,11 @@ The analysis is a staged pipeline:
    latest assignments and trace entries are available. A rule can therefore
    inspect the current call, its arguments, constructor history, data lineage,
    and calculated properties rather than relying only on the call's syntax.
+   The code below the call isn't traced yet, so a rule must not look at it. A
+   rule that depends on it (e.g., on every evaluation of a fitted model)
+   declares `requires_look_ahead=True` on `@rule`/`@multi_rule`: the checker
+   then evaluates it in `leave_module`, once the whole module is traced, and
+   reports it at its call, after the module's other messages (#177).
 5. Rules enforce three broad kinds of constraints:
    - **Hyperparameter rules** apply simple refinement-type-like constraints to
      API arguments and constructor configuration.
@@ -223,6 +228,24 @@ Rule evaluators should use this context and existing state services. Reuse
 history, lineage, or argument interpretation locally. Keep the evaluator
 focused on deciding whether its rule passes; do not mutate shared state or
 duplicate registry selection.
+
+An evaluator returns a `bool` when a failure is reported only at its call. When
+the cause of a fault lies elsewhere (e.g., the constructor that sets a
+hyperparameter that a rule checks at `fit`), it returns a
+[`RuleResult`](../../../dille/rules/rule_result.py) instead (#154). A rule
+supplies only whether it passed, its `related_nodes`, and optionally their
+`involvements` (e.g., `"detected"` or `"cause"`), which
+`related_nodes_with_involvements()` pairs with them, with `"unspecified"` when
+the result names none. The `RuleEvaluator` returns each failure as a
+`RuleFailure`, which holds the rule's result with what only the evaluator knows:
+the `rule`, the `evaluated_node`, and an `id`, the nth failure n, so the
+failure's messages can be traced to each other. The checker reports a failure at
+each of its related nodes, in order, all with the rule's ID and mapped back to
+the original source. Name `context.call_node` among them to report the call too.
+`related_nodes` are optional: the checker reports a result that names none at
+its evaluated call, like `False`. The messages show neither the involvements nor
+the id yet. The checker doesn't deduplicate related nodes: a node that several
+failures relate is reported once for each.
 
 ### `GuaranteeCalculationContext`
 
