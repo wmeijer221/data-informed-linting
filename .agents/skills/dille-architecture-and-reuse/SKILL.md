@@ -235,8 +235,8 @@ hyperparameter that a rule checks at `fit`), it returns a
 [`RuleResult`](../../../dille/rules/rule_result.py) instead (#154). The checker
 reports a failure at each of its `related_nodes`, in order, all with the rule's
 ID and mapped back to the original source. Name `context.call_node` among them
-to report the call too; a result that names none is reported at the call, like
-`False`. `involvements` optionally gives each related node's part in the fault
+to report the call too. `related_nodes` are optional: the checker reports a
+result that names none at its `evaluated_node`, like `False`. `involvements` optionally gives each related node's part in the fault
 (e.g., `"detected"` or `"cause"`), and `related_nodes_with_involvements()` pairs
 them, with `"unspecified"` when the result names none. The evaluator completes
 each result with its `rule` and `evaluated_node`, and gives every failure an

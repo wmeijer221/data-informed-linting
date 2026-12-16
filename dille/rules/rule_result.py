@@ -26,8 +26,7 @@ class RuleResult:
     evaluated_node: nodes.Call | None = None
     passed: bool
     # The nodes that a failed rule is reported at, in this order, such as the call that detects a fault and the
-    # constructor that causes it. A rule that names none is reported at the evaluated call, which the evaluator then
-    # assigns here.
+    # constructor that causes it. They are optional: a rule that names none is reported at the evaluated call.
     related_nodes: tuple[nodes.NodeNG, ...] = tuple()
     # The involvement of each related node in the failure, such as "detected" or "cause": either one for each related
     # node, or none, which leaves the involvement of every node unspecified.

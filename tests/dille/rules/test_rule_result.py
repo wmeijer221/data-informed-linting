@@ -1,8 +1,8 @@
 """
 Specifies how the result of a rule is reported (#154). A rule that returns a `bool`, or a `RuleResult` that names no
-related nodes, is reported at its call. A rule that returns a `RuleResult` with related nodes is reported at those nodes,
-in order. The evaluator completes each result with its rule and its call, and numbers the failures in the order in which
-the rules fail.
+related nodes, is reported at the call that it is evaluated at. A rule that returns a `RuleResult` with related nodes is
+reported at those nodes, in order. The evaluator completes each result with its rule and its call, and numbers the
+failures in the order in which the rules fail.
 """
 
 from textwrap import dedent
@@ -111,8 +111,8 @@ def _walk_and_collect_failures(test_case: DilleCheckerTestCase, *modules: nodes.
 
 class TestRuleResult(DilleCheckerTestCase):
     """
-    The basic cases: a rule that returns `False`, and one that returns a failed result that names no related nodes. Both
-    are reported at their call, which the evaluator makes the related node of their result.
+    The basic cases: a rule that returns `False`, and one that returns a failed result that names no related nodes. Their
+    results keep naming none, and the checker falls back to reporting them at their call.
     """
 
     RUN_SAFE = False
@@ -136,9 +136,10 @@ class TestRuleResult(DilleCheckerTestCase):
 
         fit_call = find_node(module.body, string_match("model.fit(")).value
         completed = [(failure.rule.id, failure.evaluated_node, failure.related_nodes) for failure in failures]
+        # The evaluator doesn't add the call to the related nodes; the checker reports at it because there are none.
         assert completed == [
-            (FAILING_BOOL_RULE_ID, fit_call, (fit_call,)),
-            (FAILING_RESULT_RULE_ID, fit_call, (fit_call,)),
+            (FAILING_BOOL_RULE_ID, fit_call, tuple()),
+            (FAILING_RESULT_RULE_ID, fit_call, tuple()),
         ]
 
 

@@ -192,11 +192,15 @@ class DatasetApiConflictChecker(BaseChecker):
             self._report_failed_rule(failure)
 
     def _report_failed_rule(self, failure: RuleResult) -> None:
-        """Reports the failed rule at each of its related nodes, which are its evaluated call unless the rule names others."""
+        """Reports the failed rule at each of its related nodes, or at the call it was evaluated at if it names none."""
         # TODO: Several failures can relate the same node (e.g., every `predict` of a model relates its constructor),
         # which is then reported once for each failure.
-        for related_node in failure.related_nodes:
-            self._report_failed_rule_at(related_node, failure.rule)
+        nodes_to_report = failure.related_nodes
+        if len(nodes_to_report) == 0:
+            # E.g., the result of a rule that returns a `bool`, or a `RuleResult` that names no related nodes.
+            nodes_to_report = (failure.evaluated_node,)
+        for node in nodes_to_report:
+            self._report_failed_rule_at(node, failure.rule)
 
     def _report_failed_rule_at(self, node: nodes.NodeNG, failed_rule: Rule) -> None:
         # TODO: Loop unrolling and function unfolding duplicate code, so a rule may be evaluated on several copies of the

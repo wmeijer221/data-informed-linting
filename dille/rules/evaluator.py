@@ -116,17 +116,11 @@ class RuleEvaluator:
 
 
 def _to_rule_result(outcome: bool | RuleResult, context: RuleEvaluationContext) -> RuleResult:
-    """
-    Returns the rule's result with the rule and the call that it was evaluated at. A `bool`, or a result that names no
-    related nodes, is reported at that call.
-    """
+    """Returns the rule's result, or a result for its `bool`, with the rule and the call that it was evaluated at."""
     if isinstance(outcome, RuleResult):
         result = outcome
     else:
         # A rule may return a value that only acts as a `bool`, such as a NumPy boolean, so its truth value is used.
         result = RuleResult(passed=bool(outcome))
-    related_nodes = result.related_nodes
-    if len(related_nodes) == 0:
-        related_nodes = (context.call_node,)
-    completed_result = replace(result, rule=context.rule, evaluated_node=context.call_node, related_nodes=related_nodes)
+    completed_result = replace(result, rule=context.rule, evaluated_node=context.call_node)
     return completed_result
