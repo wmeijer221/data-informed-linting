@@ -31,6 +31,8 @@ PASSING_RELATING_RULE_ID = "TEST-RR-0004"
 FAILING_RELATING_LOOK_AHEAD_RULE_ID = "TEST-RR-0005"
 FAILING_PREDICT_RULE_ID = "TEST-RR-0006"
 FAILING_CAUSE_ONLY_RULE_ID = "TEST-RR-0007"
+PASSING_BOOL_RULE_ID = "TEST-RR-0008"
+PASSING_RESULT_RULE_ID = "TEST-RR-0009"
 
 FIT_ENDPOINT = "sklearn.ensemble.RandomForestClassifier.fit"
 PREDICT_ENDPOINT = "sklearn.ensemble.RandomForestClassifier.predict"
@@ -53,6 +55,18 @@ def fails_with_bool(context: RuleEvaluationContext) -> bool:
 @rule(rule_id=FAILING_RESULT_RULE_ID, api_endpoint=FIT_ENDPOINT, tags=["test"])
 def fails_with_result(context: RuleEvaluationContext) -> RuleResult:
     result = RuleResult(passed=False)
+    return result
+
+
+@rule(rule_id=PASSING_BOOL_RULE_ID, api_endpoint=FIT_ENDPOINT, tags=["test"])
+def passes_with_bool(context: RuleEvaluationContext) -> bool:
+    # Passes at every `fit`, so it is never reported.
+    return True
+
+
+@rule(rule_id=PASSING_RESULT_RULE_ID, api_endpoint=FIT_ENDPOINT, tags=["test"])
+def passes_with_result(context: RuleEvaluationContext) -> RuleResult:
+    result = RuleResult(passed=True)
     return result
 
 
@@ -111,18 +125,31 @@ def _walk_and_collect_failures(test_case: DilleCheckerTestCase, *modules: nodes.
 
 class TestRuleResult(DilleCheckerTestCase):
     """
-    The basic cases: a rule that returns `False`, and one that returns a failed result that names no related nodes. Their
-    results keep naming none, and the checker falls back to reporting them at their call.
+    The basic cases: rules that return a `bool`, and rules that return a result that names no related nodes. A passed one
+    isn't reported. A failed one keeps naming no related nodes, and the checker falls back to reporting it at its call.
     """
 
     RUN_SAFE = False
-    TARGET_RULES = [FAILING_BOOL_RULE_ID, FAILING_RESULT_RULE_ID]
-    TEST_RULES = [fails_with_bool, fails_with_result]
+    TARGET_RULES = [PASSING_BOOL_RULE_ID, PASSING_RESULT_RULE_ID, FAILING_BOOL_RULE_ID, FAILING_RESULT_RULE_ID]
+    TEST_RULES = [passes_with_bool, passes_with_result, fails_with_bool, fails_with_result]
+
+    def test_allows_a_passed_rule_that_names_no_related_nodes(self) -> None:
+        ast = self.walk_script(FIT_AND_PREDICT)
+
+        fit_call = find_node(ast.body, string_match("model.fit(")).value
+        messages = self.linter.release_messages()
+        # One rule returns `True`, and the other a passed result, so neither is reported at the call.
+        assert_not_adds_messages_from(
+            messages,
+            RegexMessageTest.from_node(PASSING_BOOL_RULE_ID, fit_call),
+            RegexMessageTest.from_node(PASSING_RESULT_RULE_ID, fit_call),
+        )
 
     def test_reports_a_failed_rule_that_names_no_related_nodes_at_its_call(self) -> None:
         ast = self.walk_script(FIT_AND_PREDICT)
 
         fit_call = find_node(ast.body, string_match("model.fit(")).value
+        # The passing rules add no messages.
         assert_adds_messages_strict(
             self,
             RegexMessageTest.from_node(FAILING_BOOL_RULE_ID, fit_call),
@@ -136,7 +163,8 @@ class TestRuleResult(DilleCheckerTestCase):
 
         fit_call = find_node(module.body, string_match("model.fit(")).value
         recorded = [(failure.rule.id, failure.evaluated_node, failure.result.related_nodes) for failure in failures]
-        # The evaluator doesn't add the call to the related nodes; the checker reports at it because there are none.
+        # The passing rules have no failure. The evaluator doesn't add the call to the related nodes of the others; the
+        # checker reports at it because there are none.
         assert recorded == [
             (FAILING_BOOL_RULE_ID, fit_call, tuple()),
             (FAILING_RESULT_RULE_ID, fit_call, tuple()),
@@ -164,6 +192,19 @@ class TestRuleResultWithRelatedNodes(DilleCheckerTestCase):
         fails_relating_the_call_and_the_constructor_with_look_ahead,
     ]
 
+    def test_allows_a_passed_rule_that_names_related_nodes(self) -> None:
+        ast = self.walk_script(FIT_AND_PREDICT)
+
+        constructor = find_node(ast.body, string_match("RandomForestClassifier(")).value
+        fit_call = find_node(ast.body, string_match("model.fit(")).value
+        messages = self.linter.release_messages()
+        # The rule returns a passed result that relates the constructor, so it is reported at neither node.
+        assert_not_adds_messages_from(
+            messages,
+            RegexMessageTest.from_node(PASSING_RELATING_RULE_ID, fit_call),
+            RegexMessageTest.from_node(PASSING_RELATING_RULE_ID, constructor),
+        )
+
     def test_reports_a_failed_rule_at_each_of_its_related_nodes_in_order(self) -> None:
         ast = self.walk_script(FIT_AND_PREDICT)
 
@@ -179,19 +220,6 @@ class TestRuleResultWithRelatedNodes(DilleCheckerTestCase):
             RegexMessageTest.from_node(FAILING_CAUSE_ONLY_RULE_ID, constructor),
             RegexMessageTest.from_node(FAILING_RELATING_LOOK_AHEAD_RULE_ID, fit_call),
             RegexMessageTest.from_node(FAILING_RELATING_LOOK_AHEAD_RULE_ID, constructor),
-        )
-
-    def test_reports_a_passed_rule_at_none_of_its_related_nodes(self) -> None:
-        ast = self.walk_script(FIT_AND_PREDICT)
-
-        constructor = find_node(ast.body, string_match("RandomForestClassifier(")).value
-        fit_call = find_node(ast.body, string_match("model.fit(")).value
-        messages = self.linter.release_messages()
-        # The rule returns a passed result that relates the constructor, so it is reported at neither node.
-        assert_not_adds_messages_from(
-            messages,
-            RegexMessageTest.from_node(PASSING_RELATING_RULE_ID, fit_call),
-            RegexMessageTest.from_node(PASSING_RELATING_RULE_ID, constructor),
         )
 
     def test_keeps_the_related_nodes_and_involvements_that_the_rule_names(self) -> None:
@@ -222,7 +250,9 @@ class TestRuleResultInvolvements:
     """
 
     def test_pairs_each_related_node_with_its_involvement(self) -> None:
-        fit_call, constructor = _two_calls()
+        module = astroid.parse(FIT_AND_PREDICT)
+        constructor = find_node(module.body, string_match("RandomForestClassifier(")).value
+        fit_call = find_node(module.body, string_match("model.fit(")).value
         cases = [
             (tuple(), tuple(), tuple()),
             ((fit_call,), tuple(), ((fit_call, UNSPECIFIED_INVOLVEMENT),)),
@@ -243,7 +273,9 @@ class TestRuleResultInvolvements:
             assert result.related_nodes_with_involvements() == expected
 
     def test_rejects_involvements_that_do_not_match_the_related_nodes(self) -> None:
-        fit_call, constructor = _two_calls()
+        module = astroid.parse(FIT_AND_PREDICT)
+        constructor = find_node(module.body, string_match("RandomForestClassifier(")).value
+        fit_call = find_node(module.body, string_match("model.fit(")).value
         cases = [
             (tuple(), (CAUSE_INVOLVEMENT,)),
             ((fit_call, constructor), (CAUSE_INVOLVEMENT,)),
@@ -252,13 +284,6 @@ class TestRuleResultInvolvements:
         for related_nodes, involvements in cases:
             with pytest.raises(ValueError, match="Expected one involvement for each"):
                 RuleResult(passed=False, related_nodes=related_nodes, involvements=involvements)
-
-
-def _two_calls() -> tuple[nodes.Call, nodes.Call]:
-    module = astroid.parse(FIT_AND_PREDICT)
-    fit_call = find_node(module.body, string_match("model.fit(")).value
-    constructor = find_node(module.body, string_match("RandomForestClassifier(")).value
-    return fit_call, constructor
 
 
 class TestRuleResultIds(DilleCheckerTestCase):
