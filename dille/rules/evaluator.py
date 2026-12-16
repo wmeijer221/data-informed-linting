@@ -1,6 +1,6 @@
 import logging
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from typing import TypeAlias
 
 import astroid.nodes as nodes
@@ -23,6 +23,20 @@ class RuleEvaluationContext:
     rule: Rule
 
 
+@dataclass(kw_only=True, frozen=True)
+class RuleFailure:
+    """A rule that failed at a call: the result that the rule returned, with what only the evaluator knows."""
+
+    # Identifies the failure among all failures that the evaluator found, so the messages that report it can be traced
+    # to each other: the nth failure gets id n.
+    id: int
+    rule: Rule
+    # The call that the rule was evaluated at; for a rule that requires look-ahead, the call it was registered at.
+    evaluated_node: nodes.Call
+    # The result that the rule returned, or for a rule that returns a `bool`, a result without related nodes.
+    result: RuleResult
+
+
 class RuleEvaluator:
     def __init__(self, state: CheckerState):
         self._state = state
@@ -31,9 +45,9 @@ class RuleEvaluator:
         # The number of failed rules so far, of every call and module, so the nth failure gets id n.
         self._failure_count = 0
 
-    def evaluate_rules_for_call(self, call_node: nodes.Call) -> Sequence[RuleResult]:
+    def evaluate_rules_for_call(self, call_node: nodes.Call) -> Sequence[RuleFailure]:
         """
-        Identifies the rules for a call, evaluates them, and returns the results of those that failed.
+        Identifies the rules for a call, evaluates them, and returns the failures.
 
         A rule that requires look-ahead isn't evaluated here: its context is stored until `evaluate_deferred_rules`.
         """
@@ -58,18 +72,18 @@ class RuleEvaluator:
         failures = list()
         for rule in rules_to_evaluate:
             context = RuleEvaluationContext(self._state, call_node, rule)
-            result = self._evaluate_rule(context)
-            if result is not None and not result.passed:
-                failures.append(result)
+            failure = self._evaluate_rule(context)
+            if failure is not None:
+                failures.append(failure)
         if len(failures) > 0:
             str_rules = ", ".join(f"{failure.rule.name} ({failure.rule.id})" for failure in failures)
             logger.info(f'Call to "{func_id}" violated {len(failures)} rules: {str_rules}')
         return failures
 
-    def evaluate_deferred_rules(self) -> Sequence[RuleResult]:
+    def evaluate_deferred_rules(self) -> Sequence[RuleFailure]:
         """
         Evaluates the rules that require look-ahead, which `evaluate_rules_for_call` stored, and clears them.
-        Returns the results of those that failed, whose evaluated node is the call that the rule was registered at.
+        Returns the failures, whose evaluated node is the call that the rule was registered at.
 
         Call this once the whole module is traced, so the rules can see the calls below their own.
         """
@@ -79,9 +93,9 @@ class RuleEvaluator:
         self._deferred_contexts = list()
         failures = list()
         for context in deferred_contexts:
-            result = self._evaluate_rule(context)
-            if result is not None and not result.passed:
-                failures.append(result)
+            failure = self._evaluate_rule(context)
+            if failure is not None:
+                failures.append(failure)
         if len(failures) > 0:
             str_rules = ", ".join(f"{failure.rule.name} ({failure.rule.id})" for failure in failures)
             logger.info(f"Deferred evaluation violated {len(failures)} rules: {str_rules}")
@@ -93,13 +107,14 @@ class RuleEvaluator:
             logger.warning(f"Dropping {len(self._deferred_contexts)} deferred rule evaluations without evaluating them.")
         self._deferred_contexts = list()
 
-    def _evaluate_rule(self, context: RuleEvaluationContext) -> RuleResult | None:
-        """Returns the rule's result, which gets the next id if it failed, or `None` if the rule raised in safe mode."""
+    def _evaluate_rule(self, context: RuleEvaluationContext) -> RuleFailure | None:
+        """Evaluates the rule, and returns its failure, which gets the next id."""
         result = self._run_eval_method(context.rule.evaluator, context)
         if result is None or result.passed:
-            return result
+            # The rule passed, or raised in safe mode, so it has no failure to report.
+            return None
         self._failure_count += 1
-        failure = replace(result, id=self._failure_count)
+        failure = RuleFailure(id=self._failure_count, rule=context.rule, evaluated_node=context.call_node, result=result)
         return failure
 
     @safe
@@ -111,16 +126,14 @@ class RuleEvaluator:
             invocation_counter.count(RULE_INVOCATION, context.rule.id, failed_with_error=True)
             raise
         invocation_counter.count(RULE_INVOCATION, context.rule.id, failed_with_error=False)
-        result = _to_rule_result(outcome, context)
+        result = _to_rule_result(outcome)
         return result
 
 
-def _to_rule_result(outcome: bool | RuleResult, context: RuleEvaluationContext) -> RuleResult:
-    """Returns the rule's result, or a result for its `bool`, with the rule and the call that it was evaluated at."""
+def _to_rule_result(outcome: bool | RuleResult) -> RuleResult:
+    """Returns the rule's result, or for a rule that returns a `bool`, a result without related nodes."""
     if isinstance(outcome, RuleResult):
-        result = outcome
-    else:
-        # A rule may return a value that only acts as a `bool`, such as a NumPy boolean, so its truth value is used.
-        result = RuleResult(passed=bool(outcome))
-    completed_result = replace(result, rule=context.rule, evaluated_node=context.call_node)
-    return completed_result
+        return outcome
+    # A rule may return a value that only acts as a `bool`, such as a NumPy boolean, so its truth value is used.
+    result = RuleResult(passed=bool(outcome))
+    return result

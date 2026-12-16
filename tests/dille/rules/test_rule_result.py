@@ -1,8 +1,8 @@
 """
 Specifies how the result of a rule is reported (#154). A rule that returns a `bool`, or a `RuleResult` that names no
 related nodes, is reported at the call that it is evaluated at. A rule that returns a `RuleResult` with related nodes is
-reported at those nodes, in order. The evaluator completes each result with its rule and its call, and numbers the
-failures in the order in which the rules fail.
+reported at those nodes, in order. The evaluator returns each failure as a `RuleFailure`, which holds the rule's result
+with the rule and its call, numbered in the order in which the rules fail.
 """
 
 from textwrap import dedent
@@ -13,7 +13,7 @@ import astroid.nodes as nodes
 import pytest
 
 from dille.rules.decorators import rule
-from dille.rules.evaluator import RuleEvaluationContext
+from dille.rules.evaluator import RuleEvaluationContext, RuleFailure
 from dille.rules.rule_result import UNSPECIFIED_INVOLVEMENT, RuleResult
 from tests.util.ast_node_finder import find_node, string_match
 from tests.util.checker_test_case_with_args import DilleCheckerTestCase
@@ -99,7 +99,7 @@ FIT_AND_PREDICT = dedent("""
     """)
 
 
-def _walk_and_collect_failures(test_case: DilleCheckerTestCase, *modules: nodes.Module) -> list[RuleResult]:
+def _walk_and_collect_failures(test_case: DilleCheckerTestCase, *modules: nodes.Module) -> list[RuleFailure]:
     """Walks the modules with the test case's checker, and returns the failures that it reports, in order."""
     checker = test_case.checker
     with patch.object(checker, "_report_failed_rule", wraps=checker._report_failed_rule) as report_failed_rule:
@@ -129,15 +129,15 @@ class TestRuleResult(DilleCheckerTestCase):
             RegexMessageTest.from_node(FAILING_RESULT_RULE_ID, fit_call),
         )
 
-    def test_completes_the_result_with_the_rule_and_its_call(self) -> None:
+    def test_records_the_rule_and_its_call_with_the_result(self) -> None:
         module = astroid.parse(FIT_AND_PREDICT)
 
         failures = _walk_and_collect_failures(self, module)
 
         fit_call = find_node(module.body, string_match("model.fit(")).value
-        completed = [(failure.rule.id, failure.evaluated_node, failure.related_nodes) for failure in failures]
+        recorded = [(failure.rule.id, failure.evaluated_node, failure.result.related_nodes) for failure in failures]
         # The evaluator doesn't add the call to the related nodes; the checker reports at it because there are none.
-        assert completed == [
+        assert recorded == [
             (FAILING_BOOL_RULE_ID, fit_call, tuple()),
             (FAILING_RESULT_RULE_ID, fit_call, tuple()),
         ]
@@ -201,10 +201,10 @@ class TestRuleResultWithRelatedNodes(DilleCheckerTestCase):
 
         constructor = find_node(module.body, string_match("RandomForestClassifier(")).value
         fit_call = find_node(module.body, string_match("model.fit(")).value
-        completed = [
-            (failure.rule.id, failure.evaluated_node, failure.related_nodes_with_involvements()) for failure in failures
+        recorded = [
+            (failure.rule.id, failure.evaluated_node, failure.result.related_nodes_with_involvements()) for failure in failures
         ]
-        assert completed == [
+        assert recorded == [
             (FAILING_RELATING_RULE_ID, fit_call, ((fit_call, DETECTED_INVOLVEMENT), (constructor, CAUSE_INVOLVEMENT))),
             (FAILING_CAUSE_ONLY_RULE_ID, fit_call, ((constructor, UNSPECIFIED_INVOLVEMENT),)),
             (

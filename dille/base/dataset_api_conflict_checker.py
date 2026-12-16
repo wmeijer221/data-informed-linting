@@ -13,9 +13,8 @@ from dille.exceptions.safe import safe, set_write_error_log
 from dille.guarantees.calculator import GuaranteeCalculator
 from dille.guarantees.calculators.shadow import reset_property_calculator
 from dille.guarantees.guarantee_registry import GuaranteeRegistry
-from dille.rules.evaluator import RuleEvaluator
+from dille.rules.evaluator import RuleEvaluator, RuleFailure
 from dille.rules.rule import Rule
-from dille.rules.rule_result import RuleResult
 from dille.rules.rule_registry import RuleRegistry
 from dille.tracing.call_tracer import CallTracer
 from dille.tracing.data_tracer import DataTracer
@@ -191,11 +190,11 @@ class DatasetApiConflictChecker(BaseChecker):
         for failure in failures:
             self._report_failed_rule(failure)
 
-    def _report_failed_rule(self, failure: RuleResult) -> None:
+    def _report_failed_rule(self, failure: RuleFailure) -> None:
         """Reports the failed rule at each of its related nodes, or at the call it was evaluated at if it names none."""
         # TODO: Several failures can relate the same node (e.g., every `predict` of a model relates its constructor),
         # which is then reported once for each failure.
-        nodes_to_report = failure.related_nodes
+        nodes_to_report = failure.result.related_nodes
         if len(nodes_to_report) == 0:
             # E.g., the result of a rule that returns a `bool`, or a `RuleResult` that names no related nodes.
             nodes_to_report = (failure.evaluated_node,)

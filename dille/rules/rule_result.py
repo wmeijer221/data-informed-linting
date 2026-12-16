@@ -1,15 +1,11 @@
 """
-The result of a rule evaluation. A rule that only reports the call it is evaluated at returns a `bool`. A rule that
+The result that a rule returns. A rule that only reports the call it is evaluated at returns a `bool`. A rule that
 reports other nodes, such as the cause of a fault besides the call that detects it, returns a `RuleResult` (#154).
 """
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
 
 import astroid.nodes as nodes
-
-if TYPE_CHECKING:
-    from dille.rules.rule import Rule
 
 # The involvement of a related node whose result doesn't name the involvements of its nodes.
 UNSPECIFIED_INVOLVEMENT = "unspecified"
@@ -17,16 +13,14 @@ UNSPECIFIED_INVOLVEMENT = "unspecified"
 
 @dataclass(kw_only=True, frozen=True)
 class RuleResult:
-    # Identifies a failure among all failures that the evaluator found, so the messages that report one failure can be
-    # traced to each other: the nth failure gets id n. The evaluator assigns it to a failed result; a passed result has
-    # none.
-    id: int | None = None
-    # The rule that was evaluated, and the call that it was evaluated at. The evaluator assigns both.
-    rule: "Rule | None" = None
-    evaluated_node: nodes.Call | None = None
+    """
+    Whether a rule passed, and which nodes are involved in its failure and how. The rule supplies only these; the
+    evaluator records the rule, the call it was evaluated at, and the id of a failure in a `RuleFailure`.
+    """
+
     passed: bool
     # The nodes that a failed rule is reported at, in this order, such as the call that detects a fault and the
-    # constructor that causes it. They are optional: a rule that names none is reported at the evaluated call.
+    # constructor that causes it. They are optional: a rule that names none is reported at the call it is evaluated at.
     related_nodes: tuple[nodes.NodeNG, ...] = tuple()
     # The involvement of each related node in the failure, such as "detected" or "cause": either one for each related
     # node, or none, which leaves the involvement of every node unspecified.
