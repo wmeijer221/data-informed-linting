@@ -6,14 +6,18 @@ import astroid
 import pytest
 from astroid import nodes
 
+from dille.base.checker_state import CheckerState
 from dille.tracing.data_tracer import DataTrace, DataTraceException, DataTracer, format_as_subscript
 from dille.util.check_type import check_type
+from tests.resources.resource_management import get_dataset_path
 from tests.util.ast_node_finder import find_node, string_match
+from tests.util.checker_test_case_with_args import DilleCheckerTestCase
+from tests.util.no_rules import NO_RULES
 
 
 class TestDataTracer:
     def setup_method(self):
-        self._data_tracer = DataTracer()
+        self._data_tracer = DataTracer(CheckerState())
 
     def test_format_as_subscript(self):
         key = format_as_subscript("asdf")
@@ -321,7 +325,7 @@ class TestCanonicalNamesOfTupleTargets:
             code = code.replace("__ALIASING__", aliasing)
             code = code.replace("__USED_NAME__", used_name)
             # A tracer per case, as a tracer keeps the first node that it traces at a line.
-            data_tracer = DataTracer()
+            data_tracer = DataTracer(CheckerState())
             ast = _add_traces_of_targets(data_tracer, code)
 
             canonical_name = data_tracer.resolve_to_canonical_name_node(_get_used_name(ast))
@@ -343,7 +347,7 @@ class TestCanonicalNamesOfTupleTargets:
                 result = use({used_name})
                 """)
             # A tracer per case, as a tracer keeps the first node that it traces at a line.
-            data_tracer = DataTracer()
+            data_tracer = DataTracer(CheckerState())
             ast = _add_traces_of_targets(data_tracer, code)
 
             canonical_name = data_tracer.resolve_to_canonical_name_node(_get_used_name(ast))
@@ -367,7 +371,7 @@ class TestCanonicalNamesOfChainedTargets:
             # Replacing the placeholders after `dedent` keeps multi-line assignments from breaking its common indentation.
             code = code.replace("__ASSIGNMENT__", assignment)
             code = code.replace("__USED_NAME__", used_name)
-            data_tracer = DataTracer()
+            data_tracer = DataTracer(CheckerState())
             ast = _add_traces_of_targets(data_tracer, code)
 
             canonical_name = data_tracer.resolve_to_canonical_name_node(_get_used_name(ast))
@@ -383,7 +387,7 @@ class TestCanonicalNamesOfChainedTargets:
                 a = b = x
                 result = use({used_name})
                 """)
-            data_tracer = DataTracer()
+            data_tracer = DataTracer(CheckerState())
             ast = _add_traces_of_targets(data_tracer, code)
 
             canonical_name = data_tracer.resolve_to_canonical_name_node(_get_used_name(ast))
@@ -409,7 +413,7 @@ class TestNameResolutionAsTheTraceGrows:
             ast = astroid.parse(code, apply_transforms=False)
             first_assignment, second_assignment, use_assignment = ast.body
             used_value = use_assignment.value.args[0]
-            data_tracer = DataTracer()
+            data_tracer = DataTracer(CheckerState())
             _ = data_tracer.add_trace(first_assignment.targets[0])
             early_value = data_tracer.resolve_to_assigned_value_node(used_value)
             # The precondition of this test: the read is resolved while only the first assignment is traced.
@@ -426,7 +430,7 @@ class TestNameResolutionAsTheTraceGrows:
             data = foo()
             result = use(data)
             """)
-        data_tracer = DataTracer()
+        data_tracer = DataTracer(CheckerState())
         ast = _add_traces_of_targets(data_tracer, code)
         _ = data_tracer.resolve_to_assigned_value_node(_get_used_name(ast))
         tracer_reference = weakref.ref(data_tracer)
@@ -437,98 +441,94 @@ class TestNameResolutionAsTheTraceGrows:
         assert tracer_reference() is None
 
 
-class TestColumnKeysOfAttributes:
+class TestColumnKeysOfAttributes(DilleCheckerTestCase):
     """
-    The key of an attribute that the caller states to be a column of its expression (e.g., `df.a`), which is the key of the
-    subscript of that column (e.g., `df["a"]`). The tracer doesn't decide whether an attribute is a column (#182).
+    The key of an attribute of a traced name. An attribute that is one of the columns of the name's object where it is
+    used (e.g., `data.x1`) gets the key of the column's subscript (e.g., `data["x1"]`); other attributes have no key.
     """
 
-    def test_keys_attributes_that_are_columns_like_the_subscripts_of_the_columns(self) -> None:
-        # Each case uses the column `a` as an attribute and as a subscript, read or assigned, and lists how to find both.
-        cases = [
-            ('result = use(df.a, df["a"])', lambda statement: statement.value.args),
-            ('df.a = df["a"] = foo()', lambda statement: statement.targets),
-        ]
-        for code, get_attribute_and_subscript in cases:
-            statement = astroid.parse(code, apply_transforms=False).body[0]
-            attribute, subscript = get_attribute_and_subscript(statement)
-            data_tracer = DataTracer()
+    RUN_SAFE = False
+    TARGET_RULES = NO_RULES
 
-            attribute_key = data_tracer.get_key(attribute, attribute_is_column=True)
+    def test_keys_columns_used_as_attributes_like_their_subscripts(self) -> None:
+        ast = _walk_column_source(
+            self,
+            steps="""
+                selected = data["x2"]
+                data.x1 = selected
+                attribute = data.x1
+                subscript = data["x1"]
+                """,
+        )
+        written_attribute = find_node(ast.body, string_match("data.x1 = ")).targets[0]
+        read_attribute = find_node(ast.body, string_match("attribute = ")).value
+        subscript = find_node(ast.body, string_match("subscript = ")).value
+        data_tracer = self.checker.state.data_tracer
 
-            subscript_key = data_tracer.get_key(subscript)
-            assert attribute_key == subscript_key == [("df", format_as_subscript("a"))], code
+        written_key = data_tracer.get_key(written_attribute)
+        read_key = data_tracer.get_key(read_attribute)
 
-    def test_raises_for_attributes_that_are_not_stated_to_be_columns(self) -> None:
-        # Each case lists an attribute that is used in a statement, the node that is requested, and the flag that is passed.
-        cases = [
-            ("result = use(df.a)", lambda statement: statement.value.args[0], False),
-            ("df.a = foo()", lambda statement: statement.targets[0], False),
-            # The flag only concerns the requested node, not the attributes in it.
-            ("result = use(df.a.b)", lambda statement: statement.value.args[0], True),
-            ('result = use(df.a["b"])', lambda statement: statement.value.args[0], True),
-            ("df.a, b = foo()", lambda statement: statement.targets[0], True),
-        ]
-        for code, get_requested_node, attribute_is_column in cases:
-            statement = astroid.parse(code, apply_transforms=False).body[0]
-            requested_node = get_requested_node(statement)
-            data_tracer = DataTracer()
+        subscript_key = data_tracer.get_key(subscript)
+        assert written_key == read_key == subscript_key == [("data", format_as_subscript("x1"))]
+
+    def test_raises_for_attributes_that_are_not_columns(self) -> None:
+        ast = _walk_column_source(
+            self,
+            steps="""
+                shape = data.shape
+                missing = pandas.NA
+                kept = data.x1
+                dropped_columns = ["x1"]
+                data = data.drop(columns=dropped_columns)
+                dropped = data.x1
+                """,
+        )
+        data_tracer = self.checker.state.data_tracer
+        # The precondition of the last case: before `x1` is dropped, the same attribute is a column.
+        kept = find_node(ast.body, string_match("kept = ")).value
+        assert data_tracer.get_key(kept) == [("data", format_as_subscript("x1"))]
+        # An attribute of the frame, an attribute of a name that isn't traced (a module), and an attribute that is no
+        # longer a column where it is used.
+        for statement in ["shape = ", "missing = ", "dropped = "]:
+            attribute = find_node(ast.body, string_match(statement)).value
 
             with pytest.raises(DataTraceException):
-                _ = data_tracer.get_key(requested_node, attribute_is_column=attribute_is_column)
-
-    def test_ignores_the_flag_for_nodes_other_than_attributes(self) -> None:
-        # Each case uses a name, a column, or a selection of columns.
-        for used_value in ["df", 'df["a"]', 'df[["a", "b"]]']:
-            statement = astroid.parse(f"result = use({used_value})", apply_transforms=False).body[0]
-            requested_node = statement.value.args[0]
-            data_tracer = DataTracer()
-
-            key_with_flag = data_tracer.get_key(requested_node, attribute_is_column=True)
-
-            key_without_flag = data_tracer.get_key(requested_node)
-            assert key_with_flag == key_without_flag, used_value
+                _ = data_tracer.get_key(attribute)
 
 
-class TestTracesOfColumnsAssignedAsAttributes:
-    """
-    The trace of a column that is assigned through either syntax (`df.a = ...` or `df["a"] = ...`), when the caller states
-    that the attribute is a column. The tests state it for every attribute target, in place of a check of the frame's
-    columns, which is not part of the tracer (#182).
-    """
+class TestTracesOfColumnsAssignedAsAttributes(DilleCheckerTestCase):
+    """The trace of a column that is assigned through either syntax (`data.x1 = ...` or `data["x1"] = ...`)."""
+
+    RUN_SAFE = False
+    TARGET_RULES = NO_RULES
 
     def test_traces_assignments_through_either_syntax_in_one_trace(self) -> None:
-        # Each case assigns the column `a` twice, through either syntax.
+        # Each case assigns the column `x1` twice, through either syntax.
         assignments = [
-            'df["a"] = foo()\ndf.a = bar()',
-            'df.a = foo()\ndf["a"] = bar()',
-            "df.a = foo()\ndf.a = bar()",
+            'data["x1"] = first\ndata.x1 = second',
+            'data.x1 = first\ndata["x1"] = second',
+            "data.x1 = first\ndata.x1 = second",
         ]
         # The column is read through either syntax.
-        reads = ["df.a", 'df["a"]']
+        reads = ["data.x1", 'data["x1"]']
         for assignment in assignments:
             for read in reads:
-                code = dedent("""
-                    df = load()
-                    __ASSIGNMENT__
-                    result = use(__READ__)
-                    """)
-                # Replacing the placeholders after `dedent` keeps the two assignments from breaking its common indentation.
-                code = code.replace("__ASSIGNMENT__", assignment)
-                code = code.replace("__READ__", read)
-                data_tracer = DataTracer()
-                ast = _add_traces_stating_columns(data_tracer, code)
-                frame_target, first_target, second_target = [statement.targets[0] for statement in ast.body[:3]]
-                read_node = ast.body[-1].value.args[0]
+                steps = 'first = data["x2"]\nsecond = data["x3"]\n' + assignment + f"\nused = {read}\n"
+                ast = _walk_column_source(self, steps=steps)
+                frame_target = find_node(ast.body, string_match("pandas.read_csv(")).targets[0]
+                first_target = find_node(ast.body, string_match(" = first")).targets[0]
+                second_target = find_node(ast.body, string_match(" = second")).targets[0]
+                read_node = find_node(ast.body, string_match("used = ")).value
+                data_tracer = self.checker.state.data_tracer
 
-                column_key = data_tracer.get_singular_key(read_node, attribute_is_column=True)
+                column_key = data_tracer.get_singular_key(read_node)
 
                 trace = data_tracer.get_trace_with_key(column_key)
                 assert trace.get_properties_at(second_target) is first_target, (assignment, read)
                 assert trace.get_properties_at(read_node) is second_target, (assignment, read)
                 # The frame has no other sub-object, such as a trace of the attribute of its own.
                 frame_keys = data_tracer.get_key(frame_target, include_sub_keys=True)
-                assert frame_keys == [("df",), ("df", format_as_subscript("a"))], (assignment, read)
+                assert frame_keys == [("data",), ("data", format_as_subscript("x1"))], (assignment, read)
 
 
 def _add_traces_of_targets(data_tracer: DataTracer, code: str) -> nodes.Module:
@@ -540,16 +540,20 @@ def _add_traces_of_targets(data_tracer: DataTracer, code: str) -> nodes.Module:
     return ast
 
 
-def _add_traces_stating_columns(data_tracer: DataTracer, code: str) -> nodes.Module:
+def _walk_column_source(test_case: DilleCheckerTestCase, *, steps: str) -> nodes.Module:
     """
-    Parse `code`, a sequence of assignments, and trace the targets of each assignment, stating that each attribute target is
-    a column (e.g., `df.a` in `df.a = ...`).
+    Walks a script that loads the frame `data`, with the columns `x1`, `x2`, `x3`, `color` and `size`, and then runs
+    `steps`, through the checker, and returns the walked AST. Whether an attribute is a column depends on the frame's
+    columns, so the script loads a dataset.
     """
-    ast = astroid.parse(code, apply_transforms=False)
-    for statement in ast.body:
-        for target in statement.targets:
-            is_attribute = isinstance(target, nodes.AssignAttr)
-            _ = data_tracer.add_trace(target, attribute_is_column=is_attribute)
+    source = dedent(f"""
+        import pandas
+        data_path = r"{get_dataset_path("mixed_dataset_with_missing_values")}"
+        data = pandas.read_csv(data_path)
+        """)
+    source += dedent(steps)
+    ast = astroid.parse(source)
+    test_case.walk(ast)
     return ast
 
 

@@ -1,4 +1,5 @@
 import logging
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any, Tuple, TypeAlias, overload
 
@@ -8,6 +9,7 @@ from astroid.const import Context
 from dille.astroid_tools.astroid_command_helper import AstroidCommandHelper
 from dille.astroid_tools.astroid_exception import DilleAstroidNodeException
 from dille.astroid_tools.types import AstroidName, NameLike
+from dille.base.checker_state import CheckerState
 from dille.exceptions.decorator import raise_as
 from dille.exceptions.dille_exception import DilleException
 from dille.tracing.data_trace import DataTrace
@@ -16,6 +18,7 @@ from dille.util.check_type import check_type
 logger = logging.getLogger(__name__)
 
 _SUBSCRIPT_NAME_FORMAT = "[{}]"
+_COLUMNS_PROPERTY_NAME = "columns"
 
 
 DataTraceKey: TypeAlias = Tuple[str, ...]
@@ -45,14 +48,14 @@ class DataTracer:
     # TODO: A Series is only recognized syntactically, as a single-label subscript such as `df["a"]`, so Series
     # obtained otherwise (e.g., `df.a`) are treated as frames (#102).
 
-    def __init__(self):
+    def __init__(self, state: CheckerState):
+        self._state = state
         self._data: dict[DataTraceKey, DataTrace] = dict()
         self._key_resolver = _DataTracerKeyResolver(data_tracer=self)
 
     @raise_as(DataTraceException)
-    def get_singular_key(self, node: nodes.NodeNG, *, attribute_is_column: bool = False) -> DataTraceKey:
-        """Returns the one key of `node` (see `get_key`), and raises when `node` has several (e.g., `df[["a", "b"]]`)."""
-        trace_key = self.get_key(node, include_sub_keys=False, attribute_is_column=attribute_is_column)
+    def get_singular_key(self, node: nodes.NodeNG) -> DataTraceKey:
+        trace_key = self.get_key(node, include_sub_keys=False)
         if isinstance(trace_key, list):
             if len(trace_key) != 1:
                 raise ValueError(f"Expected exactly one trace key, received {len(trace_key)}.")
@@ -61,22 +64,15 @@ class DataTracer:
             return trace_key
 
     @raise_as(DataTraceException)
-    def get_key(
-        self, node: nodes.NodeNG, *, include_sub_keys: bool = False, attribute_is_column: bool = False
-    ) -> DataTraceKey | list[DataTraceKey]:
+    def get_key(self, node: nodes.NodeNG, *, include_sub_keys: bool = False) -> DataTraceKey | list[DataTraceKey]:
         """
         Returns the key of the trace of `node`, or a key for each object that `node` refers to (e.g., `df[["a", "b"]]` or a
         tuple target). With `include_sub_keys`, the keys of the traced sub-objects follow (e.g., `("df", "[a]")` for `df`).
-
-        `attribute_is_column` states that `node`, an attribute, is a column of its expression. It then gets the key of the
-        subscript of that column: `df.a` and `df["a"]` both get `[("df", "[a]")]`, so that a column that is written
-        through one syntax and read through the other has one trace. The tracer doesn't decide this itself: pandas checks
-        the attributes of `DataFrame` before the columns of the frame, so it takes the frame's columns at `node` (#182).
-        An attribute that isn't a column has no key, and raises. The flag only concerns `node` itself: it is ignored for
-        other nodes, including the attributes in a tuple target and in the expression of `node` (e.g., `df.a` in
-        `df.a.b`).
+        An attribute that is a column of the object it is read from (e.g., `df.a`) gets the key of the column's subscript
+        (`[("df", "[a]")]`, as `df["a"]`), so that a column that is written through one syntax and read through the other
+        has one trace.
         """
-        trace_keys = self._get_key(node, attribute_is_column=attribute_is_column)
+        trace_keys = self._get_key(node)
         trace_keys = self._parse_key_to_public_interface(trace_keys)
         if include_sub_keys:
             if not isinstance(trace_keys, list):
@@ -86,11 +82,7 @@ class DataTracer:
         return trace_keys
 
     @raise_as(DataTraceException)
-    def add_trace(self, node: nodes.NodeNG, *, attribute_is_column: bool = False) -> DataTraceKey | list[DataTraceKey]:
-        """
-        Traces an assignment to `node`, an assignment target, under its key (see `get_key`), and returns that key. With
-        `attribute_is_column`, an assignment to an attribute (e.g., `df.a = ...`) is traced as one to the column.
-        """
+    def add_trace(self, node: nodes.NodeNG) -> DataTraceKey | list[DataTraceKey]:
         # The node must be assignable (on the left-hand side of an assignment,
         # such as `x = ...`).
         if not isinstance(node, nodes.AssignName | nodes.AssignAttr | nodes.Subscript | nodes.Tuple | nodes.List):
@@ -102,7 +94,7 @@ class DataTracer:
         if isinstance(node, nodes.List) and node.ctx != Context.Store:
             raise ValueError(f"Expected assignment context, received {node.ctx}.")
 
-        trace_keys = self._get_key(node, attribute_is_column=attribute_is_column)
+        trace_keys = self._get_key(node)
         if isinstance(trace_keys, list):
             for ele in trace_keys:
                 if not isinstance(ele.node, nodes.AssignName | nodes.AssignAttr | nodes.Subscript):
@@ -119,9 +111,35 @@ class DataTracer:
         trace_keys = self._parse_key_to_public_interface(trace_keys)
         return trace_keys
 
-    def _get_key(self, node: nodes.NodeNG, *, attribute_is_column: bool) -> _DataTraceKey | list[_DataTraceKey]:
-        trace_keys = self._key_resolver.build_key_from(node, attribute_is_column=attribute_is_column)
+    def _get_key(self, node: nodes.NodeNG) -> _DataTraceKey | list[_DataTraceKey]:
+        is_column_attribute = self._is_column_attribute(node)
+        if is_column_attribute:
+            # A column that is used as an attribute (e.g., `df.a`) shares the trace of its subscript (e.g., `df["a"]`).
+            node = check_type(node, (nodes.Attribute, nodes.AssignAttr))
+            trace_keys = self._key_resolver.build_column_key_from(node)
+            return trace_keys
+        trace_keys = self._key_resolver.build_key_from(node)
         return trace_keys
+
+    def _is_column_attribute(self, node: nodes.NodeNG) -> bool:
+        """
+        Returns whether `node` is an attribute of a traced name that is one of the columns of the name's object at `node`
+        (e.g., `df.a`, where `df` has a column `a`).
+        """
+        # TODO: pandas checks the attributes of `DataFrame` before the columns of a frame, so `df.count` is the method
+        # even when `df` has a column `count` (#182).
+        if not isinstance(node, nodes.Attribute | nodes.AssignAttr) or not isinstance(node.expr, nodes.Name):
+            # Only an attribute of a name can be a column of a traced object.
+            return False
+        if not self.trace_exists(node.expr):
+            # The script doesn't assign the name, so it isn't data (e.g., the module in `numpy.nan`).
+            return False
+        # TODO: The columns of a frame don't include the columns that are assigned to it (e.g., `df["new"] = ...`), so an
+        # attribute that reads or writes such a column isn't recognized as one (#169).
+        columns = self._state.property_resolver.get_property(node.expr, _COLUMNS_PROPERTY_NAME)
+        columns = check_type(columns, Sequence)
+        is_column = node.attrname in columns
+        return is_column
 
     def _get_sub_keys(self, trace_keys: list[DataTraceKey]) -> list[DataTraceKey]:
         sub_keys = [
@@ -170,7 +188,9 @@ class DataTracer:
             return trace
 
     @raise_as(DataTraceException)
-    def resolve_to_assigned_value_node(self, name: NameLike, *, follow_names: bool = True) -> nodes.NodeNG | None:
+    def resolve_to_assigned_value_node(
+        self, name: NameLike | nodes.AssignAttr, *, follow_names: bool = True
+    ) -> nodes.NodeNG | None:
         """
         Retrieves the assigned value of the passed name node.
         If this node was previously assigned to by a name, it
@@ -262,7 +282,7 @@ class DataTracer:
         exists = key in self._data
         return exists
 
-    def _resolve_name(self, name_node: NameLike) -> nodes.Assign | nodes.AnnAssign:
+    def _resolve_name(self, name_node: NameLike | nodes.AssignAttr) -> nodes.Assign | nodes.AnnAssign:
         """
         Helper method that resolves a name to its last assignment in the trace built so far. It isn't cached: a rule can
         resolve a name below the call that the checker visits, before the name's later assignments are traced, and a
@@ -270,6 +290,9 @@ class DataTracer:
         """
         if isinstance(name_node, nodes.AssignName):
             # Assign names don't need resolving.
+            source_node = name_node
+        elif isinstance(name_node, nodes.AssignAttr):
+            # An attribute that is written to (e.g., the column in `df.a = ...`) doesn't need to be resolved either.
             source_node = name_node
         elif isinstance(name_node, nodes.Subscript):
             if name_node.ctx == Context.Store:
@@ -356,48 +379,36 @@ class _DataTracerKeyResolver(AstroidCommandHelper[_DataTraceKey | list[_DataTrac
         self._data_tracer = data_tracer
         super().__init__(command_prefix="_build_key_from_")
 
-    def build_key_from(self, node: nodes.NodeNG, *, attribute_is_column: bool) -> _DataTraceKey | list[_DataTraceKey]:
-        """Builds the key of `node`; `attribute_is_column` states whether `node`, an attribute, is a column (see `get_key`)."""
-        trace_key = self.invoke_command(node, attribute_is_column=attribute_is_column)
+    def build_key_from(self, node: nodes.NodeNG) -> _DataTraceKey | list[_DataTraceKey]:
+        trace_key = self.invoke_command(node)
         # NOTE: Don't do this. This breaks upstream logic.
         # TODO: Consider exclusively outputting a list; this probably simplifies stuff
         # if isinstance(trace_key, list) and len(trace_key) == 1:
         #     trace_key = trace_key[0]
         return trace_key
 
-    def _build_key_from_name(self, node: AstroidName, *, attribute_is_column: bool) -> _DataTraceKey:
+    def _build_key_from_name(self, node: AstroidName) -> _DataTraceKey:
         key = _DataTraceKey(key=(node.name,), node=node)
         return key
 
-    def _build_key_from_assignname(self, node: nodes.AssignName, *, attribute_is_column: bool) -> _DataTraceKey:
-        key = self._build_key_from_name(node, attribute_is_column=attribute_is_column)
+    def _build_key_from_assignname(self, node: nodes.AssignName) -> _DataTraceKey:
+        key = self._build_key_from_name(node)
         return key
 
-    def _build_key_from_attribute(
-        self, node: nodes.Attribute | nodes.AssignAttr, *, attribute_is_column: bool
-    ) -> list[_DataTraceKey]:
+    def build_column_key_from(self, node: nodes.Attribute | nodes.AssignAttr) -> list[_DataTraceKey]:
         """
-        Builds the key of an attribute that is a column of its expression (e.g., `df.a`) as the key of the subscript of that
-        column (e.g., `df["a"]`), so that both are traced together. The key is a list, like that of the subscript.
+        Builds the key of an attribute that is a column of the object it is read from (e.g., `df.a`) as the key of the
+        column's subscript (e.g., `df["a"]`). Like that of the subscript, the key is a list.
         """
-        if not attribute_is_column:
-            # TODO: Attributes that aren't columns have no key, such as those that change a frame in place (e.g.,
-            # `df.index = ...`, #186) and the hyperparameters of an estimator (e.g., `rf.n_estimators = 500`, #182).
-            raise NotImplementedError(f"Keys of attributes that aren't columns, received `{node.as_string()}`.")
-        # Whether an attribute in the expression is a column (e.g., `df.a` in `df.a.b`) isn't stated, so it raises.
-        root_key = self.build_key_from(node.expr, attribute_is_column=False)
-        root_keys = root_key if isinstance(root_key, list) else [root_key]
-        all_keys = [self.__get_column_key(ele, node, node.attrname) for ele in root_keys]
+        root_key = self.build_key_from(node.expr)
+        root_key = check_type(root_key, _DataTraceKey)
+        column_key = self.__get_column_key(root_key, node, node.attrname)
+        all_keys = [column_key]
         return all_keys
 
-    def _build_key_from_assignattr(self, node: nodes.AssignAttr, *, attribute_is_column: bool) -> list[_DataTraceKey]:
-        all_keys = self._build_key_from_attribute(node, attribute_is_column=attribute_is_column)
-        return all_keys
-
-    def _build_key_from_subscript(self, node: nodes.Subscript, *, attribute_is_column: bool) -> list[_DataTraceKey]:
+    def _build_key_from_subscript(self, node: nodes.Subscript) -> list[_DataTraceKey]:
         all_keys = list()
-        # Whether an attribute in the subscripted value is a column (e.g., `df.a` in `df.a[0]`) isn't stated, so it raises.
-        root_key = self.build_key_from(node.value, attribute_is_column=False)
+        root_key = self.build_key_from(node.value)
         if isinstance(root_key, list):
             for ele in root_key:
                 trace_key = self.__get_key_from_slice_element(ele, node, node.slice)
@@ -448,18 +459,17 @@ class _DataTracerKeyResolver(AstroidCommandHelper[_DataTraceKey | list[_DataTrac
         trace_key = _DataTraceKey(key=key, node=parent_node)
         return trace_key
 
-    def _build_key_from_tuple(self, node: nodes.Tuple | nodes.List, *, attribute_is_column: bool) -> list[_DataTraceKey]:
+    def _build_key_from_tuple(self, node: nodes.Tuple | nodes.List) -> list[_DataTraceKey]:
         all_keys = list()
         for ele in node.elts:
             if not isinstance(ele, nodes.NodeNG):
                 raise TypeError(f"Expected nodes.NodeNG for ele, received {type(ele)}")
-            # The flag doesn't apply to the elements (e.g., `df.a` in `df.a, b = ...`), as each can be a column or not.
-            ele_key = self.build_key_from(ele, attribute_is_column=False)
+            ele_key = self.build_key_from(ele)
             all_keys.append(ele_key)
         return all_keys
 
-    def _build_key_from_list(self, node: nodes.List, *, attribute_is_column: bool) -> list[_DataTraceKey]:
-        all_keys = self._build_key_from_tuple(node, attribute_is_column=attribute_is_column)
+    def _build_key_from_list(self, node: nodes.List) -> list[_DataTraceKey]:
+        all_keys = self._build_key_from_tuple(node)
         return all_keys
 
 

@@ -57,7 +57,7 @@ class DatasetApiConflictChecker(BaseChecker):
         set_write_error_log(write_error_log=state.config.write_safe_error_logs)
         state.invocation_counter = InvocationCounter()
 
-        state.data_tracer = DataTracer()
+        state.data_tracer = DataTracer(state)
         state.call_tracer = CallTracer(state)
 
         state.call_name_resolver = CallNameResolver(state)
