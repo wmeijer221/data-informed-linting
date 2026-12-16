@@ -171,7 +171,7 @@ class PipelineExtracter(AstroidCommandHelper[PipelineNode]):
                 # identifiable by the length of the key). We'll just ignore these cases, as we can fall
                 # back on the super-object's properties.
                 continue
-            last_prop_node = check_type(last_prop_node, (nodes.AssignName, nodes.Subscript))
+            last_prop_node = check_type(last_prop_node, (nodes.AssignName, nodes.Subscript, nodes.AssignAttr))
             if alias_timestamp is not None and get_statement_timestamp(last_prop_node) < alias_timestamp:
                 # This sub-object assignment precedes a name to name assignment of the name itself (e.g.,
                 # `x[["a"]] = ...` before `x = x` or `y, x = z, x`), so it is part of the source name's pipeline

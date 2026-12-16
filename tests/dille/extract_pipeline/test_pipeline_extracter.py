@@ -230,6 +230,33 @@ class TestPipelineExtracterAfterPropertyRequests(DilleCheckerTestCase):
         assert len(_find_pipeline_nodes_of(pipeline, ast_node=loaded_target)) == 1
 
 
+class TestPipelineExtracterWithColumnAttributes(DilleCheckerTestCase):
+    """A column that is assigned as an attribute (e.g., `data.x1 = ...`) is part of the frame's pipeline, like a subscript."""
+
+    RUN_SAFE = False
+    TARGET_RULES = NO_RULES
+
+    def test_extracts_a_column_assigned_as_an_attribute(self) -> None:
+        # Whether an attribute is a column depends on the frame's columns, so the script loads a dataset.
+        source = dedent(f"""
+            import pandas
+
+            data_path = r"{get_dataset_path("mixed_dataset_with_missing_values")}"
+            data = pandas.read_csv(data_path)
+            fill_value = 0
+            selected = data["x1"]
+            data.x1 = selected.fillna(fill_value)
+            used = data
+            """)
+        ast = astroid.parse(source)
+        self.walk(ast)
+        column_target = find_node(ast.body, string_match(search_string="data.x1 = ")).targets[0]
+
+        pipeline = PipelineExtracter(self.checker.state).extract_for(_find_used_name(ast))
+
+        assert len(_find_pipeline_nodes_of(pipeline, ast_node=column_target)) == 1
+
+
 def _walk_pipeline_source(test_case: DilleCheckerTestCase, *, steps: str, used_name: str, name: str) -> nodes.Module:
     """
     Walks the script through the checker and returns the walked AST, so the

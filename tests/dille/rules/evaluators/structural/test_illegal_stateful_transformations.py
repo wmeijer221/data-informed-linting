@@ -3,6 +3,7 @@ from textwrap import dedent
 import pytest
 
 from dille.rules.evaluators.sklearn_endpoint_sets import ILLEGAL_STATEFUL_TRANSFORMATION_ENDPOINTS
+from tests.resources.resource_management import get_dataset_path
 from tests.util.ast_node_finder import find_node, string_match
 from tests.util.checker_test_case_with_args import DilleCheckerTestCase
 from tests.util.regex_message_test import RegexMessageTest, assert_adds_messages, assert_not_adds_messages_with_pattern
@@ -237,6 +238,25 @@ class TestIllegalTransformations(DilleCheckerTestCase):
 
             scaler = sklearn.preprocessing.StandardScaler()
             X["x1"] = scaler.fit_transform(X[["x1"]])
+            X_train, X_test, y_train, y_test = sklearn.model_selection.train_test_split(X, y)
+            """)
+        ast = self.walk_script(source)
+        split = find_node(ast.body, string_match("train_test_split"))
+
+        assert_adds_messages(self, RegexMessageTest.from_node(_ILLEGAL_TRANNSFORMATION_ID, split.value))
+
+    def test_transformation_on_single_column_assigned_as_attribute_before_split_is_reported(self) -> None:
+        # Whether `X.x1` is a column depends on the frame's columns, so the script loads a dataset.
+        source = dedent(f"""
+            import sklearn.model_selection
+            import sklearn.preprocessing
+            import pandas
+
+            X = pandas.read_csv(r"{get_dataset_path("mixed_dataset_with_missing_values")}")
+            y = pandas.read_csv('my_labels.csv')
+
+            scaler = sklearn.preprocessing.StandardScaler()
+            X.x1 = scaler.fit_transform(X[["x1"]])
             X_train, X_test, y_train, y_test = sklearn.model_selection.train_test_split(X, y)
             """)
         ast = self.walk_script(source)

@@ -80,7 +80,7 @@ def _compute_has_illegal_transformation(
             property_node = trace.get_properties_at(node)
             if property_node is None:
                 continue
-            property_node = check_type(property_node, (nodes.AssignName, nodes.Name, nodes.Subscript))
+            property_node = check_type(property_node, (nodes.AssignName, nodes.Name, nodes.Subscript, nodes.AssignAttr))
             resolved = state.data_tracer.resolve_to_assigned_value_node(property_node)
             if resolved is None or resolved is node:
                 continue
