@@ -2,8 +2,9 @@ import logging
 from typing import Callable, Iterable, Optional, Sequence, Tuple, TypeAlias
 
 from dille.rules.rule import Rule
+from dille.rules.rule_result import RuleResult
 
-_RuleMethod: TypeAlias = Callable[..., bool]
+_RuleMethod: TypeAlias = Callable[..., bool | RuleResult]
 
 logger = logging.getLogger(__name__)
 
@@ -21,8 +22,10 @@ def rule(
 
     The decorated function receives a `RuleEvaluationContext` for the call and returns `True` when
     the call satisfies the rule, or `False` when it violates it, in which case the rule is reported
-    at that call. The function is returned unchanged; the rule is attached to it, so the rule
-    registry can discover it.
+    at that call. To report a violation at other nodes as well, such as the cause of a fault besides
+    the call that detects it, the function returns a `RuleResult` instead: the rule is then reported
+    at the call, and after it at each of the result's `related_nodes`. The function is returned
+    unchanged; the rule is attached to it, so the rule registry can discover it.
 
     A rule is evaluated when the checker visits its call, so it may only look at what precedes the call:
     the code below it isn't traced yet. A rule that depends on the calls below it (e.g., on every evaluation
@@ -95,7 +98,7 @@ def multi_rule(
         generated rule is still evaluated once for every call to its endpoint.
     """
 
-    def __multi_rule_wrapper(func: Callable[..., bool]):
+    def __multi_rule_wrapper(func: _RuleMethod) -> _RuleMethod:
         rule_tags = set() if tags is None else set(tags)
         new_rules = list()
         description = _get_description(func, inherit_description_from)

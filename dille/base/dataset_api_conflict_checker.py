@@ -15,6 +15,7 @@ from dille.guarantees.calculators.shadow import reset_property_calculator
 from dille.guarantees.guarantee_registry import GuaranteeRegistry
 from dille.rules.evaluator import RuleEvaluator
 from dille.rules.rule import Rule
+from dille.rules.rule_result import RuleResult
 from dille.rules.rule_registry import RuleRegistry
 from dille.tracing.call_tracer import CallTracer
 from dille.tracing.data_tracer import DataTracer
@@ -180,17 +181,25 @@ class DatasetApiConflictChecker(BaseChecker):
 
     @safe
     def _evaluate_rules(self, node: nodes.Call):
-        failed_rules = self._rule_evaluator.evaluate_rules_for_call(node)
-        for rule in failed_rules:
-            self._report_failed_rule(node, rule)
+        failures = self._rule_evaluator.evaluate_rules_for_call(node)
+        for rule, result in failures:
+            self._report_failed_rule(node, rule, result)
 
     @safe
     def _evaluate_deferred_rules(self) -> None:
         failures = self._rule_evaluator.evaluate_deferred_rules()
-        for call_node, rule in failures:
-            self._report_failed_rule(call_node, rule)
+        for call_node, rule, result in failures:
+            self._report_failed_rule(call_node, rule, result)
 
-    def _report_failed_rule(self, node: nodes.Call, failed_rule: Rule) -> None:
+    def _report_failed_rule(self, call_node: nodes.Call, failed_rule: Rule, result: RuleResult) -> None:
+        """Reports the failed rule at the call it was evaluated at, and then at each of the result's related nodes."""
+        # TODO: Several failures can relate the same node (e.g., every `predict` of a model relates its constructor),
+        # which is then reported once for each failure.
+        self._report_failed_rule_at(call_node, failed_rule)
+        for related_node in result.related_nodes:
+            self._report_failed_rule_at(related_node, failed_rule)
+
+    def _report_failed_rule_at(self, node: nodes.NodeNG, failed_rule: Rule) -> None:
         # TODO: Loop unrolling and function unfolding duplicate code, so a rule may be evaluated on several copies of the
         # same source node, each reported at the same location (#104).
         original_span = find_original_span(node)

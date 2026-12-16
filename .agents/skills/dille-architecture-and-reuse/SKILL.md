@@ -229,6 +229,17 @@ history, lineage, or argument interpretation locally. Keep the evaluator
 focused on deciding whether its rule passes; do not mutate shared state or
 duplicate registry selection.
 
+An evaluator returns a `bool` when a failure is reported only at its call. When
+the cause of a fault lies elsewhere (e.g., the constructor that sets a
+hyperparameter that a rule checks at `fit`), it returns a
+[`RuleResult`](../../../dille/rules/rule_result.py) whose `related_nodes` hold
+the cause instead (#154). The checker reports a failure at its call and then at
+each related node, all with the rule's ID and mapped back to the original
+source. The evaluator gives every failure an `id`, the nth failure n, so its
+messages can be traced to each other; the messages don't show it yet. The
+checker doesn't deduplicate related nodes: a node that several failures relate
+is reported once for each.
+
 ### `GuaranteeCalculationContext`
 
 [`GuaranteeCalculationContext`](../../../dille/guarantees/calculator.py)
