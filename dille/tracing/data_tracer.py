@@ -456,3 +456,17 @@ def format_as_subscript(key: str) -> str:
     """Helper method to format strings as if it's a substring."""
     substring_key = _SUBSCRIPT_NAME_FORMAT.format(key)
     return substring_key
+
+
+def parse_subscript(key_part: str) -> str | None:
+    """
+    Returns the label in a part of a key that `format_as_subscript` formatted (e.g., `a` for `[a]`), or `None` for another
+    part (e.g., the name in `("df", "[a]")`). The label is a string, whatever its type was (e.g., `"0"` for `df[0]`).
+    """
+    prefix, suffix = _SUBSCRIPT_NAME_FORMAT.split("{}")
+    is_subscript = len(key_part) >= len(prefix) + len(suffix) and key_part.startswith(prefix) and key_part.endswith(suffix)
+    if not is_subscript:
+        # The part is a name, which isn't formatted.
+        return None
+    label = key_part[len(prefix) : len(key_part) - len(suffix)]
+    return label

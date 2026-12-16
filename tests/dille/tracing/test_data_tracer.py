@@ -7,7 +7,7 @@ import pytest
 from astroid import nodes
 
 from dille.base.checker_state import CheckerState
-from dille.tracing.data_tracer import DataTrace, DataTraceException, DataTracer, format_as_subscript
+from dille.tracing.data_tracer import DataTrace, DataTraceException, DataTracer, format_as_subscript, parse_subscript
 from dille.util.check_type import check_type
 from tests.resources.resource_management import get_dataset_path
 from tests.util.ast_node_finder import find_node, string_match
@@ -22,6 +22,20 @@ class TestDataTracer:
     def test_format_as_subscript(self):
         key = format_as_subscript("asdf")
         assert isinstance(key, str), type(key)
+
+    def test_parses_the_labels_that_are_formatted_as_subscripts(self) -> None:
+        # Each case lists a label, and the label that is parsed from its formatted key part, which is a string.
+        cases = [("a", "a"), (0, "0"), ("[a]", "[a]"), ("", "")]
+        for label, expected_label in cases:
+            parsed_label = parse_subscript(format_as_subscript(label))
+
+            assert parsed_label == expected_label, label
+
+    def test_parses_no_label_from_a_name(self) -> None:
+        for key_part in ["df", "[df", "df]", ""]:
+            parsed_label = parse_subscript(key_part)
+
+            assert parsed_label is None, key_part
 
     def test_add_assignname(self):
         code = "a = foo(3)"

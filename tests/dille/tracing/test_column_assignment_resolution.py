@@ -179,6 +179,138 @@ class TestColumnAssignmentResolutionThroughAttributes(_ColumnAssignmentTestCase)
             self._assert_hasna(expected, case=case)
 
 
+class TestColumnAdditionResolution(_ColumnAssignmentTestCase):
+    """
+    A column that is added to a frame by assignment (e.g., `X["new"] = ...`) is part of the frame's structure: pandas
+    appends it to `columns`, and `column_count` and `shape` count it (#169). Assigning a column that the frame has doesn't
+    change its structure.
+    """
+
+    def test_adds_assigned_columns_to_the_structure(self):
+        cases = [
+            ("one column", 'X["new"] = X["x1"]\n', ["x1", "x2", "x3", "new"]),
+            ("two columns at once", 'X[["d", "e"]] = X[["x1", "x2"]]\n', ["x1", "x2", "x3", "d", "e"]),
+            ("a column that the frame has", 'X["x1"] = X["x3"]\n', ["x1", "x2", "x3"]),
+            (
+                "a new column, assigned again as an attribute",
+                dedent("""
+                    X["new"] = X["x1"]
+                    X.new = X["x2"]
+                    """),
+                ["x1", "x2", "x3", "new"],
+            ),
+            (
+                "new columns in the order of their first assignment",
+                dedent("""
+                    X["d"] = X["x1"]
+                    X["e"] = X["x2"]
+                    X["d"] = X["x3"]
+                    """),
+                ["x1", "x2", "x3", "d", "e"],
+            ),
+        ]
+        for case, body, expected_columns in cases:
+            self.walk_script(_script(body, fitted_name="X"))
+            self._assert_structure(expected_columns, case=case)
+
+    def test_leaves_out_columns_added_after_the_use_or_before_a_complete_assignment(self):
+        cases = [
+            (
+                "added after the use",
+                dedent("""
+                    X_before = X.copy()
+                    X["new"] = X["x1"]
+                    """),
+                "X_before",
+            ),
+            ("added before a complete assignment", 'X["new"] = X["x1"]\n' + _FRAME_ASSIGNMENT + "\n", "X"),
+        ]
+        for case, body, fitted_name in cases:
+            self.walk_script(_script(body, fitted_name=fitted_name))
+            self._assert_structure(["x1", "x2", "x3"], case=case)
+
+    def _assert_structure(self, expected_columns: list[str], *, case: str) -> None:
+        row_count = len(_load_data())
+
+        columns = self._get_property("columns", None)
+        column_count = self._get_property("column_count", None)
+        shape = self._get_property("shape", None)
+
+        assert list(columns) == expected_columns, case
+        assert column_count == len(expected_columns), case
+        assert tuple(shape) == (row_count, len(expected_columns)), case
+
+
+class TestColumnAdditionResolutionThroughOperationsAndAliases(_ColumnAssignmentTestCase):
+    """
+    An operation on the complete frame (e.g., `X.drop(...)`) and an alias (e.g., `Z = X`) keep the columns that are added
+    before them, and a column can be added to their result as well (#169).
+    """
+
+    def test_keeps_added_columns_through_operations(self):
+        cases = [
+            (
+                "drop",
+                dedent("""
+                    X["new"] = X["x1"]
+                    dropped = ["x3"]
+                    features = X.drop(columns=dropped)
+                    """),
+                "features",
+                ["x1", "x2", "new"],
+            ),
+            (
+                "train_test_split",
+                dedent("""
+                    X["new"] = X["x1"]
+                    split_size = 0.2
+                    seed = 0
+                    X_train, X_test, y_train, y_test = sklearn.model_selection.train_test_split(
+                        X, y, test_size=split_size, random_state=seed
+                    )
+                    """),
+                "X_train",
+                ["x1", "x2", "x3", "new"],
+            ),
+            (
+                "added after a drop",
+                dedent("""
+                    dropped = ["x3"]
+                    features = X.drop(columns=dropped)
+                    features["new"] = features["x1"]
+                    """),
+                "features",
+                ["x1", "x2", "new"],
+            ),
+        ]
+        for case, body, fitted_name, expected_columns in cases:
+            self.walk_script(_script(body, fitted_name=fitted_name))
+            columns = self._get_property("columns", None)
+            assert list(columns) == expected_columns, case
+
+    def test_keeps_added_columns_through_aliases(self):
+        cases = [
+            (
+                "added before the alias",
+                dedent("""
+                    X["new"] = X["x1"]
+                    Z = X
+                    """),
+            ),
+            (
+                "added through the alias",
+                dedent("""
+                    Z = X
+                    Z["new"] = Z["x1"]
+                    """),
+            ),
+        ]
+        for case, body in cases:
+            self.walk_script(_script(body, fitted_name="Z"))
+            columns = self._get_property("columns", None)
+            assert list(columns) == ["x1", "x2", "x3", "new"], case
+
+
 class TestColumnAssignmentResolutionOrder(_ColumnAssignmentTestCase):
     """Only the assignments before the use count, and assigning the complete frame replaces earlier column assignments."""
 

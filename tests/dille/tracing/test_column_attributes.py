@@ -28,16 +28,22 @@ class TestIsColumnAttribute(DilleCheckerTestCase):
                 selected = data["x2"]
                 data.x1 = selected
                 read = data.color
+                data["new"] = selected
+                added = data.new
                 """,
         )
         assigned_attribute = find_node(ast.body, string_match("data.x1 = ")).targets[0]
         read_attribute = find_node(ast.body, string_match("read = ")).value
+        # A column that is added to the frame by assignment is one of its columns too (#169).
+        added_attribute = find_node(ast.body, string_match("added = ")).value
 
         is_assigned_column = is_column_attribute(assigned_attribute, self.checker.state)
         is_read_column = is_column_attribute(read_attribute, self.checker.state)
+        is_added_column = is_column_attribute(added_attribute, self.checker.state)
 
         assert is_assigned_column
         assert is_read_column
+        assert is_added_column
 
     def test_rejects_attributes_that_are_not_columns(self) -> None:
         ast = _walk_column_source(

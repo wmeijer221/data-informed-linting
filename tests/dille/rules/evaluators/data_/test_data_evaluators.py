@@ -144,6 +144,17 @@ class TestNoMissingDataAfterColumnAssignments(DilleCheckerTestCase):
                 _SPLIT_FEATURES,
             ),
             ("", 'X["x1"] = X["x1"].fillna(0)\n', _ALL_FEATURES),
+            # A column that is added with the missing values of `x1`, and that is fitted on without being selected by name
+            # (#169).
+            (
+                dedent("""
+                    df["x1_raw"] = df["x1"]
+                    df["x1"] = df["x1"].fillna(0)
+                    df["x2"] = df["x2"].fillna(0)
+                    """),
+                "",
+                _SPLIT_FEATURES,
+            ),
         ]
         for data_handling, feature_handling, fitted in cases:
             source = _column_handling_source(data_handling, feature_handling, fitted=fitted)
@@ -206,6 +217,15 @@ class TestNoHighPairwiseSpearmanCorrelation(DilleCheckerTestCase):
             fit = find_node(ast.body, string_match("rf.fit"))
 
             assert_adds_messages(self, RegexMessageTest.from_node(HIGH_FEATURE_CORRELATION, fit.value))
+
+    def test_reports_high_correlation_with_an_added_copy_of_a_feature(self) -> None:
+        # The copy is fitted on without being selected by name (#169).
+        script = load_data_based_script("simple_rf", ["numeric_uniform_dataset", "binary_labels"])
+        script = script.replace('X = df[["x1", "x2", "x97"]]\n', 'X = df[["x1", "x2", "x97"]]\nX["x1_copy"] = X["x1"]\n')
+        ast = self.walk_script(script)
+        fit = find_node(ast.body, string_match("rf.fit"))
+
+        assert_adds_messages(self, RegexMessageTest.from_node(HIGH_FEATURE_CORRELATION, fit.value))
 
     def test_allows_low_feature_correlation(self) -> None:
         script = load_data_based_script("simple_rf", ["numeric_uniform_dataset", "binary_labels"])
