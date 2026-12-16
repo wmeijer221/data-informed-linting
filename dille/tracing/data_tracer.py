@@ -1,6 +1,6 @@
 import logging
 from dataclasses import dataclass
-from typing import Tuple, TypeAlias, overload
+from typing import Any, Tuple, TypeAlias, overload
 
 import astroid.nodes as nodes
 from astroid.const import Context
@@ -8,8 +8,10 @@ from astroid.const import Context
 from dille.astroid_tools.astroid_command_helper import AstroidCommandHelper
 from dille.astroid_tools.astroid_exception import DilleAstroidNodeException
 from dille.astroid_tools.types import AstroidName, NameLike
+from dille.base.checker_state import CheckerState
 from dille.exceptions.decorator import raise_as
 from dille.exceptions.dille_exception import DilleException
+from dille.tracing.column_attributes import is_column_attribute
 from dille.tracing.data_trace import DataTrace
 from dille.util.check_type import check_type
 
@@ -45,7 +47,8 @@ class DataTracer:
     # TODO: A Series is only recognized syntactically, as a single-label subscript such as `df["a"]`, so Series
     # obtained otherwise (e.g., `df.a`) are treated as frames (#102).
 
-    def __init__(self):
+    def __init__(self, state: CheckerState):
+        self._state = state
         self._data: dict[DataTraceKey, DataTrace] = dict()
         self._key_resolver = _DataTracerKeyResolver(data_tracer=self)
 
@@ -61,6 +64,13 @@ class DataTracer:
 
     @raise_as(DataTraceException)
     def get_key(self, node: nodes.NodeNG, *, include_sub_keys: bool = False) -> DataTraceKey | list[DataTraceKey]:
+        """
+        Returns the key of the trace of `node`, or a key for each object that `node` refers to (e.g., `df[["a", "b"]]` or a
+        tuple target). With `include_sub_keys`, the keys of the traced sub-objects follow (e.g., `("df", "[a]")` for `df`).
+        An attribute that is a column of the object it is read from (e.g., `df.a`) gets the key of the column's subscript
+        (`[("df", "[a]")]`, as `df["a"]`), so that a column that is written through one syntax and read through the other
+        has one trace.
+        """
         trace_keys = self._get_key(node)
         trace_keys = self._parse_key_to_public_interface(trace_keys)
         if include_sub_keys:
@@ -101,6 +111,12 @@ class DataTracer:
         return trace_keys
 
     def _get_key(self, node: nodes.NodeNG) -> _DataTraceKey | list[_DataTraceKey]:
+        is_column = is_column_attribute(node, self._state)
+        if is_column:
+            # A column that is used as an attribute (e.g., `df.a`) shares the trace of its subscript (e.g., `df["a"]`).
+            node = check_type(node, (nodes.Attribute, nodes.AssignAttr))
+            trace_keys = self._key_resolver.build_column_key_from(node)
+            return trace_keys
         trace_keys = self._key_resolver.build_key_from(node)
         return trace_keys
 
@@ -151,7 +167,9 @@ class DataTracer:
             return trace
 
     @raise_as(DataTraceException)
-    def resolve_to_assigned_value_node(self, name: NameLike, *, follow_names: bool = True) -> nodes.NodeNG | None:
+    def resolve_to_assigned_value_node(
+        self, name: NameLike | nodes.AssignAttr, *, follow_names: bool = True
+    ) -> nodes.NodeNG | None:
         """
         Retrieves the assigned value of the passed name node.
         If this node was previously assigned to by a name, it
@@ -243,7 +261,7 @@ class DataTracer:
         exists = key in self._data
         return exists
 
-    def _resolve_name(self, name_node: NameLike) -> nodes.Assign | nodes.AnnAssign:
+    def _resolve_name(self, name_node: NameLike | nodes.AssignAttr) -> nodes.Assign | nodes.AnnAssign:
         """
         Helper method that resolves a name to its last assignment in the trace built so far. It isn't cached: a rule can
         resolve a name below the call that the checker visits, before the name's later assignments are traced, and a
@@ -251,6 +269,9 @@ class DataTracer:
         """
         if isinstance(name_node, nodes.AssignName):
             # Assign names don't need resolving.
+            source_node = name_node
+        elif isinstance(name_node, nodes.AssignAttr):
+            # An attribute that is written to (e.g., the column in `df.a = ...`) doesn't need to be resolved either.
             source_node = name_node
         elif isinstance(name_node, nodes.Subscript):
             if name_node.ctx == Context.Store:
@@ -353,6 +374,17 @@ class _DataTracerKeyResolver(AstroidCommandHelper[_DataTraceKey | list[_DataTrac
         key = self._build_key_from_name(node)
         return key
 
+    def build_column_key_from(self, node: nodes.Attribute | nodes.AssignAttr) -> list[_DataTraceKey]:
+        """
+        Builds the key of an attribute that is a column of the object it is read from (e.g., `df.a`) as the key of the
+        column's subscript (e.g., `df["a"]`). Like that of the subscript, the key is a list.
+        """
+        root_key = self.build_key_from(node.expr)
+        root_key = check_type(root_key, _DataTraceKey)
+        column_key = self.__get_column_key(root_key, node, node.attrname)
+        all_keys = [column_key]
+        return all_keys
+
     def _build_key_from_subscript(self, node: nodes.Subscript) -> list[_DataTraceKey]:
         all_keys = list()
         root_key = self.build_key_from(node.value)
@@ -376,9 +408,7 @@ class _DataTracerKeyResolver(AstroidCommandHelper[_DataTraceKey | list[_DataTrac
     ) -> _DataTraceKey | list[_DataTraceKey]:
         """Helper method that resolves the keys of subscript slices."""
         if isinstance(slice_node, nodes.Const):
-            key_suffix = format_as_subscript(slice_node.value)
-            trace_key = (*root_key.key, key_suffix)
-            trace_key = _DataTraceKey(key=trace_key, node=parent_node)
+            trace_key = self.__get_column_key(root_key, parent_node, slice_node.value)
             return trace_key
         elif isinstance(slice_node, nodes.Name):
             slice_node_value = self._data_tracer.resolve_to_assigned_value_node(slice_node)
@@ -401,6 +431,12 @@ class _DataTracerKeyResolver(AstroidCommandHelper[_DataTraceKey | list[_DataTrac
             return all_keys
         else:
             raise NotImplementedError(f"`__get_key_from_slice_element` with {type(slice_node)=}.")
+
+    def __get_column_key(self, root_key: _DataTraceKey, parent_node: nodes.NodeNG, column_label: Any) -> _DataTraceKey:
+        """Builds the key of the column `column_label` of the object with `root_key` (e.g., `("df", "[a]")` for `df["a"]`)."""
+        key = (*root_key.key, format_as_subscript(column_label))
+        trace_key = _DataTraceKey(key=key, node=parent_node)
+        return trace_key
 
     def _build_key_from_tuple(self, node: nodes.Tuple | nodes.List) -> list[_DataTraceKey]:
         all_keys = list()

@@ -280,10 +280,11 @@ class PropertyResolver(AstroidCommandHelper[_Property]):
         assignment: nodes.NodeNG,
         at: nodes.NodeNG,
         timestamp: int | None,
-    ) -> nodes.Subscript | None:
+    ) -> nodes.Subscript | nodes.AssignAttr | None:
         """
         Finds the target of the latest assignment to a column of a frame before `at` (e.g., `df["a"]` in
-        `df["a"] = ...`), if it is more recent than `assignment`, the latest assignment to the complete frame.
+        `df["a"] = ...`, or `df.a` in `df.a = ...`), if it is more recent than `assignment`, the latest assignment to the
+        complete frame.
         """
         column_key = (*frame_key, format_as_subscript(column_name))
         column_trace_exists = self._state.data_tracer.trace_exists(column_key)
@@ -295,8 +296,8 @@ class PropertyResolver(AstroidCommandHelper[_Property]):
         if latest is None:
             # The column is only assigned after `at` (e.g., when a later call resolves the input of an earlier one).
             return None
-        # The trace of a column only holds the targets of the assignments to it.
-        latest = check_type(latest, nodes.Subscript)
+        # The trace of a column only holds the targets of the assignments to it, through either syntax.
+        latest = check_type(latest, (nodes.Subscript, nodes.AssignAttr))
         is_more_recent = get_root_timestamp(latest) > get_root_timestamp(assignment)
         if not is_more_recent:
             # Assigning the complete frame replaces the column as well.
@@ -316,7 +317,9 @@ class PropertyResolver(AstroidCommandHelper[_Property]):
         )
         return prop
 
-    def _resolve_from_column_assignment(self, target: nodes.Subscript, context: _CalculatePropertyContext) -> _Property:
+    def _resolve_from_column_assignment(
+        self, target: nodes.Subscript | nodes.AssignAttr, context: _CalculatePropertyContext
+    ) -> _Property:
         """
         Resolves a property of a column through the value assigned to it (e.g., `df["a"] = df_a.fillna(0)`): the property
         of the column of that value which ends up in the requested column (see `_find_assigned_column`).
@@ -337,7 +340,12 @@ class PropertyResolver(AstroidCommandHelper[_Property]):
         return prop
 
     def _find_assigned_column(
-        self, target: nodes.Subscript, column_name: str, *, assigned_value: nodes.NodeNG, node_idx: int | None
+        self,
+        target: nodes.Subscript | nodes.AssignAttr,
+        column_name: str,
+        *,
+        assigned_value: nodes.NodeNG,
+        node_idx: int | None,
     ) -> str:
         """
         Finds the label of the column of an assigned value that ends up in `column_name`. pandas assigns columns by position,
@@ -350,7 +358,9 @@ class PropertyResolver(AstroidCommandHelper[_Property]):
         The position of `column_name` in the target comes from the target's trace keys, which the data tracer builds from
         the labels in the slice, also when the slice is a name (e.g., `df[cols] = ...`).
         """
-        frame_key = self._state.data_tracer.get_singular_key(target.value)
+        # The frame is the subscripted value of a subscript, and the expression of an attribute (e.g., `df` in `df.a`).
+        frame = target.value if isinstance(target, nodes.Subscript) else target.expr
+        frame_key = self._state.data_tracer.get_singular_key(frame)
         target_keys = self._state.data_tracer.get_key(target)
         target_keys = check_type(target_keys, list)
         position = target_keys.index((*frame_key, format_as_subscript(column_name)))
