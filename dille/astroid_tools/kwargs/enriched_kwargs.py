@@ -7,6 +7,7 @@ from dille.astroid_tools.kwargs.function_interface import get_function_interface
 from dille.astroid_tools.kwargs.kwargs import Kwarg, Kwargs, _is_astroid_kwarg_entry, build_kwargs_from_call
 from dille.astroid_tools.types import AstroidName
 from dille.base.checker_state import CheckerState
+from dille.tracing.column_attributes import is_column_attribute
 from dille.tracing.data_tracer import DataTracer
 from dille.util.depricated import dille_deprecated
 from dille.util.importing.dynamic_imports import import_method
@@ -113,13 +114,21 @@ def build_enriched_kwargs(node: nodes.Call, state: CheckerState, set_defaults: b
 def build_enriched_kwargs(node: nodes.Subscript, state: CheckerState, set_defaults: bool = True) -> EnrichedKwargs: ...
 
 
-def build_enriched_kwargs(node: nodes.Call | nodes.Subscript, state: CheckerState, set_defaults: bool = True) -> EnrichedKwargs:
+@overload
+def build_enriched_kwargs(node: nodes.Attribute, state: CheckerState, set_defaults: bool = True) -> EnrichedKwargs: ...
+
+
+def build_enriched_kwargs(
+    node: nodes.Call | nodes.Subscript | nodes.Attribute, state: CheckerState, set_defaults: bool = True
+) -> EnrichedKwargs:
     if isinstance(node, nodes.Call):
         return _build_enriched_kwargs_from_call(node, state, set_defaults)
     elif isinstance(node, nodes.Subscript):
         return _build_enriched_kwargs_from_subscript(node, state)
+    elif is_column_attribute(node, state):
+        return _build_enriched_kwargs_from_column_attribute(node, state)
     else:
-        raise TypeError("Expected nodes.Call | nodes.Subscript, recieved", type(node))
+        raise TypeError("Expected nodes.Call | nodes.Subscript, or an attribute that is a column, recieved", type(node))
 
 
 def _build_enriched_kwargs_from_call(node: nodes.Call, state: CheckerState, set_defaults: bool = True) -> EnrichedKwargs:
@@ -140,5 +149,24 @@ def _build_enriched_kwargs_from_call(node: nodes.Call, state: CheckerState, set_
 def _build_enriched_kwargs_from_subscript(node: nodes.Subscript, state: CheckerState) -> EnrichedKwargs:
     """Factory method to create `EnrichedKwargs` intead of `Kwargs` objects."""
     kwargs = {"self": Kwarg(node.value), "slice": Kwarg(node.slice)}
+    enriched_kwargs = EnrichedKwargs(kwargs=kwargs, data_tracer=state.data_tracer)
+    return enriched_kwargs
+
+
+def _build_enriched_kwargs_from_column_attribute(node: nodes.Attribute, state: CheckerState) -> EnrichedKwargs:
+    """
+    Builds the arguments of a column that is read as an attribute (e.g., `df.a`) as those of its subscript (`df["a"]`),
+    as pandas reads it: the frame, and the column's label as the slice.
+    """
+    # The label isn't a node of the tree, so a literal at the position of the attribute stands in for it.
+    label = nodes.Const(
+        node.attrname,
+        lineno=node.lineno,
+        col_offset=node.col_offset,
+        parent=node,
+        end_lineno=node.end_lineno,
+        end_col_offset=node.end_col_offset,
+    )
+    kwargs = dict(self=Kwarg(node.expr), slice=Kwarg(label))
     enriched_kwargs = EnrichedKwargs(kwargs=kwargs, data_tracer=state.data_tracer)
     return enriched_kwargs

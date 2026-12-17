@@ -13,8 +13,11 @@ class NodeKwargResolver:
         self._state = state
         self._cache: dict[nodes.NodeNG, dict[bool, EnrichedKwargs]] = dict()
 
-    def get(self, node: nodes.Call | nodes.Subscript, *, set_defaults: bool = True) -> EnrichedKwargs:
-        """Return enriched keyword arguments for a call or subscript node."""
+    def get(self, node: nodes.Call | nodes.Subscript | nodes.Attribute, *, set_defaults: bool = True) -> EnrichedKwargs:
+        """
+        Return enriched keyword arguments for a call or subscript node, or for a column that is read as an attribute (e.g.,
+        `df.a`), which has those of its subscript (`df["a"]`).
+        """
         node_cache = self._cache.get(node)
         if node_cache is None:
             node_cache = dict()

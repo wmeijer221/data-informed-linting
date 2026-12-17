@@ -358,8 +358,7 @@ class PropertyResolver(AstroidCommandHelper[_Property]):
         The position of `column_name` in the target comes from the target's trace keys, which the data tracer builds from
         the labels in the slice, also when the slice is a name (e.g., `df[cols] = ...`).
         """
-        # The frame is the subscripted value of a subscript, and the expression of an attribute (e.g., `df` in `df.a`).
-        frame = target.value if isinstance(target, nodes.Subscript) else target.expr
+        frame = _get_selected_frame(target)
         frame_key = self._state.data_tracer.get_singular_key(frame)
         target_keys = self._state.data_tracer.get_key(target)
         target_keys = check_type(target_keys, list)
@@ -412,7 +411,18 @@ class PropertyResolver(AstroidCommandHelper[_Property]):
         prop = self._resolve_property(new_context)
         return prop
 
-    def _resolve_property_for_subscript(self, node: nodes.Subscript, context: _CalculatePropertyContext) -> _Property:
+    def _resolve_property_for_attribute(self, node: nodes.Attribute, context: _CalculatePropertyContext) -> _Property:
+        """
+        Resolves a property of a column that is read as an attribute (e.g., `df.a`) like one of its subscript (`df["a"]`),
+        as pandas reads it. Whether the attribute is a column is decided where it matters: the data tracer gives other
+        attributes no trace key, and the guarantee calculator no guarantees, so their properties raise (e.g., `X.values`).
+        """
+        prop = self._resolve_property_for_subscript(node, context)
+        return prop
+
+    def _resolve_property_for_subscript(
+        self, node: nodes.Subscript | nodes.Attribute, context: _CalculatePropertyContext
+    ) -> _Property:
         if context.column_name is None:
             # If no column name is specified, some property of the entire dataset
             # is requested (e.g., columns), which must have a corresponding guarantee
@@ -425,18 +435,20 @@ class PropertyResolver(AstroidCommandHelper[_Property]):
             prop = self._resolve_from_subscript(node, context)
         return prop
 
-    def _resolve_from_subscript(self, node: nodes.Subscript, context: _CalculatePropertyContext) -> _Property:
+    def _resolve_from_subscript(self, node: nodes.Subscript | nodes.Attribute, context: _CalculatePropertyContext) -> _Property:
         """
-        Resolves a property of a column that is selected from a frame (e.g., `df["a"]`), through the latest assignment to
-        the column or to the complete frame, whichever is more recent.
+        Resolves a property of a column that is selected from a frame (e.g., `df["a"]`, or `df.a`), through the latest
+        assignment to the column or to the complete frame, whichever is more recent. An assignment to the column counts
+        through either syntax.
         """
         if context.column_name is None:
             raise TypeError("context.column_name cannot be None.")
-        # Only a selection of columns by their labels (e.g., `df[["a", "b"]]`) passes the requested column on to the frame.
-        # The data tracer builds no trace keys for other subscripts, such as row filters (e.g., `df[10:20]` or `df[mask]`),
-        # so this raises for them, where the frame would give the statistics of all of its rows (#139).
+        # Only a selection of columns by their labels (e.g., `df[["a", "b"]]` or `df.a`) passes the requested column on to
+        # the frame. The data tracer builds no trace keys for other subscripts, such as row filters (e.g., `df[10:20]` or
+        # `df[mask]`), so this raises for them, where the frame would give the statistics of all of its rows (#139). It
+        # builds none for attributes that aren't columns either (e.g., `X.values`).
         self._state.data_tracer.get_key(node)
-        base_key = self._state.data_tracer.get_singular_key(node.value)
+        base_key = self._state.data_tracer.get_singular_key(_get_selected_frame(node))
         df_trace = self._state.data_tracer.get_trace_with_key(base_key)
         df_props = df_trace.get_properties_at(node)
         df_props = check_type(df_props, nodes.NodeNG)
@@ -458,7 +470,9 @@ class PropertyResolver(AstroidCommandHelper[_Property]):
 
         return prop
 
-    def _calculate_from_subscript(self, node: nodes.Subscript, context: _CalculatePropertyContext) -> _Property:
+    def _calculate_from_subscript(
+        self, node: nodes.Subscript | nodes.Attribute, context: _CalculatePropertyContext
+    ) -> _Property:
         request = GuaranteeRequest(
             state=self._state,
             node=node,
@@ -473,6 +487,15 @@ class PropertyResolver(AstroidCommandHelper[_Property]):
         prop = self._state.guarantee_calculator.calculate(request)
         prop = _Property(name=request.property_name, value=prop)
         return prop
+
+
+def _get_selected_frame(selection: nodes.Subscript | nodes.Attribute | nodes.AssignAttr) -> nodes.NodeNG:
+    """
+    Returns the frame that columns are selected from: the subscripted value of a subscript (e.g., `df` in `df["a"]`), and
+    the expression of an attribute (e.g., `df` in `df.a`).
+    """
+    frame = selection.value if isinstance(selection, nodes.Subscript) else selection.expr
+    return frame
 
 
 def _get_target_position(target: nodes.NodeNG) -> int | None:

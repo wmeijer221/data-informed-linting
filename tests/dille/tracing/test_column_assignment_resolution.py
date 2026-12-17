@@ -95,7 +95,7 @@ class _ColumnAssignmentTestCase(DilleCheckerTestCase):
     TARGET_RULES = [_OBSERVER_RULE_ID]
     TEST_RULES = [observe_fit_argument]
 
-    def _get_property(self, property_name: str, column_name: str, *, argument_key: str = "used") -> object:
+    def _get_property(self, property_name: str, column_name: str | None, *, argument_key: str = "used") -> object:
         prop = self.checker.state.property_resolver.get_property(
             node=_FIT_ARGUMENTS[argument_key], property=property_name, column_name=column_name
         )
@@ -177,6 +177,52 @@ class TestColumnAssignmentResolutionThroughAttributes(_ColumnAssignmentTestCase)
         for case, body, expected in cases:
             self.walk_script(_script(body, fitted_name="X"))
             self._assert_hasna(expected, case=case)
+
+
+class TestColumnResolutionThroughAttributeReads(_ColumnAssignmentTestCase):
+    """
+    A column that is read as an attribute (e.g., `column = X.x1`) is resolved like its subscript (`X["x1"]`), as pandas
+    reads it: through the latest assignment to the column, through either syntax, or to the frame (#181).
+    """
+
+    def test_resolves_the_properties_of_a_column_attribute_like_those_of_its_subscript(self) -> None:
+        # The properties of the frame that the column forms, which the subscript guarantees give, and those of its values.
+        properties = [
+            ("columns", None),
+            ("column_count", None),
+            ("shape", None),
+            ("row_count", None),
+            ("index_name", None),
+            ("hasna", "x1"),
+            ("nunique", "x1"),
+            ("dtype", "x1"),
+        ]
+        resolved = dict()
+        for selection in ['X["x1"]', "X.x1"]:
+            self.walk_script(_script(f"column = {selection}\n", fitted_name="column"))
+            resolved[selection] = {
+                (property_name, column_name): self._get_property(property_name, column_name=column_name)
+                for property_name, column_name in properties
+            }
+
+        assert resolved['X["x1"]'][("columns", None)] == ["x1"]
+        assert resolved["X.x1"] == resolved['X["x1"]']
+
+    def test_resolves_a_column_attribute_through_the_latest_assignment(self) -> None:
+        fill = 'selected = X["x1"]\nfilled = selected.fillna(fill_value)\n'
+        cases = [
+            ("no assignment", "column = X.x1\n", True),
+            ("subscript assignment", fill + 'X["x1"] = filled\ncolumn = X.x1\n', False),
+            ("attribute assignment", fill + "X.x1 = filled\ncolumn = X.x1\n", False),
+            ("frame assignment after the column", fill + "X.x1 = filled\n" + _FRAME_ASSIGNMENT + "\ncolumn = X.x1\n", True),
+            ("column assignment after the read", fill + "column = X.x1\nX.x1 = filled\n", True),
+        ]
+        for case, body, expected_hasna in cases:
+            self.walk_script(_script(body, fitted_name="column"))
+
+            hasna = self._get_property("hasna", column_name="x1")
+
+            assert hasna is expected_hasna, case
 
 
 class TestColumnAssignmentResolutionOrder(_ColumnAssignmentTestCase):

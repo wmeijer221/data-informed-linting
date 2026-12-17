@@ -9,6 +9,7 @@ from dille.base.checker_state import CheckerState
 from dille.exceptions.decorator import raise_as
 from dille.exceptions.safe import safe
 from dille.guarantees.guarantee import Guarantee
+from dille.tracing.column_attributes import is_column_attribute
 from dille.util.check_type import check_type
 from dille.util.invocation_counter import GUARANTEE_INVOCATION
 
@@ -20,7 +21,8 @@ class GuaranteeRequest:
     """A request for a property on a particular dataset or dataframe column."""
 
     state: CheckerState
-    node: nodes.Call | nodes.Subscript
+    # A column that is read as an attribute (e.g., `df.a`) stands for its subscript (`df["a"]`).
+    node: nodes.Call | nodes.Subscript | nodes.Attribute
     property_name: str
     output_idx: int | None
     target_column: str | None
@@ -60,6 +62,9 @@ class GuaranteeCalculator:
             api_endpoint = self._state.call_name_resolver.resolve(request.node)
             api_endpoint = check_type(api_endpoint, str)
         elif isinstance(request.node, nodes.Subscript):
+            api_endpoint = "dille.guarantees.subscript"
+        elif is_column_attribute(request.node, self._state):
+            # pandas reads a column as an attribute (e.g., `df.a`) as its subscript (`df["a"]`).
             api_endpoint = "dille.guarantees.subscript"
         else:
             raise TypeError(f"Unsupported guarantee request node: {type(request.node).__name__}")
