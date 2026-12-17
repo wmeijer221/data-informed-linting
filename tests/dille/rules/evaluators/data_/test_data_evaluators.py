@@ -92,6 +92,47 @@ class TestNoClassImbalance(DilleCheckerTestCase):
         return ast
 
 
+class TestNoClassImbalanceOfLabelsReadAsAttributes(DilleCheckerTestCase):
+    """
+    Labels that are read from their frame as an attribute (e.g., `y = df_labels.y`), which pandas reads as the subscript
+    (`df_labels["y"]`) (#181). A column that is read as an attribute is a Series, so a dict maps its values.
+    """
+
+    RUN_SAFE = False
+    TARGET_RULES = [CLASS_IMBALANCE]
+
+    def test_reports_imbalanced_labels_read_as_an_attribute(self) -> None:
+        for label_reads in _LABEL_READS:
+            ast = self.walk_script(_script_with_label_reads(labels="imbalanced_binary_labels", label_reads=label_reads))
+            fit = find_node(ast.body, string_match("rf.fit"))
+
+            assert_adds_messages(self, RegexMessageTest.from_node(CLASS_IMBALANCE, fit.value))
+
+    def test_allows_balanced_labels_read_as_an_attribute(self) -> None:
+        for label_reads in _LABEL_READS:
+            self.walk_script(_script_with_label_reads(labels="binary_labels", label_reads=label_reads))
+
+            # The rule returns `True`: the classes are balanced.
+            assert_not_adds_messages_with_pattern(self, CLASS_IMBALANCE)
+
+
+# Reads of the labels: as an attribute, and mapped by a dict, directly and through a name.
+_LABEL_READS = [
+    "y = df_labels.y",
+    'mapping = {0: "no", 1: "yes"}\ny = df_labels.y.map(mapping)',
+    'column = df_labels.y\nmapping = {0: "no", 1: "yes"}\ny = column.map(mapping)',
+]
+
+
+def _script_with_label_reads(*, labels: str, label_reads: str) -> str:
+    """Returns the `simple_rf` script, fitted on `labels`, which it reads from their frame by `label_reads`."""
+    script = load_data_based_script("simple_rf", ["numeric_uniform_dataset", labels])
+    subscript_read = 'y = df_labels["y"]'
+    assert subscript_read in script
+    script = script.replace(subscript_read, label_reads)
+    return script
+
+
 class TestNoMissingData(DilleCheckerTestCase):
     RUN_SAFE = False
     TARGET_RULES = [MISSING_FEATURE_DATA]
@@ -131,7 +172,7 @@ class TestNoMissingDataAfterColumnAssignments(DilleCheckerTestCase):
             ("", 'X["x1"] = X["x1"].fillna(0)\nX["x2"] = X["x2"].fillna(0)\n', _ALL_FEATURES),
         ]
         for data_handling, feature_handling, fitted in cases:
-            self._walk_preprocessed(_column_handling_source(data_handling, feature_handling, fitted=fitted), tmp_path)
+            _walk_preprocessed(self, _column_handling_source(data_handling, feature_handling, fitted=fitted), tmp_path)
 
             assert_not_adds_messages_with_pattern(self, MISSING_FEATURE_DATA)
 
@@ -147,15 +188,53 @@ class TestNoMissingDataAfterColumnAssignments(DilleCheckerTestCase):
         ]
         for data_handling, feature_handling, fitted in cases:
             source = _column_handling_source(data_handling, feature_handling, fitted=fitted)
-            ast = self._walk_preprocessed(source, tmp_path)
+            ast = _walk_preprocessed(self, source, tmp_path)
             fit = find_node(ast.body, string_match("rf.fit"))
 
             assert_adds_messages(self, RegexMessageTest.from_node(MISSING_FEATURE_DATA, fit.value))
 
-    def _walk_preprocessed(self, source: str, directory: Path) -> nodes.Module:
-        preprocessed_source, _ = preprocess_pycode(source, directory)
-        ast = self.walk_script(preprocessed_source)
-        return ast
+
+class TestNoMissingDataAfterColumnsAccessedAsAttributes(DilleCheckerTestCase):
+    """
+    Missing values that are handled through columns that are read or assigned as attributes (e.g., `df.x1 = df.x1.fillna(0)`,
+    as notebooks impute, #181 and #187). pandas reads and assigns `df.x1` as `df["x1"]`, so either syntax counts, like in
+    `TestNoMissingDataAfterColumnAssignments`. Like there, the scripts are preprocessed.
+    """
+
+    RUN_SAFE = False
+    TARGET_RULES = [MISSING_FEATURE_DATA]
+
+    def test_allows_missing_values_that_are_handled_through_attributes(self, tmp_path: Path) -> None:
+        cases = [
+            ("df.x1 = df.x1.fillna(0)\ndf.x2 = df.x2.fillna(0)\n", "", _SPLIT_FEATURES),
+            ('df["x1"] = df.x1.fillna(0)\ndf["x2"] = df.x2.fillna(0)\n', "", _SPLIT_FEATURES),
+            ('df.x1 = df["x1"].fillna(0)\ndf.x2 = df["x2"].fillna(0)\n', "", _SPLIT_FEATURES),
+            ("", "X.x1 = X.x1.fillna(0)\nX.x2 = X.x2.fillna(0)\n", _ALL_FEATURES),
+        ]
+        for data_handling, feature_handling, fitted in cases:
+            _walk_preprocessed(self, _column_handling_source(data_handling, feature_handling, fitted=fitted), tmp_path)
+
+            # The rule returns `True`: no feature has missing values after the fills.
+            assert_not_adds_messages_with_pattern(self, MISSING_FEATURE_DATA)
+
+    def test_reports_missing_values_that_remain_after_handling_through_attributes(self, tmp_path: Path) -> None:
+        # Casting `x1` keeps its missing values, while `x2` is filled; only those of `x1` remain.
+        cases = [
+            ('df["x1"] = df.x1.astype("float64")\ndf.x2 = df.x2.fillna(0)\n', "", _SPLIT_FEATURES),
+            ("", 'X.x1 = X.x1.astype("float64")\nX.x2 = X.x2.fillna(0)\n', _ALL_FEATURES),
+        ]
+        for data_handling, feature_handling, fitted in cases:
+            source = _column_handling_source(data_handling, feature_handling, fitted=fitted)
+            ast = _walk_preprocessed(self, source, tmp_path)
+            fit = find_node(ast.body, string_match("rf.fit"))
+
+            assert_adds_messages(self, RegexMessageTest.from_node(MISSING_FEATURE_DATA, fit.value))
+
+
+def _walk_preprocessed(test_case: DilleCheckerTestCase, source: str, directory: Path) -> nodes.Module:
+    preprocessed_source, _ = preprocess_pycode(source, directory)
+    ast = test_case.walk_script(preprocessed_source)
+    return ast
 
 
 _SPLIT_FEATURES = "X_train, y_train"

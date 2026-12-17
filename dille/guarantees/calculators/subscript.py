@@ -4,6 +4,7 @@ import astroid.nodes as nodes
 
 from dille.astroid_tools.types import AstroidName
 from dille.guarantees.calculator import GuaranteeCalculationContext
+from dille.tracing.column_attributes import is_column_attribute
 
 
 # TODO: The subscript calculators below are specific to subscripts; move them to their guarantee definitions (#98).
@@ -55,13 +56,24 @@ def shape_after_subscript(context: GuaranteeCalculationContext) -> Tuple[int, in
 # TODO: This is a utility, not a calculator; move it out of the calculators package (#98).
 def is_series_subscript(context: GuaranteeCalculationContext, *, node: nodes.NodeNG) -> bool:
     """
-    Tests whether a value is assigned a single-label column selection (e.g., `df["a"]`), which returns a Series.
-    The subscript guarantees model such a Series as a single-column frame, so it is otherwise indistinguishable.
+    Tests whether a value is assigned a single-label column selection (e.g., `df["a"]`, or `df.a`), which returns a Series.
+    The subscript guarantees model such a Series as a single-column frame, so it is otherwise indistinguishable. A column
+    that is read as an attribute is a Series also where it is used directly, as the preprocessing doesn't split it from the
+    method called on it (e.g., `df.a` in `df.a.map(d)`).
     """
+    if isinstance(node, nodes.Attribute):
+        is_series = is_column_attribute(node, context.state)
+        return is_series
     if not isinstance(node, AstroidName):
         # Only names are traced back to their assigned values.
+        # TODO: A single-label subscript that is used directly (e.g., `df["a"]` in `pandas.concat([df["a"], s])`) isn't
+        # recognized, unlike the column attribute above (#102).
         return False
     value = _resolve_assigned_value(context, name=node)
+    if isinstance(value, nodes.Attribute):
+        # A column that is read as an attribute (e.g., `s = df.a`) is a Series, like its subscript (`s = df["a"]`).
+        is_series = is_column_attribute(value, context.state)
+        return is_series
     if not isinstance(value, nodes.Subscript):
         # Only subscripts are recognized as a source of a Series.
         return False

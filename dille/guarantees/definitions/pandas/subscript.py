@@ -13,7 +13,8 @@ from dille.guarantees.guarantee_not_implemented_error import GuaranteeNotImpleme
 from dille.guarantees.non_derivable_guarantee import GuaranteeNotDerivableError
 
 # A subscript (`df[key]`, `df.loc[key]`, ...) is not a call, so it has no API endpoint of its own. The guarantee calculator
-# resolves every subscript node to this pseudo-endpoint instead, regardless of the type of the subscripted value.
+# resolves every subscript node to this pseudo-endpoint instead, regardless of the type of the subscripted value. It resolves
+# a column that is read as an attribute (e.g., `df.a`) to it as well, as the subscript that pandas reads it as (`df["a"]`).
 _SUBSCRIPT_ENDPOINT = "dille.guarantees.subscript"
 _LOC_INDEXER = "loc"
 # The properties of the columns that do not depend on which rows a subscript keeps.
