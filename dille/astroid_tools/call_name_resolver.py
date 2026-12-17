@@ -11,11 +11,16 @@ from dille.astroid_tools.node_timestamp import get_timestamp_from
 from dille.base.checker_state import CheckerState
 from dille.exceptions.decorator import raise_as
 from dille.exceptions.safe import safe
+from dille.tracing.column_attributes import is_column_attribute
 from dille.util.check_type import check_type
 from dille.util.importing.aliases.aliases import Aliases
 from dille.util.importing.dynamic_imports import import_object
 
 logger = logging.getLogger(__name__)
+
+# The names of the type of a frame, whose attributes can be its columns (e.g., `df.a`).
+# TODO: A column (e.g., `df["a"]`) has this type too, as `DataFrame.__getitem__` isn't annotated (#102).
+_DATAFRAME_TYPES = ("pandas.DataFrame", "pandas.core.frame.DataFrame")
 
 
 class NameResolverError(DilleAstroidNodeException):
@@ -81,9 +86,39 @@ class CallNameResolver:
                 raise TypeError("latest_assigned_value cannot be None.")
             if not isinstance(latest_assigned_value, nodes.NodeNG):
                 raise TypeError("Expected nodes.NodeNG, received", type(latest_assigned_value))
-            module_name = self._resolve_from_latest_assign_value(latest_assigned_value)
-            module_name = ".".join((module_name, *module_parts[1:]))
+            root_type = self._resolve_from_latest_assign_value(latest_assigned_value)
+            reads_column = self._reads_column(called_node, root_type=root_type)
+            if reads_column:
+                # A column that is read as an attribute (e.g., `df.a` in `df.a.astype`) has the type of its subscript
+                # (`df["a"]`), as pandas reads it.
+                column_type = self._identify_item_type(root_type)
+                module_name = ".".join((column_type, *module_parts[2:]))
+                return module_name
+            module_name = ".".join((root_type, *module_parts[1:]))
             return module_name
+
+    def _reads_column(self, node: nodes.Attribute | nodes.Name, *, root_type: str) -> bool:
+        """
+        Returns whether the attribute that `node` reads from its root name, whose object has the type `root_type`, is a
+        column of that object (e.g., `df.a` in `df.a.astype`, or `df.a` itself).
+        """
+        if root_type not in _DATAFRAME_TYPES:
+            # Only a frame has columns. Deciding it for the attributes of other objects (e.g., `grid.best_estimator_`) would
+            # request the columns of objects that have none.
+            return False
+        root_attribute = node
+        while isinstance(root_attribute, nodes.Attribute) and isinstance(root_attribute.expr, nodes.Attribute):
+            root_attribute = root_attribute.expr
+        if not isinstance(root_attribute, nodes.Attribute):
+            # The node is the name itself.
+            return False
+        is_called = isinstance(root_attribute.parent, nodes.Call) and root_attribute.parent.func is root_attribute
+        if is_called:
+            # A called attribute is a method (e.g., `df.dropna` in `df.dropna()`), also when it isn't one of a frame (e.g., a
+            # method of a Series, which a column is mistaken for, #102).
+            return False
+        is_column = is_column_attribute(root_attribute, self._state)
+        return is_column
 
     def _resolve_from_latest_assign_value(self, latest_assign_value: nodes.NodeNG):
         if isinstance(latest_assign_value, nodes.Call):
@@ -256,13 +291,18 @@ class CallNameResolver:
                 "supported root types are astroid.nodes.Name, astroid.nodes.Attribute."
             )
         subscript_value_name = self._get_import_name_of_name(subscript.value)
-        subscript_name = subscript_value_name + "." + "__getitem__"
+        return_type = self._identify_item_type(subscript_value_name)
+        return return_type
+
+    def _identify_item_type(self, value_name: str) -> str:
+        """Returns the type of a subscript (`__getitem__`) of an object of the type `value_name` (e.g., `df["a"]`)."""
+        subscript_name = value_name + "." + "__getitem__"
         try:
             return_type = self._identify_return_type(subscript_name)
         except Exception as ex:
             logger.warning(("Failed inferring return type of subscript, returning value type instead", ex))
             # TODO: This assumes that `__getitem__` returns the same type as the subscripted object (#102).
-            return subscript_value_name
+            return value_name
         if return_type.endswith("__getitem__"):
             # This happens when we can't get type hints for the return type of a subscript,
             # however, the type `__get_item__` is also ALWAYS incorrect, so we just strip it
