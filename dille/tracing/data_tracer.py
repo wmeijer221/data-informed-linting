@@ -44,8 +44,8 @@ class _DataTraceKey:
 class DataTracer:
     """Data container for storing named objects: names, dicts, etc."""
 
-    # TODO: A Series is only recognized syntactically, as a single-label subscript such as `df["a"]`, so Series
-    # obtained otherwise (e.g., `df.a`) are treated as frames (#102).
+    # TODO: A Series is only recognized syntactically, as a single-label subscript such as `df["a"]` or a column that is
+    # read as an attribute such as `df.a`, so Series obtained otherwise (e.g., `df.iloc[:, 0]`) are treated as frames (#102).
 
     def __init__(self, state: CheckerState):
         self._state = state
